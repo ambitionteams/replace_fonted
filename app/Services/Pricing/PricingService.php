@@ -184,6 +184,23 @@ class PricingService
         return array_keys($this->plan($slug)['prices'] ?? []);
     }
 
+    /**
+     * Per cycle of a plan: the price suffix for the whole period ("/mo", "/yr") and how it is billed ("billed yearly").
+     * Cards use it so the 1 / 12 month toggle shows the bill for the chosen period.
+     *
+     * @return array{suffix: array<string,string>, billed: array<string,string>}
+     */
+    public function cycleTexts(string $slug): array
+    {
+        $out = ['suffix' => [], 'billed' => []];
+        foreach ($this->cycles($slug) as $c) {
+            $cycle = \App\Enums\BillingCycle::from($c);
+            $out['suffix'][$c] = $cycle->suffix();
+            $out['billed'][$c] = $cycle->billed();
+        }
+
+        return $out;
+    }
     public function defaultCycle(string $slug): ?string
     {
         $plan = $this->plan($slug);

@@ -13,7 +13,12 @@
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $slug = $plan['slug'];
     $cycle ??= $pricing->defaultCycle($slug);
-    $unit = ($pricing->group($plan['group'])['per'] ?? 'month') === 'year' ? '/yr' : '/mo';
+    $perYear = ($pricing->group($plan['group'])['per'] ?? 'month') === 'year';
+    $unit = $perYear ? '/yr' : '/mo';
+    ['suffix' => $suffix, 'billed' => $billed] = $pricing->cycleTexts($slug);
+    if ($perYear) {
+        $suffix = array_map(fn () => $unit, $suffix);
+    }
     $savings = [];
     foreach ($pricing->cycles($slug) as $c) {
         $pct = $pricing->quote($slug, $c)['savings_percent'] ?? 0;
@@ -51,14 +56,14 @@
 
     <div class="border-y border-line-sky bg-cloud-deep px-6 py-5">
         <div class="flex min-h-6 items-center gap-3 text-sm">
-            <x-price :plan="$slug" :cycle="$cycle" field="list_per_unit" all-cycles class="text-ink-soft line-through decoration-1" />
+            <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'list_per_unit' : 'list'" all-cycles class="text-ink-soft line-through decoration-1" />
             <span class="badge-save" data-cycle-text='@json($savings)' @if (! ($savings[$cycle] ?? '')) hidden @endif>{{ $savings[$cycle] ?? '' }}</span>
         </div>
         <p class="mt-1 flex items-baseline gap-1">
-            <x-price :plan="$slug" :cycle="$cycle" all-cycles class="font-display text-4xl font-bold tracking-tight text-ink" />
-            <span class="font-semibold text-ink-soft">{{ $unit }}</span>
+            <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'per_unit' : 'price'" all-cycles class="font-display text-4xl font-bold tracking-tight text-ink" />
+            <span class="font-semibold text-ink-soft" data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? $unit }}</span>
         </p>
-        <p class="mt-1 text-sm text-ink-soft">Renews at <x-price :plan="$slug" :cycle="$cycle" field="renewal_per_unit" all-cycles class="font-semibold text-ink" />{{ $unit }}. <x-tax-note /></p>
+        <p class="mt-1 text-sm text-ink-soft">@unless ($perYear)<x-price :plan="$slug" :cycle="$cycle" all-cycles class="font-semibold text-ink" />/mo, <span data-cycle-text='@json($billed)'>{{ $billed[$cycle] ?? '' }}</span>. @endunless Renews at <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'renewal_per_unit' : 'renewal'" all-cycles class="font-semibold text-ink" /><span data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? $unit }}</span>. <x-tax-note /></p>
         <x-add-to-cart :plan="$slug" :cycle="$cycle" :variant="$plan['featured'] ? 'btn-primary' : 'btn-outline'" class="mt-4">
             Get {{ $plan['name'] }}
         </x-add-to-cart>

@@ -1,6 +1,9 @@
 {{-- One VPS plan card (live ambitionhost.in layout: region + storage chips, name, monthly price, specs, order). --}}
 @props(['plan', 'cycle' => 'monthly', 'region' => null])
 @php
+    ['suffix' => $suffix, 'billed' => $billed] = app(\App\Services\Pricing\PricingService::class)->cycleTexts($plan['slug']);
+@endphp
+@php
     $s = $plan['specs'];
     $storageType = str_contains($s['storage'] ?? '', 'NVMe') ? 'NVMe' : 'SSD';
     $name = preg_replace('/\s*\([^)]*\)$/', '', $plan['name']);
@@ -19,10 +22,10 @@
         </div>
         <h3 class="mt-4 text-2xl font-bold">{{ $name }}</h3>
         <p class="mt-3 flex items-baseline gap-1">
-            <x-price :plan="$plan['slug']" :cycle="$cycle" all-cycles class="font-display text-4xl font-bold tracking-tight text-ink" />
-            <span class="font-semibold">/ month</span>
+            <x-price :plan="$plan['slug']" :cycle="$cycle" field="price" all-cycles class="font-display text-4xl font-bold tracking-tight text-ink" />
+            <span class="font-semibold" data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? '/mo' }}</span>
         </p>
-        <p class="mt-1 text-sm"><x-tax-note /></p>
+        <p class="mt-1 text-sm"><x-price :plan="$plan['slug']" :cycle="$cycle" all-cycles class="font-semibold text-ink" />/mo, <span data-cycle-text='@json($billed)'>{{ $billed[$cycle] ?? '' }}</span>. <x-tax-note /></p>
     </div>
     <ul class="flex-1 space-y-3 border-t border-line-sky px-6 py-5 text-[0.9375rem]" role="list">
         @foreach ($specs as [$icon, $label])
