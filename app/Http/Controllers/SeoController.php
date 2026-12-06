@@ -39,7 +39,11 @@ class SeoController extends Controller
 
         $urls = array_map(fn ($name) => ['loc' => route($name), 'priority' => $priority($name)], self::publicRoutes());
 
-        return response()->view('seo.sitemap', ['urls' => $urls])->header('Content-Type', 'application/xml; charset=UTF-8');
+        // The XML declaration is added here, not in the view: with short_open_tag=On (common on shared
+        // hosting) Blade would treat "<?xml" as a PHP block.
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n".view('seo.sitemap', ['urls' => $urls])->render();
+
+        return response($xml)->header('Content-Type', 'application/xml; charset=UTF-8');
     }
 
     public function robots(): Response

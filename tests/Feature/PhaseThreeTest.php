@@ -95,6 +95,7 @@ class PhaseThreeTest extends TestCase
         foreach (['/cart', '/login', '/dashboard', '/domains/check', '/shared-hosting'] as $path) {
             $this->assertStringNotContainsString('<loc>'.url($path).'</loc>', $xml, $path);
         }
+        $this->assertStringStartsWith('<?xml version="1.0" encoding="UTF-8"?>', $xml);
         $this->assertNotFalse(simplexml_load_string($xml));
     }
 
