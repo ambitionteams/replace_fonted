@@ -1,0 +1,43 @@
+{{-- Phase 1 cart. Phase 4 adds checkout (Razorpay / UPI / Stripe), accounts and orders. --}}
+@extends('layouts.app', ['title' => 'Your cart'])
+
+@section('content')
+<section class="mx-auto max-w-3xl px-4 py-16" data-reload-on-currency>
+    <h1 class="text-4xl font-bold">Your cart</h1>
+
+    @if (session('status'))
+        <p role="status" class="mt-6 rounded-[var(--radius-control)] border border-peacock/30 bg-peacock-tint px-4 py-3 font-medium text-ink">{{ session('status') }}</p>
+    @endif
+
+    @if (empty($lines))
+        <div class="mt-10 rounded-[var(--radius-panel)] border border-line bg-mist px-6 py-10">
+            <p class="text-lg font-semibold">Your cart is empty.</p>
+            <p class="mt-1 text-ink-soft">Pick a plan to get started. You can change the billing period before you pay.</p>
+            <a href="{{ route('hosting.ai') }}" class="btn-primary mt-6">Browse AI Hosting plans</a>
+        </div>
+    @else
+        @php $pricing = app(\App\Services\Pricing\PricingService::class); @endphp
+        <ul class="mt-10 divide-y divide-line rounded-[var(--radius-panel)] border border-line">
+            @foreach ($lines as $line)
+                <li class="flex flex-wrap items-center gap-4 px-6 py-5">
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold">{{ $line['title'] }}</p>
+                        <p class="text-sm text-ink-soft">{{ $line['detail'] }}. Renews at {{ $pricing->format($line['renewal']) }}.</p>
+                    </div>
+                    <p class="price text-lg font-bold">{{ $pricing->format($line['amount']) }}</p>
+                    <form method="POST" action="{{ route('cart.remove', $line['id']) }}">
+                        @csrf
+                        @method('DELETE')
+                        <button class="text-sm font-semibold text-danger underline-offset-2 hover:underline">Remove</button>
+                    </form>
+                </li>
+            @endforeach
+        </ul>
+        <div class="mt-6 flex items-center justify-between rounded-[var(--radius-panel)] bg-mist px-6 py-5">
+            <p class="font-semibold">Subtotal <x-tax-note class="ml-1 text-sm font-normal text-ink-soft" /></p>
+            <p class="price text-2xl font-bold">{{ $pricing->format($subtotal) }}</p>
+        </div>
+        <p class="mt-4 text-sm text-ink-soft">Secure checkout with UPI, RuPay, cards and net banking is coming next. Your cart is saved for this session.</p>
+    @endif
+</section>
+@endsection

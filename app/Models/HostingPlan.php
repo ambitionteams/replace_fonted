@@ -1,0 +1,32 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\FlushesPricingCache;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class HostingPlan extends Model
+{
+    use FlushesPricingCache;
+
+    protected $fillable = [
+        'group', 'slug', 'name', 'tagline', 'specs', 'features', 'default_cycle',
+        'is_featured', 'is_active', 'sort_order', 'legacy_whmcs_pid',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'specs' => 'array',
+            'features' => 'array',
+            'is_featured' => 'boolean',
+            'is_active' => 'boolean',
+        ];
+    }
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(HostingPlanPrice::class);
+    }
+}

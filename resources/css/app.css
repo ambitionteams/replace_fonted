@@ -1,0 +1,102 @@
+/* Self-hosted fonts (Fontsource, latin subset): no third-party font CDN. */
+@import '@fontsource/hanken-grotesk/latin-400.css';
+@import '@fontsource/hanken-grotesk/latin-500.css';
+@import '@fontsource/hanken-grotesk/latin-600.css';
+@import '@fontsource/hanken-grotesk/latin-700.css';
+@import '@fontsource/familjen-grotesk/latin-500.css';
+@import '@fontsource/familjen-grotesk/latin-600.css';
+@import '@fontsource/familjen-grotesk/latin-700.css';
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/*
+| AmbitionHost design tokens — "Peacock & Marigold". See CLAUDE.md > Design system.
+| Contrast rule: text on --color-peacock-deep / --color-peacock is ALWAYS paper (white);
+| text on paper / mist is ALWAYS ink. Marigold is a highlight surface with ink text, never a text colour.
+*/
+@theme {
+    --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Familjen Grotesk', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+    --color-ink: #0f1e2e;          /* body text, 16.5:1 on paper */
+    --color-ink-soft: #3d4c5c;     /* secondary text, 8.9:1 on paper */
+    --color-paper: #ffffff;
+    --color-mist: #eef4f3;         /* quiet surface */
+    --color-line: #cbd8d6;         /* borders */
+    --color-peacock: #0a6464;      /* primary actions, links (6.9:1 on paper) */
+    --color-peacock-deep: #073f40; /* dark bands (paper text 11.6:1) */
+    --color-peacock-tint: #d7ebe9;
+    --color-marigold: #f4b31b;     /* offer highlights; ink text on it (9.7:1) */
+    --color-marigold-tint: #fdf1d2;
+    --color-success: #137a3b;
+    --color-danger: #b42318;
+
+    --radius-control: 0.625rem;
+    --radius-panel: 1.25rem;
+}
+
+@layer base {
+    html {
+        @apply bg-paper text-ink antialiased;
+        font-feature-settings: 'ss01';
+        scroll-behavior: smooth;
+    }
+    h1, h2, h3, h4 {
+        font-family: var(--font-display);
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+    }
+    p { text-wrap: pretty; }
+    :focus-visible {
+        outline: 3px solid var(--color-marigold);
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        html { scroll-behavior: auto; }
+        *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+}
+
+/* Buttons are @utility so variants can @apply the base and Tailwind can order them. */
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-3 font-semibold transition-colors;
+}
+@utility btn-primary { @apply btn bg-peacock text-paper hover:bg-peacock-deep; }
+@utility btn-offer { @apply btn bg-marigold text-ink hover:bg-[#e3a30f]; }
+@utility btn-ghost-light { @apply btn border border-paper/40 text-paper hover:bg-paper/10; }
+@utility btn-outline { @apply btn border border-peacock text-peacock hover:bg-peacock-tint; }
+
+@layer components {
+    /* Every price on the site renders through .price (tabular, never wraps). */
+    .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* Segmented control (currency switcher, billing-cycle toggle). */
+    .segmented {
+        @apply relative inline-flex rounded-full p-1 text-sm font-semibold;
+        background: var(--seg-bg, var(--color-mist));
+        border: 1px solid var(--seg-border, var(--color-line));
+    }
+    .segmented > a,
+    .segmented > button,
+    .segmented > label {
+        @apply relative z-10 cursor-pointer whitespace-nowrap rounded-full px-3 py-1.5 transition-colors max-sm:px-2.5;
+        color: var(--seg-fg, var(--color-ink-soft));
+    }
+    .segmented > [aria-checked='true'],
+    .segmented > label:has(input:checked) {
+        background: var(--seg-active-bg, var(--color-ink));
+        color: var(--seg-active-fg, var(--color-paper));
+    }
+    .segmented input { @apply sr-only; }
+    .segmented-on-dark {
+        --seg-bg: rgb(255 255 255 / 0.08);
+        --seg-border: rgb(255 255 255 / 0.25);
+        --seg-fg: rgb(255 255 255 / 0.85);
+        --seg-active-bg: var(--color-paper);
+        --seg-active-fg: var(--color-ink);
+    }
+}
