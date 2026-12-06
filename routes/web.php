@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\Admin;
 use App\Http\Controllers\Client;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CurrencyController;
@@ -136,6 +137,61 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/invoices/{invoice}/razorpay', [Client\InvoiceController::class, 'razorpayCallback'])->name('invoices.razorpay.callback');
     Route::get('/dashboard/invoices/{invoice}/stripe', [Client\InvoiceController::class, 'stripeReturn'])->name('invoices.stripe.return');
     Route::post('/dashboard/invoices/{invoice}/test-payment', [Client\InvoiceController::class, 'testComplete'])->name('invoices.test.complete');
+});
+
+// Admin control center: staff roles only (EnsureStaff: clients get 404, staff need two-factor sign-in).
+Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/', Admin\DashboardController::class)->name('dashboard');
+
+    Route::middleware('staff:support,billing')->group(function () {
+        Route::get('/clients', [Admin\ClientController::class, 'index'])->name('clients');
+        Route::get('/clients/{user}', [Admin\ClientController::class, 'show'])->name('clients.show');
+    });
+    Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->name('clients.update');
+
+    Route::middleware('staff:billing')->group(function () {
+        Route::get('/services', [Admin\ServiceController::class, 'index'])->name('services');
+        Route::post('/services/{service}/action', [Admin\ServiceController::class, 'action'])->name('services.action');
+        Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
+        Route::post('/domains/{domain}/action', [Admin\DomainController::class, 'action'])->name('domains.action');
+        Route::get('/invoices', [Admin\InvoiceController::class, 'index'])->name('invoices');
+        Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->name('invoices.show');
+        Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
+        Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
+    });
+
+    Route::middleware('staff:support')->group(function () {
+        Route::get('/tickets', [Admin\TicketController::class, 'index'])->name('tickets');
+        Route::get('/tickets/{ticket}', [Admin\TicketController::class, 'show'])->name('tickets.show');
+        Route::post('/tickets/{ticket}/reply', [Admin\TicketController::class, 'reply'])->name('tickets.reply');
+        Route::put('/tickets/{ticket}', [Admin\TicketController::class, 'update'])->name('tickets.update');
+        Route::get('/tickets/{ticket}/attachments/{attachment}', [Admin\TicketController::class, 'attachment'])->name('tickets.attachment');
+    });
+
+    Route::middleware('staff:admin')->group(function () {
+        Route::get('/pricing', [Admin\PricingController::class, 'index'])->name('pricing');
+        Route::post('/pricing/plans/{group}', [Admin\PricingController::class, 'plans'])->name('pricing.plans');
+        Route::post('/pricing/tlds', [Admin\PricingController::class, 'tlds'])->name('pricing.tlds');
+        Route::post('/pricing/tlds/add', [Admin\PricingController::class, 'addTld'])->name('pricing.tlds.add');
+        Route::post('/pricing/currencies', [Admin\PricingController::class, 'currencies'])->name('pricing.currencies');
+
+        Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('settings');
+        Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
+
+        Route::get('/servers', [Admin\ServerController::class, 'index'])->name('servers');
+        Route::get('/servers/new', [Admin\ServerController::class, 'create'])->name('servers.create');
+        Route::post('/servers', [Admin\ServerController::class, 'store'])->name('servers.store');
+        Route::get('/servers/{server}/edit', [Admin\ServerController::class, 'edit'])->name('servers.edit');
+        Route::put('/servers/{server}', [Admin\ServerController::class, 'update'])->name('servers.update');
+        Route::delete('/servers/{server}', [Admin\ServerController::class, 'destroy'])->name('servers.destroy');
+        Route::post('/servers/{server}/test', [Admin\ServerController::class, 'test'])->middleware('throttle:10,1,admin.servers.test')->name('servers.test');
+
+        Route::get('/registrars', [Admin\RegistrarController::class, 'index'])->name('registrars');
+        Route::put('/registrars/{module}', [Admin\RegistrarController::class, 'update'])->name('registrars.update');
+        Route::post('/registrars/{module}/test', [Admin\RegistrarController::class, 'test'])->middleware('throttle:10,1,admin.registrars.test')->name('registrars.test');
+
+        Route::get('/audit', Admin\AuditController::class)->name('audit');
+    });
 });
 
 // Gateway webhooks: CSRF-exempt (bootstrap/app.php), verified by signature.

@@ -11,6 +11,7 @@
  *  [data-country]                   billing country select: shows [data-for-country="IN"] or "other" fields
  *  [data-print]                     prints the page (invoice "Print / save as PDF")
  *  [data-confirm]                   asks before submitting a form (close ticket, upgrade)
+ *  [data-confirm-click] on a button asks before that button submits its form (terminate)
  *  [data-autosubmit]                submits its form on change (auto-renew switch)
  *  [data-razorpay]                  opens Razorpay Checkout with the JSON options in the attribute
  */
@@ -152,7 +153,8 @@ function initForms() {
         if (e.target.closest('[data-print]')) window.print();
     });
     document.addEventListener('submit', (e) => {
-        const msg = e.target.closest('[data-confirm]')?.dataset.confirm;
+        // A form-level question, or one on the button that submitted it (data-confirm-click).
+        const msg = e.submitter?.dataset.confirmClick ?? e.target.closest('[data-confirm]')?.dataset.confirm;
         if (msg && !window.confirm(msg)) e.preventDefault();
     });
     document.addEventListener('change', (e) => {

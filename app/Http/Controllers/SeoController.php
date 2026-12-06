@@ -50,7 +50,7 @@ class SeoController extends Controller
     {
         $lines = ['User-agent: *'];
         if (app()->environment('production')) {
-            foreach (['/cart', '/dashboard', '/login', '/currency/', '/domains/check'] as $path) {
+            foreach (['/admin', '/cart', '/checkout', '/dashboard', '/login', '/register', '/currency/', '/domains/check'] as $path) {
                 $lines[] = "Disallow: {$path}";
             }
         } else {

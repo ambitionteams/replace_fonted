@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\CronRun;
+use App\Models\Domain;
+use App\Models\Invoice;
+use App\Models\Service;
+use App\Models\Ticket;
+use App\Models\User;
+use Illuminate\View\View;
+
+/** Revenue per currency (never summed across currencies), workload and automation health. */
+class DashboardController extends Controller
+{
+    public function __invoke(): View
+    {
+        $paid = fn ($from, $to = null) => Invoice::where('status', 'paid')->where('paid_at', '>=', $from)
+            ->when($to, fn ($q) => $q->where('paid_at', '<', $to))
+            ->selectRaw('currency, sum(total) as total, sum(subtotal) as net, count(*) as invoices')
+            ->groupBy('currency')->get()->keyBy('currency');
+
+        $stale = now()->subHours((int) config('admin.cron_stale_hours'));
+        $cron = collect(config('admin.monitored_commands'))->mapWithKeys(function (string $command) use ($stale) {
+            $last = CronRun::where('command', $command)->latest('started_at')->first();
+            $lastOk = CronRun::where('command', $command)->where('status', 'ok')->latest('started_at')->first();
+
+            return [$command => [
+                'last' => $last,
+                'healthy' => $lastOk && $lastOk->started_at->greaterThan($stale) && $last?->status !== 'failed',
+            ]];
+        });
+
+        return view('admin.dashboard', [
+            'thisMonth' => $paid(now()->startOfMonth()),
+            'lastMonth' => $paid(now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth()),
+            'unpaid' => Invoice::where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency'),
+            'overdue' => Invoice::where('status', 'unpaid')->whereDate('due_at', '<', today())->count(),
+            'counts' => [
+                'clients' => User::where('role', 'client')->where('status', 'active')->count(),
+                'services' => Service::where('status', 'active')->count(),
+                'suspended' => Service::where('status', 'suspended')->count(),
+                'domains' => Domain::where('status', 'active')->count(),
+                'tickets' => Ticket::whereIn('status', ['open', 'customer_reply'])->count(),
+            ],
+            'provisioningErrors' => Service::whereNotNull('provisioning_error')->count(),
+            'domainErrors' => Domain::whereNotNull('sync_error')->count(),
+            'cron' => $cron,
+            'currencies' => ['INR', 'USD'],
+            'recent' => AuditLog::with('user')->latest('id')->limit(8)->get(),
+            'waitingTickets' => Ticket::with('user')->whereIn('status', ['open', 'customer_reply'])->orderBy('last_reply_at')->limit(6)->get(),
+        ]);
+    }
+}
