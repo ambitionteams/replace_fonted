@@ -8,14 +8,10 @@
 Phase 3 was partly done early: every product page, `/domains`, company, status and legal pages exist so the
 menu and footer have zero broken links.
 
-⚠️ **Not yet on GitHub.** Every `git push` to `ambitionteams/replace_fonted` fails with HTTP 403 because Claude
-has no GitHub access to this repo. The commits exist only locally in the session that made them. Fix: reconnect
-GitHub at https://claude.ai/connect-github and install the Claude GitHub App on the repo, then run
-`git push -u origin claude/confident-goodall-a38udz`.
+✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phase 1 + Phase 2).
 
 ### ▶ Exact next step to execute
-1. Push the branch (see above) as soon as GitHub access is fixed.
-2. Start **Phase 3 (deepen content)**. The pages exist and work; now make each one rank and convert:
+1. Start **Phase 3 (deepen content)**. The pages exist and work; now make each one rank and convert:
    - Bespoke hero visual + "who it's for" section per product page (`products/show.blade.php` can `@includeIf("products.partials.{$group}")`).
    - `/domains/transfer` page (cart already supports `action=transfer`) and add it to the Domains mega-menu.
    - Contact form with mail + spam protection (currently mailto cards).
