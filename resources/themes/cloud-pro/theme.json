@@ -1,0 +1,9 @@
+{
+    "slug": "cloud-pro",
+    "name": "Cloud Pro",
+    "version": "1.0.0",
+    "author": "AmbitionHost",
+    "description": "A starter theme with a centred search console hero, product tiles, a split page hero and spec-first pricing cards. Same prices, cart and brand data as the default theme.",
+    "screenshot": "screenshot.svg",
+    "layouts": ["app", "document", "client"]
+}

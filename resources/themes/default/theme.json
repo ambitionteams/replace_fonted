@@ -1,0 +1,9 @@
+{
+    "slug": "default",
+    "name": "Daylight & Cobalt",
+    "version": "1.0.0",
+    "author": "AmbitionHost",
+    "description": "The approved bright light design: glass mega-menu, speed visualizer hero, plan cards with spec drawers. Its views are resources/views; this folder holds only the manifest.",
+    "screenshot": "screenshot.svg",
+    "layouts": ["app", "document", "client"]
+}

@@ -17,7 +17,8 @@
         ['admin.servers', 'Servers', 'hard-drive', 'admin.servers*', ['admin']],
         ['admin.registrars', 'Registrars', 'globe-lock', 'admin.registrars*', ['admin']],
         ['admin.vps-nodes', 'VPS nodes', 'cpu', 'admin.vps-nodes*', ['admin']],
-        ['admin.settings', 'Brand & theme', 'palette', 'admin.settings*', ['admin']],
+        ['admin.themes', 'Themes', 'layout-template', 'admin.themes*', ['admin']],
+        ['admin.settings', 'Brand', 'palette', 'admin.settings*', ['admin']],
         ['admin.migrate', 'WHMCS import', 'database', 'admin.migrate*', ['admin']],
         ['admin.audit', 'Audit log', 'scroll-text', 'admin.audit*', ['admin']],
     ];

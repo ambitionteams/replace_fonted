@@ -21,7 +21,7 @@ class LightThemeTest extends TestCase
     public function test_views_and_scripts_use_no_retired_dark_tokens(): void
     {
         $hits = [];
-        foreach (Finder::create()->files()->in([resource_path('views'), resource_path('js')]) as $file) {
+        foreach (Finder::create()->files()->in([resource_path('views'), resource_path('js'), resource_path('themes')]) as $file) {
             foreach (explode("\n", $file->getContents()) as $n => $line) {
                 if (preg_match(self::RETIRED, $line, $m)) {
                     $hits[] = $file->getRelativePathname().':'.($n + 1).' '.$m[0];
@@ -47,7 +47,7 @@ class LightThemeTest extends TestCase
     public function test_illustrations_use_no_near_black_colours(): void
     {
         $dark = [];
-        foreach (Finder::create()->files()->in(resource_path('views')) as $file) {
+        foreach (Finder::create()->files()->in([resource_path('views'), resource_path('themes')]) as $file) {
             preg_match_all('/#([0-9a-fA-F]{6})\b/', $file->getContents(), $m);
             foreach (array_unique($m[1]) as $hex) {
                 if ($this->luminance($hex) < 0.08) {

@@ -162,9 +162,9 @@ class AdminTest extends BillingTestCase
     public function test_settings_rebrand_and_validate_gstin(): void
     {
         $admin = $this->staff();
-        $this->actingAs($admin)->put(route('admin.settings.update'), ['brand_name' => 'NimbusCloud', 'theme' => 'daylight', 'gstin' => '29AAAAA0000A1Z0'])
+        $this->actingAs($admin)->put(route('admin.settings.update'), ['brand_name' => 'NimbusCloud', 'gstin' => '29AAAAA0000A1Z0'])
             ->assertSessionHasErrors('gstin');
-        $this->put(route('admin.settings.update'), ['brand_name' => 'NimbusCloud', 'theme' => 'daylight', 'gstin' => '24AAPFU0939F1Z1', 'whatsapp' => '919876543210'])
+        $this->put(route('admin.settings.update'), ['brand_name' => 'NimbusCloud', 'gstin' => '24AAPFU0939F1Z1', 'whatsapp' => '919876543210'])
             ->assertRedirect(route('admin.settings'));
         $this->get('/')->assertSee('NimbusCloud');
         $this->assertSame('24', config('billing.seller_state'));

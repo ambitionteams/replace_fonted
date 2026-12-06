@@ -1,11 +1,12 @@
 // Vendors the Lucide icons this site uses into resources/icons/lucide.php (no node_modules needed at runtime).
-// Usage: npm run icons. Scans Blade views, config and app/Services for quoted names that match a Lucide icon,
+// Usage: npm run icons. Scans Blade views, bundled themes, config and app/Services for quoted names that match a Lucide icon,
 // plus EXTRA below for names built dynamically.
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const EXTRA = [];
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const iconDir = join(root, 'node_modules/lucide-static/icons');
 
 const walk = (dir) => readdirSync(dir).flatMap((f) => {
@@ -16,7 +17,7 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
 const names = new Set(EXTRA);
 // Any quoted lowercase token that is a Lucide icon name (a few false positives cost a few bytes; misses cost a crash).
 const patterns = [/['"]([a-z0-9]+(?:-[a-z0-9]+)*)['"]/g];
-for (const file of [...walk(join(root, 'resources/views')), ...walk(join(root, 'config')), ...walk(join(root, 'app/Services'))]) {
+for (const file of [...walk(join(root, 'resources/views')), ...walk(join(root, 'resources/themes')), ...walk(join(root, 'config')), ...walk(join(root, 'app/Services'))]) {
     const src = readFileSync(file, 'utf8');
     for (const re of patterns) for (const m of src.matchAll(re)) {
         if (existsSync(join(iconDir, `${m[1]}.svg`))) names.add(m[1]);

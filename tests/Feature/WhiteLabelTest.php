@@ -69,6 +69,7 @@ class WhiteLabelTest extends TestCase
         File::put("$dir/views/pages/status.blade.php", '<p>Themed status page for {{ config(\'ambition.brand\') }}</p>');
 
         try {
+            app(ThemeManager::class)->refresh();
             $this->assertArrayHasKey('testtheme', app(ThemeManager::class)->available());
             app(BrandService::class)->set(['theme' => 'testtheme']);
             app(ThemeManager::class)->boot();

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Cloud Pro theme: centred search console hero, product tiles and spec-first plan cards">
+  <rect width="640" height="400" fill="#FFFFFF"/>
+  <rect width="640" height="236" fill="#EEF4FF"/>
+  <rect x="0" y="0" width="640" height="34" fill="#FFFFFF" stroke="#DBEAFE"/>
+  <rect x="20" y="12" width="70" height="10" rx="3" fill="#2563EB"/>
+  <rect x="540" y="9" width="80" height="16" rx="8" fill="#4F46E5"/>
+  <rect x="170" y="54" width="300" height="20" rx="4" fill="#475569"/>
+  <rect x="210" y="80" width="220" height="8" rx="3" fill="#CBD5E1"/>
+  <rect x="140" y="100" width="360" height="62" rx="12" fill="#FFFFFF" stroke="#DBEAFE"/>
+  <rect x="156" y="112" width="90" height="8" rx="3" fill="#2563EB"/>
+  <rect x="156" y="128" width="328" height="24" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/><rect x="428" y="131" width="52" height="18" rx="6" fill="#2563EB"/>
+  <g fill="#FFFFFF" stroke="#DBEAFE"><rect x="110" y="176" width="98" height="46" rx="8"/><rect x="218" y="176" width="98" height="46" rx="8"/><rect x="326" y="176" width="98" height="46" rx="8"/><rect x="434" y="176" width="98" height="46" rx="8"/></g>
+  <g fill="#EFF6FF"><rect x="120" y="184" width="14" height="14" rx="3"/><rect x="228" y="184" width="14" height="14" rx="3"/><rect x="336" y="184" width="14" height="14" rx="3"/><rect x="444" y="184" width="14" height="14" rx="3"/></g>
+  <g fill="#CBD5E1"><rect x="120" y="206" width="60" height="6" rx="3"/><rect x="228" y="206" width="60" height="6" rx="3"/><rect x="336" y="206" width="60" height="6" rx="3"/><rect x="444" y="206" width="60" height="6" rx="3"/></g>
+  <g fill="#FFFFFF" stroke="#DBEAFE"><rect x="30" y="252" width="180" height="136" rx="12"/><rect x="230" y="252" width="180" height="136" rx="12" stroke="#059669" stroke-width="2"/><rect x="430" y="252" width="180" height="136" rx="12"/></g>
+  <g fill="#475569"><rect x="44" y="266" width="64" height="9" rx="3"/><rect x="244" y="266" width="64" height="9" rx="3"/><rect x="444" y="266" width="64" height="9" rx="3"/></g>
+  <g fill="#F4F7FE" stroke="#DBEAFE"><rect x="44" y="282" width="40" height="12" rx="6"/><rect x="90" y="282" width="40" height="12" rx="6"/><rect x="244" y="282" width="40" height="12" rx="6"/><rect x="290" y="282" width="40" height="12" rx="6"/><rect x="444" y="282" width="40" height="12" rx="6"/><rect x="490" y="282" width="40" height="12" rx="6"/></g>
+  <g fill="#EEF4FF"><rect x="31" y="302" width="178" height="52"/><rect x="232" y="302" width="176" height="52"/><rect x="431" y="302" width="178" height="52"/></g>
+  <g fill="#2563EB"><rect x="44" y="310" width="56" height="14" rx="3"/><rect x="244" y="310" width="56" height="14" rx="3"/><rect x="444" y="310" width="56" height="14" rx="3"/></g>
+  <rect x="44" y="330" width="152" height="16" rx="5" fill="#FFFFFF" stroke="#CBD5E1"/><rect x="244" y="330" width="152" height="16" rx="5" fill="#4F46E5"/><rect x="444" y="330" width="152" height="16" rx="5" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <g fill="#CBD5E1"><rect x="44" y="364" width="64" height="6" rx="3"/><rect x="120" y="364" width="64" height="6" rx="3"/><rect x="244" y="364" width="64" height="6" rx="3"/><rect x="320" y="364" width="64" height="6" rx="3"/><rect x="444" y="364" width="64" height="6" rx="3"/><rect x="520" y="364" width="64" height="6" rx="3"/></g>
+</svg>

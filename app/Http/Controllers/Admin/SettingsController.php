@@ -23,6 +23,7 @@ class SettingsController extends Controller
             'fields' => BrandService::FIELDS,
             'values' => $this->brand->values(),
             'themes' => $this->themes->available(),
+            'activeTheme' => $this->themes->active(),
         ]);
     }
 
@@ -40,7 +41,7 @@ class SettingsController extends Controller
             'billing_email' => ['nullable', 'email', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp' => ['nullable', 'string', 'regex:/^\+?\d{8,15}$/'],
-            'theme' => ['required', Rule::in(array_keys($this->themes->available()))],
+            'theme' => ['sometimes', Rule::in(array_keys($this->themes->available()))],
         ], ['whatsapp.regex' => 'Digits only, with the country code, like 919876543210.']);
 
         if (! empty($data['gstin'])) {

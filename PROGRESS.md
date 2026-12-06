@@ -4,6 +4,13 @@
 
 ## Current status
 
+**Phase 6: client portal, VPS control panel and plug-and-play themes: complete.** Laravel 12 (PHP 8.2+, `composer audit`
+clean); sidebar client portal with KPI cards, Pay all, SSO quick actions; `/dashboard/vps/{service}` with Virtualizor,
+Proxmox VE and SolusVM drivers; `/admin/themes` with a theme gallery, staff-only live preview, 1-click activation and a
+validated ZIP installer; bundled themes `default` (the approved light UI) and `cloud-pro`.
+**115 tests pass** (PHP 8.2.12, Windows), including `LightThemeTest`, `RouteAuditTest`, `ThemeTest` (every public page
+renders under `cloud-pro`) and `VpsControlTest`. Playwright: no overflow at 360 / 1280 px on `cloud-pro` home, shared, VPS.
+
 **Phase 5: WHMCS replacement backend: complete.** The app now runs the business end to end without WHMCS:
 white-label brand + theme engine, geo-IP default currency, 2FA and legacy WHMCS passwords, automated provisioning
 (cPanel/WHM, DirectAdmin) and registrars (Namecheap, ConnectReseller, Cosmotown), DNS / registrar lock / EPP, SSO into the
@@ -19,9 +26,10 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 ✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–5).
 
 ### ▶ Exact next step to execute
+1. **Match the live catalogue (owner's rule: same pages, same prices as https://www.ambitionhost.in/).** The live site was
+   read on 2026-12-06 (see "Live site catalogue" below). Re-seed `config/ambition_pricing.php` with its plans and TLD prices,
+   then confirm the yearly/triennial prices in `/admin/pricing` (the live toggles only exposed monthly figures).
 **Go-live hardening with real credentials (needs the owner):**
-1. **Laravel 12 upgrade** (still PHP 8.2-compatible): `composer audit` lists 27 advisories in Laravel 11 that are fixed only
-   in 12.x/13.x. Bump `laravel/framework` to `^12.0`, run the suite on 8.2/8.3/8.4.
 2. **Verify drivers against sandboxes** and fix endpoint names where they differ: ConnectReseller (`ConnectResellerDriver`
    endpoint names), Cosmotown (`CosmotownDriver::ENDPOINTS` + base URL), DirectAdmin login-as SSO URL. Namecheap gives no EPP code
    over the API (it emails the owner); the client page already says so.
@@ -163,6 +171,28 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
       `tblticketreplies`. Idempotent on `legacy_whmcs_*` ids; each chunk is a transaction; a dry run rolls everything back
 - [ ] Live `/status` fed from the WHM servers
 
+### Phase 6: Laravel 12, client portal, VPS control, theme manager ✅
+- [x] **Laravel 12** (`laravel/framework ^12.0`, PHP 8.2+ platform pin kept); `composer audit` reports no advisories
+- [x] **Client portal** (`layouts/client`): fixed sidebar (Overview, Services, Domains, VPS & Cloud, Billing & GST invoices,
+      Tickets, Security & 2FA, Account), top bar with global search (`/dashboard/search`), currency pill, cart badge,
+      notifications bell, "Order new service" (`/dashboard/order`). Dashboard: KPI cards (active services, domains with
+      expiring-soon warning, unpaid invoices with 1-click **Pay all** = one combined payment, originals keep their GST
+      numbers, open tickets), SSO quick actions (cPanel, Webmail, Manage VPS), domain quick renew, recent invoices + tickets
+- [x] **VPS control** (`/dashboard/vps/{service}`): status pill, IPv4/IPv6 click-to-copy, hostname, OS, location; start, stop,
+      graceful reboot, force off (confirm modals); OS reinstall (Ubuntu 24.04, Debian 12, AlmaLinux 9, Rocky 9, Windows
+      Server 2022, mapped per node); root password reset; SSH key manager; CPU/RAM/disk I/O/bandwidth telemetry (polled);
+      noVNC console launcher. `VpsDriverInterface` + Virtualizor, Proxmox VE, SolusVM (+ simulator for demos);
+      `/admin/vps-nodes` with encrypted write-only credentials, connection test, service → VM linking
+- [x] **Themes** (`/admin/themes`): `theme.json` manifests, gallery with screenshots, staff-only `?preview_theme=slug` (follows
+      the admin across pages, "Previewing" bar with Activate / Exit, noindex), 1-click activation (audited), ZIP upload
+      installed inactive after validation (see CLAUDE.md §4b), upgrade with "Replace", delete for uploaded themes;
+      `/admin` always uses the default theme; `php artisan theme:use [slug]` lists or switches themes from the shell.
+      Bundled `default` (old setting value `daylight` still works) and `cloud-pro` (centred search-console hero with
+      product tiles, framed page hero, spec-first plan cards). Homepage hero moved into `components/home/hero` so themes can
+      replace it alone. Brand settings page no longer picks the theme (links to the gallery)
+- [x] Fixes found on the way: `npm run icons` broke on Windows (`C:\C:\` path), now uses `fileURLToPath` and scans
+      `resources/themes`; `phpunit.xml` listed a missing `tests/Unit` suite (PHPUnit 11 refused to start on a fresh clone)
+
 ---
 
 ## Architecture notes (current)
@@ -266,6 +296,38 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 | GET/PUT/POST | `/admin/registrars`, `…/{module}`, `…/{module}/test` | `admin.registrars*` (admin) |
 | GET | `/admin/audit` | `admin.audit` (admin) |
 | GET/POST | `/admin/migrate-whmcs`, `/admin/migrate-whmcs/runs/{run}` | `admin.migrate`, `.store`, `.show` (admin) |
+| GET | `/dashboard/search`, `/dashboard/order` | `dashboard.search` (throttled), `dashboard.order` |
+| POST | `/dashboard/invoices/pay-all` | `dashboard.invoices.pay-all` |
+| GET/POST | `/dashboard/vps`, `/dashboard/vps/{service}`, `…/status`, POST `…/power`, `…/reinstall`, `…/password`, `…/console` | `dashboard.vps*` (throttled per action) |
+| GET/POST/PUT/DELETE | `/admin/vps-nodes`, `…/new`, `…/{node}/edit`, `…/{node}/test`, PUT `…/services/{service}` | `admin.vps-nodes*` (admin) |
+| GET/POST/DELETE | `/admin/themes`, `…/{slug}/screenshot`, POST `…/{slug}/activate`, DELETE `…/{slug}` | `admin.themes*` (admin; upload throttled 10/min) |
+| GET | any public page `?preview_theme={slug}` / `?preview_theme=off` | staff-only theme preview (`ApplyTheme`) |
+
+- **Themes (Phase 6):** `ThemeManager` (singleton) registers the active theme at boot; `ApplyTheme` (web middleware) resets it
+  per request, forces the default theme on `/admin`, and applies a staff preview from the session. Uploaded themes live in
+  `config('admin.themes_path')` (keep it on persistent storage); their `assets/*` are copied to `public/themes/{slug}`
+  (gitignored) and linked after the core CSS. Bundled themes may add Vite entries (`theme.json` `assets`); `app.css` has
+  `@source '../themes'` so Tailwind sees their classes. The installer is defence in depth, not a sandbox: Blade is PHP.
+
+## Live site catalogue (read from https://www.ambitionhost.in/ on 2026-12-06; monthly INR unless noted)
+- **Unlimited hosting** (`/unlimited-shared-hosting.php`): Seed ₹29 (1 domain, 1 GB SSD), Grow ₹44 (1 domain, unlimited SSD,
+  5 subdomains), Connect ₹75 (most popular, 5 domains), Apex ₹175 (unlimited domains, free .COM on yearly).
+- **Premium hosting** (`/shared-hosting.php`): Starter ₹59 (1 site, 10 GB NVMe, 1 GB RAM, 1 email), Basic ₹149 (3 sites, 25 GB,
+  2 GB RAM), Plus ₹199 (most popular, 10 sites, 35 GB, 2 GB RAM, free .IN), Pro ₹269 (25 sites, 50 GB, 2 GB RAM, free .COM).
+  Free domain only on selected yearly plans.
+- **Cloud hosting** (`/cloud-hosting.php`): Power ₹249 (1 site, 30 GB NVMe, 4 GB RAM, free .IN), Advanced ₹299 (most popular,
+  2 sites, 40 GB, free .COM), Ultra ₹375 (50 sites, 50 GB, free .COM); each renews at the same price.
+- **Self-managed VPS** (`/vps-hosting.php`): 39 plans in 4 locations, from ₹428 (Developer, USA/India), ₹599 (Canada),
+  ₹841 (Europe), ₹1,249 (Business NVMe); per-plan specs did not extract and need the owner's list.
+- **Fully-managed VPS** (`/fully-managed-vps.php`): Basic ₹1,500, Standard ₹2,000 (most popular), Advanced ₹3,000;
+  add-ons from ₹499 / ₹299 / ₹349.
+- **Business email** (`/business-email.php`): Starter ₹99, Professional ₹199, Enterprise ₹299 (40% off first year, yearly).
+- **Domains** (`/pricings.php`, register / renew / transfer ₹): .com 749/1199/1099, .in 675/699/679, .co.in 599/649/649,
+  .net 825/1199/1299, .org 799/1349/1199, .us 499/899/749, .co 399/3299/3299, .xyz 299/1399/1399, .online 299/2399/2399,
+  .shop 149/3999/3999, .store 299/3999/3999, .site 199/2499/2499, .io 3299/4199/4199, .ai 7999/7999/7999, .me 699/1699/1699,
+  .info 399/1699/1399, .biz 599/1099/1099, .co.uk 629/1799/1799, .top 299/551/551, .tech 399/4999/4999, and more.
+- Pages on the live site with no equivalent here yet: Unlimited hosting, Fully-managed VPS, Agency hosting, Optimised VPS,
+  Business Gmail, offers, sales. (WordPress, reseller, SSL and AI pages exist here but not in the live menu.)
 
 ## Content to verify before launch
 - All prices/specs in `config/ambition_pricing.php` (placeholders).
@@ -296,6 +358,10 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Phase 6:** Laravel 12 (audit clean); sidebar client portal with KPIs, Pay all, search, notifications, SSO quick actions;
+  VPS control panel (power, reinstall, root password, SSH keys, telemetry, noVNC) over Virtualizor / Proxmox / SolusVM drivers;
+  `/admin/vps-nodes`; `/admin/themes` gallery, staff preview, activation, validated ZIP installer, `theme:use`; bundled
+  `default` + `cloud-pro` themes; 115 tests.
 - **Phase 5:** one-line navbar; white-label brand + theme engine; geo-IP currency; legacy WHMCS passwords + TOTP 2FA;
   cPanel/DirectAdmin provisioning, SSO; Namecheap/ConnectReseller/Cosmotown registrars, DNS, lock, EPP; downgrades; ticket
   attachments; renewal/overdue/domain-sync crons; `/admin` control center with roles and audit log; WHMCS importer (CLI + admin);

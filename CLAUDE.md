@@ -8,6 +8,10 @@
 A **100% self-hosted, standalone Laravel application** for AmbitionHost.in (Indian web hosting company):
 public marketing site + native cart/checkout + client dashboard + admin billing portal.
 
+**Owner's standing goal:** the live site https://www.ambitionhost.in/ (today on WHMCS) keeps every page and **the same
+prices**; only the design changes. The backend is our own, at WHMCS level, and must plug into any template/frontend for
+any hosting or domain company (themes are swappable, brand is data, backend never depends on a theme).
+
 **WHMCS is being retired.** There are NO WHMCS redirects, NO WHMCS API calls and NO WHMCS PIDs at runtime.
 Existing WHMCS data (clients, services, domains, invoices, tickets, products) will be migrated into this
 app's database by `php artisan whmcs:import` (Phase 5). The only WHMCS reference allowed in the schema is a
@@ -71,8 +75,18 @@ nullable `legacy_whmcs_*` column used by that importer.
   theme live in `site_settings`, edited at `/admin/settings`. `BrandService::apply()` (boot) overlays them onto `config('ambition.*')`,
   the mail From name and `billing.seller_state`. Views, mails and invoices read `config('ambition.name')` etc.: never type the
   company name, email or GSTIN into a view.
-- **Themes:** `resources/themes/{name}/views` is searched before `resources/views` (`ThemeManager`). A theme only overrides
-  Blade views; it never touches controllers, billing or provisioning. Backend services never render views.
+- **Themes (like WHMCS `/templates`):** a theme is `{root}/{slug}/theme.json` (`slug`, `name`, `version`, `author`,
+  `description`, `screenshot`, `layouts`) + `views/` holding only the views it changes; `ThemeManager` puts the active
+  theme's `views/` in front of `resources/views`. Roots: `resources/themes` (bundled: `default` = the approved light UI in
+  `resources/views`, `cloud-pro` starter) and `config('admin.themes_path')` (ZIP uploads, default `storage/app/themes`).
+  A theme only overrides Blade views and reads the same data contracts (`PricingService`, `<x-price>`, `<x-add-to-cart>`,
+  `config('ambition.*')`); it never touches controllers, billing or provisioning. Backend services never render views.
+  Keep overridable seams small: page sections that themes may restyle become components (e.g. `components/home/hero`).
+  `/admin/themes` (admin role): gallery, staff-only live preview `?preview_theme=slug` (`ApplyTheme` middleware, session,
+  `?preview_theme=off`), 1-click activate, ZIP install via `ThemeInstaller` (allow-listed files, no PHP tags/`@inject`,
+  deny-listed calls, no admin/invoices/mail/billing/errors overrides, compiled Blade must parse). `/admin` always renders with
+  the default theme; recovery from the shell: `php artisan theme:use default`. Every theme must keep the light theme rules
+  (`LightThemeTest` scans `resources/themes` too) and render every public page (`ThemeTest`).
 - **First-visit currency:** cookie > session > visitor country (`CountryResolver`: CF-IPCountry and other CDN headers, then
   optional `GEOIP_LOOKUP_URL`) mapped through `billing.currency_by_country` > default.
 - **Roles:** `users.role` = client | support | billing | admin. `/admin` routes use `staff` / `staff:billing` / `staff:admin`
@@ -210,7 +224,7 @@ app/Http/Requests/{BillingDetails,Register,Account}Request.php + app/Rules/Gstin
 app/Http/Controllers/{CheckoutController,WebhookController}.php, Auth/{Register,PasswordReset}Controller.php
 app/Http/Controllers/Client/*     Dashboard, Service, Domain, Invoice (pay + gateway returns), Ticket, Account; Concerns::own() → 404
 app/Support/Status.php            status → [label, pill class]; use <x-status :status="..." />
-resources/views/layouts/dashboard.blade.php   client-area shell (side nav); pages @extends it with @section('dashboard')
+resources/views/layouts/client.blade.php   client portal shell (fixed sidebar, top bar: search, currency, cart, bell, Order new service)
 resources/views/{auth,checkout,billing,dashboard}/*   auth pages, checkout steps, gateway pages, client area (all noindex)
 resources/views/components/{flash,status,money,checkout-steps}.blade.php, components/form/{field,billing-fields}.blade.php
 tests/Feature/Billing/*           checkout + GST, gateways/webhooks, auth, client area (link crawl, ownership, renew/upgrade, domains, tickets)
@@ -233,6 +247,17 @@ resources/views/invoices/document.blade.php   the GST invoice body (shared by cl
 config/whmcs.php + database `whmcs` connection   importer settings (WHMCS_DB_*, WHMCS_PRODUCT_MAP, departments, registrar map)
 app/Services/Whmcs/WhmcsImporter.php + app/Jobs/RunWhmcsImport.php   chunked, idempotent import (CLI + /admin/migrate-whmcs)
 tests/Feature/{WhiteLabelTest,Security/*,Automation/*,Admin/*}.php
+
+# Phase 6: client portal, VPS control panel, theme manager
+app/Http/Controllers/Client/{Dashboard,Search,Vps,SshKey}Controller.php + app/Services/Client/Notifications.php   KPIs, Pay all, search, bell
+app/Services/Virtualization/{VpsDriverInterface,VpsManager,VpsStatus,VncConsole}.php + Drivers/{Virtualizor,Proxmox,SolusVm,Simulator}Driver.php
+app/Models/{VpsNode,SshKey}.php + config/virtualization.php (OS list, status cache, poll interval)   /admin/vps-nodes (encrypted creds)
+resources/views/dashboard/vps/{index,show}.blade.php   power, OS reinstall, root password, SSH keys, telemetry, noVNC console
+app/Services/Brand/{ThemeManager,ThemeInstaller,ThemeValidationException}.php + app/Http/Middleware/ApplyTheme.php   themes
+app/Http/Controllers/Admin/ThemeController.php + resources/views/admin/themes.blade.php   /admin/themes gallery, preview, activate, ZIP
+app/Console/Commands/ThemeUse.php         php artisan theme:use [slug]
+resources/themes/{default,cloud-pro}/     bundled themes (theme.json + screenshot.svg; cloud-pro/views overrides hero, page-hero, plan-card)
+tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
 ```
 
 ## 8. Workflow & handoff rule

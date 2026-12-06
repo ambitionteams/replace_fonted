@@ -48,4 +48,7 @@
     @stack('schema')
     <x-pricing-boot />
     @vite(app(\App\Services\Brand\ThemeManager::class)->assets())
+    @foreach (app(\App\Services\Brand\ThemeManager::class)->stylesheets() as $themeCss)
+        <link rel="stylesheet" href="{{ $themeCss }}">
+    @endforeach
     @stack('head')

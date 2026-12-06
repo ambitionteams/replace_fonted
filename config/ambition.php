@@ -10,7 +10,7 @@ return [
     'brand' => env('AMBITION_BRAND', 'AmbitionHost'),
     'tagline' => env('AMBITION_TAGLINE', 'Web, cloud and AI hosting on LiteSpeed and NVMe servers in an Indian Data Center, with support from people who answer.'),
     'logo_url' => env('AMBITION_LOGO_URL'),
-    'theme' => env('AMBITION_THEME', 'daylight'),   // resources/views, or resources/themes/{name}/views (ThemeManager)
+    'theme' => env('AMBITION_THEME', 'default'),   // slug of a theme in resources/themes or storage/app/themes (ThemeManager, /admin/themes)
     'domain' => 'ambitionhost.in',
     'legal_name' => env('AMBITION_LEGAL_NAME', 'AmbitionHost'),
     'address' => env('AMBITION_ADDRESS', 'India'),

@@ -189,6 +189,12 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/pricing/tlds/add', [Admin\PricingController::class, 'addTld'])->name('pricing.tlds.add');
         Route::post('/pricing/currencies', [Admin\PricingController::class, 'currencies'])->name('pricing.currencies');
 
+        Route::get('/themes', [Admin\ThemeController::class, 'index'])->name('themes');
+        Route::post('/themes', [Admin\ThemeController::class, 'store'])->middleware('throttle:10,1,admin.themes.store')->name('themes.store');
+        Route::get('/themes/{slug}/screenshot', [Admin\ThemeController::class, 'screenshot'])->name('themes.screenshot');
+        Route::post('/themes/{slug}/activate', [Admin\ThemeController::class, 'activate'])->name('themes.activate');
+        Route::delete('/themes/{slug}', [Admin\ThemeController::class, 'destroy'])->name('themes.destroy');
+
         Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('settings');
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
 

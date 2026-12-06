@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" role="img" aria-label="Daylight and Cobalt theme: split hero with speed panel and three plan cards">
+  <rect width="640" height="400" fill="#FFFFFF"/>
+  <rect width="640" height="230" fill="#F4F7FE"/>
+  <rect x="0" y="0" width="640" height="34" fill="#FFFFFF" stroke="#DBEAFE"/>
+  <rect x="20" y="12" width="70" height="10" rx="3" fill="#2563EB"/>
+  <rect x="200" y="13" width="44" height="8" rx="3" fill="#CBD5E1"/><rect x="254" y="13" width="44" height="8" rx="3" fill="#CBD5E1"/><rect x="308" y="13" width="44" height="8" rx="3" fill="#CBD5E1"/>
+  <rect x="540" y="9" width="80" height="16" rx="8" fill="#4F46E5"/>
+  <rect x="30" y="62" width="120" height="14" rx="7" fill="#ECFDF5" stroke="#059669"/>
+  <rect x="30" y="90" width="270" height="20" rx="4" fill="#475569"/>
+  <rect x="30" y="118" width="220" height="20" rx="4" fill="#475569"/>
+  <rect x="30" y="150" width="250" height="8" rx="3" fill="#CBD5E1"/><rect x="30" y="164" width="210" height="8" rx="3" fill="#CBD5E1"/>
+  <rect x="30" y="184" width="250" height="28" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/><rect x="226" y="188" width="50" height="20" rx="6" fill="#2563EB"/>
+  <rect x="350" y="60" width="260" height="150" rx="12" fill="#FFFFFF" stroke="#DBEAFE"/>
+  <rect x="366" y="78" width="90" height="8" rx="3" fill="#CBD5E1"/>
+  <rect x="366" y="100" width="220" height="10" rx="5" fill="#EFF6FF"/><rect x="366" y="100" width="180" height="10" rx="5" fill="#2563EB"/>
+  <rect x="366" y="122" width="220" height="10" rx="5" fill="#EFF6FF"/><rect x="366" y="122" width="120" height="10" rx="5" fill="#4F46E5"/>
+  <rect x="366" y="144" width="220" height="10" rx="5" fill="#EFF6FF"/><rect x="366" y="144" width="70" height="10" rx="5" fill="#7C3AED"/>
+  <rect x="366" y="172" width="60" height="22" rx="6" fill="#EEF4FF"/><rect x="436" y="172" width="60" height="22" rx="6" fill="#EEF4FF"/><rect x="506" y="172" width="60" height="22" rx="6" fill="#EEF4FF"/>
+  <g fill="#FFFFFF" stroke="#DBEAFE"><rect x="30" y="252" width="180" height="132" rx="12"/><rect x="230" y="246" width="180" height="138" rx="12" stroke="#059669" stroke-width="2"/><rect x="430" y="252" width="180" height="132" rx="12"/></g>
+  <g fill="#475569"><rect x="46" y="270" width="70" height="10" rx="3"/><rect x="246" y="266" width="70" height="10" rx="3"/><rect x="446" y="270" width="70" height="10" rx="3"/></g>
+  <g fill="#2563EB"><rect x="46" y="294" width="60" height="18" rx="3"/><rect x="246" y="290" width="60" height="18" rx="3"/><rect x="446" y="294" width="60" height="18" rx="3"/></g>
+  <rect x="46" y="350" width="148" height="20" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/><rect x="246" y="348" width="148" height="20" rx="6" fill="#4F46E5"/><rect x="446" y="350" width="148" height="20" rx="6" fill="#FFFFFF" stroke="#CBD5E1"/>
+</svg>
