@@ -234,6 +234,11 @@ Earlier next steps, kept for reference:
 - [x] Fixes found on the way: `npm run icons` broke on Windows (`C:\C:\` path), now uses `fileURLToPath` and scans
       `resources/themes`; `phpunit.xml` listed a missing `tests/Unit` suite (PHPUnit 11 refused to start on a fresh clone)
 
+### SaaS admin shell (2026-12-06) ✅
+- `layouts/admin` is standalone (no marketing header): grouped role-filtered sidebar (drawer below lg, Esc/overlay close), top bar with breadcrumb, client search (`/` shortcut), bell (`App\Services\Admin\StaffNotifications`: tickets, overdue, provisioning/domain errors, stale crons, by role) and account menu (2FA state, profile, client area, sign out); session messages as toasts (auto-dismiss with timer bar).
+- Dashboard: greeting + quick actions, revenue per currency with change vs last month and a 6-month bar chart (hover tooltips, sr-only table), KPI tiles, automation health (`#automation`), oldest tickets, recent activity.
+- CSS: smoother `btn` (transition, press scale, disabled), animated popovers (`@starting-style`), `.menu-item`, `.adm-*`, `.toast`, `.kpi`, `.rev-bar`; table row hover.
+
 ### Richer product pages (2026-12-06) ✅
 - New components `product/why-us`, `product/use-cases`, `product/cross-sell`; copy in `config/ambition.php` (`why_us`, `migration`,
   `domain_guide`, `domain_faq`, `products.*.use_cases`), taken from the live site's "Why choose / Need even more reasons" blocks (no invented stats).

@@ -101,12 +101,12 @@
 
 /* Buttons are @utility so variants can @apply the base and Tailwind can order them. */
 @utility btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-3 font-semibold transition-colors;
+    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-3 font-semibold transition-[color,background-color,border-color,box-shadow,transform,--tw-gradient-from,--tw-gradient-to] duration-200 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60;
 }
 @utility btn-primary {
-    @apply btn bg-linear-to-r from-cobalt to-indigo text-paper shadow-[0_10px_24px_-12px_rgb(37_99_235/0.65)] hover:from-cobalt-hover hover:to-indigo-hover;
+    @apply btn bg-linear-to-r from-cobalt to-indigo text-paper shadow-[0_10px_24px_-12px_rgb(37_99_235/0.65)] hover:from-cobalt-hover hover:to-indigo-hover hover:shadow-[0_14px_28px_-12px_rgb(37_99_235/0.7)];
 }
-@utility btn-outline { @apply btn border border-line-strong bg-paper text-ink hover:border-cobalt hover:text-cobalt; }
+@utility btn-outline { @apply btn border border-line-strong bg-paper text-ink hover:border-cobalt hover:bg-cobalt-tint/40 hover:text-cobalt; }
 @utility pill { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold; }
 @utility btn-soft { @apply btn bg-cobalt-tint text-cobalt hover:bg-line-sky; }
 
@@ -257,7 +257,39 @@
     .data-table thead { @apply bg-ice text-xs text-ink-soft; }
     .data-table th { @apply px-4 py-3 font-semibold; }
     .data-table td { @apply px-4 py-3.5 align-middle text-ink-soft; }
-    .data-table tbody tr { @apply border-t border-line-sky; }
+    .data-table tbody tr { @apply border-t border-line-sky transition-colors hover:bg-ice/70; }
+
+    /* Dropdowns fade and slide in (native popover; no JS). */
+    .dropdown[popover] { opacity: 0; transform: translateY(-6px) scale(0.98); transform-origin: top right;
+        transition: opacity .16s ease-out, transform .16s ease-out, overlay .16s allow-discrete, display .16s allow-discrete; }
+    .dropdown[popover]:popover-open { opacity: 1; transform: none; }
+    @starting-style { .dropdown[popover]:popover-open { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+    .menu-item { @apply flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 font-medium text-ink-strong transition-colors hover:bg-cloud hover:text-cobalt; }
+
+    /* Admin panel shell (layouts/admin) */
+    .adm-group { @apply mb-1.5 mt-5 px-3 text-xs font-semibold text-ink-soft; }
+    .adm-link { @apply relative flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-sm font-semibold text-ink-strong transition-colors hover:bg-cloud hover:text-cobalt; }
+    .adm-link[aria-current='page'] { @apply bg-cobalt-tint text-cobalt; }
+    .adm-link[aria-current='page']::before { content: ''; @apply absolute -left-3 top-1.5 bottom-1.5 w-1 rounded-r-full bg-linear-to-b from-cobalt to-indigo; }
+    .adm-enter { animation: adm-enter .35s ease-out both; }
+    @keyframes adm-enter { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes badge-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } }
+    .toast { @apply relative flex items-start gap-3 overflow-hidden rounded-[var(--radius-panel)] border border-line-sky bg-paper p-4 text-ink-soft; box-shadow: var(--shadow-mock);
+        animation: toast-in .3s cubic-bezier(.2, .9, .3, 1.2) both; transition: opacity .25s, transform .25s; }
+    .toast[data-leaving] { opacity: 0; transform: translateX(1rem); }
+    .toast-timer { @apply absolute inset-x-0 bottom-0 h-0.5 origin-left bg-linear-to-r from-cobalt to-indigo; animation: toast-timer 6s linear both; }
+    .toast:hover .toast-timer { animation-play-state: paused; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(1rem) scale(.97); } }
+    @keyframes toast-timer { to { transform: scaleX(0); } }
+
+    /* Admin KPI tile and revenue bars (dashboard) */
+    .kpi { box-shadow: var(--shadow-card); @apply rounded-[var(--radius-panel)] border border-line-sky bg-paper relative block overflow-hidden p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-cobalt/40; }
+    .kpi:hover { box-shadow: var(--shadow-lift); }
+    .rev-bar { @apply relative flex-1 rounded-t-[4px] bg-cobalt/25 transition-colors hover:bg-cobalt; transform-origin: bottom; animation: rev-grow .6s cubic-bezier(.2, .8, .2, 1) both; }
+    .rev-bar[data-current] { @apply bg-linear-to-t from-cobalt to-indigo; }
+    @keyframes rev-grow { from { transform: scaleY(0); } }
+    .rev-tip { @apply pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-line-sky bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink opacity-0 transition-opacity; box-shadow: var(--shadow-card); }
+    .rev-col:hover .rev-tip, .rev-col:focus-within .rev-tip { opacity: 1; }
 }
 
 /* Printing an invoice: only the document, on plain white. */

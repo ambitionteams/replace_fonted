@@ -33,7 +33,19 @@ class DashboardController extends Controller
             ]];
         });
 
+        // Paid revenue per currency for the last six months (one query per month keeps it portable across SQLite and MySQL).
+        $series = [];
+        foreach (range(5, 0) as $back) {
+            $start = now()->subMonthsNoOverflow($back)->startOfMonth();
+            $month = $paid($start, $start->copy()->addMonthNoOverflow());
+            foreach (['INR', 'USD'] as $code) {
+                $series[$code][] = ['label' => $start->format('M'), 'month' => $start->format('F Y'), 'total' => (float) ($month[$code]->total ?? 0), 'invoices' => (int) ($month[$code]->invoices ?? 0)];
+            }
+        }
+
         return view('admin.dashboard', [
+            'series' => $series,
+            'newClients' => User::where('role', 'client')->where('created_at', '>=', now()->startOfMonth())->count(),
             'thisMonth' => $paid(now()->startOfMonth()),
             'lastMonth' => $paid(now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth()),
             'unpaid' => Invoice::billable()->where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency'),
