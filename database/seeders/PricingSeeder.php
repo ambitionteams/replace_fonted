@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  */
 class PricingSeeder extends Seeder
 {
+    /** Slugs earlier versions of this seed created and the live-site catalogue (2026-12) replaced. */
+    private const RETIRED_PLANS = ['shared-business', 'cloud-startup', 'cloud-pro', 'cloud-enterprise', 'email-business'];
+
     public function run(CatalogCompiler $compiler): void
     {
         $catalog = $compiler->fromConfig();
@@ -52,9 +55,12 @@ class PricingSeeder extends Seeder
                     'sort_order' => $p['sort'],
                 ]);
 
+                // The seed owns these prices: a currency or cycle it no longer lists (e.g. an old USD row) is removed,
+                // so that currency is converted from the default with the exchange rate instead of showing a stale price.
+                $kept = [];
                 foreach ($p['prices'] as $cycle => $byCurrency) {
                     foreach ($byCurrency as $code => $row) {
-                        $plan->prices()->updateOrCreate(
+                        $kept[] = $plan->prices()->updateOrCreate(
                             ['currency_code' => $code, 'billing_cycle' => $cycle],
                             [
                                 'price' => $row['price'],
@@ -62,10 +68,14 @@ class PricingSeeder extends Seeder
                                 'list_price' => $row['list'],
                                 'setup_fee' => $row['setup'],
                             ],
-                        );
+                        )->id;
                     }
                 }
+                $plan->prices()->whereNotIn('id', $kept)->delete();
             }
+
+            // Plans from earlier seeds that the catalogue no longer sells: hidden from the shop, kept for existing services.
+            HostingPlan::whereIn('slug', self::RETIRED_PLANS)->whereNotIn('slug', array_keys($catalog['plans']))->update(['is_active' => false]);
 
             foreach ($catalog['tlds'] as $tld => $t) {
                 $model = DomainTld::updateOrCreate(['tld' => $tld], [
@@ -78,9 +88,11 @@ class PricingSeeder extends Seeder
                     'sort_order' => $t['sort'],
                 ]);
 
+                $kept = [];
                 foreach ($t['prices'] as $code => $row) {
-                    $model->prices()->updateOrCreate(['currency_code' => $code], $row);
+                    $kept[] = $model->prices()->updateOrCreate(['currency_code' => $code], $row)->id;
                 }
+                $model->prices()->whereNotIn('id', $kept)->delete();
             }
         });
 

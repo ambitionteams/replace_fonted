@@ -62,7 +62,7 @@ class CheckoutTest extends BillingTestCase
     {
         Event::fake([InvoicePaid::class]);
         $user = $this->withPlanInCart(User::factory()->billedIn('27')->create());
-        $quote = app(PricingService::class)->quote('shared-business', 'annually', 'INR');
+        $quote = app(PricingService::class)->quote('shared-plus', 'annually', 'INR');
         $cgst = round($quote['price'] * 0.09, 2);
 
         $this->get(route('checkout'))->assertOk()
@@ -115,7 +115,7 @@ class CheckoutTest extends BillingTestCase
     public function test_international_orders_are_billed_in_usd_with_zero_rated_gst(): void
     {
         $this->withPlanInCart(User::factory()->billedAbroad('GB')->create());
-        $usd = app(PricingService::class)->quote('shared-business', 'annually', 'USD');
+        $usd = app(PricingService::class)->quote('shared-plus', 'annually', 'USD');
 
         $this->get(route('checkout'))->assertOk()->assertSee('Billed in USD')->assertSee('IGST 0% (export of services)');
         $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);

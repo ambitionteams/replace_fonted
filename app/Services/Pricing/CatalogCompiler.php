@@ -161,7 +161,8 @@ class CatalogCompiler
                         $prices[$cycle][$code] = [
                             'price' => round($intro * $units, 2),
                             'renewal' => round($renew * $units, 2),
-                            'list' => $list === null ? null : round($list * $units, 2),
+                            // A "was" price only when it is above the price (the 1-month term has none).
+                            'list' => $list === null || $list <= $intro ? null : round($list * $units, 2),
                             'setup' => 0.0,
                         ];
                     }

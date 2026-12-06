@@ -1,19 +1,34 @@
 @php
     $copy = config('ambition.products.vps');
-    $cloud = config('ambition.products.cloud');
+    $managedCopy = config('ambition.products.vps-managed');
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $vpsPlans = $pricing->plans('vps');
-    $planData = collect($vpsPlans)->map(fn ($p) => ['slug' => $p['slug'], 'name' => $p['name'], 'cpu' => $p['specs']['cpu'] ?? '', 'ram' => $p['specs']['ram'] ?? '', 'disk' => $p['specs']['storage'] ?? ''])->values();
+    $allServers = collect($vpsPlans)->merge($pricing->plans('vps-managed'));
+    $planData = collect($vpsPlans)->map(fn ($p) => ['slug' => $p['slug'], 'name' => $p['name'], 'cpu' => $p['specs']['cpu'] ?? '', 'ram' => $p['specs']['ram'] ?? '', 'disk' => $p['specs']['storage'] ?? '']);
+    // The hero picker shows four representative sizes; the full range lives in the filterable list below.
+    $pickerPlans = $planData->count() > 4
+        ? $planData->values()->only([0, 1, (int) floor($planData->count() / 2) - 1, (int) floor($planData->count() / 2) + 1])->values()
+        : $planData->values();
     $osData = collect($copy['os'])->map(fn ($o) => ['id' => $o[0], 'name' => $o[1], 'version' => $o[2], 'pkg' => $o[3]])->values();
-    $defaultPlan = $planData->firstWhere('slug', collect($vpsPlans)->firstWhere('featured', true)['slug'] ?? null) ?? $planData->first();
+    $defaultPlan = $pickerPlans->firstWhere('slug', collect($vpsPlans)->firstWhere('featured', true)['slug'] ?? null) ?? $pickerPlans->first();
+    $filterOptions = fn (string $key) => $allServers->map(fn ($p) => (int) ($p['specs'][$key] ?? 0))->filter()->unique()->sort()->values();
+    $filters = [
+        'cpu' => ['Minimum vCPU', $filterOptions('cpu'), fn ($v) => "{$v} vCPU"],
+        'ram' => ['Minimum memory', $filterOptions('ram'), fn ($v) => "{$v} GB"],
+        'disk' => ['Minimum NVMe storage', $filterOptions('storage'), fn ($v) => "{$v} GB"],
+    ];
+    $tabs = [
+        'unmanaged' => ['vps', $pricing->group('vps')['name'] ?? 'Unmanaged KVM VPS', 'terminal', 'Full root access. You run the server.'],
+        'managed' => ['vps-managed', $pricing->group('vps-managed')['name'] ?? 'Fully Managed VPS', 'server-cog', $managedCopy['intro']],
+    ];
 @endphp
 @extends('layouts.app', ['title' => $copy['seo_title'], 'description' => $copy['intro']])
 
 @section('content')
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">
     <div class="mt-8 flex flex-wrap items-center gap-3">
-        <a href="#plans" class="btn-primary">See VPS plans</a>
-        <a href="#cloud" class="btn-outline">Managed cloud plans</a>
+        <a href="#plans" class="btn-primary" data-open-tab="unmanaged">See unmanaged VPS</a>
+        <a href="#managed" class="btn-outline" data-open-tab="managed">Fully managed VPS</a>
     </div>
     <x-slot:aside>
         {{-- Signature interaction: pick an OS and size, see the server you get. --}}
@@ -34,10 +49,10 @@
                 <fieldset class="mt-4">
                     <legend class="text-sm font-semibold text-ink">Server size</legend>
                     <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        @foreach ($planData as $plan)
+                        @foreach ($pickerPlans as $plan)
                             <label class="cursor-pointer rounded-lg border border-line-sky px-3 py-2 text-sm has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cobalt">
                                 <input type="radio" name="vps-plan" value="{{ $plan['slug'] }}" class="sr-only" @checked($plan['slug'] === $defaultPlan['slug'])>
-                                <span class="block font-semibold text-ink">{{ $plan['name'] }}</span>
+                                <span class="block font-semibold text-ink">{{ $plan['cpu'] }} · {{ $plan['ram'] }}</span>
                                 <span class="text-xs"><x-price :plan="$plan['slug']" />/mo</span>
                             </label>
                         @endforeach
@@ -49,10 +64,52 @@
     </x-slot:aside>
 </x-page-hero>
 
-<x-product.plans group="vps" title="Self-managed KVM VPS" intro="Full root access, your choice of Linux, NVMe storage and DDoS protection. Ready in about 5 minutes." />
+<section id="plans" class="scroll-mt-20 border-y border-line-sky bg-cloud py-20" aria-labelledby="servers-title">
+    <span id="managed" class="block scroll-mt-20" aria-hidden="true"></span>
+    <div class="mx-auto max-w-7xl px-4" data-tabs data-server-filter>
+        <div class="max-w-2xl">
+            <h2 id="servers-title" class="text-4xl font-bold">Choose your server</h2>
+            <p class="mt-3 text-lg">From 1 vCPU and 2 GB to 32 vCPU and 128 GB, all on NVMe. Set the minimums you need and pick a size. Pay monthly, or save 20% for a year and 35% for three years.</p>
+        </div>
+
+        <div class="mt-8 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="Server type">
+            @foreach ($tabs as $key => [$group, $label, $icon, $note])
+                <button type="button" role="tab" id="vps-tab-{{ $key }}" aria-controls="vps-panel-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" @unless ($loop->first) tabindex="-1" @endunless data-tab="{{ $key }}"
+                    class="flex items-start gap-3.5 rounded-[var(--radius-panel)] border border-line-sky bg-paper p-5 text-left transition hover:border-cobalt aria-selected:border-cobalt aria-selected:ring-2 aria-selected:ring-cobalt focus-visible:outline-2 focus-visible:outline-cobalt">
+                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
+                    <span class="min-w-0">
+                        <span class="block font-display text-xl font-bold text-ink">{{ $label }}</span>
+                        <span class="mt-0.5 block text-sm">{{ $note }}</span>
+                        <span class="mt-1.5 block text-sm">From <x-price :plan="$pricing->cheapestPlan($group)" class="font-bold text-ink" />/mo</span>
+                    </span>
+                </button>
+            @endforeach
+        </div>
+
+        <form class="mt-6 grid gap-4 rounded-[var(--radius-panel)] border border-line-sky bg-paper p-5 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto] sm:items-end" aria-label="Filter servers" data-server-filter-form onsubmit="return false">
+            @foreach ($filters as $key => [$label, $options, $format])
+                <label class="block text-sm">
+                    <span class="font-semibold text-ink">{{ $label }}</span>
+                    <select name="{{ $key }}" class="mt-1.5 w-full rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-ink focus:border-cobalt focus:outline-2 focus:outline-cobalt">
+                        <option value="0">Any</option>
+                        @foreach ($options as $value)
+                            <option value="{{ $value }}">{{ $format($value) }}+</option>
+                        @endforeach
+                    </select>
+                </label>
+            @endforeach
+            <button type="reset" class="btn-soft">Clear filters</button>
+        </form>
+
+        @foreach ($tabs as $key => [$group])
+            <div role="tabpanel" id="vps-panel-{{ $key }}" aria-labelledby="vps-tab-{{ $key }}" data-tab-panel="{{ $key }}" tabindex="0" class="mt-8" @unless ($loop->first) hidden @endunless>
+                <x-product.server-list :group="$group" :id="'vps-'.$key" />
+            </div>
+        @endforeach
+    </div>
+</section>
 
 <section class="relative overflow-hidden bg-paper py-24">
-    <div aria-hidden="true" class="pointer-events-none absolute -left-40 top-1/4 size-[30rem] rounded-full bg-indigo/10 blur-[120px]"></div>
     <div class="relative mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.5fr] lg:items-center">
         <div>
             <h2 class="text-4xl font-bold">KVM specifications</h2>
@@ -71,14 +128,12 @@
     </div>
 </section>
 
-<x-product.compare group="vps" title="Compare VPS plans" />
-
 <section class="border-y border-line-sky bg-cloud py-20" aria-labelledby="nvme-title">
     <div class="mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <x-art.iops-chart />
         <div>
             <h2 id="nvme-title" class="text-3xl font-bold md:text-4xl">NVMe Gen4 under every server</h2>
-            <p class="mt-4 text-lg">Databases, build caches and queues live or die on random reads. Every VPS and cloud plan runs on enterprise NVMe Gen4 drives in RAID-10, never SATA.</p>
+            <p class="mt-4 text-lg">Databases, build caches and queues live or die on random reads. Every VPS runs on enterprise NVMe Gen4 drives in RAID-10, never SATA.</p>
             <ul class="mt-8 space-y-5">
                 @foreach ([
                     ['database-zap', 'Faster databases', 'MySQL, PostgreSQL and Redis spend less time waiting on disk.'],
@@ -95,17 +150,15 @@
     </div>
 </section>
 
-<x-product.plans id="cloud" group="cloud" :title="$cloud['headline'].' plans'" :intro="$cloud['intro']" />
-
 <section class="mx-auto max-w-7xl px-4 py-20">
-    <h2 class="text-3xl font-bold md:text-4xl">Self-managed VPS or managed cloud?</h2>
+    <h2 class="text-3xl font-bold md:text-4xl">Unmanaged or fully managed?</h2>
     <div class="relative mt-8 overflow-x-auto rounded-[var(--radius-panel)] border border-line shadow-[var(--shadow-card)]">
         <table class="w-full min-w-[640px] text-left">
             <thead class="bg-ice">
                 <tr>
                     <th scope="col" class="px-5 py-4 text-sm font-semibold text-ink-soft"><span class="sr-only">Feature</span></th>
-                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#plans" class="hover:text-cobalt">VPS</a></th>
-                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#cloud" class="hover:text-cobalt">Managed cloud</a></th>
+                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#plans" class="hover:text-cobalt" data-open-tab="unmanaged">Unmanaged VPS</a></th>
+                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#managed" class="hover:text-cobalt" data-open-tab="managed">Fully managed VPS</a></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-line">
@@ -121,32 +174,61 @@
     </div>
 </section>
 
-<x-product.faq-section :items="$copy['faq']" title="Cloud & VPS questions" />
+<x-product.faq-section :items="$copy['faq']" title="VPS questions" />
 <x-product.schema group="vps" :description="$copy['intro']" />
-<x-product.schema group="cloud" :description="$cloud['intro']" />
+<x-product.schema group="vps-managed" :description="$managedCopy['intro']" />
 
 <script>
     (() => {
         const root = document.querySelector('[data-vps-picker]');
-        if (!root) return;
-        const os = @json($osData);
-        const plans = @json($planData);
-        const term = root.querySelector('[data-vps-terminal]');
-        const render = () => {
-            const o = os.find((x) => x.id === root.querySelector('[name=vps-os]:checked').value);
-            const p = plans.find((x) => x.slug === root.querySelector('[name=vps-plan]:checked').value);
-            const host = p.name.toLowerCase().replace(/\s+/g, '-');
-            const install = o.pkg === 'apt' ? 'apt update && apt install -y nginx' : 'dnf install -y nginx';
-            term.textContent =
+        if (root) {
+            const os = @json($osData);
+            const plans = @json($planData->values());
+            const term = root.querySelector('[data-vps-terminal]');
+            const render = () => {
+                const o = os.find((x) => x.id === root.querySelector('[name=vps-os]:checked').value);
+                const p = plans.find((x) => x.slug === root.querySelector('[name=vps-plan]:checked').value);
+                const host = p.slug;
+                const install = o.pkg === 'apt' ? 'apt update && apt install -y nginx' : 'dnf install -y nginx';
+                term.textContent =
 `$ ssh root@your-server-ip
 Welcome to ${o.name} ${o.version}
 root@${host}:~# nproc; free -h | grep Mem; df -h /
 ${p.cpu}  ·  ${p.ram} RAM  ·  ${p.disk}
 root@${host}:~# ${install}
 Done. Your server is yours.`;
+            };
+            root.addEventListener('change', render);
+            render();
+        }
+
+        // Server finder: tabs follow #managed / #plans links; filters hide rows below the chosen minimums.
+        const finder = document.querySelector('[data-server-filter]');
+        if (!finder) return;
+        const form = finder.querySelector('[data-server-filter-form]');
+        const openTab = (key) => finder.querySelector(`[data-tab="${key}"]`)?.click();
+        const fromHash = () => { if (location.hash === '#managed') openTab('managed'); };
+        document.addEventListener('DOMContentLoaded', fromHash);
+        window.addEventListener('hashchange', fromHash);
+        document.querySelectorAll('[data-open-tab]').forEach((a) => a.addEventListener('click', () => openTab(a.dataset.openTab)));
+
+        const apply = () => {
+            const min = Object.fromEntries(['cpu', 'ram', 'disk'].map((k) => [k, Number(form.elements[k].value)]));
+            finder.querySelectorAll('[data-tab-panel]').forEach((panel) => {
+                let shown = 0;
+                panel.querySelectorAll('[data-server-row]').forEach((row) => {
+                    const ok = ['cpu', 'ram', 'disk'].every((k) => Number(row.dataset[k]) >= min[k]);
+                    row.hidden = !ok;
+                    shown += ok ? 1 : 0;
+                });
+                const empty = panel.querySelector('[data-server-empty]');
+                if (empty) empty.hidden = shown > 0;
+                const count = panel.querySelector('[data-server-count]');
+                if (count) count.textContent = `${shown} ${shown === 1 ? 'server' : 'servers'}`;
+            });
         };
-        root.addEventListener('change', render);
-        render();
+        form.addEventListener('change', apply);
+        form.addEventListener('reset', () => setTimeout(apply));
     })();
 </script>
 @endsection

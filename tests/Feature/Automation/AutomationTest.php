@@ -27,7 +27,7 @@ class AutomationTest extends BillingTestCase
 {
     private function whm(): Server
     {
-        HostingPlan::where('slug', 'shared-business')->update(['server_module' => 'cpanel', 'server_package' => 'ah_business']);
+        HostingPlan::where('slug', 'shared-plus')->update(['server_module' => 'cpanel', 'server_package' => 'ah_business']);
         HostingPlan::where('slug', 'shared-starter')->update(['server_module' => 'cpanel', 'server_package' => 'ah_starter']);
 
         return Server::create([
@@ -54,9 +54,9 @@ class AutomationTest extends BillingTestCase
         $pricing = app(PricingService::class);
 
         return Service::create($attrs + [
-            'user_id' => $user->id, 'plan_slug' => 'shared-business', 'group' => 'shared', 'cycle' => 'annually',
+            'user_id' => $user->id, 'plan_slug' => 'shared-plus', 'group' => 'shared', 'cycle' => 'annually',
             'domain' => 'myshop.in', 'status' => 'active', 'currency' => 'INR',
-            'recurring_amount' => $pricing->quote('shared-business', 'annually', 'INR')['renewal'],
+            'recurring_amount' => $pricing->quote('shared-plus', 'annually', 'INR')['renewal'],
             'activated_at' => now()->subMonths(11), 'next_due_at' => now()->addDays(10),
         ]);
     }

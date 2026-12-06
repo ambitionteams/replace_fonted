@@ -24,7 +24,7 @@ class PhaseThreeTest extends TestCase
     {
         $this->get('/hosting/shared')->assertOk()->assertSee('Built on the stack serious hosts use')->assertSee('Free migration in three steps');
         $this->get('/hosting/wordpress')->assertOk()->assertSee('LiteSpeed Cache, preconfigured')->assertSee('Staging with one-click push');
-        $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('KVM specifications')->assertSee('id="cloud"', false);
+        $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('KVM specifications')->assertSee('data-server-filter', false)->assertSee('Fully Managed VPS')->assertSee('32 vCPU');
         $this->get('/hosting/reseller')->assertOk()->assertSee('data-reseller-calc', false)->assertSee('White-label everything');
         $this->get('/email')->assertOk()->assertSee('data-mail-calc', false)->assertSee('_dmarc');
         $this->get('/ssl')->assertOk()->assertSee('Which certificate do you need?')->assertSee('Extended Validation SSL');
@@ -33,7 +33,7 @@ class PhaseThreeTest extends TestCase
     public function test_old_urls_redirect_permanently(): void
     {
         $this->get('/shared-hosting')->assertStatus(301)->assertRedirect(route('hosting.shared'));
-        $this->get('/cloud-hosting')->assertStatus(301)->assertRedirect(route('hosting.vps').'#cloud');
+        $this->get('/cloud-hosting')->assertStatus(301)->assertRedirect(route('hosting.cloud'));
         $this->get('/business-email')->assertStatus(301)->assertRedirect(route('email'));
     }
 
@@ -120,7 +120,7 @@ class PhaseThreeTest extends TestCase
 
         $product = collect($m[1])->map(fn ($j) => json_decode($j, true))->firstWhere('@type', 'Product');
         $this->assertSame('INR', $product['offers']['priceCurrency']);
-        $this->assertEquals(69, $product['offers']['lowPrice']);   // from PricingService, never hardcoded
+        $this->assertEquals(38, $product['offers']['lowPrice']);   // from PricingService, never hardcoded
 
         $this->get(route('cart.index'))->assertSee('<meta name="robots" content="noindex">', false);
     }

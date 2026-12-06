@@ -25,9 +25,11 @@ use Illuminate\Support\Facades\Route;
 Route::view('/', 'home')->name('home');
 
 // Hosting products: one dedicated page each. Group → route mapping lives in config/ambition_pricing.php.
-Route::view('/hosting/shared', 'hosting.shared')->name('hosting.shared');
+Route::view('/hosting/unlimited', 'hosting.unlimited')->name('hosting.unlimited');
+Route::view('/hosting/shared', 'hosting.shared')->name('hosting.shared');            // "Premium Hosting"
+Route::view('/hosting/cloud', 'hosting.cloud')->name('hosting.cloud');
 Route::view('/hosting/wordpress', 'hosting.wordpress')->name('hosting.wordpress');
-Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // VPS + managed cloud (#cloud)
+Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // unmanaged (#plans) + fully managed (#managed) VPS
 Route::view('/hosting/reseller', 'hosting.reseller')->name('hosting.reseller');
 Route::view('/ai-hosting', 'pages.ai-hosting')->name('hosting.ai');
 Route::view('/email', 'products.email')->name('email');
@@ -39,6 +41,11 @@ foreach (config('ambition_pricing.groups') as $group => $meta) {
         Route::get($meta['legacy_path'], fn (PricingService $pricing) => redirect($pricing->groupUrl($group), 301))
             ->name("legacy.{$group}");
     }
+}
+
+// URLs of the live WHMCS-era site (ambitionhost.in/*.php, /user/*) → 301 to the matching page here (config: ambition.live_redirects).
+foreach (config('ambition.live_redirects') as $i => [$path, $route, $anchor]) {
+    Route::get($path, fn () => redirect(route($route).($anchor ? "#{$anchor}" : ''), 301))->name("legacy.live.{$i}");
 }
 
 // Domains (native availability + transfers, no WHMCS)

@@ -49,7 +49,7 @@
                 @foreach ([
                     ['globe', 'Webmail anywhere', 'A fast web inbox at webmail.yourbrand.in.'],
                     ['smartphone', 'Phone and laptop sync', 'IMAP and SMTP for Gmail app, Outlook and Apple Mail.'],
-                    ['calendar', 'Calendars and contacts', 'Shared calendars on Mail Business and above.'],
+                    ['send', 'Generous sending limits', 'Up to 1,000 messages a day on Enterprise.'],
                     ['inbox', 'Free import', 'We bring over mail from Gmail, Microsoft 365 or any IMAP host.'],
                 ] as [$icon, $t, $d])
                     <li class="flex gap-3.5">

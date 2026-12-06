@@ -83,7 +83,7 @@ return [
         'databases' => 'Databases', 'backups' => 'Backups', 'visits' => 'Monthly visits', 'staging' => 'Staging site',
         'cpu' => 'CPU', 'ram' => 'Memory', 'ip' => 'IP addresses', 'models' => 'Model size', 'accounts' => 'Client accounts',
         'whm' => 'WHM access', 'aliases' => 'Aliases', 'webmail' => 'Webmail', 'validation' => 'Validation',
-        'domains' => 'Covers', 'warranty' => 'Warranty',
+        'domains' => 'Covers', 'warranty' => 'Warranty', 'subdomains' => 'Subdomains', 'sending' => 'Sending limit',
     ],
 
     /*
@@ -109,6 +109,7 @@ return [
         'backups' => ['Backups', 'archive-restore', 'Self-service restore from cPanel or panel'],
         'security' => ['Security', 'shield-check', 'Malware, WAF and brute-force protection'],
         'ddos' => ['DDoS protection', 'shield', 'Network-level filtering'],
+        'management' => ['Management', 'wrench', 'Setup, security updates, monitoring and fixes'],
     ],
 
     /*
@@ -116,29 +117,56 @@ return [
     | Keys match config('ambition_pricing.groups'). Prices are NEVER here (PricingService).
     | 'compare' rows: [label, [value per plan, in the plan order of the group]]; true/false render as check/cross.
     */
+    /*
+    | Old URLs of the live WHMCS-era site, 301-redirected so bookmarks and search rankings carry over:
+    | [path, route name, #anchor or null]. Inbound only: nothing links to them.
+    */
+    'live_redirects' => [
+        ['/domains.php', 'domains.index', null],
+        ['/pricings.php', 'domains.index', 'pricing'],
+        ['/transfer.php', 'domains.transfer', null],
+        ['/shared-hosting.php', 'hosting.shared', null],
+        ['/unlimited-shared-hosting.php', 'hosting.unlimited', null],
+        ['/cloud-hosting.php', 'hosting.cloud', null],
+        ['/vps-hosting.php', 'hosting.vps', null],
+        ['/optimised-vps.php', 'hosting.vps', null],
+        ['/fully-managed-vps.php', 'hosting.vps', 'managed'],
+        ['/agency.php', 'hosting.reseller', null],
+        ['/business-email.php', 'email', null],
+        ['/gmail.php', 'email', null],
+        ['/offers.php', 'home', null],
+        ['/about.php', 'about', null],
+        ['/support.php', 'contact', null],
+        ['/sales.php', 'contact', null],
+        ['/terms.php', 'legal.terms', null],
+        ['/privacy.php', 'legal.privacy', null],
+        ['/refund.php', 'legal.refund', null],
+        ['/user/login', 'login', null],
+        ['/user/clientarea.php', 'dashboard', null],
+        ['/user/submitticket.php', 'dashboard.tickets.create', null],
+        ['/user/cart.php', 'cart.index', null],
+    ],
+
     'products' => [
         'shared' => [
-            'menu' => 'Websites, blogs and small business sites',
-            'seo_title' => 'Shared Hosting in India: LiteSpeed NVMe, Free SSL',
-            'headline' => 'Shared hosting that is fast where your customers are.',
+            'menu' => 'NVMe, LiteSpeed and CloudLinux for business sites',
+            'seo_title' => 'Premium Web Hosting in India: LiteSpeed, NVMe, Free SSL',
+            'headline' => 'Premium hosting that is fast where your customers are.',
             'intro' => 'LiteSpeed web servers on NVMe storage, in an Indian data center, protected by Imunify360. cPanel and free SSL on every site, and we move your existing site for free.',
             'architecture' => [
                 ['Imunify360', 'Real-time malware scanning, web application firewall and proactive defence on every account.', 'shield-check'],
                 ['LiteSpeed Enterprise + LSCache', 'Event-driven web server that serves cached pages without waking PHP. A drop-in replacement for Apache with .htaccess support.', 'zap'],
-                ['PHP 7.4 to 8.3, MariaDB, Redis', 'Pick your PHP version per site from cPanel. Redis object cache on Business and Pro.', 'code'],
+                ['PHP 7.4 to 8.3 and MariaDB', 'Pick your PHP version per site from the control panel.', 'code'],
                 ['CloudLinux isolation', 'Each account gets its own guaranteed slice of CPU and memory, so a noisy neighbour cannot slow you down.', 'boxes'],
                 ['NVMe Gen4 SSD in RAID-10', 'Around 10x the random-read IOPS of SATA SSD, mirrored so a failed drive never takes your site down.', 'hard-drive'],
                 ['Indian data center', 'Tier III facility with redundant power and multiple upstream carriers. Lower latency for visitors in India.', 'building-2'],
             ],
             'compare' => [
-                ['Free SSL', [true, true, true]],
-                ['LiteSpeed Cache', [true, true, true]],
-                ['Imunify360 security', [true, true, true]],
-                ['Free domain for 1 year', [false, '.in', '.com']],
-                ['Redis object cache', [false, true, true]],
-                ['Daily backups', [false, true, true]],
-                ['Dedicated IP', [false, false, true]],
-                ['Priority support', [false, false, true]],
+                ['Free SSL', [true, true, true, true]],
+                ['LiteSpeed web server', [true, true, true, true]],
+                ['CloudLinux isolation', [true, true, true, true]],
+                ['Imunify360 security', [true, true, true, true]],
+                ['Free domain on yearly plans', [false, false, '.in', '.com']],
             ],
             'steps_title' => 'Free migration in three steps',
             'steps' => [
@@ -193,17 +221,51 @@ return [
                 ['Will you migrate my WordPress site?', 'Yes, free, with zero downtime. We test it on a preview link before you switch DNS.'],
             ],
         ],
+        'unlimited' => [
+            'menu' => 'Unlimited SSD and bandwidth from a tiny price',
+            'seo_title' => 'Unlimited Web Hosting in India: Unlimited SSD and Bandwidth',
+            'headline' => 'Unlimited hosting for the price of a cup of tea.',
+            'intro' => 'Unlimited SSD storage and bandwidth with free SSL and a control panel. Start with one site, grow to unlimited websites, and get a free .com on yearly Apex.',
+            'compare' => [
+                ['Free SSL', [true, true, true, true]],
+                ['Control panel', [true, true, true, true]],
+                ['Free .com domain on yearly plans', [false, false, false, true]],
+            ],
+            'faq' => [
+                ['What does "unlimited" cover?', 'Storage and bandwidth are not metered for normal website use. Fair-use limits on CPU and memory keep every site on the server fast; see our acceptable use policy.'],
+                ['Which plan includes a free domain?', 'Apex includes a free .com domain when you pay yearly or for three years.'],
+                ['Can I move up to Premium or Cloud hosting later?', 'Yes. Upgrade from the client area at any time and pay only the difference for the rest of your term.'],
+                ['Is there a setup fee?', 'No. You pay the plan price shown and nothing else. GST is added at checkout for Indian customers.'],
+            ],
+        ],
         'cloud' => [
-            'menu' => 'Guaranteed resources, managed for you',
-            'headline' => 'Managed cloud',
-            'intro' => 'Dedicated CPU and memory with cPanel and our team managing the server. The power of a server without managing one.',
-            'faq' => [],
+            'menu' => 'More memory for busy sites, with a free domain',
+            'seo_title' => 'Cloud Hosting in India: 4 GB RAM, NVMe, Free Domain',
+            'headline' => 'Cloud hosting with room for traffic spikes.',
+            'intro' => '4 GB of memory and NVMe storage on every plan, unlimited bandwidth, email and subdomains, and a free domain when you pay yearly.',
+            'compare' => [
+                ['Free SSL', [true, true, true]],
+                ['Unlimited subdomains', [true, true, true]],
+                ['Unlimited email accounts', [true, true, true]],
+                ['Free domain on yearly plans', ['.in', '.com', '.com']],
+            ],
+            'faq' => [
+                ['How is cloud hosting different from Premium hosting?', 'Cloud plans give every account 4 GB of memory, so busy stores and portals stay quick when traffic jumps. You still manage your sites from a control panel, not a server.'],
+                ['Does the price go up when I renew?', 'No. Each plan renews at the same rate as the term you choose.'],
+                ['Which domain do I get free?', 'Power includes a free .in domain and Advanced and Ultra a free .com, when you pay yearly or for three years.'],
+                ['Can you move my site here?', 'Yes. Our team migrates websites, databases and email for free.'],
+            ],
+        ],
+        'vps-managed' => [
+            'menu' => 'Our server team runs it for you',
+            'headline' => 'Fully managed VPS',
+            'intro' => 'The same KVM servers with a control panel, LiteSpeed and our server team handling setup, security updates and monitoring.',
         ],
         'vps' => [
-            'menu' => 'Full root access on KVM',
-            'seo_title' => 'Cloud & VPS Hosting in India: KVM, NVMe, Full Root Access',
-            'headline' => 'KVM VPS and managed cloud, hosted in India.',
-            'intro' => 'NVMe-backed virtual servers with full root access for apps, APIs and databases. Or let us manage it: cloud plans add cPanel and our engineers.',
+            'menu' => 'Full root access on KVM, 1 to 32 vCPU',
+            'seo_title' => 'VPS Hosting in India: Unmanaged KVM or Fully Managed, NVMe',
+            'headline' => 'KVM VPS hosting, unmanaged or fully managed.',
+            'intro' => 'NVMe-backed virtual servers from 1 vCPU and 2 GB up to 32 vCPU and 128 GB. Take full root access, or let our server team run it for you.',
             'os' => [
                 ['ubuntu', 'Ubuntu', '24.04 LTS', 'apt'],
                 ['debian', 'Debian', '12', 'apt'],
@@ -217,20 +279,19 @@ return [
                 ['Network', '1 Gbps port, IPv4 + IPv6', 'network'],
                 ['Protection', 'Always-on network DDoS mitigation', 'shield'],
                 ['Access', 'Full root, SSH keys, browser VNC console, rescue mode', 'terminal'],
-                ['Snapshots', 'Weekly on VPS 1–2, daily on VPS 4–8', 'history'],
                 ['Location', 'Indian data center', 'map-pin'],
             ],
             'managed_compare' => [
-                ['Root access', 'Yes', 'No (cPanel access)'],
-                ['Control panel', 'Optional cPanel licence', 'cPanel included'],
+                ['Root access', 'Yes', 'Yes, with our team managing the server'],
+                ['Control panel', 'Install your own', 'cPanel or DirectAdmin, set up for you'],
                 ['OS & security updates', 'You', 'Our team'],
-                ['Web server tuning', 'You', 'LiteSpeed Enterprise, tuned by us'],
-                ['Backups', 'Snapshots', 'Daily backups + snapshots'],
+                ['Web server', 'Your choice', 'LiteSpeed, tuned by us'],
+                ['Setup and migration', 'You', 'Done by our server team'],
                 ['Best for', 'Developers, custom stacks, bots, game servers', 'Businesses that want server power without sysadmin work'],
             ],
             'faq' => [
                 ['Which operating systems can I install?', 'Ubuntu, Debian, AlmaLinux and Rocky Linux are one-click on deploy, and you can reinstall any time. Contact support for a custom ISO.'],
-                ['What is the difference between VPS and Cloud?', 'VPS is self-managed with full root access. Cloud is managed by us with cPanel and LiteSpeed Enterprise. See the comparison above.'],
+                ['What is the difference between unmanaged and fully managed?', 'Unmanaged VPS gives you a clean server with full root access. Fully managed adds a control panel, LiteSpeed and our server team for setup, updates and monitoring. See the comparison above.'],
                 ['How fast is provisioning?', 'VPS servers are usually ready within 5 minutes of payment.'],
                 ['Can I upgrade without migrating?', 'Yes. Resize CPU, memory and storage from the client area; a reboot applies the change.'],
             ],
@@ -292,9 +353,6 @@ return [
             'compare' => [
                 ['Webmail, IMAP, POP, SMTP', [true, true, true]],
                 ['Spam & virus filtering', [true, true, true]],
-                ['Calendar & contacts sync', [false, true, true]],
-                ['Email archiving', [false, true, true]],
-                ['Retention policies', [false, false, true]],
             ],
             'faq' => [
                 ['Can I keep my website with another host?', 'Yes. Point only your MX and TXT records to us and your website keeps running where it is.'],

@@ -30,7 +30,54 @@
 |
 */
 
+/*
+| Term pricing for the core lineup (Unlimited, Premium, Cloud, VPS, Business Email): the live monthly rate from
+| ambitionhost.in is the 1-month price; 12 months are 20% off and 36 months 35% off. Each term renews at its own
+| rate. 'list' (the monthly rate) is shown struck through on longer terms; the savings badge is derived from it.
+*/
+$termDiscounts = ['monthly' => 0, 'annually' => 20, 'triennially' => 35];
+
+$terms = function (float $monthly) use ($termDiscounts): array {
+    $rates = [];
+    foreach ($termDiscounts as $cycle => $off) {
+        $rate = round($monthly * (100 - $off) / 100, 2);
+        $rates[$cycle] = ['INR' => [$rate, $rate]];
+    }
+
+    return $rates;
+};
+
+/* KVM tiers: [slug, vCPU, RAM GB, NVMe GB, transfer TB, monthly INR, featured]. Specs are numeric so /hosting/vps can filter. */
+$vps = function (array $tiers, bool $managed = false) use ($terms): array {
+    return array_map(fn (array $t) => [
+        'slug' => $t[0],
+        'name' => ($managed ? 'Managed ' : 'KVM ')."{$t[1]} vCPU · {$t[2]} GB",
+        'featured' => $t[6],
+        'tagline' => $managed
+            ? 'We set up, secure, update and monitor it for you.'
+            : 'Full root access on KVM, ready in minutes.',
+        'specs' => ['cpu' => "{$t[1]} vCPU", 'ram' => "{$t[2]} GB", 'storage' => "{$t[3]} GB NVMe", 'bandwidth' => "{$t[4]} TB", 'ip' => '1 IPv4'],
+        'features' => $managed
+            ? ['cPanel or DirectAdmin', 'LiteSpeed web server', 'Server team support', 'Complete setup and migration']
+            : ['Full root access', 'KVM virtualisation', 'Choice of Linux OS', 'IPv6 included'],
+        'resources' => array_filter([
+            'cpu' => "{$t[1]} vCPU",
+            'ram' => "{$t[2]} GB RAM",
+            'storage' => "{$t[3]} GB NVMe SSD",
+            'network' => "1 Gbps port, {$t[4]} TB transfer",
+            'ipv6' => '/64 IPv6 block',
+            'virt' => $managed ? null : 'KVM, full root',
+            'management' => $managed ? 'Fully managed by our server team' : null,
+            'ddos' => 'Always-on mitigation',
+        ]),
+        'list' => ['INR' => $t[5]],
+        'rates' => $terms($t[5]),
+    ], $tiers);
+};
+
 return [
+
+    'term_discounts' => $termDiscounts,
 
     'default_currency' => env('AMBITION_DEFAULT_CURRENCY', 'INR'),
 
@@ -77,59 +124,88 @@ return [
     |   legacy_path  old URL, 301-redirected to the new page
     */
     'groups' => [
-        'shared' => ['name' => 'Shared Linux Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.shared', 'legacy_path' => '/shared-hosting'],
+        'unlimited' => ['name' => 'Unlimited Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.unlimited', 'legacy_path' => '/unlimited-hosting'],
+        'shared' => ['name' => 'Premium Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.shared', 'legacy_path' => '/shared-hosting'],
         'wordpress' => ['name' => 'WordPress Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.wordpress', 'legacy_path' => '/wordpress-hosting'],
-        'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.vps', 'anchor' => 'cloud', 'legacy_path' => '/cloud-hosting'],
-        'vps' => ['name' => 'KVM Cloud VPS', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.vps', 'legacy_path' => '/vps-hosting'],
+        'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.cloud', 'legacy_path' => '/cloud-hosting'],
+        'vps' => ['name' => 'Unmanaged KVM VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'anchor' => 'plans', 'legacy_path' => '/vps-hosting'],
+        'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'anchor' => 'managed', 'legacy_path' => '/managed-vps'],
         'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
         'reseller' => ['name' => 'WHM Reseller Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.reseller', 'legacy_path' => '/reseller-hosting'],
-        'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'email', 'legacy_path' => '/business-email'],
+        'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/business-email'],
         'ssl' => ['name' => 'SSL Certificates', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'ssl', 'legacy_path' => '/ssl-certificates'],
     ],
 
     'plans' => [
 
+        // Live: https://www.ambitionhost.in/unlimited-shared-hosting.php (monthly rates). Free domain on yearly Apex only.
+        'unlimited' => [
+            [
+                'slug' => 'unlimited-seed', 'name' => 'Seed', 'featured' => false,
+                'tagline' => 'One small site online for the lowest price.',
+                'specs' => ['websites' => '1', 'storage' => '1 GB SSD', 'bandwidth' => 'Unlimited', 'subdomains' => '—'],
+                'features' => ['Free SSL', 'Control panel', 'Unlimited bandwidth'],
+                'list' => ['INR' => 29], 'rates' => $terms(29),
+            ],
+            [
+                'slug' => 'unlimited-grow', 'name' => 'Grow', 'featured' => false,
+                'tagline' => 'One website with room to grow.',
+                'specs' => ['websites' => '1', 'storage' => 'Unlimited SSD', 'bandwidth' => 'Unlimited', 'subdomains' => '5'],
+                'features' => ['Free SSL', 'Control panel', 'Unlimited SSD storage'],
+                'list' => ['INR' => 44], 'rates' => $terms(44),
+            ],
+            [
+                'slug' => 'unlimited-connect', 'name' => 'Connect', 'featured' => true,
+                'tagline' => 'Five websites for a small business or freelancer.',
+                'specs' => ['websites' => '5', 'storage' => 'Unlimited SSD', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited'],
+                'features' => ['Free SSL', 'Control panel', 'Unlimited subdomains'],
+                'list' => ['INR' => 75], 'rates' => $terms(75),
+            ],
+            [
+                'slug' => 'unlimited-apex', 'name' => 'Apex', 'featured' => false,
+                'tagline' => 'Unlimited websites, plus a free .com on yearly plans.',
+                'specs' => ['websites' => 'Unlimited', 'storage' => 'Unlimited SSD', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited'],
+                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'Control panel', 'Unlimited websites'],
+                'free_domain' => '.com',
+                'list' => ['INR' => 175], 'rates' => $terms(175),
+            ],
+        ],
+
+        // Live: https://www.ambitionhost.in/shared-hosting.php ("Premium Hosting", monthly rates). Free domain on yearly plans.
         'shared' => [
             [
                 'slug' => 'shared-starter', 'name' => 'Starter', 'featured' => false,
-                'tagline' => 'One website, everything it needs to go live.',
-                'specs' => ['websites' => '1', 'storage' => '20 GB NVMe', 'bandwidth' => 'Unmetered', 'email' => '5 accounts', 'databases' => '2 MySQL', 'backups' => 'Weekly'],
-                'features' => ['Free SSL', 'LiteSpeed web server', 'cPanel', '1-click WordPress', 'Imunify360 security'],
-                'resources' => ['cpu' => '1 core', 'ram' => '1 GB DDR5', 'storage' => '20 GB NVMe Gen4', 'io' => '50 MB/s', 'iops' => '1,024', 'ep' => '20', 'nproc' => '50', 'php_workers' => '10', 'inodes' => '250,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup weekly, 4 restore points', 'security' => 'Imunify360 malware scan + WAF'],
-                'list' => ['INR' => 299, 'USD' => 5.99],
-                'rates' => [
-                    'monthly' => ['INR' => [149, 249], 'USD' => [2.99, 4.99]],
-                    'annually' => ['INR' => [99, 199], 'USD' => [1.99, 3.99]],
-                    'triennially' => ['INR' => [69, 149], 'USD' => [1.49, 2.99]],
-                ],
+                'tagline' => 'One website on NVMe, with everything it needs to go live.',
+                'specs' => ['websites' => '1', 'storage' => '10 GB NVMe', 'bandwidth' => 'Unlimited', 'subdomains' => '5', 'email' => '1 account'],
+                'features' => ['Free SSL', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
+                'resources' => ['ram' => '1 GB', 'storage' => '10 GB NVMe SSD', 'security' => 'Imunify360'],
+                'list' => ['INR' => 59], 'rates' => $terms(59),
             ],
             [
-                'slug' => 'shared-business', 'name' => 'Business', 'featured' => true,
-                'tagline' => 'For growing businesses running several sites.',
-                'specs' => ['websites' => '25', 'storage' => '75 GB NVMe', 'bandwidth' => 'Unmetered', 'email' => 'Unlimited', 'databases' => 'Unlimited', 'backups' => 'Daily'],
-                'features' => ['Free SSL', 'Free .in domain for 1 year', 'LiteSpeed + LSCache', 'cPanel', 'Imunify360 security', 'Daily backups'],
-                'resources' => ['cpu' => '2 cores', 'ram' => '2 GB DDR5', 'storage' => '75 GB NVMe Gen4', 'io' => '100 MB/s', 'iops' => '2,048', 'ep' => '40', 'nproc' => '100', 'php_workers' => '20', 'inodes' => '600,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 scan, WAF + auto-clean'],
+                'slug' => 'shared-basic', 'name' => 'Basic', 'featured' => false,
+                'tagline' => 'Three websites with unlimited email accounts.',
+                'specs' => ['websites' => '3', 'storage' => '25 GB NVMe', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited', 'email' => 'Unlimited'],
+                'features' => ['Free SSL', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
+                'resources' => ['ram' => '2 GB', 'storage' => '25 GB NVMe SSD', 'security' => 'Imunify360'],
+                'list' => ['INR' => 149], 'rates' => $terms(149),
+            ],
+            [
+                'slug' => 'shared-plus', 'name' => 'Plus', 'featured' => true,
+                'tagline' => 'Ten websites and a free .in domain on yearly plans.',
+                'specs' => ['websites' => '10', 'storage' => '35 GB NVMe', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited', 'email' => 'Unlimited'],
+                'features' => ['Free SSL', 'Free .in domain on yearly plans', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
+                'resources' => ['ram' => '2 GB', 'storage' => '35 GB NVMe SSD', 'security' => 'Imunify360'],
                 'free_domain' => '.in',
-                'list' => ['INR' => 449, 'USD' => 8.99],
-                'rates' => [
-                    'monthly' => ['INR' => [249, 349], 'USD' => [4.99, 6.99]],
-                    'annually' => ['INR' => [169, 299], 'USD' => [3.49, 5.99]],
-                    'triennially' => ['INR' => [129, 249], 'USD' => [2.49, 4.99]],
-                ],
+                'list' => ['INR' => 199], 'rates' => $terms(199),
             ],
             [
                 'slug' => 'shared-pro', 'name' => 'Pro', 'featured' => false,
-                'tagline' => 'More CPU and memory for busy stores and agencies.',
-                'specs' => ['websites' => '100', 'storage' => '150 GB NVMe', 'bandwidth' => 'Unmetered', 'email' => 'Unlimited', 'databases' => 'Unlimited', 'backups' => 'Daily'],
-                'features' => ['Free SSL', 'Free .com domain for 1 year', '3 CPU cores, 4 GB DDR5 RAM', 'Dedicated IP', 'Priority support', 'Daily backups'],
-                'resources' => ['cpu' => '3 cores', 'ram' => '4 GB DDR5', 'storage' => '150 GB NVMe Gen4', 'io' => '200 MB/s', 'iops' => '4,096', 'ep' => '60', 'nproc' => '150', 'php_workers' => '40', 'inodes' => '1,000,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 30 restore points', 'security' => 'Imunify360 + Proactive Defense'],
+                'tagline' => 'Twenty-five websites and a free .com domain on yearly plans.',
+                'specs' => ['websites' => '25', 'storage' => '50 GB NVMe', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited', 'email' => 'Unlimited'],
+                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
+                'resources' => ['ram' => '2 GB', 'storage' => '50 GB NVMe SSD', 'security' => 'Imunify360'],
                 'free_domain' => '.com',
-                'list' => ['INR' => 699, 'USD' => 13.99],
-                'rates' => [
-                    'monthly' => ['INR' => [399, 549], 'USD' => [7.99, 10.99]],
-                    'annually' => ['INR' => [279, 449], 'USD' => [5.49, 8.99]],
-                    'triennially' => ['INR' => [199, 399], 'USD' => [3.99, 7.99]],
-                ],
+                'list' => ['INR' => 269], 'rates' => $terms(269),
             ],
         ],
 
@@ -177,101 +253,64 @@ return [
             ],
         ],
 
+        // Live: https://www.ambitionhost.in/cloud-hosting.php (monthly rates, "renews at the same price").
         'cloud' => [
             [
-                'slug' => 'cloud-startup', 'name' => 'Cloud Startup', 'featured' => false,
-                'tagline' => 'Isolated cloud resources with a managed control panel.',
-                'specs' => ['cpu' => '2 cores', 'ram' => '3 GB', 'storage' => '100 GB NVMe', 'websites' => '100', 'ip' => 'Dedicated IPv4'],
-                'features' => ['Guaranteed resources', 'LiteSpeed Enterprise', 'Daily backups', 'Free SSL', 'Free .com domain for 1 year'],
-                'resources' => ['cpu' => '2 dedicated cores', 'ram' => '3 GB DDR5 ECC', 'storage' => '100 GB NVMe Gen4', 'php_workers' => '30', 'php' => '7.4 to 8.3', 'network' => '1 Gbps port', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 + server firewall'],
-                'free_domain' => '.com',
-                'list' => ['INR' => 1299, 'USD' => 25.99],
-                'rates' => [
-                    'monthly' => ['INR' => [899, 1099], 'USD' => [17.99, 21.99]],
-                    'annually' => ['INR' => [699, 999], 'USD' => [13.99, 19.99]],
-                    'triennially' => ['INR' => [549, 899], 'USD' => [10.99, 17.99]],
-                ],
+                'slug' => 'cloud-power', 'name' => 'Power', 'featured' => false,
+                'tagline' => 'One busy website on cloud resources, with a free .in domain.',
+                'specs' => ['websites' => '1', 'storage' => '30 GB NVMe', 'ram' => '4 GB', 'bandwidth' => 'Unlimited', 'email' => 'Unlimited'],
+                'features' => ['Free SSL', 'Free .in domain on yearly plans', 'Unlimited subdomains', 'Unlimited email accounts'],
+                'resources' => ['ram' => '4 GB', 'storage' => '30 GB NVMe SSD'],
+                'free_domain' => '.in',
+                'list' => ['INR' => 249], 'rates' => $terms(249),
             ],
             [
-                'slug' => 'cloud-pro', 'name' => 'Cloud Pro', 'featured' => true,
-                'tagline' => 'Headroom for traffic spikes and large catalogues.',
-                'specs' => ['cpu' => '4 cores', 'ram' => '6 GB', 'storage' => '200 GB NVMe', 'websites' => '300', 'ip' => 'Dedicated IPv4'],
-                'features' => ['Everything in Cloud Startup', 'Redis object cache', 'Priority support', 'Staging environments'],
-                'resources' => ['cpu' => '4 dedicated cores', 'ram' => '6 GB DDR5 ECC', 'storage' => '200 GB NVMe Gen4', 'php_workers' => '60', 'php' => '7.4 to 8.3', 'network' => '1 Gbps port', 'backups' => 'JetBackup daily, 30 restore points', 'security' => 'Imunify360 + server firewall'],
+                'slug' => 'cloud-advanced', 'name' => 'Advanced', 'featured' => true,
+                'tagline' => 'Two websites and a free .com domain.',
+                'specs' => ['websites' => '2', 'storage' => '40 GB NVMe', 'ram' => '4 GB', 'bandwidth' => 'Unlimited', 'email' => 'Unlimited'],
+                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'Unlimited subdomains', 'Unlimited email accounts'],
+                'resources' => ['ram' => '4 GB', 'storage' => '40 GB NVMe SSD'],
                 'free_domain' => '.com',
-                'list' => ['INR' => 2199, 'USD' => 43.99],
-                'rates' => [
-                    'monthly' => ['INR' => [1599, 1899], 'USD' => [31.99, 37.99]],
-                    'annually' => ['INR' => [1299, 1699], 'USD' => [25.99, 33.99]],
-                    'triennially' => ['INR' => [999, 1499], 'USD' => [19.99, 29.99]],
-                ],
+                'list' => ['INR' => 299], 'rates' => $terms(299),
             ],
             [
-                'slug' => 'cloud-enterprise', 'name' => 'Cloud Enterprise', 'featured' => false,
-                'tagline' => 'Enterprise capacity with a named account manager.',
-                'specs' => ['cpu' => '8 cores', 'ram' => '16 GB', 'storage' => '400 GB NVMe', 'websites' => '300', 'ip' => 'Dedicated IPv4'],
-                'features' => ['Everything in Cloud Pro', 'Account manager', 'Hourly snapshots', '99.95% uptime SLA'],
-                'resources' => ['cpu' => '8 dedicated cores', 'ram' => '16 GB DDR5 ECC', 'storage' => '400 GB NVMe Gen4', 'php_workers' => '120', 'php' => '7.4 to 8.3', 'network' => '1 Gbps port', 'backups' => 'Hourly snapshots + daily JetBackup', 'security' => 'Imunify360 + server firewall'],
+                'slug' => 'cloud-ultra', 'name' => 'Ultra', 'featured' => false,
+                'tagline' => 'Fifty websites for agencies and growing portfolios.',
+                'specs' => ['websites' => '50', 'storage' => '50 GB NVMe', 'ram' => '4 GB', 'bandwidth' => 'Unlimited', 'email' => 'Unlimited'],
+                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'Unlimited subdomains', 'Unlimited email accounts'],
+                'resources' => ['ram' => '4 GB', 'storage' => '50 GB NVMe SSD'],
                 'free_domain' => '.com',
-                'list' => ['INR' => 3999, 'USD' => 79.99],
-                'rates' => [
-                    'monthly' => ['INR' => [2899, 3499], 'USD' => [57.99, 69.99]],
-                    'annually' => ['INR' => [2399, 3199], 'USD' => [47.99, 63.99]],
-                    'triennially' => ['INR' => [1899, 2799], 'USD' => [37.99, 55.99]],
-                ],
+                'list' => ['INR' => 375], 'rates' => $terms(375),
             ],
         ],
 
-        'vps' => [
-            [
-                'slug' => 'vps-1', 'name' => 'VPS 1', 'featured' => false,
-                'tagline' => 'Full root access for side projects and bots.',
-                'specs' => ['cpu' => '1 vCPU', 'ram' => '2 GB', 'storage' => '40 GB NVMe', 'bandwidth' => '2 TB', 'ip' => '1 IPv4'],
-                'features' => ['Full root access', 'KVM virtualisation', 'Choice of Linux OS', 'Weekly snapshots'],
-                'resources' => ['cpu' => '1 vCPU (AMD EPYC)', 'ram' => '2 GB DDR5 ECC', 'storage' => '40 GB NVMe Gen4', 'network' => '1 Gbps port, 2 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Weekly snapshots', 'ddos' => 'Always-on mitigation'],
-                'list' => ['INR' => 699, 'USD' => 13.99],
-                'rates' => [
-                    'monthly' => ['INR' => [549, 549], 'USD' => [10.99, 10.99]],
-                    'annually' => ['INR' => [449, 499], 'USD' => [8.99, 9.99]],
-                ],
-            ],
-            [
-                'slug' => 'vps-2', 'name' => 'VPS 2', 'featured' => true,
-                'tagline' => 'The sweet spot for apps and small databases.',
-                'specs' => ['cpu' => '2 vCPU', 'ram' => '4 GB', 'storage' => '80 GB NVMe', 'bandwidth' => '4 TB', 'ip' => '1 IPv4'],
-                'features' => ['Full root access', 'KVM virtualisation', 'Optional cPanel licence', 'Weekly snapshots'],
-                'resources' => ['cpu' => '2 vCPU (AMD EPYC)', 'ram' => '4 GB DDR5 ECC', 'storage' => '80 GB NVMe Gen4', 'network' => '1 Gbps port, 4 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Weekly snapshots', 'ddos' => 'Always-on mitigation'],
-                'list' => ['INR' => 1199, 'USD' => 23.99],
-                'rates' => [
-                    'monthly' => ['INR' => [899, 899], 'USD' => [17.99, 17.99]],
-                    'annually' => ['INR' => [749, 849], 'USD' => [14.99, 16.99]],
-                ],
-            ],
-            [
-                'slug' => 'vps-4', 'name' => 'VPS 4', 'featured' => false,
-                'tagline' => 'Production workloads with room to grow.',
-                'specs' => ['cpu' => '4 vCPU', 'ram' => '8 GB', 'storage' => '160 GB NVMe', 'bandwidth' => '6 TB', 'ip' => '1 IPv4'],
-                'features' => ['Full root access', 'KVM virtualisation', 'Optional cPanel licence', 'Daily snapshots'],
-                'resources' => ['cpu' => '4 vCPU (AMD EPYC)', 'ram' => '8 GB DDR5 ECC', 'storage' => '160 GB NVMe Gen4', 'network' => '1 Gbps port, 6 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots', 'ddos' => 'Always-on mitigation'],
-                'list' => ['INR' => 2199, 'USD' => 43.99],
-                'rates' => [
-                    'monthly' => ['INR' => [1699, 1699], 'USD' => [33.99, 33.99]],
-                    'annually' => ['INR' => [1399, 1599], 'USD' => [27.99, 31.99]],
-                ],
-            ],
-            [
-                'slug' => 'vps-8', 'name' => 'VPS 8', 'featured' => false,
-                'tagline' => 'Heavy databases, CI runners and game servers.',
-                'specs' => ['cpu' => '8 vCPU', 'ram' => '16 GB', 'storage' => '320 GB NVMe', 'bandwidth' => '8 TB', 'ip' => '2 IPv4'],
-                'features' => ['Full root access', 'KVM virtualisation', 'Optional cPanel licence', 'Daily snapshots'],
-                'resources' => ['cpu' => '8 vCPU (AMD EPYC)', 'ram' => '16 GB DDR5 ECC', 'storage' => '320 GB NVMe Gen4', 'network' => '1 Gbps port, 8 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots', 'ddos' => 'Always-on mitigation'],
-                'list' => ['INR' => 3999, 'USD' => 79.99],
-                'rates' => [
-                    'monthly' => ['INR' => [3199, 3199], 'USD' => [63.99, 63.99]],
-                    'annually' => ['INR' => [2699, 2999], 'USD' => [53.99, 59.99]],
-                ],
-            ],
-        ],
+        // Self-managed KVM VPS, 1 vCPU / 2 GB up to 32 vCPU / 128 GB. The live site starts at ₹428/mo
+        // (https://www.ambitionhost.in/vps-hosting.php); the larger tiers are placeholders until the owner confirms them.
+        'vps' => $vps([
+            // slug, vCPU, RAM GB, NVMe GB, transfer TB, monthly INR, featured
+            ['vps-1', 1, 2, 40, 2, 428, false],
+            ['vps-2', 2, 4, 80, 3, 749, true],
+            ['vps-3', 2, 8, 120, 4, 1099, false],
+            ['vps-4', 4, 8, 160, 5, 1399, false],
+            ['vps-5', 4, 16, 240, 6, 2099, false],
+            ['vps-6', 8, 16, 320, 8, 2799, false],
+            ['vps-7', 8, 32, 480, 10, 4199, false],
+            ['vps-8', 12, 48, 640, 12, 5999, false],
+            ['vps-9', 16, 64, 800, 15, 7999, false],
+            ['vps-10', 24, 96, 1200, 20, 11999, false],
+            ['vps-11', 32, 128, 1600, 25, 15999, false],
+        ]),
+
+        // Fully managed VPS = the same KVM server + the live "Basic Managed" service (₹1,500/mo on
+        // https://www.ambitionhost.in/fully-managed-vps.php: control panel, LiteSpeed, server team, complete setup).
+        'vps-managed' => $vps([
+            ['managed-2', 2, 4, 80, 3, 749 + 1500, false],
+            ['managed-4', 4, 8, 160, 5, 1399 + 1500, true],
+            ['managed-4x', 4, 16, 240, 6, 2099 + 1500, false],
+            ['managed-8', 8, 32, 480, 10, 4199 + 1500, false],
+            ['managed-16', 16, 64, 800, 15, 7999 + 1500, false],
+            ['managed-32', 32, 128, 1600, 25, 15999 + 1500, false],
+        ], managed: true),
 
         'ai' => [
             [
@@ -351,39 +390,28 @@ return [
             ],
         ],
 
+        // Live: https://www.ambitionhost.in/business-email.php (monthly rates per mailbox).
         'email' => [
             [
-                'slug' => 'email-starter', 'name' => 'Mail Starter', 'featured' => false,
-                'tagline' => 'Professional email on your own domain. Priced per mailbox.',
-                'specs' => ['storage' => '10 GB / mailbox', 'aliases' => '10', 'webmail' => 'Yes'],
+                'slug' => 'email-starter', 'name' => 'Starter', 'featured' => false,
+                'tagline' => 'A professional mailbox on your own domain.',
+                'specs' => ['storage' => '5 GB / mailbox', 'sending' => '50 / hour, 300 / day', 'webmail' => 'Yes'],
+                'features' => ['1 alias', '1 external forwarder', 'Spam & virus filtering', 'IMAP / POP / SMTP'],
+                'list' => ['INR' => 99], 'rates' => $terms(99),
+            ],
+            [
+                'slug' => 'email-professional', 'name' => 'Professional', 'featured' => true,
+                'tagline' => 'More space and aliases for a growing team.',
+                'specs' => ['storage' => '10 GB / mailbox', 'sending' => '200 / hour, 500 / day', 'webmail' => 'Yes'],
+                'features' => ['10 aliases', '3 external forwarders', 'Spam & virus filtering', 'IMAP / POP / SMTP'],
+                'list' => ['INR' => 199], 'rates' => $terms(199),
+            ],
+            [
+                'slug' => 'email-enterprise', 'name' => 'Enterprise', 'featured' => false,
+                'tagline' => 'Large mailboxes and higher sending limits.',
+                'specs' => ['storage' => '50 GB / mailbox', 'sending' => '300 / hour, 1,000 / day', 'webmail' => 'Yes'],
                 'features' => ['Spam & virus filtering', 'IMAP / POP / SMTP', 'Mobile & desktop sync'],
-                'list' => ['INR' => 79, 'USD' => 1.49],
-                'rates' => [
-                    'monthly' => ['INR' => [59, 79], 'USD' => [0.99, 1.49]],
-                    'annually' => ['INR' => [39, 69], 'USD' => [0.79, 1.29]],
-                ],
-            ],
-            [
-                'slug' => 'email-business', 'name' => 'Mail Business', 'featured' => true,
-                'tagline' => 'Shared calendars and more space for teams.',
-                'specs' => ['storage' => '50 GB / mailbox', 'aliases' => '50', 'webmail' => 'Yes'],
-                'features' => ['Everything in Mail Starter', 'Calendar & contacts sync', 'Email archiving'],
-                'list' => ['INR' => 149, 'USD' => 2.99],
-                'rates' => [
-                    'monthly' => ['INR' => [109, 149], 'USD' => [1.99, 2.99]],
-                    'annually' => ['INR' => [79, 129], 'USD' => [1.49, 2.49]],
-                ],
-            ],
-            [
-                'slug' => 'email-enterprise', 'name' => 'Mail Enterprise', 'featured' => false,
-                'tagline' => 'Compliance-grade retention and admin controls.',
-                'specs' => ['storage' => '100 GB / mailbox', 'aliases' => 'Unlimited', 'webmail' => 'Yes'],
-                'features' => ['Everything in Mail Business', 'Retention policies', 'Priority support'],
-                'list' => ['INR' => 299, 'USD' => 5.99],
-                'rates' => [
-                    'monthly' => ['INR' => [219, 299], 'USD' => [3.99, 5.99]],
-                    'annually' => ['INR' => [169, 249], 'USD' => [2.99, 4.99]],
-                ],
+                'list' => ['INR' => 299], 'rates' => $terms(299),
             ],
         ],
 

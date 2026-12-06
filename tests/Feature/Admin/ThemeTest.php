@@ -98,8 +98,8 @@ class ThemeTest extends BillingTestCase
         $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk()->assertDontSee('data-theme="cloud-pro"', false);
 
         // Cart and checkout still price from PricingService.
-        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'shared-business', 'cycle' => 'annually'])->assertRedirect(route('cart.index'));
-        $this->get(route('cart.index'))->assertOk()->assertSee(app(\App\Services\Pricing\PricingService::class)->plan('shared-business')['name']);
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'shared-plus', 'cycle' => 'annually'])->assertRedirect(route('cart.index'));
+        $this->get(route('cart.index'))->assertOk()->assertSee(app(\App\Services\Pricing\PricingService::class)->plan('shared-plus')['name']);
     }
 
     public function test_staff_can_preview_a_theme_and_visitors_cannot(): void

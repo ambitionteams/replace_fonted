@@ -26,7 +26,7 @@ class CartController extends Controller
 
     /**
      * POST /cart/add
-     *   type=plan   slug=shared-business  cycle=triennially
+     *   type=plan   slug=shared-plus  cycle=triennially
      *   type=domain domain=example.in     action=register|transfer  years=1
      */
     public function add(Request $request): RedirectResponse|JsonResponse

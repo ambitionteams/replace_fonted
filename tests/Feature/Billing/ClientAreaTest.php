@@ -111,15 +111,15 @@ class ClientAreaTest extends BillingTestCase
         $service = $this->activeService($user, 'shared-starter', 'annually', now()->addMonths(6));
         $options = app(BillingService::class)->upgradeOptions($service);
 
-        $this->assertArrayHasKey('shared-business', $options);
-        $diff = $pricing->quote('shared-business', 'annually', 'INR')['renewal'] - $pricing->quote('shared-starter', 'annually', 'INR')['renewal'];
-        $this->assertEqualsWithDelta($diff / 2, $options['shared-business']['charge'], $diff * 0.02); // about half the term left
+        $this->assertArrayHasKey('shared-plus', $options);
+        $diff = $pricing->quote('shared-plus', 'annually', 'INR')['renewal'] - $pricing->quote('shared-starter', 'annually', 'INR')['renewal'];
+        $this->assertEqualsWithDelta($diff / 2, $options['shared-plus']['charge'], $diff * 0.02); // about half the term left
 
-        $this->actingAs($user)->post(route('dashboard.services.upgrade', $service), ['plan' => 'shared-business'])->assertRedirect();
+        $this->actingAs($user)->post(route('dashboard.services.upgrade', $service), ['plan' => 'shared-plus'])->assertRedirect();
         $invoice = Invoice::sole();
         $this->post(route('invoices.test.complete', $invoice), ['outcome' => 'success']);
 
-        $this->assertSame('shared-business', $service->fresh()->plan_slug);
+        $this->assertSame('shared-plus', $service->fresh()->plan_slug);
         $this->post(route('dashboard.services.upgrade', $service), ['plan' => 'vps-1'])->assertSessionHas('error'); // other group
     }
 

@@ -72,7 +72,7 @@ class ClientPortalTest extends BillingTestCase
         $user = User::factory()->billedIn()->create();
         $billing = app(BillingService::class);
         $a = $billing->renewService($this->service($user));
-        $b = $billing->renewService($this->service($user, 'shared-business', ['domain' => 'second.in']));
+        $b = $billing->renewService($this->service($user, 'shared-plus', ['domain' => 'second.in']));
         $this->assertNull($a->number);
 
         $this->actingAs($user)->post(route('dashboard.invoices.pay-all'))->assertRedirect();
@@ -103,7 +103,7 @@ class ClientPortalTest extends BillingTestCase
         $user = User::factory()->billedIn()->create();
         $billing = app(BillingService::class);
         $a = $billing->renewService($this->service($user));
-        $billing->renewService($this->service($user, 'shared-business', ['domain' => 'second.in']));
+        $billing->renewService($this->service($user, 'shared-plus', ['domain' => 'second.in']));
         $mass = $billing->massPay($user, 'INR');
 
         $billing->markPaid($a, 'test', 'pay_direct', (float) $a->total, 'INR');
@@ -126,7 +126,7 @@ class ClientPortalTest extends BillingTestCase
         $owner = User::factory()->billedIn()->create();
         $billing = app(BillingService::class);
         $billing->renewService($this->service($owner));
-        $billing->renewService($this->service($owner, 'shared-business', ['domain' => 'second.in']));
+        $billing->renewService($this->service($owner, 'shared-plus', ['domain' => 'second.in']));
         $mass = $billing->massPay($owner, 'INR');
 
         $this->actingAs(User::factory()->billedIn()->create())->get(route('dashboard.invoices.show', $mass))->assertNotFound();

@@ -230,7 +230,8 @@ class PricingService
             'per_unit' => $unit($row['price']),
             'renewal_per_unit' => $unit($row['renewal']),
             'list_per_unit' => $unit($row['list']),
-            'savings_percent' => $row['list'] ? (int) floor((1 - $row['price'] / $row['list']) * 100) : 0,
+            // The epsilon keeps an exact 20% from flooring to 19 through float error.
+            'savings_percent' => $row['list'] ? (int) floor((1 - $row['price'] / $row['list']) * 100 + 1e-6) : 0,
         ];
     }
 

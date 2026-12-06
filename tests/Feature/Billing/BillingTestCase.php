@@ -30,7 +30,7 @@ abstract class BillingTestCase extends TestCase
     }
 
     /** Puts a plan in the cart as $user and returns them, logged in. */
-    protected function withPlanInCart(User $user, string $slug = 'shared-business', string $cycle = 'annually'): User
+    protected function withPlanInCart(User $user, string $slug = 'shared-plus', string $cycle = 'annually'): User
     {
         $this->actingAs($user)->post(route('cart.add'), ['type' => 'plan', 'slug' => $slug, 'cycle' => $cycle])->assertRedirect(route('cart.index'));
 

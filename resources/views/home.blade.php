@@ -10,8 +10,8 @@
     $cheapest = $pricing->cheapestPlan('shared');
     $freeDomainPlan = $pricing->cheapestPlanWithFreeDomain('shared');
     $more = [
-        ['wordpress', 'layout-template'], ['cloud', 'cloud'], ['vps', 'server'],
-        ['ai', 'brain'], ['reseller', 'store'], ['email', 'mail'],
+        ['unlimited', 'infinity'], ['wordpress', 'layout-template'], ['cloud', 'cloud'], ['vps', 'server'],
+        ['vps-managed', 'server-cog'], ['ai', 'brain'], ['reseller', 'store'], ['email', 'mail'],
     ];
 @endphp
 
@@ -50,7 +50,7 @@
 <section class="-mt-8 bg-cloud pb-20" aria-labelledby="more-title">
     <div class="mx-auto max-w-7xl px-4">
         <h2 id="more-title" class="text-xl font-bold">Need something else?</h2>
-        <ul class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ($more as [$group, $icon])
                 @php $slug = $pricing->cheapestPlan($group); $url = $pricing->groupUrl($group); $per = ($pricing->group($group)['per'] ?? 'month') === 'year' ? '/yr' : '/mo'; @endphp
                 @if ($url)
@@ -119,7 +119,7 @@
 
 {{-- ============================== COMPARISON MATRIX ============================== --}}
 <div class="border-y border-line-sky bg-cloud">
-    <x-product.compare group="shared" :rows="config('ambition.products.shared.compare')" title="Compare shared hosting plans"
+    <x-product.compare group="shared" :rows="config('ambition.products.shared.compare')" title="Compare premium hosting plans"
         intro="Every limit, row by row. The header stays in view as you scroll." />
 </div>
 

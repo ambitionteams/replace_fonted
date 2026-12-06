@@ -101,7 +101,7 @@ class WhiteLabelTest extends TestCase
 
     private function cartLines(User $user): array
     {
-        $this->actingAs($user)->post(route('cart.add'), ['type' => 'plan', 'slug' => 'shared-business', 'cycle' => 'annually']);
+        $this->actingAs($user)->post(route('cart.add'), ['type' => 'plan', 'slug' => 'shared-plus', 'cycle' => 'annually']);
 
         return app(\App\Services\Cart\Cart::class)->lines('INR');
     }

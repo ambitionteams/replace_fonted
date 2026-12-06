@@ -1,5 +1,5 @@
 @props([
-    'plan',                 // plan slug, e.g. "shared-business"
+    'plan',                 // plan slug, e.g. "shared-plus"
     'cycle' => null,        // billing cycle; null = plan default
     'field' => 'per_unit',  // per_unit | price | renewal | renewal_per_unit | list_per_unit | list
     'allCycles' => false,   // true inside a [data-cycle-scope]: follows the cycle toggle

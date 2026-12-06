@@ -11,8 +11,8 @@
 
     // Mega-menu: panel => product groups (URLs from PricingService::groupUrl(), config: ambition_pricing.groups.*.route).
     $menu = [
-        'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'wordpress', 'reseller']],
-        'cloud' => ['label' => 'Cloud & VPS', 'groups' => ['cloud', 'vps']],
+        'hosting' => ['label' => 'Hosting', 'groups' => ['unlimited', 'shared', 'wordpress', 'reseller']],
+        'cloud' => ['label' => 'Cloud & VPS', 'groups' => ['cloud', 'vps', 'vps-managed']],
         'security' => ['label' => 'Email & Security', 'groups' => ['email', 'ssl']],
     ];
     $productLink = function (string $group) use ($pricing, $products) {
@@ -27,11 +27,13 @@
         ];
     };
     $icons = [
+        'unlimited' => 'M12 12c-2-2.7-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1.3 5.5-4Zm0 0c2 2.7 3.5 4 5.5 4a4 4 0 0 0 0-8c-2 0-3.5 1.3-5.5 4Z',
         'shared' => 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
         'wordpress' => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM5 9l4 10 3-8 3 8 4-10',
         'reseller' => 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1a3 3 0 0 0-2-2.8M4 19v-1a3 3 0 0 1 2-2.8',
         'cloud' => 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7Z',
         'vps' => 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3',
+        'vps-managed' => 'M4 5h16v14H4zM9 12l2 2 4-4',
         'email' => 'M4 6h16v12H4zM4 7l8 6 8-6',
         'ssl' => 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
     ];
@@ -165,7 +167,7 @@
                     <nav aria-label="Hosting">
                         <p class="font-semibold text-ink">Hosting</p>
                         <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
-                            @foreach (['shared', 'wordpress', 'cloud', 'vps', 'reseller'] as $group)
+                            @foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'vps', 'vps-managed', 'reseller'] as $group)
                                 <li><a class="hover:text-cobalt hover:underline" href="{{ $pricing->groupUrl($group) }}">{{ $pricing->group($group)['name'] }}</a></li>
                             @endforeach
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('hosting.ai') }}">AI Hosting</a></li>

@@ -26,7 +26,7 @@ class WhmcsImportTest extends BillingTestCase
         config([
             'database.connections.whmcs' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => false],
             'whmcs.connection' => 'whmcs',
-            'whmcs.products' => [1 => 'shared-business'],
+            'whmcs.products' => [1 => 'shared-plus'],
         ]);
         DB::purge('whmcs');
         $this->buildWhmcs();
@@ -52,7 +52,7 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertFalse(Server::first()->is_active);                 // token must be re-entered
 
         $service = Service::where('legacy_whmcs_service_id', 10)->firstOrFail();
-        $this->assertSame(['shared-business', 'annually', 'active', 'priya123'], [$service->plan_slug, $service->cycle, $service->status, $service->username]);
+        $this->assertSame(['shared-plus', 'annually', 'active', 'priya123'], [$service->plan_slug, $service->cycle, $service->status, $service->username]);
         $this->assertSame(Server::first()->id, $service->server_id);
         $this->assertNull(Service::where('legacy_whmcs_service_id', 11)->first()); // unmapped product
 

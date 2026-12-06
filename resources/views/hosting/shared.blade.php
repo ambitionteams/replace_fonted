@@ -6,7 +6,7 @@
 
 @section('content')
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">
-    <x-product.hero-cta group="shared" label="See shared plans" />
+    <x-product.hero-cta group="shared" label="See premium plans" />
     <x-slot:aside>
         {{-- Signature visual: a request's journey, India-local, cached at the edge of LiteSpeed. --}}
         <figure class="rounded-[calc(var(--radius-panel)+6px)] border border-line-sky bg-paper/60 p-2 shadow-[var(--shadow-mock)] backdrop-blur" aria-label="How a page request is served on shared hosting">
@@ -33,7 +33,7 @@
     </x-slot:aside>
 </x-page-hero>
 
-<x-product.plans group="shared" title="Shared hosting plans" intro="Every plan includes free SSL, cPanel, LiteSpeed Cache, Imunify360 and free migration. Longer terms cost less per month." />
+<x-product.plans group="shared" title="Premium hosting plans" intro="LiteSpeed, NVMe, CloudLinux, Imunify360 and free SSL on every plan. Pay monthly, or save 20% for a year and 35% for three years." />
 
 <section class="bg-paper py-24" aria-labelledby="panel-title">
     <div class="mx-auto max-w-7xl px-4">
@@ -75,6 +75,6 @@
 
 <x-product.steps :steps="$copy['steps']" :title="$copy['steps_title']" />
 
-<x-product.faq-section :items="$copy['faq']" title="Shared hosting questions" />
+<x-product.faq-section :items="$copy['faq']" title="Premium hosting questions" />
 <x-product.schema group="shared" :description="$copy['intro']" />
 @endsection

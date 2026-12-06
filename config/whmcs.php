@@ -12,7 +12,7 @@ return [
 
     // WHMCS product id (tblproducts.id) => hosting plan slug. hosting_plans.legacy_whmcs_pid is checked first;
     // services whose product maps to nothing are skipped and listed in the run log.
-    // Example: env WHMCS_PRODUCT_MAP="1:shared-starter,2:shared-business,7:vps-2"
+    // Example: env WHMCS_PRODUCT_MAP="1:shared-starter,2:shared-plus,7:vps-2"
     'products' => collect(explode(',', (string) env('WHMCS_PRODUCT_MAP', '')))
         ->filter(fn ($pair) => str_contains($pair, ':'))
         ->mapWithKeys(fn ($pair) => [(int) trim(strstr($pair, ':', true)) => trim(substr(strstr($pair, ':'), 1))])

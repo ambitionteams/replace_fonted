@@ -43,7 +43,7 @@ class OverhaulTest extends TestCase
 
     public function test_plan_cards_carry_a_full_server_specs_drawer_from_the_catalogue(): void
     {
-        $this->get('/hosting/shared')->assertOk()
+        $this->get('/hosting/wordpress')->assertOk()
             ->assertSee('data-specs-sync', false)
             ->assertSee('See full server specs')
             ->assertSee('PHP workers')
