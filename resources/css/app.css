@@ -220,4 +220,28 @@
     /* Mega-menu panels */
     [data-menu-panel] { @apply invisible absolute inset-x-4 top-full mx-auto max-w-5xl translate-y-1 pt-2 opacity-0 transition duration-150; }
     [data-menu-panel].is-open { @apply visible translate-y-0 opacity-100; }
+
+    /* Form controls (auth, checkout, client area) */
+    .field { @apply mt-1.5 w-full rounded-[var(--radius-control)] border border-line-strong bg-paper px-4 py-3 text-ink placeholder:text-ink-soft/60 focus:border-cobalt focus:outline-none aria-invalid:border-danger; }
+    .field-label { @apply block text-sm font-semibold text-ink; }
+    .field-error { @apply mt-1.5 text-sm font-medium text-danger; }
+    .field-hint { @apply mt-1.5 text-sm text-ink-soft; }
+
+    /* Client-area side navigation */
+    .side-link { @apply flex shrink-0 items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt; }
+    .side-link[aria-current='page'] { @apply bg-cobalt-tint text-cobalt; }
+
+    /* Data tables in the client area */
+    .data-table { @apply w-full text-left text-sm; }
+    .data-table thead { @apply bg-ice text-xs text-ink-soft; }
+    .data-table th { @apply px-4 py-3 font-semibold; }
+    .data-table td { @apply px-4 py-3.5 align-middle text-ink-soft; }
+    .data-table tbody tr { @apply border-t border-line-sky; }
+}
+
+/* Printing an invoice: only the document, on plain white. */
+@media print {
+    @page { margin: 14mm; }
+    body { background: #fff; }
+    .card { box-shadow: none; }
 }

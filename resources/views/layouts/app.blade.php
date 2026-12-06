@@ -95,7 +95,7 @@
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-cobalt focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
 
     {{-- ============================== HEADER ============================== --}}
-    <header class="glass sticky top-0 z-50">
+    <header class="glass sticky top-0 z-50 print:hidden">
         <div class="relative mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 lg:gap-8">
             <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home" class="shrink-0"><x-logo /></a>
 
@@ -227,7 +227,7 @@
     </main>
 
     {{-- ============================== FOOTER ============================== --}}
-    <footer class="mt-0 border-t border-line bg-ice text-ink-soft">
+    <footer class="mt-0 border-t border-line bg-ice text-ink-soft print:hidden">
         <div class="mx-auto max-w-7xl px-4 pt-16">
             <div class="grid gap-12 lg:grid-cols-[1.4fr_2.6fr]">
                 <div class="max-w-sm">
@@ -264,7 +264,7 @@
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('about') }}">About us</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('contact') }}">Contact</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('status') }}">Service status</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ $clientArea }}">Client login</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ $clientArea }}">{{ auth()->check() ? 'Client area' : 'Client login' }}</a></li>
                         </ul>
                     </nav>
                     <nav aria-label="Legal">

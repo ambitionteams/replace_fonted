@@ -8,6 +8,11 @@
  *  [data-ticker] [data-ticker-tld]  TLD ticker: fills the domain search named by data-ticker and runs it
  *  [data-purge]                     "Purge all" demo button: shows the sibling [data-purge-done] message
  *  [data-play]                      plays a [data-play-target] progress bar once (installer demo)
+ *  [data-country]                   billing country select: shows [data-for-country="IN"] or "other" fields
+ *  [data-print]                     prints the page (invoice "Print / save as PDF")
+ *  [data-confirm]                   asks before submitting a form (close ticket, upgrade)
+ *  [data-autosubmit]                submits its form on change (auto-renew switch)
+ *  [data-razorpay]                  opens Razorpay Checkout with the JSON options in the attribute
  */
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -128,7 +133,60 @@ function initDemos() {
     });
 }
 
+function initForms() {
+    document.querySelectorAll('[data-country]').forEach((select) => {
+        const form = select.closest('form');
+        const sync = () => {
+            const india = select.value === 'IN';
+            form.querySelectorAll('[data-for-country]').forEach((el) => {
+                const show = (el.dataset.forCountry === 'IN') === india;
+                el.hidden = !show;
+                el.querySelectorAll('input, select').forEach((c) => { c.disabled = !show; });
+            });
+        };
+        select.addEventListener('change', sync);
+        sync();
+    });
+
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-print]')) window.print();
+    });
+    document.addEventListener('submit', (e) => {
+        const msg = e.target.closest('[data-confirm]')?.dataset.confirm;
+        if (msg && !window.confirm(msg)) e.preventDefault();
+    });
+    document.addEventListener('change', (e) => {
+        if (e.target.matches('[data-autosubmit]')) e.target.form?.requestSubmit();
+    });
+}
+
+/** Razorpay Standard Checkout. The verified callback form is posted by the handler. */
+function initRazorpay() {
+    const root = document.querySelector('[data-razorpay]');
+    if (!root) return;
+    const options = JSON.parse(root.dataset.razorpay);
+    const form = document.querySelector(root.dataset.callbackForm);
+    const open = () => {
+        if (!window.Razorpay) return;
+        const rzp = new window.Razorpay({
+            ...options,
+            handler: (r) => {
+                ['razorpay_payment_id', 'razorpay_order_id', 'razorpay_signature'].forEach((k) => { form.elements[k].value = r[k]; });
+                form.submit();
+            },
+        });
+        rzp.open();
+    };
+    root.querySelector('[data-razorpay-open]')?.addEventListener('click', open);
+    // The SDK loads in parallel with this module: open the window as soon as it is ready (about 10 s at most).
+    let tries = 0;
+    const wait = () => { if (window.Razorpay) open(); else if (tries++ < 40) setTimeout(wait, 250); };
+    wait();
+}
+
 export function initUi() {
+    initForms();
+    initRazorpay();
     initSpecsSync();
     initTabs();
     initSpeedModels();

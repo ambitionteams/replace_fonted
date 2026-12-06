@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\BillingDetailsRequest;
+use App\Services\Billing\BillingService;
+use App\Services\Billing\TaxCalculator;
+use App\Services\Cart\Cart;
+use App\Services\Domains\DomainAvailability;
+use App\Services\Payments\GatewayManager;
+use App\Services\Pricing\PricingService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/**
+ * Cart -> billing address -> review with GST -> order + invoice -> payment gateway.
+ * The billing address decides the currency (INR in India, USD elsewhere) and the tax (CGST+SGST, IGST or 0% export).
+ */
+class CheckoutController extends Controller
+{
+    public function __construct(
+        private readonly Cart $cart,
+        private readonly BillingService $billing,
+        private readonly TaxCalculator $tax,
+        private readonly GatewayManager $gateways,
+        private readonly PricingService $pricing,
+    ) {}
+
+    public function show(Request $request): View|RedirectResponse
+    {
+        if ($this->cart->count() === 0) {
+            return redirect()->route('cart.index');
+        }
+        $user = $request->user();
+
+        if (! $user->hasBillingAddress() || $request->boolean('edit')) {
+            return view('checkout.address', ['user' => $user]);
+        }
+
+        $currency = $this->billing->currencyFor($user);
+        $lines = $this->cart->lines($currency);
+        $totals = $this->tax->compute(array_sum(array_column($lines, 'amount')), $this->tax->regimeFor($user));
+        $domainsInCart = array_column(array_filter($lines, fn ($l) => $l['type'] === 'domain'), 'domain');
+
+        return view('checkout.index', [
+            'user' => $user,
+            'currency' => $currency,
+            'lines' => $lines,
+            'totals' => $totals,
+            'taxLines' => TaxCalculator::lines($totals),
+            'gateways' => $this->gateways->forCurrency($currency),
+            'suggestedDomain' => $domainsInCart[0] ?? null,
+            'currencySwitched' => $currency !== $this->pricing->currency(),
+        ]);
+    }
+
+    public function saveAddress(BillingDetailsRequest $request): RedirectResponse
+    {
+        $request->user()->update($request->billingDetails());
+
+        return redirect()->route('checkout');
+    }
+
+    public function store(Request $request, DomainAvailability $availability): Response
+    {
+        $user = $request->user();
+        if (! $user->hasBillingAddress()) {
+            return redirect()->route('checkout');
+        }
+        $currency = $this->billing->currencyFor($user);
+        $lines = $this->cart->lines($currency);
+        if (! $lines) {
+            return redirect()->route('cart.index');
+        }
+
+        $data = $request->validate([
+            'gateway' => ['required', Rule::in(array_keys($this->gateways->forCurrency($currency)))],
+            'plan_domain' => ['array'],
+            'plan_domain.*' => ['nullable', 'string', 'max:253'],
+            'terms' => ['accepted'],
+        ], [
+            'gateway.required' => 'Choose how you want to pay.',
+            'gateway.in' => 'Choose how you want to pay.',
+            'terms.accepted' => 'Please accept the terms of service and refund policy.',
+        ]);
+
+        $planDomains = $this->planDomains($lines, $data['plan_domain'] ?? []);
+        $this->ensureDomainsCanBeOrdered($lines, $availability);
+
+        $eppCodes = [];
+        foreach ($lines as $line) {
+            if ($line['type'] === 'domain' && $line['action'] === 'transfer') {
+                $eppCodes[$line['id']] = $this->cart->eppCode($line['id']);
+            }
+        }
+
+        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains);
+        $this->cart->clear();
+
+        try {
+            return $this->gateways->find($data['gateway'], $currency)->begin($invoice);
+        } catch (Throwable $e) {
+            Log::error('Could not start payment.', ['invoice' => $invoice->id, 'gateway' => $data['gateway'], 'error' => $e->getMessage()]);
+
+            return redirect()->route('dashboard.invoices.show', $invoice)
+                ->with('error', 'Your order is saved, but we could not reach the payment gateway. Please try paying again.');
+        }
+    }
+
+    /** @return array<string,string> cart line id => normalised domain for each hosting plan that named one */
+    private function planDomains(array $lines, array $input): array
+    {
+        $out = [];
+        foreach ($lines as $line) {
+            $raw = trim((string) ($input[$line['id']] ?? ''));
+            if ($line['type'] !== 'plan' || $raw === '') {
+                continue;
+            }
+            $domain = DomainAvailability::normalise($raw);
+            if (! $domain || ! str_contains($domain, '.')) {
+                throw ValidationException::withMessages(["plan_domain.{$line['id']}" => 'Enter a domain like yourbusiness.in, or leave it empty.']);
+            }
+            $out[$line['id']] = $domain;
+        }
+
+        return $out;
+    }
+
+    /** Registrations are re-checked at the registry (a name may have been taken since it went in the cart). */
+    private function ensureDomainsCanBeOrdered(array $lines, DomainAvailability $availability): void
+    {
+        $domains = array_filter($lines, fn ($l) => $l['type'] === 'domain');
+        $errors = [];
+
+        foreach ($domains as $line) {
+            if ($this->billing->liveDomainExists($line['domain'])) {
+                $errors[] = "{$line['domain']} is already on an account with us. Remove it from your cart to continue.";
+            }
+        }
+
+        $register = array_values(array_filter($domains, fn ($l) => $l['action'] === 'register'));
+        foreach ($availability->checkMany(array_column($register, 'domain')) as $result) {
+            if ($result['status'] === DomainAvailability::STATUS_REGISTERED) {
+                $errors[] = "{$result['domain']} was registered by someone else a moment ago. Remove it from your cart and pick another name.";
+            }
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages(['cart' => $errors]);
+        }
+    }
+}

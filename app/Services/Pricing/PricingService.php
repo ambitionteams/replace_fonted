@@ -285,12 +285,14 @@ class PricingService
 
     /* ---------------------------------------------------------------- formatting */
 
-    public function format(?float $amount, ?string $currency = null): string
+    /** $decimals overrides the currency's display precision (invoices always show 2 decimals). */
+    public function format(?float $amount, ?string $currency = null, ?int $decimals = null): string
     {
         if ($amount === null) {
             return '';
         }
         $meta = $this->currencyMeta($currency ?? $this->currency());
+        $meta['decimals'] = $decimals ?? $meta['decimals'];
 
         if (class_exists(NumberFormatter::class)) {
             $f = new NumberFormatter($meta['locale'], NumberFormatter::CURRENCY);

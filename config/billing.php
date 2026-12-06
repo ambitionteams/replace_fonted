@@ -1,0 +1,66 @@
+<?php
+
+/*
+| Billing, GST and payment gateways (Phase 4). Prices never live here: they come from PricingService.
+|
+| GST rule (place of supply = the customer's billing address):
+|   India, same state as us  -> CGST 9% + SGST 9%
+|   India, another state     -> IGST 18%
+|   Outside India            -> export of services, zero-rated (0%), billed in USD
+| Invoices are billed in INR for Indian addresses and USD elsewhere (zero-rating needs foreign-currency payment).
+*/
+
+$gstin = strtoupper((string) env('AMBITION_GSTIN', ''));
+
+return [
+
+    'gst_rate' => 18.0,
+
+    // Our GST state code. Defaults to the first two digits of our GSTIN. Required to split CGST/SGST from IGST.
+    'seller_state' => env('AMBITION_GST_STATE') ?: (preg_match('/^\d{2}/', $gstin) ? substr($gstin, 0, 2) : null),
+
+    // SAC for "web hosting services" on every line, printed on the tax invoice.
+    'sac' => env('AMBITION_SAC', '998315'),
+
+    // Letter of Undertaking ARN for zero-rated exports (printed on export invoices when set).
+    'lut_arn' => env('AMBITION_LUT_ARN'),
+
+    'currency_by_country' => ['IN' => 'INR', '*' => 'USD'],
+
+    // Tax invoice numbers are sequential per Indian financial year: AH/2026-27/00001.
+    'invoice_prefix' => env('AMBITION_INVOICE_PREFIX', 'AH'),
+
+    // Unpaid invoices are due this many days after they are raised; renewal invoices are raised this many days before.
+    'due_days' => 7,
+    'renewal_notice_days' => 14,
+
+    'nameservers' => array_filter(explode(',', (string) env('AMBITION_NAMESERVERS', 'ns1.ambitionhost.in,ns2.ambitionhost.in'))),
+
+    'payments' => [
+        // Gateway tried first for each currency; another configured gateway that supports the currency is the fallback.
+        'preferred' => ['INR' => 'razorpay', 'USD' => 'stripe'],
+
+        // Simulated gateway for local development and tests when no live keys are set.
+        // It can NEVER run when APP_ENV=production, whatever this says.
+        'test_mode' => (bool) env('PAYMENTS_TEST_MODE', true),
+    ],
+
+    // Icon per product group in the client area (Lucide names; `npm run icons` vendors them).
+    'group_icons' => [
+        'shared' => 'server', 'wordpress' => 'layout-template', 'vps' => 'cpu', 'cloud' => 'cloud', 'ai' => 'brain',
+        'reseller' => 'users', 'email' => 'mail', 'ssl' => 'lock',
+    ],
+
+    // GST state codes (first two digits of a GSTIN).
+    'states' => [
+        '01' => 'Jammu and Kashmir', '02' => 'Himachal Pradesh', '03' => 'Punjab', '04' => 'Chandigarh',
+        '05' => 'Uttarakhand', '06' => 'Haryana', '07' => 'Delhi', '08' => 'Rajasthan', '09' => 'Uttar Pradesh',
+        '10' => 'Bihar', '11' => 'Sikkim', '12' => 'Arunachal Pradesh', '13' => 'Nagaland', '14' => 'Manipur',
+        '15' => 'Mizoram', '16' => 'Tripura', '17' => 'Meghalaya', '18' => 'Assam', '19' => 'West Bengal',
+        '20' => 'Jharkhand', '21' => 'Odisha', '22' => 'Chhattisgarh', '23' => 'Madhya Pradesh', '24' => 'Gujarat',
+        '26' => 'Dadra and Nagar Haveli and Daman and Diu', '27' => 'Maharashtra', '29' => 'Karnataka', '30' => 'Goa',
+        '31' => 'Lakshadweep', '32' => 'Kerala', '33' => 'Tamil Nadu', '34' => 'Puducherry',
+        '35' => 'Andaman and Nicobar Islands', '36' => 'Telangana', '37' => 'Andhra Pradesh', '38' => 'Ladakh',
+        '97' => 'Other Territory',
+    ],
+];

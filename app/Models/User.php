@@ -2,31 +2,92 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+/** A client account. Billing country + state decide GST place of supply (App\Services\Billing\TaxCalculator). */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    // Plain properties: the #[Fillable]/#[Hidden] attributes are not read by Laravel 11.
+    protected $fillable = [
+        'name', 'email', 'password', 'phone', 'company', 'gstin',
+        'address_line1', 'address_line2', 'city', 'state', 'postcode', 'country',
+    ];
+
+    protected $hidden = ['password', 'remember_token'];
+
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+        ];
+    }
+
+    public function services(): HasMany
+    {
+        return $this->hasMany(Service::class);
+    }
+
+    public function domains(): HasMany
+    {
+        return $this->hasMany(Domain::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class);
+    }
+
+    public function isIndian(): bool
+    {
+        return ($this->country ?: 'IN') === 'IN';
+    }
+
+    /** True when the address has what a GST invoice needs. */
+    public function hasBillingAddress(): bool
+    {
+        return filled($this->address_line1) && filled($this->city) && filled($this->postcode) && filled($this->country)
+            && (! $this->isIndian() || array_key_exists((string) $this->state, config('billing.states')));
+    }
+
+    public function stateName(): ?string
+    {
+        return $this->isIndian() ? (config('billing.states')[$this->state] ?? null) : $this->state;
+    }
+
+    /** Snapshot printed on invoices (an address change later must not rewrite old invoices). */
+    public function billingSnapshot(): array
+    {
+        return [
+            'name' => $this->name,
+            'company' => $this->company,
+            'gstin' => $this->gstin,
+            'email' => $this->email,
+            'phone' => $this->phone,
+            'address' => array_values(array_filter([
+                $this->address_line1, $this->address_line2,
+                trim($this->city.' '.$this->postcode), $this->stateName(),
+                config('countries')[$this->country] ?? $this->country,
+            ])),
+            'country' => $this->country,
+            'state' => $this->state,
         ];
     }
 }

@@ -16,6 +16,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // The JS currency switcher writes this cookie directly, so it must stay plain text.
         $middleware->encryptCookies(except: ['ah_currency']);
         $middleware->web(append: [ResolveCurrency::class]);
+        // Payment gateways post webhooks without a session; WebhookController verifies their signatures instead.
+        $middleware->validateCsrfTokens(except: ['webhooks/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

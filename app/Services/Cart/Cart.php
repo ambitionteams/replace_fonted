@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 /**
  * Session cart. Stores only WHAT was chosen (slug, cycle, domain, years);
  * prices are always recalculated from PricingService in the current currency,
- * so the client can never tamper with an amount. Phase 4 adds checkout + orders.
+ * so the client can never tamper with an amount. Checkout turns it into an order (BillingService::placeOrder).
  */
 class Cart
 {
@@ -58,33 +58,46 @@ class Cart
         return count($this->raw());
     }
 
-    /** Priced lines in the current currency. Lines whose product vanished are dropped. */
-    public function lines(): array
+    public function clear(): void
+    {
+        $this->session->forget(self::KEY);
+    }
+
+    /**
+     * Priced lines in $currency (default: the visitor's active currency). Lines whose product vanished are dropped.
+     * Each line carries its choice ('type', 'slug'/'cycle' or 'domain'/'tld'/'action'/'years'), never the EPP code.
+     */
+    public function lines(?string $currency = null): array
     {
         $lines = [];
         foreach ($this->raw() as $id => $item) {
+            $choice = array_diff_key($item, ['epp' => true]);
             if ($item['type'] === 'plan') {
                 $plan = $this->pricing->plan($item['slug']);
-                $quote = $this->pricing->quote($item['slug'], $item['cycle']);
+                $quote = $this->pricing->quote($item['slug'], $item['cycle'], $currency);
                 if (! $plan || ! $quote) {
                     continue;
                 }
-                $lines[] = [
+                $lines[] = $choice + [
                     'id' => $id,
+                    'group' => $plan['group'],
                     'title' => $this->pricing->group($plan['group'])['name'].' — '.$plan['name'],
                     'detail' => $quote['cycle_label'],
                     'amount' => $quote['price'] + $quote['setup'],
+                    'price' => $quote['price'],
+                    'setup' => (float) $quote['setup'],
+                    'months' => $quote['months'],
                     'renewal' => $quote['renewal'],
                 ];
             } else {
-                $first = $this->pricing->tldPrice($item['tld'], $item['action']);
-                $renew = $this->pricing->tldPrice($item['tld'], 'renew');
+                $first = $this->pricing->tldPrice($item['tld'], $item['action'], $currency);
+                $renew = $this->pricing->tldPrice($item['tld'], 'renew', $currency);
                 if ($first === null) {
                     continue;
                 }
                 // Transfer price includes one year; extra years are charged at the renewal rate.
                 $amount = $first + max(0, $item['years'] - 1) * $renew;
-                $lines[] = [
+                $lines[] = $choice + [
                     'id' => $id,
                     'title' => $item['domain'],
                     'detail' => ($item['action'] === 'transfer' ? 'Transfer, EPP code received, adds ' : 'Register for ')
@@ -98,9 +111,9 @@ class Cart
         return $lines;
     }
 
-    public function subtotal(): float
+    public function subtotal(?string $currency = null): float
     {
-        return round(array_sum(array_column($this->lines(), 'amount')), 2);
+        return round(array_sum(array_column($this->lines($currency), 'amount')), 2);
     }
 
     private function raw(): array

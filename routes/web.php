@@ -1,11 +1,16 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\CartController;
+use App\Http\Controllers\CheckoutController;
+use App\Http\Controllers\Client;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CurrencyController;
 use App\Http\Controllers\DomainController;
 use App\Http\Controllers\SeoController;
+use App\Http\Controllers\WebhookController;
 use App\Services\Pricing\PricingService;
 use Illuminate\Support\Facades\Route;
 
@@ -57,17 +62,68 @@ Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
 // Currency (no-JS fallback; JS switcher updates in place)
 Route::get('/currency/{code}', CurrencyController::class)->where('code', '[A-Za-z]{3}')->name('currency.switch');
 
-// Cart (native; checkout arrives in Phase 4)
+// Cart (native; prices recalculated on every view)
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
 Route::delete('/cart/{id}', [CartController::class, 'remove'])->name('cart.remove');
 
-// Client area
+// Accounts
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
+    Route::get('/register', [RegisterController::class, 'show'])->name('register');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1')->name('register.store');
+    Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
 });
+
 Route::middleware('auth')->group(function () {
-    Route::view('/dashboard', 'dashboard.index')->name('dashboard');
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+
+    // Checkout: billing address -> review with GST -> order + invoice -> gateway
+    Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
+    Route::post('/checkout/address', [CheckoutController::class, 'saveAddress'])->name('checkout.address');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+
+    // Client area
+    Route::prefix('dashboard')->name('dashboard.')->group(function () {
+        Route::get('/services', [Client\ServiceController::class, 'index'])->name('services');
+        Route::get('/services/{service}', [Client\ServiceController::class, 'show'])->name('services.show');
+        Route::post('/services/{service}/renew', [Client\ServiceController::class, 'renew'])->name('services.renew');
+        Route::post('/services/{service}/upgrade', [Client\ServiceController::class, 'upgrade'])->name('services.upgrade');
+
+        Route::get('/domains', [Client\DomainController::class, 'index'])->name('domains');
+        Route::get('/domains/{domain}', [Client\DomainController::class, 'show'])->name('domains.show');
+        Route::put('/domains/{domain}/nameservers', [Client\DomainController::class, 'nameservers'])->name('domains.nameservers');
+        Route::put('/domains/{domain}/auto-renew', [Client\DomainController::class, 'autoRenew'])->name('domains.auto-renew');
+        Route::post('/domains/{domain}/epp', [Client\DomainController::class, 'epp'])->middleware('throttle:5,1')->name('domains.epp');
+        Route::post('/domains/{domain}/renew', [Client\DomainController::class, 'renew'])->name('domains.renew');
+
+        Route::get('/invoices', [Client\InvoiceController::class, 'index'])->name('invoices');
+        Route::get('/invoices/{invoice}', [Client\InvoiceController::class, 'show'])->name('invoices.show');
+
+        Route::get('/tickets', [Client\TicketController::class, 'index'])->name('tickets');
+        Route::get('/tickets/new', [Client\TicketController::class, 'create'])->name('tickets.create');
+        Route::post('/tickets', [Client\TicketController::class, 'store'])->middleware('throttle:10,1')->name('tickets.store');
+        Route::get('/tickets/{ticket}', [Client\TicketController::class, 'show'])->name('tickets.show');
+        Route::post('/tickets/{ticket}/reply', [Client\TicketController::class, 'reply'])->middleware('throttle:20,1')->name('tickets.reply');
+        Route::post('/tickets/{ticket}/close', [Client\TicketController::class, 'close'])->name('tickets.close');
+
+        Route::get('/account', [Client\AccountController::class, 'edit'])->name('account');
+        Route::put('/account', [Client\AccountController::class, 'update'])->name('account.update');
+        Route::put('/account/password', [Client\AccountController::class, 'password'])->name('account.password');
+    });
+    Route::get('/dashboard', Client\DashboardController::class)->name('dashboard');
+
+    // Paying an invoice (gateway start + return URLs)
+    Route::post('/dashboard/invoices/{invoice}/pay', [Client\InvoiceController::class, 'pay'])->middleware('throttle:10,1')->name('invoices.pay');
+    Route::post('/dashboard/invoices/{invoice}/razorpay', [Client\InvoiceController::class, 'razorpayCallback'])->name('invoices.razorpay.callback');
+    Route::get('/dashboard/invoices/{invoice}/stripe', [Client\InvoiceController::class, 'stripeReturn'])->name('invoices.stripe.return');
+    Route::post('/dashboard/invoices/{invoice}/test-payment', [Client\InvoiceController::class, 'testComplete'])->name('invoices.test.complete');
 });
+
+// Gateway webhooks: CSRF-exempt (bootstrap/app.php), verified by signature.
+Route::post('/webhooks/razorpay', [WebhookController::class, 'razorpay'])->name('webhooks.razorpay');
+Route::post('/webhooks/stripe', [WebhookController::class, 'stripe'])->name('webhooks.stripe');

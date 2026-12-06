@@ -1,4 +1,4 @@
-{{-- Phase 1 cart. Phase 4 adds checkout (Razorpay / UPI / Stripe), accounts and orders. --}}
+{{-- Session cart. Checkout (/checkout) needs an account; guests are sent to log in or register and come back here. --}}
 @extends('layouts.app', ['title' => 'Your cart', 'noindex' => true])
 
 @section('content')
@@ -37,7 +37,10 @@
             <p class="font-semibold text-ink">Subtotal <x-tax-note class="ml-1 text-sm font-normal text-ink-soft" /></p>
             <p class="price text-2xl font-bold text-ink">{{ $pricing->format($subtotal) }}</p>
         </div>
-        <p class="mt-4 text-sm text-ink-soft">Secure checkout with UPI, RuPay, cards and net banking is coming next. Your cart is saved for this session.</p>
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-4">
+            <p class="text-sm text-ink-soft">GST is worked out from your billing address at checkout. International orders are billed in US dollars with no GST.</p>
+            <a href="{{ route('checkout') }}" class="btn-primary"><x-lucide name="lock" class="size-4" />{{ auth()->check() ? 'Checkout' : 'Log in or sign up to check out' }}</a>
+        </div>
     @endif
 </section>
 @endsection

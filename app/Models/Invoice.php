@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Models;
+
+use App\Services\Billing\TaxCalculator;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * A GST invoice. Unpaid invoices are proforma (no tax invoice number); the sequential tax invoice number is
+ * assigned when payment is received (App\Services\Billing\BillingService::markPaid()).
+ */
+class Invoice extends Model
+{
+    protected $fillable = [
+        'user_id', 'order_id', 'number', 'status', 'currency', 'tax_type', 'tax_rate', 'subtotal', 'cgst', 'sgst',
+        'igst', 'total', 'place_of_supply', 'billing', 'due_at', 'paid_at',
+    ];
+
+    protected $casts = [
+        'billing' => 'array',
+        'tax_rate' => 'decimal:2',
+        'subtotal' => 'decimal:2',
+        'cgst' => 'decimal:2',
+        'sgst' => 'decimal:2',
+        'igst' => 'decimal:2',
+        'total' => 'decimal:2',
+        'due_at' => 'date',
+        'paid_at' => 'datetime',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(InvoiceItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->status === 'paid';
+    }
+
+    /** "AH/2026-27/00001" once paid, "Proforma P-000042" before. */
+    public function displayNumber(): string
+    {
+        return $this->number ?? 'Proforma P-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+    }
+
+    public function taxTotal(): float
+    {
+        return round((float) $this->cgst + (float) $this->sgst + (float) $this->igst, 2);
+    }
+
+    /** @return list<array{0: string, 1: float}> tax lines to print, e.g. [['CGST 9%', 22.5], ['SGST 9%', 22.5]] */
+    public function taxLines(): array
+    {
+        return TaxCalculator::lines([
+            'type' => $this->tax_type, 'rate' => (float) $this->tax_rate,
+            'cgst' => (float) $this->cgst, 'sgst' => (float) $this->sgst, 'igst' => (float) $this->igst,
+        ]);
+    }
+}

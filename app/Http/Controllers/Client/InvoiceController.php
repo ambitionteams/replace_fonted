@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Http\Controllers\Client;
+
+use App\Http\Controllers\Controller;
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Services\Billing\BillingService;
+use App\Services\Payments\GatewayManager;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
+
+/** Invoice list, the GST tax invoice (print / save as PDF), and paying an invoice with a gateway. */
+class InvoiceController extends Controller
+{
+    use Concerns;
+
+    public function __construct(private readonly BillingService $billing, private readonly GatewayManager $gateways) {}
+
+    public function index(Request $request): View
+    {
+        return view('dashboard.invoices.index', [
+            'invoices' => $request->user()->invoices()->latest()->paginate(20),
+        ]);
+    }
+
+    public function show(Invoice $invoice): View
+    {
+        $this->own($invoice);
+        $invoice->load('items', 'payments');
+
+        return view('dashboard.invoices.show', [
+            'invoice' => $invoice,
+            'gateways' => $invoice->status === 'unpaid' ? $this->gateways->forCurrency($invoice->currency) : [],
+        ]);
+    }
+
+    public function pay(Request $request, Invoice $invoice): Response
+    {
+        $this->own($invoice);
+        abort_unless($invoice->status === 'unpaid', 404);
+        $data = $request->validate(['gateway' => ['required', Rule::in(array_keys($this->gateways->forCurrency($invoice->currency)))]]);
+
+        try {
+            return $this->gateways->find($data['gateway'], $invoice->currency)->begin($invoice);
+        } catch (Throwable $e) {
+            Log::error('Could not start payment.', ['invoice' => $invoice->id, 'error' => $e->getMessage()]);
+
+            return back()->with('error', 'We could not reach the payment gateway. Please try again in a minute.');
+        }
+    }
+
+    /** Razorpay Checkout posts the payment id and signature here when the customer completes payment. */
+    public function razorpayCallback(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->own($invoice);
+        $data = $request->validate([
+            'razorpay_payment_id' => ['required', 'string', 'max:64'],
+            'razorpay_order_id' => ['required', 'string', 'max:64'],
+            'razorpay_signature' => ['required', 'string', 'max:128'],
+        ]);
+
+        $attempt = Payment::where(['invoice_id' => $invoice->id, 'gateway' => 'razorpay', 'gateway_order_id' => $data['razorpay_order_id']])->first();
+        if (! $attempt || ! $this->gateways->razorpay()->verifyPayment($data['razorpay_order_id'], $data['razorpay_payment_id'], $data['razorpay_signature'])) {
+            return redirect()->route('dashboard.invoices.show', $invoice)->with('error', 'We could not verify that payment. If money left your account, contact billing and we will sort it out.');
+        }
+
+        $invoice = $this->billing->markPaid($invoice, 'razorpay', $data['razorpay_payment_id'], (float) $attempt->amount, $attempt->currency, $data['razorpay_order_id'], $data);
+
+        return $this->paid($invoice);
+    }
+
+    /** Stripe sends the customer back here; the session is re-read from Stripe, never trusted from the URL. */
+    public function stripeReturn(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->own($invoice);
+        $id = (string) $request->query('session_id');
+        abort_unless(Payment::where(['invoice_id' => $invoice->id, 'gateway' => 'stripe', 'gateway_order_id' => $id])->exists(), 404);
+
+        try {
+            $session = $this->gateways->stripe()->session($id);
+        } catch (Throwable) {
+            return redirect()->route('dashboard.invoices.show', $invoice)->with('error', 'We are confirming your payment with Stripe. Refresh this page in a minute.');
+        }
+
+        if (($session['payment_status'] ?? null) === 'paid' && (string) ($session['metadata']['invoice_id'] ?? '') === (string) $invoice->id) {
+            $invoice = $this->billing->markPaid($invoice, 'stripe', $session['payment_intent'] ?? $session['id'], $session['amount_total'] / 100, strtoupper($session['currency']), $session['id'], ['session' => $session['id']]);
+        }
+
+        return $this->paid($invoice);
+    }
+
+    /** Test-mode simulator: never reachable when APP_ENV=production. */
+    public function testComplete(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->own($invoice);
+        abort_unless(isset($this->gateways->forCurrency($invoice->currency)['test']), 404);
+        $outcome = $request->validate(['outcome' => ['required', Rule::in(['success', 'failure'])]])['outcome'];
+
+        if ($outcome === 'failure') {
+            Payment::create(['invoice_id' => $invoice->id, 'gateway' => 'test', 'currency' => $invoice->currency, 'amount' => $invoice->total, 'status' => 'failed', 'payload' => ['simulated' => true]]);
+
+            return redirect()->route('dashboard.invoices.show', $invoice)->with('error', 'The simulated payment failed. Nothing was charged; you can try again.');
+        }
+
+        $invoice = $this->billing->markPaid($invoice, 'test', 'test_'.Str::lower(Str::random(20)), (float) $invoice->total, $invoice->currency, null, ['simulated' => true]);
+
+        return $this->paid($invoice);
+    }
+
+    private function paid(Invoice $invoice): RedirectResponse
+    {
+        $redirect = redirect()->route('dashboard.invoices.show', $invoice);
+
+        return $invoice->isPaid()
+            ? $redirect->with('status', 'Payment received, thank you. Invoice '.$invoice->displayNumber().' is ready to print or save as PDF.')
+            : $redirect->with('error', 'We have not received this payment yet. If money left your account, it will show here within a few minutes.');
+    }
+}

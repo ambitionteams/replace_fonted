@@ -4,36 +4,34 @@
 
 ## Current status
 
-**Bright light theme: complete.** The whole site (heroes, infrastructure bands, illustrations, mock-ups, terminals,
-footer) moved from the dark "Midnight & Cobalt" palette to the bright "Daylight & Cobalt" palette (CLAUDE.md §6).
-35 tests pass on PHP 8.2.36 and 8.3, including the zero-broken-links crawl and the new `LightThemeTest`.
-Automated WCAG AA contrast scan passes on 13 pages; no horizontal overflow at 360 / 375 / 640 / 768 / 1024 / 1280 / 1440 px.
-**Approved by the owner (2026-12-06):** keep this light theme as is (reviewed on the reseller hero + WHM mock-up). Do not
-reintroduce dark bands; new pages follow CLAUDE.md §6.
+**Phase 4: native client billing and checkout: complete.** WHMCS is no longer needed for anything a client does:
+register, log in, reset a password, check out with GST, pay (Razorpay INR / Stripe USD / local test simulator), get a
+sequential GST tax invoice, and manage services, domains, invoices and support tickets in `/dashboard`.
+62 tests pass on **PHP 8.2 (Docker `php:8.2-cli`) and PHP 8.3** (27 new billing tests), `LightThemeTest` stays green.
+Playwright: AA contrast passes and there is no horizontal overflow at 360 / 1280 px on all 18 new pages; the whole
+cart → checkout → test payment → tax invoice flow was clicked through in Chromium; the invoice prints cleanly to A4/PDF.
 
-Before that: **Visual overhaul + PHP 8.2 compatibility: complete.** The app now runs on Laravel 11 / PHP 8.2+, and every
-public page has rich illustrations, interactive mockups, Lucide icons and full per-plan server specs.
-31 tests pass on **PHP 8.2.36 (Docker `php:8.2-cli`) and PHP 8.3**, including the zero-broken-links crawl.
-No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages; no console errors.
+Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), keep it; visual overhaul + PHP 8.2 support.
 
-✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–3 + overhaul).
+✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–4).
 
 ### ▶ Exact next step to execute
-**Start Phase 4: native checkout and client dashboard.** In this order:
-1. **Orders schema:** migrations + models for `orders`, `order_items` (plan/domain, cycle, currency, unit price snapshot,
-   encrypted EPP for transfers), `invoices`, `invoice_items`, `payments`. Every amount comes from `PricingService` at checkout time.
-2. **Registration + password reset** (`/register`, `/forgot-password`) on the existing `users` table; add `phone`, `company`,
-   `gstin`, `country`, `state` (GST place of supply) to users. Link the new pages from the login page and the header.
-3. **`/checkout`:** requires login (or inline registration); re-checks domain availability via `DomainAvailability`;
-   GST: 18% on INR (CGST+SGST for intra-state, IGST otherwise, from `state`), no GST on USD; shows GSTIN on invoice.
-4. **Razorpay** (UPI / RuPay / cards / net banking): server-side order create, Checkout.js, signature verification,
-   `/webhooks/razorpay` (CSRF-exempt, idempotent). Keys in `.env` (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`).
-   A `PaymentGateway` interface so Stripe (USD) drops in later.
-5. **`/dashboard`:** My services, Domains, Invoices (GST PDF download), Support tickets (native `tickets` table;
-   reuse the `/contact` department list). Replace the empty-state cards.
-6. Tests for each step; keep `RouteAuditTest` green (new public pages must be linked in the same commit).
+**Start Phase 5: Admin Pricing Manager + WHMCS importer.** In this order:
+1. **Admin auth:** `users.is_admin` (or a separate `admins` guard) + `admin` middleware; `/admin` routes are `noindex`,
+   in `SeoController::PRIVATE` and never linked from public pages. Seed the first admin with `php artisan ambition:make-admin`.
+2. **`/admin/pricing`:** one table per group editing `hosting_plan_prices` (price / renewal / list / setup per cycle and
+   currency), `domain_tld_prices` (register / renew / transfer) and `currencies.exchange_rate`. Saves go through the models
+   (they flush the pricing cache). Show the derived per-month figure next to each cycle total.
+3. **Admin billing views:** clients, invoices (mark paid offline / bank transfer via `BillingService::markPaid($invoice, 'bank', …)`),
+   refunds list (`payments.status = refund_due`), tickets with **staff replies** (`ticket_messages.is_staff = true`, status `answered`, email the client).
+4. **`php artisan whmcs:import`** (read a WHMCS DB connection `whmcs` from `.env`): `tblclients` → users (+ "set your password"
+   email via `Password::sendResetLink`), `tblhosting` → services, `tbldomains` → domains, `tblinvoices`/`tblinvoiceitems` → invoices,
+   `tbltickets`/`tblticketreplies` → tickets. Map WHMCS pid → plan slug in a config map. Fill the `legacy_whmcs_*` columns,
+   upsert by them (idempotent), `--dry-run` prints counts. Imported invoices keep their old numbers and `tax_type = 'none'` unless taxed.
+5. **Scheduler:** daily `billing:renewals` raising renewal invoices `billing.renewal_notice_days` before `next_due_at` / `expires_at`
+   (auto-renew domains only), overdue → `suspended` after a grace period; mail the client.
+6. Tests for each step; keep `RouteAuditTest`, `LightThemeTest` and the billing suite green.
 
----
 ---
 
 ## Roadmap
@@ -119,13 +117,23 @@ No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages
 - [x] **Guard:** `tests/Feature/LightThemeTest.php` fails on any retired dark token in views/JS, any dark token in the
       theme, or any SVG/hex colour darker than cobalt in a view (proved by planting a violation).
 
-### Phase 4: Native cart, checkout, client dashboard ⏳
-- [x] Client login (`/login`, `POST /login`, `POST /logout`) + guarded `/dashboard` shell
-- [ ] Registration + password reset (migrated WHMCS clients will need a "set your password" email)
-- [ ] `/cart` full UI and `/checkout`; orders, GST invoices (INR + USD); Razorpay (UPI / RuPay / cards / net banking), Stripe readiness
-- [ ] Re-verify domain availability at checkout
-- [ ] `/dashboard`: My Services, Domains, Invoices, Support Tickets (currently empty-state cards)
-- [ ] Provisioning hooks (cPanel/WHM, registrar API) as queued jobs
+### Phase 4: Native client billing, checkout and dashboard ✅
+- [x] **Auth:** `/register` (billing address, Indian GST state, optional GSTIN with checksum + state check), `/login`,
+      `/forgot-password` + `/reset-password/{token}` (Laravel password broker), `/dashboard/account` (details + password)
+- [x] **GST engine** (`TaxCalculator`): place of supply = billing address; same state as our GSTIN → CGST 9% + SGST 9%;
+      other Indian state → IGST 18%; outside India → export, 0%, billed in USD
+- [x] **Checkout** `/checkout`: billing address step → review with GST breakdown → order + proforma invoice → gateway;
+      re-checks registrations via RDAP and refuses domains already live with us; optional domain per hosting plan
+- [x] **Payments:** `RazorpayGateway` (orders API + Checkout.js + HMAC signature), `StripeGateway` (Checkout Session,
+      session re-read on return), `/webhooks/razorpay` + `/webhooks/stripe` (signature-verified, CSRF-exempt, idempotent),
+      `TestGateway` simulator (never in production)
+- [x] **Invoices:** proforma until paid; then sequential FY tax invoice number `AH/2026-27/00001`, GST print view with
+      SAC, place of supply, CGST/SGST/IGST lines, amount in words, LUT note on exports; Print / save as PDF
+- [x] **Dashboard:** overview, services (specs from the catalogue, renewal date, one-click renew, prorated upgrade),
+      domains (nameservers, EPP code shown once on request or ticketed, auto-renew switch, renew 1–5 years),
+      invoices, support tickets (open, thread, reply, close/reopen, emails the desk)
+- [ ] Provisioning (cPanel/WHM, VPS, registrar API) on the `InvoicePaid` event: services and registrations are marked
+      active on payment, but nothing creates the account on a server yet (later phase)
 
 ### Phase 5: Admin pricing & product manager + WHMCS importer ⏳
 - [ ] `/admin/pricing` single table for plan/renewal/list/TLD prices and INR/USD exchange rates
@@ -162,6 +170,20 @@ No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages
 - **Domain search:** form GETs `/domains?domain=…` without JS; with JS it fetches `/domains/check` and adds to cart via `fetch` (CSRF from `<meta name="csrf-token">`).
 - **Network note (cloud sessions):** `fonts.bunny.net` and `rdap.org` are blocked inside the Claude cloud container, so live search shows "Couldn't check" there. Tests fake RDAP; on a real server lookups work.
 - **Status page** is config-driven (`ambition.status`), not live monitoring yet.
+- **Billing flow (Phase 4):** `Cart::lines($currency)` → `CheckoutController` → `BillingService::placeOrder()` (order + pending
+  services/domains + unpaid invoice, tax from `TaxCalculator`) → `GatewayManager::find()->begin()` → callback/webhook →
+  `BillingService::markPaid()` (row-locked, idempotent by `payments.gateway_payment_id`, checks amount + currency, numbers the
+  tax invoice, applies each item: activate / renew / upgrade) → `InvoicePaid` event (provisioning hook).
+- **Currency at checkout** comes from the billing country (`billing.currency_by_country`), not the header switcher; the review
+  page says so when they differ. Invoice amounts always print with 2 decimals (`<x-money>` / `PricingService::format(…, decimals: 2)`).
+- **Invoice data is a snapshot:** `invoices.billing` stores the customer's name/GSTIN/address at issue time; later address edits
+  only affect new invoices. Unpaid invoices have no number ("Proforma P-000042"); numbers are never skipped.
+- **Renewals and upgrades:** `renewService()` / `renewDomain()` reuse an open invoice; `upgradeOptions()` lists bigger plans
+  in the same group with charge = (new renewal − current renewal) × share of the term left.
+- **Client-area records** are private: `Client\Concerns::own()` answers 404 for another account's id. Pages use
+  `layouts/dashboard.blade.php` (side nav, `x-flash`); forms use `x-form.field` + `x-form.billing-fields` and the `.field*` classes.
+- **Gateways config:** `config/services.php` (`razorpay.*`, `stripe.*`) and `config/billing.php` (`preferred`, `test_mode`,
+  seller state, SAC, LUT ARN, invoice prefix, due/notice days, default nameservers, GST state codes). `config/countries.php` lists countries.
 
 ## Routes (all GET pages must be reachable from `/`; enforced by `RouteAuditTest`)
 
@@ -179,8 +201,18 @@ No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages
 | GET | `/terms`, `/privacy`, `/refund-policy`, `/acceptable-use` | `legal.terms`, `legal.privacy`, `legal.refund`, `legal.aup` |
 | GET | `/currency/{code}` | `currency.switch` |
 | GET/POST/DELETE | `/cart`, `/cart/add`, `/cart/{id}` | `cart.index`, `cart.add`, `cart.remove` |
-| GET/POST | `/login` | `login`, `login.store` (guest) |
-| GET | `/dashboard`, POST `/logout` | `dashboard`, `logout` (auth) |
+| GET/POST | `/login`, `/register` | `login`, `login.store`, `register`, `register.store` (guest) |
+| GET/POST | `/forgot-password`, `/reset-password/{token}`, POST `/reset-password` | `password.request`, `password.email`, `password.reset`, `password.update` (guest) |
+| POST | `/logout` | `logout` (auth) |
+| GET/POST | `/checkout`, POST `/checkout/address` | `checkout`, `checkout.store`, `checkout.address` (auth) |
+| GET | `/dashboard` | `dashboard` (auth) |
+| GET/POST | `/dashboard/services`, `/dashboard/services/{service}`, POST `…/renew`, `…/upgrade` | `dashboard.services`, `dashboard.services.show`, `.renew`, `.upgrade` |
+| GET/PUT/POST | `/dashboard/domains`, `/dashboard/domains/{domain}`, PUT `…/nameservers`, `…/auto-renew`, POST `…/epp`, `…/renew` | `dashboard.domains*` |
+| GET | `/dashboard/invoices`, `/dashboard/invoices/{invoice}` | `dashboard.invoices`, `dashboard.invoices.show` |
+| POST/GET | `/dashboard/invoices/{invoice}/pay`, `/razorpay`, `/stripe` (return), `/test-payment` | `invoices.pay`, `invoices.razorpay.callback`, `invoices.stripe.return`, `invoices.test.complete` |
+| GET/POST | `/dashboard/tickets`, `/dashboard/tickets/new`, `/dashboard/tickets/{ticket}`, POST `…/reply`, `…/close` | `dashboard.tickets*` |
+| GET/PUT | `/dashboard/account`, PUT `/dashboard/account/password` | `dashboard.account`, `.update`, `.password` |
+| POST | `/webhooks/razorpay`, `/webhooks/stripe` | `webhooks.razorpay`, `webhooks.stripe` (CSRF-exempt, signed) |
 
 ## Content to verify before launch
 - All prices/specs in `config/ambition_pricing.php` (placeholders).
@@ -198,9 +230,18 @@ No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages
   SSL warranty amounts, reseller calculator default charge (₹299 / $5 per client).
 - Set `AMBITION_WHATSAPP`, `AMBITION_PHONE`, `AMBITION_GSTIN`, `AMBITION_LEGAL_NAME`, `AMBITION_ADDRESS`, `AMBITION_INQUIRY_EMAIL` in production `.env`
   (empty values hide the WhatsApp/phone links and GSTIN), and a real `MAIL_MAILER` (default `log`) so inquiries are emailed.
+- **Billing go-live (Phase 4):** set `AMBITION_GSTIN` (without it invoices say "Invoice", not "Tax invoice", and Indian
+  sales default to IGST), `AMBITION_GST_STATE` if it differs from the GSTIN prefix, `AMBITION_SAC` (998315 assumed: confirm with
+  your CA), `AMBITION_LUT_ARN` for zero-rated exports, `RAZORPAY_KEY_ID/SECRET/WEBHOOK_SECRET`, `STRIPE_SECRET/WEBHOOK_SECRET`,
+  `PAYMENTS_TEST_MODE=false`. Register webhook URLs `https://ambitionhost.in/webhooks/razorpay` (events `payment.captured`,
+  `order.paid`) and `/webhooks/stripe` (`checkout.session.completed`, `checkout.session.async_payment_succeeded`).
+  Have your CA confirm the invoice layout and the CGST/SGST vs IGST rule for your registration.
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Phase 4:** native billing: register/reset/account; GST engine (CGST+SGST / IGST / export); checkout; Razorpay + Stripe +
+  test simulator with verified, idempotent webhooks; FY-numbered GST tax invoices with print/PDF; dashboard for services
+  (renew, prorated upgrade), domains (NS, EPP, auto-renew, renew), invoices and tickets; 62 tests on PHP 8.2 + 8.3.
 - **Light theme:** dark palette retired for the bright "Daylight & Cobalt" theme across every page, illustration and the footer;
   `LightThemeTest` guard; AA contrast and overflow verified; 35 tests on PHP 8.2 + 8.3.
 - **Overhaul:** Laravel 11 / PHP 8.2+; plan resources + free domain in the DB; spec drawers, savings badges, sticky matrix; Lucide icons;

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** Client area sign-in. Registration and password reset arrive with checkout in Phase 4. */
+/** Client area sign-in. Registration: RegisterController; password reset: PasswordResetController. */
 class LoginController extends Controller
 {
     public function show(): View

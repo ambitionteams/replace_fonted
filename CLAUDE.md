@@ -54,6 +54,16 @@ nullable `legacy_whmcs_*` column used by that importer.
 - Link to a product group with `app(PricingService::class)->groupUrl('vps')` (route + anchor from the group's `route`/`anchor`
   in `config/ambition_pricing.php`), never a literal path. Old URLs live in `legacy_path` and 301 to the new page.
 - Sensitive cart data (EPP/auth codes) is stored encrypted (`Crypt`) and never echoed back to the page.
+  `domains.epp_code` uses the `encrypted` cast, is `$hidden`, and is shown only in the response to an explicit POST.
+
+## 4a. Billing rules (Phase 4)
+
+- Every invoice amount comes from `PricingService` via `BillingService`; never from the request. Tax only from `TaxCalculator`.
+- Billing currency follows the billing country (INR in India, USD elsewhere), not the header switcher.
+- An invoice is paid only through `BillingService::markPaid()` (idempotent, checks amount + currency, assigns the FY number).
+  Gateways verify signatures; webhooks live under `/webhooks/*` (CSRF-exempt). `TestGateway` must never work in production.
+- Client-area controllers call `$this->own($record)` before touching a record (another account's id → 404).
+- Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
 
 ## 5. Zero broken links rule
 
@@ -161,6 +171,24 @@ resources/views/hosting/{shared,wordpress,vps,reseller}.blade.php   dedicated pr
 resources/views/products/{email,ssl}.blade.php  email + SSL product pages; resources/views/pages/ai-hosting.blade.php AI hosting
 resources/views/components/product/*        hero-cta, plans, compare, architecture, steps, faq-section, schema (product page building blocks)
 resources/views/pages/{domains,domain-transfer,contact,about,status}.blade.php
+
+# Phase 4: client billing (no WHMCS)
+config/billing.php                GST rate, seller state, SAC, LUT ARN, invoice prefix, gateways (preferred, test_mode), GST state codes
+config/countries.php              ISO country list for billing addresses
+app/Models/{Order,Service,Domain,Invoice,InvoiceItem,Payment,Ticket,TicketMessage}.php   (+ User billing fields, billingSnapshot())
+app/Services/Billing/TaxCalculator.php    place of supply → intra (CGST+SGST) / inter (IGST) / export (0%, USD)
+app/Services/Billing/BillingService.php   placeOrder, markPaid (idempotent, FY invoice numbers), renew, prorated upgrade
+app/Services/Payments/{PaymentGateway,RazorpayGateway,StripeGateway,TestGateway,GatewayManager}.php
+app/Services/Support/TicketService.php    open/reply tickets, emails the support desk (TicketUpdated)
+app/Events/InvoicePaid.php        provisioning hook (fired once per paid invoice)
+app/Http/Requests/{BillingDetails,Register,Account}Request.php + app/Rules/Gstin.php (checksum + state)
+app/Http/Controllers/{CheckoutController,WebhookController}.php, Auth/{Register,PasswordReset}Controller.php
+app/Http/Controllers/Client/*     Dashboard, Service, Domain, Invoice (pay + gateway returns), Ticket, Account; Concerns::own() → 404
+app/Support/Status.php            status → [label, pill class]; use <x-status :status="..." />
+resources/views/layouts/dashboard.blade.php   client-area shell (side nav); pages @extends it with @section('dashboard')
+resources/views/{auth,checkout,billing,dashboard}/*   auth pages, checkout steps, gateway pages, client area (all noindex)
+resources/views/components/{flash,status,money,checkout-steps}.blade.php, components/form/{field,billing-fields}.blade.php
+tests/Feature/Billing/*           checkout + GST, gateways/webhooks, auth, client area (link crawl, ownership, renew/upgrade, domains, tickets)
 ```
 
 ## 8. Workflow & handoff rule

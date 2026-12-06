@@ -1,0 +1,104 @@
+<?php
+
+namespace App\Services\Payments;
+
+use App\Models\Invoice;
+use App\Models\Payment;
+use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Stripe Checkout (USD cards for international customers). begin() opens a hosted Checkout Session; the
+ * return URL re-reads the session from Stripe (never trusting the query string) and the
+ * checkout.session.completed webhook is the safety net.
+ */
+class StripeGateway implements PaymentGateway
+{
+    private const API = 'https://api.stripe.com/v1';
+
+    /** Seconds a webhook timestamp may be old. */
+    private const TOLERANCE = 300;
+
+    public function key(): string
+    {
+        return 'stripe';
+    }
+
+    public function label(): string
+    {
+        return 'Stripe';
+    }
+
+    public function methods(): string
+    {
+        return 'Visa, Mastercard, American Express and wallets';
+    }
+
+    public function available(): bool
+    {
+        return filled(config('services.stripe.secret'));
+    }
+
+    public function supports(string $currency): bool
+    {
+        return $currency === 'USD';
+    }
+
+    public function begin(Invoice $invoice): Response
+    {
+        $session = Http::withToken(config('services.stripe.secret'))->asForm()->timeout(15)
+            ->post(self::API.'/checkout/sessions', [
+                'mode' => 'payment',
+                'client_reference_id' => (string) $invoice->id,
+                'customer_email' => $invoice->user->email,
+                'success_url' => route('invoices.stripe.return', $invoice).'?session_id={CHECKOUT_SESSION_ID}',
+                'cancel_url' => route('dashboard.invoices.show', $invoice),
+                'metadata' => ['invoice_id' => (string) $invoice->id],
+                'line_items' => [[
+                    'quantity' => 1,
+                    'price_data' => [
+                        'currency' => strtolower($invoice->currency),
+                        'unit_amount' => RazorpayGateway::minor($invoice->total),
+                        'product_data' => ['name' => config('ambition.brand').' '.$invoice->displayNumber()],
+                    ],
+                ]],
+            ])->throw()->json();
+
+        Payment::create([
+            'invoice_id' => $invoice->id, 'gateway' => $this->key(), 'gateway_order_id' => $session['id'],
+            'currency' => $invoice->currency, 'amount' => $invoice->total, 'status' => 'created',
+        ]);
+
+        return redirect()->away($session['url']);
+    }
+
+    public function session(string $id): array
+    {
+        return Http::withToken(config('services.stripe.secret'))->timeout(15)
+            ->get(self::API.'/checkout/sessions/'.rawurlencode($id))->throw()->json();
+    }
+
+    /** Stripe-Signature: "t=<unix>,v1=<hmac>"; HMAC-SHA256 of "<t>.<raw body>" with the endpoint secret. */
+    public function verifyWebhook(string $body, string $header): bool
+    {
+        $secret = (string) config('services.stripe.webhook_secret');
+        $parts = [];
+        foreach (explode(',', $header) as $pair) {
+            [$k, $v] = array_pad(explode('=', trim($pair), 2), 2, '');
+            $parts[$k][] = $v;
+        }
+        $t = (int) ($parts['t'][0] ?? 0);
+        if ($secret === '' || ! $t || abs(time() - $t) > self::TOLERANCE) {
+            return false;
+        }
+        $expected = hash_hmac('sha256', $t.'.'.$body, $secret);
+
+        foreach ($parts['v1'] ?? [] as $sig) {
+            if (hash_equals($expected, $sig)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

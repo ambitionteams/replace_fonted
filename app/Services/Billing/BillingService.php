@@ -1,0 +1,325 @@
+<?php
+
+namespace App\Services\Billing;
+
+use App\Enums\BillingCycle;
+use App\Events\InvoicePaid;
+use App\Models\Domain;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Models\Order;
+use App\Models\Payment;
+use App\Models\Service;
+use App\Models\User;
+use App\Services\Pricing\PricingService;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+
+/**
+ * Orders, invoices, payments, renewals and upgrades. Every amount comes from PricingService; nothing posted by
+ * the browser is trusted. Paying an invoice is idempotent: gateways, callbacks and webhooks may all report the
+ * same payment and only the first one changes anything.
+ */
+class BillingService
+{
+    public function __construct(private readonly PricingService $pricing, private readonly TaxCalculator $tax) {}
+
+    /** Currency an account is billed in (INR for Indian addresses, USD elsewhere). */
+    public function currencyFor(User $user): string
+    {
+        return $this->tax->currencyFor($user->country);
+    }
+
+    /** A domain someone already holds or has on order with us (cancelled and expired ones can be ordered again). */
+    public function liveDomainExists(string $name): bool
+    {
+        return Domain::where('name', $name)->whereNotIn('status', ['cancelled', 'expired'])->exists();
+    }
+
+    /**
+     * Turns priced cart lines (Cart::lines($currency)) into an order with pending services and domains and one
+     * unpaid invoice.
+     *
+     * @param  array<string,string>  $eppCodes  cart line id => EPP code, for transfers
+     * @param  array<string,string>  $planDomains  cart line id => primary domain for a hosting plan
+     */
+    public function placeOrder(User $user, array $lines, string $currency, array $eppCodes = [], array $planDomains = []): Invoice
+    {
+        return DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains) {
+            $order = Order::create([
+                'user_id' => $user->id,
+                'number' => 'O-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
+                'currency' => $currency,
+                'status' => 'pending',
+                'total' => 0,
+            ]);
+
+            $items = [];
+            foreach ($lines as $line) {
+                if ($line['type'] === 'plan') {
+                    $service = Service::create([
+                        'user_id' => $user->id,
+                        'order_id' => $order->id,
+                        'plan_slug' => $line['slug'],
+                        'group' => $line['group'],
+                        'cycle' => $line['cycle'],
+                        'domain' => $planDomains[$line['id']] ?? null,
+                        'status' => 'pending',
+                        'currency' => $currency,
+                        'recurring_amount' => $line['renewal'],
+                    ]);
+                    $items[] = [
+                        'kind' => 'new_service', 'service_id' => $service->id, 'amount' => $line['price'],
+                        'description' => $line['title'].' ('.$line['detail'].')'.($service->domain ? ' for '.$service->domain : ''),
+                        'meta' => ['cycle' => $line['cycle']],
+                    ];
+                    if ($line['setup'] > 0) {
+                        $items[] = ['kind' => 'new_service', 'service_id' => $service->id, 'amount' => $line['setup'],
+                            'description' => 'One-time setup: '.$line['title'], 'meta' => ['setup' => true]];
+                    }
+                } else {
+                    $domain = Domain::create([
+                        'user_id' => $user->id,
+                        'order_id' => $order->id,
+                        'name' => $line['domain'],
+                        'tld' => $line['tld'],
+                        'status' => 'pending',
+                        'currency' => $currency,
+                        'recurring_amount' => $line['renewal'],
+                        'auto_renew' => true,
+                        'nameservers' => array_values(config('billing.nameservers')),
+                        'epp_code' => $line['action'] === 'transfer' ? ($eppCodes[$line['id']] ?? null) : null,
+                    ]);
+                    $items[] = [
+                        'kind' => 'new_domain', 'domain_id' => $domain->id, 'amount' => $line['amount'],
+                        'description' => ($line['action'] === 'transfer' ? 'Domain transfer: ' : 'Domain registration: ')
+                            .$line['domain'].' ('.$line['years'].' '.Str::plural('year', $line['years']).')',
+                        'meta' => ['action' => $line['action'], 'years' => $line['years']],
+                    ];
+                }
+            }
+
+            $invoice = $this->raise($user, $currency, $items, $order);
+            $order->update(['total' => $invoice->total]);
+
+            return $invoice;
+        });
+    }
+
+    /** Unpaid renewal invoice for a service, reusing one that is already open. */
+    public function renewService(Service $service): Invoice
+    {
+        if ($open = $service->openInvoice('renew_service')) {
+            return $open;
+        }
+        $amount = $this->pricing->quote($service->plan_slug, $service->cycle, $service->currency)['renewal']
+            ?? (float) $service->recurring_amount;
+        $months = BillingCycle::from($service->cycle)->months();
+        $from = $service->next_due_at ?? now();
+
+        return $this->raise($service->user, $service->currency, [[
+            'kind' => 'renew_service', 'service_id' => $service->id, 'amount' => $amount,
+            'description' => 'Renewal: '.$service->name().($service->domain ? ' for '.$service->domain : '')
+                .' ('.$from->format('j M Y').' to '.$from->copy()->addMonthsNoOverflow($months)->format('j M Y').')',
+            'meta' => ['months' => $months],
+        ]]);
+    }
+
+    public function renewDomain(Domain $domain, int $years = 1): Invoice
+    {
+        if ($open = $domain->openInvoice()) {
+            return $open;
+        }
+        $years = max(1, min(10, $years));
+        $amount = ($this->pricing->tldPrice($domain->tld, 'renew', $domain->currency) ?? (float) $domain->recurring_amount) * $years;
+
+        return $this->raise($domain->user, $domain->currency, [[
+            'kind' => 'renew_domain', 'domain_id' => $domain->id, 'amount' => round($amount, 2),
+            'description' => 'Domain renewal: '.$domain->name.' ('.$years.' '.Str::plural('year', $years).')',
+            'meta' => ['years' => $years],
+        ]]);
+    }
+
+    /**
+     * Plans this service can move up to, with the prorated charge for the rest of the current term:
+     * (new renewal price - current renewal price) x share of the term left.
+     *
+     * @return array<string, array{name: string, charge: float, renewal: float}>
+     */
+    public function upgradeOptions(Service $service): array
+    {
+        if ($service->status !== 'active' || ! $service->next_due_at || $service->next_due_at->isPast()) {
+            return [];
+        }
+        $current = $this->pricing->quote($service->plan_slug, $service->cycle, $service->currency)['renewal']
+            ?? (float) $service->recurring_amount;
+        $fraction = $this->remainingFraction($service);
+
+        $options = [];
+        foreach ($this->pricing->plans($service->group) as $plan) {
+            $slug = $plan['slug'];
+            $quote = $this->pricing->quote($slug, $service->cycle, $service->currency);
+            if ($slug === $service->plan_slug || ! $quote || $quote['renewal'] <= $current) {
+                continue;
+            }
+            $options[$slug] = [
+                'name' => $plan['name'],
+                'charge' => round(($quote['renewal'] - $current) * $fraction, 2),
+                'renewal' => (float) $quote['renewal'],
+            ];
+        }
+
+        return $options;
+    }
+
+    public function upgradeService(Service $service, string $toSlug): ?Invoice
+    {
+        $option = $this->upgradeOptions($service)[$toSlug] ?? null;
+        if (! $option) {
+            return null;
+        }
+        // One pending upgrade at a time: a new choice replaces the unpaid one.
+        $service->openInvoice('upgrade_service')?->update(['status' => 'cancelled']);
+
+        return $this->raise($service->user, $service->currency, [[
+            'kind' => 'upgrade_service', 'service_id' => $service->id, 'amount' => $option['charge'],
+            'description' => 'Upgrade: '.$service->name().' to '.$option['name'].', prorated to '.$service->next_due_at->format('j M Y'),
+            'meta' => ['from_plan' => $service->plan_slug, 'to_plan' => $toSlug, 'new_recurring' => $option['renewal']],
+        ]]);
+    }
+
+    /**
+     * Records a captured payment and, the first time, numbers the tax invoice and activates what it paid for.
+     * Safe to call repeatedly with the same gateway payment id.
+     */
+    public function markPaid(Invoice $invoice, string $gateway, string $paymentId, float $amount, string $currency, ?string $gatewayOrderId = null, array $payload = []): Invoice
+    {
+        $paid = DB::transaction(function () use ($invoice, $gateway, $paymentId, $amount, $currency, $gatewayOrderId, $payload) {
+            $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
+
+            if (Payment::where('gateway_payment_id', $paymentId)->exists()) {
+                return null; // already processed (callback and webhook both arrived)
+            }
+
+            // Completes the attempt opened by PaymentGateway::begin() when there is one, else records a new payment.
+            $record = function (string $status) use ($invoice, $gateway, $paymentId, $amount, $currency, $gatewayOrderId, $payload) {
+                $attempt = $gatewayOrderId
+                    ? Payment::where(['invoice_id' => $invoice->id, 'gateway' => $gateway, 'gateway_order_id' => $gatewayOrderId, 'status' => 'created'])->first()
+                    : null;
+                $attempt ??= new Payment(['invoice_id' => $invoice->id, 'gateway' => $gateway, 'gateway_order_id' => $gatewayOrderId]);
+                $attempt->fill(['currency' => strtoupper($currency), 'amount' => $amount, 'status' => $status, 'gateway_payment_id' => $paymentId, 'payload' => $payload])->save();
+            };
+
+            if ($invoice->status === 'cancelled' || $invoice->isPaid()) {
+                $record('refund_due');
+                Log::warning('Payment received for a closed invoice; refund it.', ['invoice' => $invoice->id, 'payment' => $paymentId]);
+
+                return null;
+            }
+            if (strtoupper($currency) !== $invoice->currency || abs($amount - (float) $invoice->total) > 0.01) {
+                $record('failed');
+                Log::error('Payment amount does not match the invoice.', ['invoice' => $invoice->id, 'amount' => $amount, 'currency' => $currency]);
+
+                return null;
+            }
+
+            $record('captured');
+            $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $this->nextInvoiceNumber()]);
+            $invoice->order?->update(['status' => 'paid']);
+
+            foreach ($invoice->items as $item) {
+                $this->apply($item);
+            }
+
+            return $invoice;
+        });
+
+        if ($paid) {
+            InvoicePaid::dispatch($paid);
+        }
+
+        return $invoice->fresh();
+    }
+
+    /** "AH/2026-27/00001": sequential per Indian financial year (April to March), max 16 characters as GST requires. */
+    public function nextInvoiceNumber(?Carbon $at = null): string
+    {
+        $at ??= now();
+        $start = $at->month >= 4 ? $at->year : $at->year - 1;
+        $prefix = config('billing.invoice_prefix').'/'.$start.'-'.substr((string) ($start + 1), 2).'/';
+        $last = Invoice::where('number', 'like', $prefix.'%')->orderByDesc('number')->value('number');
+
+        return $prefix.str_pad((string) ((int) substr((string) $last, strlen($prefix)) + 1), 5, '0', STR_PAD_LEFT);
+    }
+
+    /** Raises an unpaid invoice with GST worked out from the customer's current billing address. */
+    private function raise(User $user, string $currency, array $items, ?Order $order = null): Invoice
+    {
+        $t = $this->tax->compute(array_sum(array_column($items, 'amount')), $this->tax->regimeFor($user));
+
+        $invoice = Invoice::create([
+            'user_id' => $user->id,
+            'order_id' => $order?->id,
+            'status' => 'unpaid',
+            'currency' => $currency,
+            'tax_type' => $t['type'],
+            'tax_rate' => $t['rate'],
+            'subtotal' => $t['subtotal'],
+            'cgst' => $t['cgst'],
+            'sgst' => $t['sgst'],
+            'igst' => $t['igst'],
+            'total' => $t['total'],
+            'place_of_supply' => $t['place_of_supply'],
+            'billing' => $user->billingSnapshot(),
+            'due_at' => now()->addDays((int) config('billing.due_days')),
+        ]);
+
+        foreach ($items as $item) {
+            $invoice->items()->create($item + ['sac' => config('billing.sac'), 'amount' => round($item['amount'], 2)]);
+        }
+
+        return $invoice;
+    }
+
+    private function apply(InvoiceItem $item): void
+    {
+        $meta = $item->meta ?? [];
+
+        match ($item->kind) {
+            'new_service' => ($s = Service::find($item->service_id)) && $s->status === 'pending' && $s->update([
+                'status' => 'active',
+                'activated_at' => now(),
+                'next_due_at' => now()->addMonthsNoOverflow(BillingCycle::from($s->cycle)->months()),
+            ]),
+            'new_domain' => ($d = Domain::find($item->domain_id)) && $d->status === 'pending' && $d->update(
+                ($meta['action'] ?? 'register') === 'transfer'
+                    ? ['status' => 'pending_transfer']
+                    : ['status' => 'active', 'registered_at' => now(), 'expires_at' => now()->addYears((int) ($meta['years'] ?? 1))],
+            ),
+            'renew_service' => ($s = Service::find($item->service_id)) && $s->update([
+                'status' => $s->status === 'suspended' ? 'active' : $s->status,
+                'next_due_at' => ($s->next_due_at ?? now())->copy()->addMonthsNoOverflow((int) ($meta['months'] ?? 1)),
+            ]),
+            'renew_domain' => ($d = Domain::find($item->domain_id)) && $d->update([
+                'status' => $d->status === 'expired' ? 'active' : $d->status,
+                'expires_at' => ($d->expires_at ?? now())->copy()->addYears((int) ($meta['years'] ?? 1)),
+            ]),
+            'upgrade_service' => ($s = Service::find($item->service_id)) && $s->update([
+                'plan_slug' => $meta['to_plan'],
+                'recurring_amount' => $meta['new_recurring'],
+            ]),
+            default => null,
+        };
+    }
+
+    private function remainingFraction(Service $service): float
+    {
+        $end = $service->next_due_at;
+        $start = $end->copy()->subMonthsNoOverflow(BillingCycle::from($service->cycle)->months());
+        $term = $start->diffInSeconds($end);
+
+        return $term > 0 ? max(0.0, min(1.0, now()->diffInSeconds($end) / $term)) : 0.0;
+    }
+}

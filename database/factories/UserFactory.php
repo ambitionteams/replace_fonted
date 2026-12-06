@@ -33,6 +33,24 @@ class UserFactory extends Factory
         ];
     }
 
+    /** A complete Indian billing address (GST state code, default 27 Maharashtra). */
+    public function billedIn(string $state = '27', ?string $gstin = null): static
+    {
+        return $this->state(fn () => [
+            'phone' => '+91 98765 43210', 'address_line1' => '12 MG Road', 'city' => 'Pune',
+            'state' => $state, 'postcode' => '411001', 'country' => 'IN', 'gstin' => $gstin,
+        ]);
+    }
+
+    /** A billing address outside India (export of services, billed in USD). */
+    public function billedAbroad(string $country = 'US'): static
+    {
+        return $this->state(fn () => [
+            'phone' => '+1 415 555 0100', 'address_line1' => '1 Market St', 'city' => 'San Francisco',
+            'state' => 'CA', 'postcode' => '94105', 'country' => $country,
+        ]);
+    }
+
     /**
      * Indicate that the model's email address should be unverified.
      */
