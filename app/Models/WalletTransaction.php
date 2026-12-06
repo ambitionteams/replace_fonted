@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/** One line of a client's wallet ledger. Written only by App\Services\Billing\WalletService. */
+class WalletTransaction extends Model
+{
+    public const METHODS = [
+        'upi' => 'UPI',
+        'bank' => 'Bank transfer (NEFT / IMPS / RTGS)',
+        'card' => 'Card',
+        'cash' => 'Cash',
+        'usdt' => 'USDT',
+        'paypal' => 'PayPal',
+        'other' => 'Other',
+    ];
+
+    public const SOURCES = [
+        'topup' => 'Funds added',
+        'invoice' => 'Invoice payment',
+        'adjustment' => 'Adjustment',
+        'refund' => 'Refund to wallet',
+    ];
+
+    protected $guarded = ['id'];
+
+    protected function casts(): array
+    {
+        return ['amount' => 'decimal:2', 'balance_after' => 'decimal:2'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function staff(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'staff_id');
+    }
+
+    public function invoice(): BelongsTo
+    {
+        return $this->belongsTo(Invoice::class);
+    }
+
+    public function signedAmount(): float
+    {
+        return $this->type === 'debit' ? -(float) $this->amount : (float) $this->amount;
+    }
+
+    public function label(): string
+    {
+        return self::SOURCES[$this->source] ?? ucfirst($this->source);
+    }
+}

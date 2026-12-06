@@ -56,7 +56,7 @@
 
                 <section class="card p-6" aria-labelledby="h-pay">
                     <h2 id="h-pay" class="text-xl font-bold">Payment method</h2>
-                    @if ($gateways)
+                    @if ($gateways || $walletCanPay)
                         <fieldset class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <legend class="sr-only">Payment method</legend>
                             @foreach ($gateways as $key => $gateway)
@@ -65,6 +65,7 @@
                                     <span><span class="block font-semibold text-ink">{{ $gateway->label() }}</span><span class="block text-sm">{{ $gateway->methods() }}</span></span>
                                 </label>
                             @endforeach
+                            <x-wallet-option :can-pay="$walletCanPay" :checked="old('gateway', $gateways ? array_key_first($gateways) : 'wallet') === 'wallet'" />
                         </fieldset>
                         @error('gateway')<p class="field-error">{{ $message }}</p>@enderror
                         @if (isset($gateways['test']))
@@ -106,7 +107,7 @@
                     </label>
                     @error('terms')<p class="field-error">{{ $message }}</p>@enderror
 
-                    <button class="btn-primary mt-5 w-full" @disabled(! $gateways)><x-lucide name="lock" class="size-4" />Place order and pay</button>
+                    <button class="btn-primary mt-5 w-full" @disabled(! $gateways && ! $walletCanPay)><x-lucide name="lock" class="size-4" />Place order and pay</button>
                     <p class="mt-3 text-center text-xs">Secure payment. Your services start as soon as it clears.</p>
                 </section>
             </aside>

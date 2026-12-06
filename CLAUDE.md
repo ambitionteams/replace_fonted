@@ -69,6 +69,14 @@ nullable `legacy_whmcs_*` column used by that importer.
 - An invoice is paid only through `BillingService::markPaid()` (idempotent, checks amount + currency, assigns the FY number).
   Gateways verify signatures; webhooks live under `/webhooks/*` (CSRF-exempt). `TestGateway` must never work in production.
 - Client-area controllers call `$this->own($record)` before touching a record (another account's id → 404).
+- **Wallet** (WHMCS credit balance): only `WalletService` changes `users.wallet_balance` (row lock + `wallet_transactions` ledger line
+  with `balance_after` + `Audit::log`). Funds come in only through billing staff at `/admin/clients/{user}#wallet` after the sales team
+  takes payment (WhatsApp / UPI / bank); a top-up **requires a transaction ID, unique across top-ups**, and carries **no GST** (an advance,
+  not a sale). Clients pay checkout or an unpaid invoice with `gateway=wallet` (full amount only); `payInvoice()` debits and calls
+  `markPaid(..., 'wallet', 'WALLET-{line id}')` in one transaction, so GST stays on the invoice. One currency per wallet.
+- **Sign-up** is short: account type (personal / business + company + GSTIN or VAT/tax ID), name, email, phone with country code
+  (`config/dial_codes.php`), password (8+, letters + numbers). The address is asked at checkout. A 6-digit email code
+  (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
 
 ## 4b. White-label, security and automation rules (Phase 5)
@@ -282,6 +290,15 @@ app/Models/PromoCode.php + app/Services/Cart/Promotions.php   coupon rules; Cart
 app/Http/Controllers/CartController.php    cart.cycle, cart.promo, cart.promo.remove; Admin\CouponController (/admin/coupons, staff:billing)
 resources/views/cart/index.blade.php + components/art/empty-cart   two-column cart; discount = negative `discount` invoice item
 tests/Feature/{Billing/CartCouponTest,CatalogueTest}.php
+
+# Wallet + sign-up with email code
+app/Models/WalletTransaction.php + app/Services/Billing/WalletService.php   topUp (transaction ID), adjust, payInvoice, canPay
+app/Http/Controllers/Client/WalletController.php + dashboard/wallet   balance, ledger, "Add funds on WhatsApp" (AMBITION_SALES_WHATSAPP)
+app/Http/Controllers/Admin/WalletController.php + admin/wallet/index   /admin/wallet ledger; POST admin.clients.wallet (staff:billing)
+components/wallet-option.blade.php        "Wallet" payment radio on checkout and invoice pages (disabled + "Add funds" when short)
+app/Http/Requests/RegisterRequest.php, Auth/EmailVerificationController, Services/Auth/EmailCode, Mail/EmailVerificationCode,
+Middleware/EnsureEmailVerified (`email.code`), views auth/{register,verify-email}
+tests/Feature/Billing/{WalletTest,AuthTest}.php
 ```
 
 ## 8. Workflow & handoff rule

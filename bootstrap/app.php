@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // The JS currency switcher writes this cookie directly, so it must stay plain text.
         $middleware->encryptCookies(except: ['ah_currency']);
         $middleware->web(append: [ResolveCurrency::class, ApplyTheme::class]);
-        $middleware->alias(['staff' => EnsureStaff::class]);
+        $middleware->alias(['staff' => EnsureStaff::class, 'email.code' => \App\Http\Middleware\EnsureEmailVerified::class]);
         // Payment gateways post webhooks without a session; WebhookController verifies their signatures instead.
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
     })

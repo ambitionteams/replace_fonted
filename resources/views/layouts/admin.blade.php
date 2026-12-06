@@ -12,6 +12,7 @@
         ['admin.services', 'Services', 'server', 'admin.services*', ['billing']],
         ['admin.domains', 'Domains', 'globe', 'admin.domains*', ['billing']],
         ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'admin.invoices*', ['billing']],
+        ['admin.wallet', 'Wallet', 'wallet', 'admin.wallet*', ['billing']],
         ['admin.coupons', 'Coupons', 'ticket-percent', 'admin.coupons*', ['billing']],
         ['admin.tickets', 'Tickets', 'life-buoy', 'admin.tickets*', ['support']],
         ['admin.pricing', 'Pricing & TLDs', 'tags', 'admin.pricing*', ['admin']],

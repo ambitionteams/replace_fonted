@@ -16,11 +16,13 @@ class User extends Authenticatable
 
     // Plain properties: the #[Fillable]/#[Hidden] attributes are not read by Laravel 11.
     protected $fillable = [
-        'name', 'email', 'password', 'phone', 'company', 'gstin',
+        'name', 'email', 'password', 'phone', 'company', 'gstin', 'account_type', 'tax_id',
         'address_line1', 'address_line2', 'city', 'state', 'postcode', 'country',
     ];
 
-    protected $hidden = ['password', 'legacy_password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
+    protected $hidden = ['password', 'legacy_password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'email_code'];
+
+    public const ACCOUNT_TYPES = ['personal' => 'Personal', 'business' => 'Business'];
 
     /** Staff roles and what they may open in /admin (App\Http\Middleware\EnsureStaff). Clients have role "client". */
     public const ROLES = [
@@ -38,6 +40,9 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
+            'wallet_balance' => 'decimal:2',
+            'email_code_expires_at' => 'datetime',
+            'email_code_sent_at' => 'datetime',
         ];
     }
 
@@ -60,6 +65,17 @@ class User extends Authenticatable
     public function isClosed(): bool
     {
         return $this->status === 'closed';
+    }
+
+    public function isBusiness(): bool
+    {
+        return $this->account_type === 'business';
+    }
+
+    /** Wallet ledger, newest first (App\Services\Billing\WalletService writes it). */
+    public function walletTransactions(): HasMany
+    {
+        return $this->hasMany(WalletTransaction::class)->latest('id');
     }
 
     public function services(): HasMany
@@ -116,6 +132,7 @@ class User extends Authenticatable
             'name' => $this->name,
             'company' => $this->company,
             'gstin' => $this->gstin,
+            'tax_id' => $this->tax_id,
             'email' => $this->email,
             'phone' => $this->phone,
             'address' => array_values(array_filter([

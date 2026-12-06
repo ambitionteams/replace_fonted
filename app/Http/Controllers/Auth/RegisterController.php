@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterRequest;
 use App\Models\User;
+use App\Services\Auth\EmailCode;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
-/** Client sign-up with the billing details a GST invoice needs (GSTIN optional). */
+/** Client sign-up (personal or business). A 6-digit code verifies the email before checkout; the address comes at checkout. */
 class RegisterController extends Controller
 {
     public function show(): View
@@ -18,18 +21,21 @@ class RegisterController extends Controller
         return view('auth.register');
     }
 
-    public function store(RegisterRequest $request): RedirectResponse
+    public function store(RegisterRequest $request, EmailCode $codes): RedirectResponse
     {
-        $user = User::create($request->billingDetails() + [
-            'email' => strtolower($request->validated('email')),
-            'password' => $request->validated('password'),
-        ]);
+        $user = User::create($request->account());
 
         event(new Registered($user));
         Auth::login($user);
         $request->session()->regenerate();
 
-        // Back to checkout when the cart sent them here.
-        return redirect()->intended(route('dashboard'))->with('status', 'Welcome to '.config('ambition.brand').'. Your account is ready.');
+        try {
+            $codes->send($user);
+        } catch (Throwable $e) {
+            Log::error('Could not send the email verification code.', ['user' => $user->id, 'error' => $e->getMessage()]);
+        }
+
+        // The verify page sends them on to checkout (or wherever they were going) once the code is entered.
+        return redirect()->route('verify-email')->with('status', 'Account created. We sent a 6-digit code to '.$user->email.'.');
     }
 }

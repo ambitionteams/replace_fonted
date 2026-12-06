@@ -20,7 +20,7 @@
                 <p class="text-sm">Due {{ $invoice->due_at->format('j M Y') }}. Services start as soon as payment clears.</p>
             </div>
         </div>
-        @if ($gateways)
+        @if ($gateways || $walletCanPay)
             <form method="POST" action="{{ route('invoices.pay', $invoice) }}" class="mt-5 flex flex-wrap items-end gap-3">
                 @csrf
                 <fieldset class="flex flex-1 flex-wrap gap-3">
@@ -31,9 +31,11 @@
                             <span><span class="block font-semibold text-ink">{{ $gateway->label() }}</span><span class="block text-sm">{{ $gateway->methods() }}</span></span>
                         </label>
                     @endforeach
+                    <x-wallet-option :can-pay="$walletCanPay" :checked="! $gateways" class="min-w-[14rem] flex-1" />
                 </fieldset>
                 <button class="btn-primary"><x-lucide name="lock" class="size-4" />Pay now</button>
             </form>
+            @error('gateway')<p class="field-error">{{ $message }}</p>@enderror
         @else
             <p class="mt-4 text-sm">Online payment isn't available for {{ $invoice->currency }} right now. Email <a href="mailto:{{ config('ambition.contact.billing_email') }}" class="font-semibold text-cobalt hover:underline">{{ config('ambition.contact.billing_email') }}</a> and we'll send bank transfer details.</p>
         @endif

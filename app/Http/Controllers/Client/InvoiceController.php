@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\WalletService;
 use App\Services\Payments\GatewayManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,6 +39,7 @@ class InvoiceController extends Controller
         return view('dashboard.invoices.show', [
             'invoice' => $invoice,
             'gateways' => $invoice->status === 'unpaid' ? $this->gateways->forCurrency($invoice->currency) : [],
+            'walletCanPay' => $invoice->status === 'unpaid' && app(WalletService::class)->canPay($invoice->user, (float) $invoice->total, $invoice->currency),
         ]);
     }
 
@@ -61,7 +63,17 @@ class InvoiceController extends Controller
     {
         $this->own($invoice);
         abort_unless($invoice->status === 'unpaid', 404);
-        $data = $request->validate(['gateway' => ['required', Rule::in(array_keys($this->gateways->forCurrency($invoice->currency)))]]);
+        $data = $request->validate(['gateway' => ['required', Rule::in([...array_keys($this->gateways->forCurrency($invoice->currency)), 'wallet'])]]);
+
+        if ($data['gateway'] === 'wallet') {
+            $wallet = app(WalletService::class);
+            if (! $wallet->canPay($request->user(), (float) $invoice->total, $invoice->currency)) {
+                return back()->withErrors(['gateway' => 'Your wallet balance is not enough for this invoice.']);
+            }
+            $wallet->payInvoice($invoice);
+
+            return redirect()->route('dashboard.invoices.show', $invoice)->with('status', 'Paid from your wallet. Thank you.');
+        }
 
         try {
             return $this->gateways->find($data['gateway'], $invoice->currency)->begin($invoice);

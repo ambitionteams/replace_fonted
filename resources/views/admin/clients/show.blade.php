@@ -59,13 +59,61 @@
             <dl class="mt-3 space-y-2">
                 <div><dt>Email</dt><dd class="break-all font-semibold text-ink">{{ $client->email }}</dd></div>
                 <div><dt>Phone</dt><dd class="font-semibold text-ink">{{ $client->phone ?: '—' }}</dd></div>
+                <div><dt>Account type</dt><dd class="font-semibold text-ink">{{ \App\Models\User::ACCOUNT_TYPES[$client->account_type] ?? 'Personal' }}</dd></div>
                 <div><dt>Company</dt><dd class="font-semibold text-ink">{{ $client->company ?: '—' }}</dd></div>
                 <div><dt>GSTIN</dt><dd class="font-semibold text-ink">{{ $client->gstin ?: '—' }}</dd></div>
+                @if ($client->tax_id)<div><dt>Tax ID</dt><dd class="font-semibold text-ink">{{ $client->tax_id }}</dd></div>@endif
+                <div><dt>Email verified</dt><dd class="font-semibold text-ink">{{ $client->email_verified_at?->format('j M Y') ?? 'Not yet' }}</dd></div>
                 <div><dt>Address</dt><dd class="font-semibold text-ink">{{ collect([$client->address_line1, $client->address_line2, $client->city, $client->stateName(), $client->postcode, $client->country])->filter()->implode(', ') ?: '—' }}</dd></div>
                 @if ($client->legacy_whmcs_client_id)<div><dt>WHMCS client ID</dt><dd class="font-semibold text-ink">{{ $client->legacy_whmcs_client_id }}</dd></div>@endif
                 @if ($client->legacy_password)<div><dt>Password</dt><dd class="font-semibold text-ink">Imported from WHMCS, upgrades at first login</dd></div>@endif
                 <div><dt>Joined</dt><dd class="font-semibold text-ink">{{ $client->created_at->format('j M Y') }}</dd></div>
             </dl>
+        </section>
+        <section id="wallet" class="card scroll-mt-24 p-6" aria-labelledby="h-wallet">
+            <h2 id="h-wallet" class="flex items-center gap-2 text-xl font-bold"><x-lucide name="wallet" class="size-5 text-cobalt" />Wallet</h2>
+            <p class="price mt-3 font-display text-3xl font-bold text-ink"><x-money :amount="$client->wallet_balance" :currency="$walletCurrency" /></p>
+            @if ($walletLines->isNotEmpty())
+                <ul class="mt-3 divide-y divide-line-sky text-sm">
+                    @foreach ($walletLines as $t)
+                        <li class="flex items-start justify-between gap-3 py-2">
+                            <span class="min-w-0"><span class="block font-semibold text-ink">{{ $t->label() }}</span><span class="block break-all">{{ $t->reference ?: $t->note }}</span><span class="block">{{ $t->created_at->format('j M Y') }}</span></span>
+                            <span @class(['shrink-0 font-semibold', 'text-emerald-strong' => $t->type === 'credit', 'text-ink' => $t->type === 'debit'])>{{ $t->type === 'credit' ? '+' : '−' }}<x-money :amount="$t->amount" :currency="$t->currency" /></span>
+                        </li>
+                    @endforeach
+                </ul>
+                <a href="{{ route('admin.wallet', ['q' => $client->email]) }}" class="mt-2 inline-block text-sm font-semibold text-cobalt hover:underline">All wallet activity</a>
+            @endif
+            @if (auth()->user()->hasRole('billing'))
+                <form method="POST" action="{{ route('admin.clients.wallet', $client) }}" class="mt-5 border-t border-line-sky pt-5" novalidate>
+                    @csrf
+                    <fieldset>
+                        <legend class="field-label">Action</legend>
+                        <div class="mt-1 grid grid-cols-1 gap-2">
+                            @foreach (['topup' => 'Add funds (payment received)', 'credit' => 'Credit adjustment', 'debit' => 'Deduct from wallet'] as $value => $label)
+                                <label class="flex items-center gap-2 text-sm text-ink"><input type="radio" name="action" value="{{ $value }}" class="size-4 accent-cobalt" @checked(old('action', 'topup') === $value)>{{ $label }}</label>
+                            @endforeach
+                        </div>
+                    </fieldset>
+                    @error('action')<p class="field-error">{{ $message }}</p>@enderror
+                    <div class="mt-4 grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
+                        <div><label for="w-amount" class="field-label">Amount</label><input id="w-amount" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" value="{{ old('amount') }}" class="field py-2.5" required></div>
+                        <div><label for="w-currency" class="field-label">Currency</label><select id="w-currency" name="currency" class="field py-2.5">@foreach (['INR', 'USD'] as $c)<option @selected(old('currency', $walletCurrency) === $c)>{{ $c }}</option>@endforeach</select></div>
+                    </div>
+                    @error('amount')<p class="field-error">{{ $message }}</p>@enderror
+                    <label for="w-method" class="field-label mt-4">Paid by</label>
+                    <select id="w-method" name="method" class="field py-2.5"><option value="">Choose</option>@foreach (\App\Models\WalletTransaction::METHODS as $value => $label)<option value="{{ $value }}" @selected(old('method') === $value)>{{ $label }}</option>@endforeach</select>
+                    @error('method')<p class="field-error">{{ $message }}</p>@enderror
+                    <label for="w-ref" class="field-label mt-4">Transaction ID <span class="font-normal">(required to add funds)</span></label>
+                    <input id="w-ref" name="reference" value="{{ old('reference') }}" maxlength="120" class="field py-2.5 font-mono" autocomplete="off" placeholder="UTR / UPI ref. no.">
+                    @error('reference')<p class="field-error">{{ $message }}</p>@enderror
+                    <label for="w-note" class="field-label mt-4">Note <span class="font-normal">(required for adjustments)</span></label>
+                    <input id="w-note" name="note" value="{{ old('note') }}" maxlength="255" class="field py-2.5">
+                    @error('note')<p class="field-error">{{ $message }}</p>@enderror
+                    <p class="mt-3 text-sm">No GST on wallet funds: GST is charged on the invoice the wallet pays.</p>
+                    <button class="btn-primary mt-4 w-full">Save to wallet</button>
+                </form>
+            @endif
         </section>
         @if (auth()->user()->hasRole('admin'))
             <form method="POST" action="{{ route('admin.clients.update', $client) }}" class="card p-6" novalidate>

@@ -17,6 +17,7 @@
         ['dashboard.domains', 'My domains', 'globe', 'dashboard.domains*', null],
         ['dashboard.vps', 'VPS & cloud servers', 'cloud', 'dashboard.vps*', null],
         ['dashboard.invoices', 'Billing & GST invoices', 'receipt-indian-rupee', 'dashboard.invoices*', 'invoices'],
+        ['dashboard.wallet', 'Wallet', 'wallet', 'dashboard.wallet*', null],
         ['dashboard.tickets', 'Support tickets', 'life-buoy', 'dashboard.tickets*', 'tickets'],
         ['dashboard.security', 'Security & 2FA', 'shield-check', 'dashboard.security*', null],
         ['dashboard.account', 'Account profile', 'user-round', 'dashboard.account*', null],

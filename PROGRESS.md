@@ -12,7 +12,8 @@ a cPanel & WHM + server-team add-on for any VPS, not a separate server), Busines
 the live `*.php` URLs 301 to the new pages, and the cart is a two-column page with in-place billing-period switching,
 domain pairing, promo codes (`/admin/coupons`), estimated GST and a sticky summary. Checkout charges GST on the discounted
 amount. Agency, WHM Reseller and Optimised VPS were removed on the owner's instruction (pages 301 to Cloud Hosting / VPS).
-**130 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
+Client **wallet** (staff add funds with a mandatory transaction ID after sales takes payment; no GST on top-ups; pay checkout
+or invoices from it) and a short **Personal / Business sign-up** with a 6-digit email code before checkout. **135 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
 Playwright (2026-12-06): `/cart` (empty and filled with a promo), `/hosting/vps`, `/admin/themes`, `/admin/coupons` and the
 coupon form at 360 / 1280 px: no overflow, no AA contrast failures (the scan cannot measure text on the cobalt gradient
 controls; those are white-on-cobalt by design). What is left is launch work with real credentials: see the checklist below.
@@ -245,6 +246,16 @@ Earlier next steps, kept for reference:
       Fully managed tab shows the 3 management plans. Cart location badge follows the plan's location
 - [x] Old placeholder slugs (`vps-1`…`vps-11`, `managed-2`…`managed-32`) are deactivated by the seeder
 
+### Wallet + Personal / Business sign-up (2026-12-06) ✅
+- [x] `wallet_transactions` ledger + `users.wallet_balance` / `wallet_currency`; `WalletService` (row lock, ledger, audit)
+- [x] Admin: Wallet card on `/admin/clients/{user}` (billing staff): Add funds (payment received: method + **required, unique
+      transaction ID**), Credit adjustment / Deduct (reason required). `/admin/wallet` ledger with search + totals held
+- [x] Client: `/dashboard/wallet` (balance, ledger, how to add funds, WhatsApp button with the account prefilled, "no GST on
+      top-ups"); "Wallet" option next to Razorpay at checkout and on unpaid invoices (full payment; GST stays on the invoice)
+- [x] Sign-up: Personal / Business (company + GSTIN or VAT / tax ID), phone with country code, 8+ char password; address
+      moved to checkout; 6-digit email code (`/verify-email`) required before checkout; existing accounts marked verified
+- [x] Playwright 360 / 1280: register (both types), wallet, admin client + wallet, checkout: no overflow, no AA failures
+
 ### Catalogue trim + live-style VPS page (2026-12-06) ✅
 - [x] `/hosting/vps` rebuilt like https://www.ambitionhost.in/vps-hosting: quick links, then Developer (USA / India),
       Canada, Europe (Standard / Pro) and Business NVMe (USA / India) sections, each a toggle + arrow-driven card carousel
@@ -361,6 +372,9 @@ Earlier next steps, kept for reference:
 | GET/POST | `/dashboard/services`, `/dashboard/services/{service}`, POST `…/renew`, `…/upgrade` | `dashboard.services`, `dashboard.services.show`, `.renew`, `.upgrade` |
 | GET/PUT/POST | `/dashboard/domains`, `/dashboard/domains/{domain}`, PUT `…/nameservers`, `…/auto-renew`, POST `…/epp`, `…/renew` | `dashboard.domains*` |
 | GET | `/dashboard/invoices`, `/dashboard/invoices/{invoice}` | `dashboard.invoices`, `dashboard.invoices.show` |
+| GET | `/dashboard/wallet` | `dashboard.wallet` |
+| GET/POST | `/verify-email`, `/verify-email/resend` | `verify-email`, `verify-email.check`, `verify-email.resend` (auth) |
+| GET / POST | `/admin/wallet`, `/admin/clients/{user}/wallet` | `admin.wallet`, `admin.clients.wallet` (staff:billing) |
 | POST/GET | `/dashboard/invoices/{invoice}/pay`, `/razorpay`, `/stripe` (return), `/test-payment` | `invoices.pay`, `invoices.razorpay.callback`, `invoices.stripe.return`, `invoices.test.complete` |
 | GET/POST | `/dashboard/tickets`, `/dashboard/tickets/new`, `/dashboard/tickets/{ticket}`, POST `…/reply`, `…/close` | `dashboard.tickets*` |
 | GET/PUT | `/dashboard/account`, PUT `/dashboard/account/password` | `dashboard.account`, `.update`, `.password` |
@@ -444,6 +458,8 @@ Earlier next steps, kept for reference:
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Wallet + sign-up:** client wallet (staff top-up with transaction ID, no GST; pay checkout / invoices), `/admin/wallet`;
+  Personal / Business sign-up with phone country code and a 6-digit email code before checkout; 135 tests.
 - **Catalogue trim:** live-style `/hosting/vps` (4 series, toggles, card carousels, cPanel & WHM add-on); Agency, WHM
   Reseller and Optimised VPS removed (301s); Hosting menu = Premium, Unlimited, WordPress, Cloud; 130 tests.
 - **Live catalogue sync:** every live plan name and price (39 VPS, managed, optimised, agency, email, Gmail);

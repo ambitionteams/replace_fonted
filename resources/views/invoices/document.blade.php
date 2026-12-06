@@ -44,6 +44,7 @@
             @if ($b['company'])<p class="text-sm">{{ $b['name'] }}</p>@endif
             @foreach ($b['address'] ?? [] as $line)<p class="text-sm">{{ $line }}</p>@endforeach
             @if (! empty($b['gstin']))<p class="mt-1 text-sm">GSTIN <span class="font-semibold text-ink">{{ $b['gstin'] }}</span></p>@endif
+            @if (! empty($b['tax_id']))<p class="mt-1 text-sm">Tax ID <span class="font-semibold text-ink">{{ $b['tax_id'] }}</span></p>@endif
             <p class="text-sm">{{ $b['email'] }}</p>
         </div>
         @if ($invoice->order)

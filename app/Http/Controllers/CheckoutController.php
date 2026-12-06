@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\BillingDetailsRequest;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\TaxCalculator;
+use App\Services\Billing\WalletService;
 use App\Services\Cart\Cart;
 use App\Services\Domains\DomainAvailability;
 use App\Services\Payments\GatewayManager;
@@ -30,6 +31,7 @@ class CheckoutController extends Controller
         private readonly TaxCalculator $tax,
         private readonly GatewayManager $gateways,
         private readonly PricingService $pricing,
+        private readonly WalletService $wallet,
     ) {}
 
     public function show(Request $request): View|RedirectResponse
@@ -60,6 +62,7 @@ class CheckoutController extends Controller
             'totals' => $totals,
             'taxLines' => TaxCalculator::lines($totals),
             'gateways' => $this->gateways->forCurrency($currency),
+            'walletCanPay' => $this->wallet->canPay($user, $totals['total'], $currency),
             'suggestedDomain' => $domainsInCart[0] ?? null,
             'currencySwitched' => $currency !== $this->pricing->currency(),
         ]);
@@ -85,7 +88,7 @@ class CheckoutController extends Controller
         }
 
         $data = $request->validate([
-            'gateway' => ['required', Rule::in(array_keys($this->gateways->forCurrency($currency)))],
+            'gateway' => ['required', Rule::in([...array_keys($this->gateways->forCurrency($currency)), 'wallet'])],
             'plan_domain' => ['array'],
             'plan_domain.*' => ['nullable', 'string', 'max:253'],
             'terms' => ['accepted'],
@@ -112,8 +115,21 @@ class CheckoutController extends Controller
             throw ValidationException::withMessages(['cart' => ["{$promo->code}: {$error} We removed it from your cart."]]);
         }
 
+        // Wallet: checked before the order is placed (GST included), then charged once the invoice exists.
+        if ($data['gateway'] === 'wallet') {
+            $summary = $this->cart->summary($currency, $user);
+            $total = $this->tax->compute($summary['total'], $this->tax->regimeFor($user))['total'];
+            if (! $this->wallet->canPay($user, $total, $currency)) {
+                throw ValidationException::withMessages(['gateway' => 'Your wallet balance is not enough for this order. Pay online, or ask our sales team to add funds.']);
+            }
+        }
+
         $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo);
         $this->cart->clear();
+
+        if ($data['gateway'] === 'wallet') {
+            return $this->payFromWallet($invoice);
+        }
 
         try {
             return $this->gateways->find($data['gateway'], $currency)->begin($invoice);
@@ -123,6 +139,20 @@ class CheckoutController extends Controller
             return redirect()->route('dashboard.invoices.show', $invoice)
                 ->with('error', 'Your order is saved, but we could not reach the payment gateway. Please try paying again.');
         }
+    }
+
+    private function payFromWallet(\App\Models\Invoice $invoice): RedirectResponse
+    {
+        try {
+            $invoice = $this->wallet->payInvoice($invoice);
+        } catch (Throwable $e) {
+            Log::warning('Wallet payment failed.', ['invoice' => $invoice->id, 'error' => $e->getMessage()]);
+
+            return redirect()->route('dashboard.invoices.show', $invoice)
+                ->with('error', 'Your order is saved, but the wallet payment did not go through. Pay the invoice below.');
+        }
+
+        return redirect()->route('dashboard.invoices.show', $invoice)->with('status', 'Paid from your wallet. Thank you, your order is being set up.');
     }
 
     /** @return array<string,string> cart line id => normalised domain for each hosting plan that named one */

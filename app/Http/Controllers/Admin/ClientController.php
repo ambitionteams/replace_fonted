@@ -34,6 +34,8 @@ class ClientController extends Controller
             'client' => $user->load(['services' => fn ($q) => $q->latest(), 'domains' => fn ($q) => $q->latest()]),
             'invoices' => $user->invoices()->latest('id')->limit(20)->get(),
             'tickets' => $user->tickets()->latest('id')->limit(10)->get(),
+            'walletLines' => $user->walletTransactions()->limit(5)->get(),
+            'walletCurrency' => $user->wallet_currency ?? app(\App\Services\Billing\BillingService::class)->currencyFor($user),
         ]);
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\CartController;
@@ -98,10 +99,17 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
 
+    // 6-digit email code (sent at sign-up), required before checkout by the `email.code` middleware
+    Route::get('/verify-email', [EmailVerificationController::class, 'show'])->name('verify-email');
+    Route::post('/verify-email', [EmailVerificationController::class, 'verify'])->middleware('throttle:10,1,verify-email.check')->name('verify-email.check');
+    Route::post('/verify-email/resend', [EmailVerificationController::class, 'resend'])->middleware('throttle:5,10,verify-email.resend')->name('verify-email.resend');
+
     // Checkout: billing address -> review with GST -> order + invoice -> gateway
-    Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
-    Route::post('/checkout/address', [CheckoutController::class, 'saveAddress'])->name('checkout.address');
-    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1,checkout.store')->name('checkout.store');
+    Route::middleware('email.code')->group(function () {
+        Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
+        Route::post('/checkout/address', [CheckoutController::class, 'saveAddress'])->name('checkout.address');
+        Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1,checkout.store')->name('checkout.store');
+    });
 
     // Client area
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
@@ -122,6 +130,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/domains/{domain}/epp', [Client\DomainController::class, 'epp'])->middleware('throttle:5,1,domains.epp')->name('domains.epp');
         Route::post('/domains/{domain}/renew', [Client\DomainController::class, 'renew'])->name('domains.renew');
 
+        Route::get('/wallet', [Client\WalletController::class, 'index'])->name('wallet');
         Route::get('/search', Client\SearchController::class)->middleware('throttle:30,1,dashboard.search')->name('search');
         Route::view('/order', 'dashboard.order')->name('order');
 
@@ -185,6 +194,9 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->name('invoices.show');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
         Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
+
+        Route::get('/wallet', [Admin\WalletController::class, 'index'])->name('wallet');
+        Route::post('/clients/{user}/wallet', [Admin\WalletController::class, 'store'])->middleware('throttle:30,1,admin.clients.wallet')->name('clients.wallet');
 
         Route::get('/coupons', [Admin\CouponController::class, 'index'])->name('coupons');
         Route::get('/coupons/new', [Admin\CouponController::class, 'create'])->name('coupons.create');
