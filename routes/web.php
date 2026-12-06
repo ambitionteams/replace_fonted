@@ -73,6 +73,9 @@ Route::get('/currency/{code}', CurrencyController::class)->where('code', '[A-Za-
 // Cart (native; prices recalculated on every view)
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
+Route::post('/cart/promo', [CartController::class, 'applyPromo'])->middleware('throttle:10,1,cart.promo')->name('cart.promo');
+Route::delete('/cart/promo', [CartController::class, 'removePromo'])->name('cart.promo.remove');
+Route::post('/cart/{id}/cycle', [CartController::class, 'cycle'])->name('cart.cycle');
 Route::delete('/cart/{id}', [CartController::class, 'remove'])->name('cart.remove');
 
 // Accounts
@@ -179,6 +182,13 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->name('invoices.show');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
         Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
+
+        Route::get('/coupons', [Admin\CouponController::class, 'index'])->name('coupons');
+        Route::get('/coupons/new', [Admin\CouponController::class, 'create'])->name('coupons.create');
+        Route::post('/coupons', [Admin\CouponController::class, 'store'])->name('coupons.store');
+        Route::get('/coupons/{coupon}/edit', [Admin\CouponController::class, 'edit'])->name('coupons.edit');
+        Route::put('/coupons/{coupon}', [Admin\CouponController::class, 'update'])->name('coupons.update');
+        Route::delete('/coupons/{coupon}', [Admin\CouponController::class, 'destroy'])->name('coupons.destroy');
     });
 
     Route::middleware('staff:support')->group(function () {

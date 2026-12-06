@@ -306,7 +306,7 @@ class PricingService
             }
         }
 
-        return $meta['symbol'].number_format($amount, $meta['decimals']);
+        return ($amount < 0 ? '-' : '').$meta['symbol'].number_format(abs($amount), $meta['decimals']);
     }
 
     /** Payload for window.AH.pricing (currency switcher JS). */

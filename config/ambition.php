@@ -33,6 +33,23 @@ return [
         'payments' => ['UPI', 'RuPay', 'Visa', 'Mastercard', 'NetBanking'],
     ],
 
+    // Server location badge on cart items. Confirm with the data center before launch.
+    'server_location' => env('AMBITION_SERVER_LOCATION', 'Mumbai, India'),
+
+    // Lucide icon per product group (cart items, menus). Unknown groups fall back to "server".
+    'group_icons' => [
+        'unlimited' => 'infinity', 'shared' => 'zap', 'wordpress' => 'layout-template', 'cloud' => 'cloud',
+        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'ai' => 'brain', 'reseller' => 'store',
+        'email' => 'mail', 'ssl' => 'lock', 'domains' => 'globe',
+    ],
+
+    // Cart trust strip (copy only; the payment marks come from <x-payment-badges>).
+    'cart_trust' => [
+        ['shield-check', '30-day money-back guarantee', 'On new hosting plans, as set out in our refund policy'],
+        ['zap', 'Instant setup', 'Most services are live as soon as payment clears'],
+        ['credit-card', 'Pay your way', 'UPI, RuPay, cards and net banking'],
+    ],
+
     'contact' => [
         'sales_email' => env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.in'),
         'support_email' => env('AMBITION_SUPPORT_EMAIL', 'support@ambitionhost.in'),

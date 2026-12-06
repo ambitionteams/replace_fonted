@@ -4,6 +4,16 @@
 
 ## Current status
 
+**Project status: 100% feature-complete for launch (Phase 7 done).** The live ambitionhost.in catalogue is in place
+(Unlimited, Premium, Cloud, Business Email at the live monthly rates, 20% off for 1 year, 35% off for 3 years; Unmanaged KVM
+VPS 1 vCPU / 2 GB to 32 vCPU / 128 GB and Fully Managed VPS behind tabs with a vCPU / RAM / NVMe filter; 37 live TLD prices),
+the live `*.php` URLs 301 to the new pages, and the cart is a two-column page with in-place billing-period switching,
+domain pairing, promo codes (`/admin/coupons`), estimated GST and a sticky summary. Checkout charges GST on the discounted
+amount. **128 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
+Playwright (2026-12-06): `/cart` (empty and filled with a promo), `/hosting/vps`, `/admin/themes`, `/admin/coupons` and the
+coupon form at 360 / 1280 px: no overflow, no AA contrast failures (the scan cannot measure text on the cobalt gradient
+controls; those are white-on-cobalt by design). What is left is launch work with real credentials: see the checklist below.
+
 **Phase 6: client portal, VPS control panel and plug-and-play themes: complete.** Laravel 12 (PHP 8.2+, `composer audit`
 clean); sidebar client portal with KPI cards, Pay all, SSO quick actions; `/dashboard/vps/{service}` with Virtualizor,
 Proxmox VE and SolusVM drivers; `/admin/themes` with a theme gallery, staff-only live preview, 1-click activation and a
@@ -25,8 +35,24 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 
 ✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–5).
 
-### ▶ Exact next step to execute
-1. **Match the live catalogue (owner's rule: same pages, same prices as https://www.ambitionhost.in/).** The live site was
+### ▶ Exact next step to execute: live deployment checklist
+1. **Owner confirms the catalogue** in `/admin/pricing` (DB edits win over the seed): only ₹428 for KVM 1 vCPU / 2 GB was
+   read from the live site; the other 10 KVM tiers and the Fully Managed prices (= unmanaged + the live ₹1,500 "Basic
+   Managed" fee) are placeholders. Confirm USD prices (today converted with `currencies.exchange_rate`), the Mumbai location
+   badge (`AMBITION_SERVER_LOCATION`), the shared-plan resources, and the 30-day refund scope in `legal/refund`.
+2. **Server:** PHP 8.2+ with `intl`, `pdo_mysql`, `sodium`; MySQL/MariaDB; `composer install --no-dev -o`, `npm ci && npm run build`,
+   `php artisan migrate --force`, `php artisan db:seed --class=PricingSeeder --force` (first deploy only), `php artisan
+   config:cache route:cache view:cache`. Point the web root at `public/`. **nginx/Apache must send `*.php` requests to Laravel**
+   (not to PHP-FPM as files) or the live-URL 301s (`/domains.php`, `/user/cart.php`, …) never run.
+3. **.env:** `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://ambitionhost.in`, `PAYMENTS_TEST_MODE=false`, Razorpay +
+   Stripe keys and webhook secrets, `AMBITION_GSTIN` / `_LEGAL_NAME` / `_ADDRESS`, `MAIL_*`, `ADMIN_REQUIRE_2FA=true`.
+4. **Cron + worker:** `* * * * * php artisan schedule:run` (renewals, overdue, domain sync, queue).
+5. **Admin:** `php artisan admin:user you@example.com --role=admin`, turn on 2FA, brand at `/admin/settings`, servers,
+   registrars and VPS nodes (start in sandbox), `server_module` / `server_package` per plan, first coupons at `/admin/coupons`.
+6. **Import WHMCS** (rehearse with `--dry-run` on a copy, then for real), then switch DNS and register the gateway webhooks.
+
+Earlier next steps, kept for reference:
+1. ~~**Match the live catalogue**~~ (done in Phase 7) (owner's rule: same pages, same prices as https://www.ambitionhost.in/).** The live site was
    read on 2026-12-06 (see "Live site catalogue" below). **Done:** all 37 live TLD prices (INR register/renew/transfer) are
    the seed now; USD converts from the exchange rate (an existing DB keeps its old USD TLD rows after
    `php artisan db:seed --class=PricingSeeder`: clear or edit them in `/admin/pricing`). **To do, needs the owner:** the
@@ -197,6 +223,29 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 - [x] Fixes found on the way: `npm run icons` broke on Windows (`C:\C:\` path), now uses `fileURLToPath` and scans
       `resources/themes`; `phpunit.xml` listed a missing `tests/Unit` suite (PHPUnit 11 refused to start on a fresh clone)
 
+### Phase 7: Live catalogue, VPS finder, two-column cart with coupons ✅
+- [x] **Catalogue = live site**: groups `unlimited` (Seed 29 / Grow 44 / Connect 75 / Apex 175), `shared` renamed **Premium**
+      (Starter 59 / Basic 149 / Plus 199 / Pro 269), `cloud` (Power 249 / Advanced 299 / Ultra 375), `email` (Starter 99 /
+      Professional 199 / Enterprise 299), `vps` (11 KVM tiers from ₹428), `vps-managed` (6 tiers). One `$terms()` helper in
+      `config/ambition_pricing.php` derives 1-year (−20%) and 3-year (−35%) rates; `term_discounts` documents them. Retired
+      slugs are deactivated by `PricingSeeder` (old price rows removed). `savings_percent` uses an epsilon so 20% never shows as 19%
+- [x] Pages: `/hosting/unlimited`, `/hosting/cloud` (new), Premium wording on `/hosting/shared`; `/hosting/vps` rebuilt with
+      category tabs (`#plans` unmanaged / `#managed` deep link), vCPU / memory / NVMe minimum filters and a cycle toggle per tab
+      (`components/product/server-list`); menus, footer and the home "Need something else?" list updated. WordPress, Reseller,
+      SSL and AI stay in the nav and footer
+- [x] **Live URLs** (`ambition.live_redirects`): `/domains.php`, `/pricings.php`, `/vps-hosting.php`, `/user/cart.php`, … 301
+- [x] **Cart** (`cart/index`): 65/35 grid; item cards with group icon, location badge, first four specs, in-place billing
+      period buttons with savings (`POST /cart/{id}/cycle`), renewal note, remove; domain pairing bar (live search) when a
+      plan has no domain; illustrated empty state (`components/art/empty-cart`) with popular plans + domain search; sticky
+      summary with line items, subtotal, promo, estimated GST (18% INR / 0% export USD), total, "You save" pill, trust list
+- [x] **Coupons**: `promo_codes` table + `PromoCode` model; `App\Services\Cart\Promotions::evaluate()` (active, dates,
+      max uses, once per client, currency, minimum spend, product groups incl. `domains`; percent or capped fixed amount);
+      `POST/DELETE /cart/promo` (throttled); checkout drops a code that stopped applying; `BillingService::placeOrder()`
+      re-checks it under a row lock, adds a negative `discount` invoice item (GST on the discounted amount, first invoice
+      only), stores `orders.promo_code_id` and counts the use. `/admin/coupons` (billing role) CRUD with audit; used codes
+      are switched off instead of deleted
+- [x] Tests: `CartCouponTest` (9), `CatalogueTest` (4); old slugs in tests moved to the new catalogue
+
 ---
 
 ## Architecture notes (current)
@@ -334,7 +383,8 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
   Business Gmail, offers, sales. (WordPress, reseller, SSL and AI pages exist here but not in the live menu.)
 
 ## Content to verify before launch
-- All prices/specs in `config/ambition_pricing.php` (placeholders).
+- VPS tier prices beyond ₹428 and the Fully Managed prices (placeholders), USD prices, `AMBITION_SERVER_LOCATION` ("Mumbai, India"),
+  the cart trust copy in `ambition.cart_trust` (30-day money-back scope must match `legal/refund`).
 - Business claims in copy: "30-day money-back", "free migration", "99.99% uptime" (`AMBITION_UPTIME_30D`), "engineer replies within one working day", support hours.
 - Legal drafts in `resources/views/legal/*`; GSTIN / legal name / address via `.env` (`AMBITION_GSTIN`, `AMBITION_LEGAL_NAME`, `AMBITION_ADDRESS`).
 - Add real, permissioned reviews to `ambition.reviews.items` and set `AMBITION_RATING_SCORE` / `_COUNT` / `_SOURCE` / `_URL` from your
@@ -362,6 +412,9 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Phase 7:** live catalogue (Unlimited, Premium, Cloud, Email, KVM + managed VPS) with 20% / 35% term savings;
+  VPS tabs + filter; live `.php` 301s; two-column cart with cycle switch, domain pairing, coupons (`/admin/coupons`), GST
+  estimate; discount invoice line; 128 tests.
 - **Phase 6:** Laravel 12 (audit clean); sidebar client portal with KPIs, Pay all, search, notifications, SSO quick actions;
   VPS control panel (power, reinstall, root password, SSH keys, telemetry, noVNC) over Virtualizor / Proxmox / SolusVM drivers;
   `/admin/vps-nodes`; `/admin/themes` gallery, staff preview, activation, validated ZIP installer, `theme:use`; bundled

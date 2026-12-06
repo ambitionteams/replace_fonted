@@ -2,6 +2,8 @@
 
 namespace App\Services\Cart;
 
+use App\Models\PromoCode;
+use App\Models\User;
 use App\Services\Pricing\PricingService;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\Crypt;
@@ -15,6 +17,8 @@ use Illuminate\Support\Str;
 class Cart
 {
     private const KEY = 'cart.items';
+
+    private const PROMO = 'cart.promo';
 
     public function __construct(private readonly Session $session, private readonly PricingService $pricing) {}
 
@@ -36,6 +40,63 @@ class Cart
             'type' => 'domain', 'domain' => $domain, 'tld' => $tld, 'action' => $action, 'years' => $years,
             'epp' => $epp !== null ? Crypt::encryptString($epp) : null,
         ], fn ($v) => $v !== null));
+    }
+
+    /** Change a plan line's billing period. Returns false when the line or cycle is not valid. */
+    public function setCycle(string $id, string $cycle): bool
+    {
+        $items = $this->raw();
+        $item = $items[$id] ?? null;
+        if (! $item || $item['type'] !== 'plan' || ! in_array($cycle, $this->pricing->cycles($item['slug']), true)) {
+            return false;
+        }
+        $items[$id]['cycle'] = $cycle;
+        $this->session->put(self::KEY, $items);
+
+        return true;
+    }
+
+    public function applyPromo(PromoCode $promo): void
+    {
+        $this->session->put(self::PROMO, $promo->code);
+    }
+
+    public function removePromo(): void
+    {
+        $this->session->forget(self::PROMO);
+    }
+
+    public function promo(): ?PromoCode
+    {
+        $code = $this->session->get(self::PROMO);
+
+        return $code ? PromoCode::findByCode($code) : null;
+    }
+
+    /**
+     * Lines plus the money summary the cart and checkout show: subtotal, savings against list price, promo discount.
+     *
+     * @return array{lines: array, subtotal: float, savings: float, promo: ?PromoCode, discount: float, promo_error: ?string, total: float}
+     */
+    public function summary(?string $currency = null, ?User $user = null): array
+    {
+        $currency ??= $this->pricing->currency();
+        $lines = $this->lines($currency);
+        $subtotal = round(array_sum(array_column($lines, 'amount')), 2);
+        $savings = round(array_sum(array_map(fn ($l) => max(0, ($l['list'] ?? 0) - ($l['price'] ?? 0)), $lines)), 2);
+        $promo = $this->promo();
+        $result = $promo && $lines ? app(Promotions::class)->evaluate($promo, $lines, $currency, $user) : null;
+        $discount = $result['discount'] ?? 0.0;
+
+        return [
+            'lines' => $lines,
+            'subtotal' => $subtotal,
+            'savings' => round($savings + $discount, 2),
+            'promo' => $promo,
+            'discount' => $discount,
+            'promo_error' => $result['error'] ?? null,
+            'total' => round($subtotal - $discount, 2),
+        ];
     }
 
     public function remove(string $id): void
@@ -60,7 +121,7 @@ class Cart
 
     public function clear(): void
     {
-        $this->session->forget(self::KEY);
+        $this->session->forget([self::KEY, self::PROMO]);
     }
 
     /**
@@ -85,6 +146,7 @@ class Cart
                     'detail' => $quote['cycle_label'],
                     'amount' => $quote['price'] + $quote['setup'],
                     'price' => $quote['price'],
+                    'list' => $quote['list'] ?? $quote['price'],
                     'setup' => (float) $quote['setup'],
                     'months' => $quote['months'],
                     'renewal' => $quote['renewal'],

@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PromoCode;
 use App\Services\Cart\Cart;
+use App\Services\Cart\Promotions;
 use App\Services\Domains\DomainAvailability;
 use App\Services\Pricing\PricingService;
 use Illuminate\Http\JsonResponse;
@@ -16,12 +18,65 @@ class CartController extends Controller
 {
     public function __construct(private readonly Cart $cart, private readonly PricingService $pricing) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        return view('cart.index', [
-            'lines' => $this->cart->lines(),
-            'subtotal' => $this->cart->subtotal(),
+        $currency = $this->pricing->currency();
+        $summary = $this->cart->summary($currency, $request->user());
+        $gstRate = $currency === 'INR' ? (float) config('billing.gst_rate') : 0.0;
+
+        // Per plan line: the billing periods it offers with their savings, so the cart can switch cycles in place.
+        $cycles = [];
+        foreach ($summary['lines'] as $line) {
+            if ($line['type'] === 'plan') {
+                foreach ($this->pricing->cycles($line['slug']) as $c) {
+                    $cycles[$line['id']][$c] = $this->pricing->quote($line['slug'], $c, $currency)['savings_percent'] ?? 0;
+                }
+            }
+        }
+        $hasPlan = (bool) array_filter($summary['lines'], fn ($l) => $l['type'] === 'plan');
+        $hasDomain = (bool) array_filter($summary['lines'], fn ($l) => $l['type'] === 'domain');
+
+        return view('cart.index', $summary + [
+            'currency' => $currency,
+            'cycles' => $cycles,
+            'gstRate' => $gstRate,
+            'gst' => round(($summary['total']) * $gstRate / 100, 2),
+            'needsDomain' => $hasPlan && ! $hasDomain,
         ]);
+    }
+
+    /** POST /cart/{id}/cycle: switch a plan line's billing period (validated against the plan's cycles). */
+    public function cycle(Request $request, string $id): RedirectResponse
+    {
+        $cycle = (string) $request->validate(['cycle' => ['required', 'string']])['cycle'];
+        if (! $this->cart->setCycle($id, $cycle)) {
+            throw ValidationException::withMessages(['cycle' => 'Choose a billing period this plan offers.']);
+        }
+
+        return redirect()->route('cart.index')->with('status', 'Billing period updated.');
+    }
+
+    /** POST /cart/promo: validate a code against the current cart and keep it in the session. */
+    public function applyPromo(Request $request, Promotions $promotions): RedirectResponse
+    {
+        $code = (string) $request->validate(['code' => ['required', 'string', 'max:32']], ['code.required' => 'Enter a promo code.'])['code'];
+        $promo = PromoCode::findByCode($code);
+        $currency = $this->pricing->currency();
+        $error = $promo ? $promotions->evaluate($promo, $this->cart->lines($currency), $currency, $request->user())['error'] : 'That code is not valid.';
+
+        if ($error) {
+            return redirect()->route('cart.index')->withErrors(['code' => $error])->withInput();
+        }
+        $this->cart->applyPromo($promo);
+
+        return redirect()->route('cart.index')->with('status', "Code {$promo->code} applied: {$promo->label()}.");
+    }
+
+    public function removePromo(): RedirectResponse
+    {
+        $this->cart->removePromo();
+
+        return redirect()->route('cart.index')->with('status', 'Promo code removed.');
     }
 
     /**

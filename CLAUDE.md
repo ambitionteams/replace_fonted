@@ -49,6 +49,8 @@ nullable `legacy_whmcs_*` column used by that importer.
   cookie, which `ResolveCurrency` middleware reads (cookie > session > default) and mirrors into the session.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
 - Prices displayed with `.price` (tabular numerals). The cart always recalculates from `PricingService`; never trust a posted amount.
+- Promo codes are evaluated only by `Promotions::evaluate()` on priced lines (cart, checkout, and again under a lock in
+  `BillingService::placeOrder()`); the discount is a negative `discount` invoice item, so GST is charged on the discounted amount.
 
 ## 4. Internal routes only
 
@@ -258,6 +260,16 @@ app/Http/Controllers/Admin/ThemeController.php + resources/views/admin/themes.bl
 app/Console/Commands/ThemeUse.php         php artisan theme:use [slug]
 resources/themes/{default,cloud-pro}/     bundled themes (theme.json + screenshot.svg; cloud-pro/views overrides hero, page-hero, plan-card)
 tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
+
+# Phase 7: live catalogue, VPS finder, cart + coupons
+config/ambition_pricing.php `$terms()`     monthly base → 1y −20% / 3y −35% rates; groups unlimited, shared (Premium), cloud, vps, vps-managed, email
+config/ambition.php live_redirects         live-site *.php paths → route (+anchor), 301 (routes/web.php legacy.live.*)
+config/ambition.php server_location, group_icons, cart_trust   cart badge, item icons, trust strip
+resources/views/hosting/{unlimited,cloud}.blade.php; hosting/vps.blade.php (tabs #plans/#managed + filter) + components/product/server-list
+app/Models/PromoCode.php + app/Services/Cart/Promotions.php   coupon rules; Cart::summary() = lines, savings, discount, total
+app/Http/Controllers/CartController.php    cart.cycle, cart.promo, cart.promo.remove; Admin\CouponController (/admin/coupons, staff:billing)
+resources/views/cart/index.blade.php + components/art/empty-cart   two-column cart; discount = negative `discount` invoice item
+tests/Feature/{Billing/CartCouponTest,CatalogueTest}.php
 ```
 
 ## 8. Workflow & handoff rule

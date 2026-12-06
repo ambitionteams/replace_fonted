@@ -81,12 +81,19 @@
                 <section class="card p-6" aria-labelledby="h-summary">
                     <h2 id="h-summary" class="text-xl font-bold">Summary</h2>
                     <dl class="mt-4 space-y-2.5 text-sm">
+                        @if ($discount > 0)
+                            <div class="flex justify-between gap-4"><dt>Items</dt><dd class="text-ink"><x-money :amount="$subtotal" :currency="$currency" /></dd></div>
+                            <div class="flex justify-between gap-4 text-emerald-strong"><dt>Promo {{ $promo->code }}</dt><dd>&minus;<x-money :amount="$discount" :currency="$currency" /></dd></div>
+                        @endif
                         <div class="flex justify-between gap-4"><dt>Subtotal</dt><dd class="text-ink"><x-money :amount="$totals['subtotal']" :currency="$currency" /></dd></div>
                         @foreach ($taxLines as [$label, $amount])
                             <div class="flex justify-between gap-4"><dt>{{ $label }}</dt><dd class="text-ink"><x-money :amount="$amount" :currency="$currency" /></dd></div>
                         @endforeach
                         <div class="flex justify-between gap-4 border-t border-line-sky pt-3 text-lg font-bold text-ink"><dt>Total</dt><dd><x-money :amount="$totals['total']" :currency="$currency" /></dd></div>
                     </dl>
+                    @if ($promo && $promoError)
+                        <p class="mt-3 text-sm font-medium text-amber-strong">{{ $promo->code }}: {{ $promoError }} It won't be applied. <a href="{{ route('cart.index') }}" class="underline underline-offset-2">Change it in your cart</a>.</p>
+                    @endif
                     <p class="mt-3 text-xs">Place of supply: {{ $totals['place_of_supply'] }}.
                         @if ($totals['type'] === 'intra') Same state as us, so GST is split into CGST and SGST.
                         @elseif ($totals['type'] === 'inter') Another state, so IGST applies.

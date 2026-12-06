@@ -44,14 +44,19 @@ class CheckoutController extends Controller
         }
 
         $currency = $this->billing->currencyFor($user);
-        $lines = $this->cart->lines($currency);
-        $totals = $this->tax->compute(array_sum(array_column($lines, 'amount')), $this->tax->regimeFor($user));
+        $summary = $this->cart->summary($currency, $user);
+        $lines = $summary['lines'];
+        $totals = $this->tax->compute($summary['total'], $this->tax->regimeFor($user));
         $domainsInCart = array_column(array_filter($lines, fn ($l) => $l['type'] === 'domain'), 'domain');
 
         return view('checkout.index', [
             'user' => $user,
             'currency' => $currency,
             'lines' => $lines,
+            'subtotal' => $summary['subtotal'],
+            'promo' => $summary['promo'],
+            'discount' => $summary['discount'],
+            'promoError' => $summary['promo_error'],
             'totals' => $totals,
             'taxLines' => TaxCalculator::lines($totals),
             'gateways' => $this->gateways->forCurrency($currency),
@@ -100,7 +105,14 @@ class CheckoutController extends Controller
             }
         }
 
-        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains);
+        // A code that stopped applying (expired, used up, wrong currency) is dropped before the order is placed.
+        $promo = $this->cart->promo();
+        if ($promo && ($error = $this->cart->summary($currency, $user)['promo_error'])) {
+            $this->cart->removePromo();
+            throw ValidationException::withMessages(['cart' => ["{$promo->code}: {$error} We removed it from your cart."]]);
+        }
+
+        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo);
         $this->cart->clear();
 
         try {

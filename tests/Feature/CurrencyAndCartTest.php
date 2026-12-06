@@ -51,8 +51,8 @@ class CurrencyAndCartTest extends TestCase
 
         $this->get(route('cart.index'))
             ->assertOk()
-            ->assertSee('AI Hosting — AI Builder')
-            ->assertSee('₹27,588');   // 2,299 x 12
+            ->assertSee('AI Hosting')->assertSee('AI Builder')
+            ->assertSee('₹27,588.00');   // 2,299 x 12
     }
 
     public function test_cart_rejects_unknown_plan_and_cycle(): void

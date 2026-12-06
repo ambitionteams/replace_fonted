@@ -10,13 +10,16 @@ use App\Models\Invoice;
 use App\Models\InvoiceItem;
 use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PromoCode;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\Cart\Promotions;
 use App\Services\Pricing\PricingService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Orders, invoices, payments, renewals and upgrades. Every amount comes from PricingService; nothing posted by
@@ -46,13 +49,25 @@ class BillingService
      * @param  array<string,string>  $eppCodes  cart line id => EPP code, for transfers
      * @param  array<string,string>  $planDomains  cart line id => primary domain for a hosting plan
      */
-    public function placeOrder(User $user, array $lines, string $currency, array $eppCodes = [], array $planDomains = []): Invoice
+    public function placeOrder(User $user, array $lines, string $currency, array $eppCodes = [], array $planDomains = [], ?PromoCode $promo = null): Invoice
     {
-        return DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains) {
+        return DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains, $promo) {
+            // The promo is re-checked under a row lock, so max_uses holds even when two orders land together.
+            $discount = null;
+            if ($promo) {
+                $promo = PromoCode::lockForUpdate()->find($promo->id);
+                $result = $promo ? app(Promotions::class)->evaluate($promo, $lines, $currency, $user) : ['error' => 'That code is not valid.'];
+                if ($result['error']) {
+                    throw ValidationException::withMessages(['cart' => [($promo?->code ?? 'Promo code').': '.$result['error']]]);
+                }
+                $discount = $result['discount'];
+            }
+
             $order = Order::create([
                 'user_id' => $user->id,
                 'number' => 'O-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
                 'currency' => $currency,
+                'promo_code_id' => $promo?->id,
                 'status' => 'pending',
                 'total' => 0,
             ]);
@@ -100,6 +115,16 @@ class BillingService
                         'meta' => ['action' => $line['action'], 'years' => $line['years']],
                     ];
                 }
+            }
+
+            if ($promo && $discount > 0) {
+                // A negative line before tax: GST is charged on the discounted amount. First invoice only.
+                $items[] = [
+                    'kind' => 'discount', 'amount' => -$discount,
+                    'description' => "Promo code {$promo->code} ({$promo->label()})",
+                    'meta' => ['promo_code_id' => $promo->id, 'code' => $promo->code],
+                ];
+                $promo->increment('used_count');
             }
 
             $invoice = $this->raise($user, $currency, $items, $order);

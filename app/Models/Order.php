@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** A checkout: what the client bought at once. Its first invoice carries the amounts. */
 class Order extends Model
 {
-    protected $fillable = ['user_id', 'number', 'currency', 'status', 'total'];
+    protected $fillable = ['user_id', 'number', 'currency', 'promo_code_id', 'status', 'total'];
 
     protected $casts = ['total' => 'decimal:2'];
 
