@@ -26,7 +26,7 @@ nullable `legacy_whmcs_*` column used by that importer.
 
 - **Never hardcode a price, renewal rate, TLD price or currency symbol in Blade, JS or a controller.**
 - Live data lives in the DB tables: `currencies`, `hosting_plans`, `hosting_plan_prices`, `domain_tlds`, `domain_tld_prices`.
-  The Admin Pricing Manager (`/admin/pricing`, Phase 5) edits these. Model saves flush the pricing cache automatically.
+  The Admin Pricing Manager (`/admin/pricing`) edits these (inputs per month, stored as cycle totals). Model saves flush the pricing cache automatically.
 - `config/ambition_pricing.php` is the **seed + fallback** catalogue only (`php artisan db:seed --class=PricingSeeder`).
   If the DB is empty or unreachable, `PricingService` falls back to it, so the site always renders prices.
 - **One read path:** `App\Services\Pricing\PricingService` (singleton). In Blade use the components:
@@ -64,6 +64,31 @@ nullable `legacy_whmcs_*` column used by that importer.
   Gateways verify signatures; webhooks live under `/webhooks/*` (CSRF-exempt). `TestGateway` must never work in production.
 - Client-area controllers call `$this->own($record)` before touching a record (another account's id → 404).
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
+
+## 4b. White-label, security and automation rules (Phase 5)
+
+- **Brand is data.** Company name, tagline, logo, support email, WhatsApp, phone, GSTIN, legal name, address and the active
+  theme live in `site_settings`, edited at `/admin/settings`. `BrandService::apply()` (boot) overlays them onto `config('ambition.*')`,
+  the mail From name and `billing.seller_state`. Views, mails and invoices read `config('ambition.name')` etc.: never type the
+  company name, email or GSTIN into a view.
+- **Themes:** `resources/themes/{name}/views` is searched before `resources/views` (`ThemeManager`). A theme only overrides
+  Blade views; it never touches controllers, billing or provisioning. Backend services never render views.
+- **First-visit currency:** cookie > session > visitor country (`CountryResolver`: CF-IPCountry and other CDN headers, then
+  optional `GEOIP_LOOKUP_URL`) mapped through `billing.currency_by_country` > default.
+- **Roles:** `users.role` = client | support | billing | admin. `/admin` routes use `staff` / `staff:billing` / `staff:admin`
+  (`EnsureStaff`: clients get 404, admins pass every role, staff need 2FA when `ADMIN_REQUIRE_2FA`). First admin: `php artisan admin:user`.
+- **Passwords:** the `legacy-eloquent` provider accepts WHMCS hashes in `users.legacy_password` once, then rehashes to bcrypt.
+  2FA is TOTP (`Totp`, `TwoFactor`) with hashed recovery codes.
+- **Secrets:** server and registrar credentials are `encrypted` casts, write-only in forms (blank = keep), never echoed,
+  and redacted by `Audit::log()`. Record every staff/security/provisioning action with `Audit::log($action, $subject, $meta)`.
+- **Throttles carry a route prefix:** `throttle:N,M,route.name` (a plain `throttle:N,M` shares one counter per user across routes).
+- **Automation:** provisioning goes through `Provisioner` (server drivers implement `ServerDriver`), registrar work through
+  `DomainOperations` (drivers implement `RegistrarDriver`, DNS via `ManagesDns`). Both return a result and record the error on the
+  record instead of throwing at the client. A plan is automated only when `server_module` + `server_package` are set.
+- **Crons** (`routes/console.php`, record a heartbeat in `cron_runs`): `billing:generate-renewals`, `billing:process-overdue`,
+  `domains:sync`, plus `queue:work --stop-when-empty` every minute. Production needs `* * * * * php artisan schedule:run`.
+- **WHMCS import** is the only code that reads WHMCS: `WhmcsImporter` on the `whmcs` connection, matched on `legacy_whmcs_*`
+  (idempotent), chunked, `--dry-run` rolls back. Never call it from the site at runtime.
 
 ## 5. Zero broken links rule
 
@@ -189,6 +214,25 @@ resources/views/layouts/dashboard.blade.php   client-area shell (side nav); page
 resources/views/{auth,checkout,billing,dashboard}/*   auth pages, checkout steps, gateway pages, client area (all noindex)
 resources/views/components/{flash,status,money,checkout-steps}.blade.php, components/form/{field,billing-fields}.blade.php
 tests/Feature/Billing/*           checkout + GST, gateways/webhooks, auth, client area (link crawl, ownership, renew/upgrade, domains, tickets)
+
+# Phase 5: white-label, security, automation, admin, WHMCS import
+app/Models/SiteSetting.php + app/Services/Brand/{BrandService,ThemeManager}.php   brand + theme engine (cached)
+app/Services/Geo/CountryResolver.php      visitor country for the first-visit currency
+app/Auth/LegacyAwareUserProvider.php + app/Support/WhmcsPassword.php   WHMCS password hashes (bcrypt, md5:salt, md5)
+app/Services/Auth/{Totp,TwoFactor}.php    TOTP 2FA + recovery codes; Client\SecurityController, views auth/two-factor, dashboard/security
+app/Http/Middleware/EnsureStaff.php       `staff[:role]` alias; config/admin.php (2FA required, cron staleness, monitored commands)
+app/Support/Audit.php + app/Models/AuditLog.php   audit trail (secrets redacted)
+app/Models/{Server,Registrar,DnsRecord,TicketAttachment,CronRun,ImportRun}.php
+app/Services/Provisioning/{ServerDriver,Provisioner}.php + Drivers/{Cpanel,DirectAdmin}Driver.php
+app/Services/Registrars/{RegistrarDriver,ManagesDns,DomainOperations,Contact}.php + Drivers/{Namecheap,ConnectReseller,Cosmotown}Driver.php
+app/Listeners/ProvisionPaidInvoice.php    InvoicePaid → provision / register / transfer / unsuspend (queued, after commit)
+app/Console/Commands/{GenerateRenewals,ProcessOverdue,SyncDomains,AdminUser,WhmcsImport}.php (+ Concerns/RecordsHeartbeat)
+app/Http/Controllers/Admin/*              Dashboard, Pricing, Settings, Server, Registrar, Client, Service, Domain, Invoice, Ticket, Audit, Migrate
+resources/views/layouts/admin.blade.php   admin shell (nav filtered by role); views in resources/views/admin/*
+resources/views/invoices/document.blade.php   the GST invoice body (shared by client + admin invoice pages)
+config/whmcs.php + database `whmcs` connection   importer settings (WHMCS_DB_*, WHMCS_PRODUCT_MAP, departments, registrar map)
+app/Services/Whmcs/WhmcsImporter.php + app/Jobs/RunWhmcsImport.php   chunked, idempotent import (CLI + /admin/migrate-whmcs)
+tests/Feature/{WhiteLabelTest,Security/*,Automation/*,Admin/*}.php
 ```
 
 ## 8. Workflow & handoff rule

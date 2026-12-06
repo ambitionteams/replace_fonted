@@ -195,7 +195,7 @@ class AutomationTest extends BillingTestCase
 
         $this->actingAs($user)->post(route('dashboard.tickets.store'), [
             'department' => 'support', 'priority' => 'normal', 'subject' => 'Error page', 'body' => 'See screenshot',
-            'attachments' => [UploadedFile::fake()->image('error.png'), UploadedFile::fake()->create('notes.txt', 2, 'text/plain')],
+            'attachments' => [UploadedFile::fake()->create('error.png', 12, 'image/png'), UploadedFile::fake()->create('notes.txt', 2, 'text/plain')],
         ])->assertSessionHasNoErrors();
         $ticket = Ticket::first();
         $attachment = $ticket->messages()->first()->attachments()->first();

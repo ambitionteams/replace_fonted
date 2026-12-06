@@ -63,6 +63,22 @@ return [
             ]) : [],
         ],
 
+        // Read-only source for `php artisan whmcs:import` (App\Services\Whmcs\WhmcsImporter). Use a read-only MySQL user.
+        'whmcs' => [
+            'driver' => env('WHMCS_DB_DRIVER', 'mysql'),
+            'host' => env('WHMCS_DB_HOST', '127.0.0.1'),
+            'port' => env('WHMCS_DB_PORT', '3306'),
+            'database' => env('WHMCS_DB_DATABASE', 'whmcs'),
+            'username' => env('WHMCS_DB_USERNAME', ''),
+            'password' => env('WHMCS_DB_PASSWORD', ''),
+            'unix_socket' => env('WHMCS_DB_SOCKET', ''),
+            'charset' => env('WHMCS_DB_CHARSET', 'utf8'),
+            'collation' => env('WHMCS_DB_COLLATION', 'utf8_unicode_ci'),
+            'prefix' => '',
+            'strict' => false,
+            'engine' => null,
+        ],
+
         'mariadb' => [
             'driver' => 'mariadb',
             'url' => env('DB_URL'),

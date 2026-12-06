@@ -4,33 +4,32 @@
 
 ## Current status
 
-**Phase 4: native client billing and checkout: complete.** WHMCS is no longer needed for anything a client does:
-register, log in, reset a password, check out with GST, pay (Razorpay INR / Stripe USD / local test simulator), get a
-sequential GST tax invoice, and manage services, domains, invoices and support tickets in `/dashboard`.
-62 tests pass on **PHP 8.2 (Docker `php:8.2-cli`) and PHP 8.3** (27 new billing tests), `LightThemeTest` stays green.
-Playwright: AA contrast passes and there is no horizontal overflow at 360 / 1280 px on all 18 new pages; the whole
-cart → checkout → test payment → tax invoice flow was clicked through in Chromium; the invoice prints cleanly to A4/PDF.
+**Phase 5: WHMCS replacement backend: complete.** The app now runs the business end to end without WHMCS:
+white-label brand + theme engine, geo-IP default currency, 2FA and legacy WHMCS passwords, automated provisioning
+(cPanel/WHM, DirectAdmin) and registrars (Namecheap, ConnectReseller, Cosmotown), DNS / registrar lock / EPP, SSO into the
+control panel, downgrades, ticket attachments, renewal + overdue crons, the `/admin` control center (roles, pricing grid,
+servers, registrars, clients, services, domains, invoices, tickets, brand settings, audit log, cron health) and the
+**WHMCS importer** (`php artisan whmcs:import` + `/admin/migrate-whmcs`).
+**92 tests pass on PHP 8.2 (Docker `php:8.2-cli`) and PHP 8.3**, including `LightThemeTest` and `RouteAuditTest`.
+Playwright: AA contrast passes and nothing overflows at 360 / 1280 px on the 19 new admin/client pages.
 
-Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), keep it; visual overhaul + PHP 8.2 support.
+Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), keep it. Navbar is one line in the order
+Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [INR | USD] · Cart · Client login.
 
-✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–4).
+✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–5).
 
 ### ▶ Exact next step to execute
-**Start Phase 5: Admin Pricing Manager + WHMCS importer.** In this order:
-1. **Admin auth:** `users.is_admin` (or a separate `admins` guard) + `admin` middleware; `/admin` routes are `noindex`,
-   in `SeoController::PRIVATE` and never linked from public pages. Seed the first admin with `php artisan ambition:make-admin`.
-2. **`/admin/pricing`:** one table per group editing `hosting_plan_prices` (price / renewal / list / setup per cycle and
-   currency), `domain_tld_prices` (register / renew / transfer) and `currencies.exchange_rate`. Saves go through the models
-   (they flush the pricing cache). Show the derived per-month figure next to each cycle total.
-3. **Admin billing views:** clients, invoices (mark paid offline / bank transfer via `BillingService::markPaid($invoice, 'bank', …)`),
-   refunds list (`payments.status = refund_due`), tickets with **staff replies** (`ticket_messages.is_staff = true`, status `answered`, email the client).
-4. **`php artisan whmcs:import`** (read a WHMCS DB connection `whmcs` from `.env`): `tblclients` → users (+ "set your password"
-   email via `Password::sendResetLink`), `tblhosting` → services, `tbldomains` → domains, `tblinvoices`/`tblinvoiceitems` → invoices,
-   `tbltickets`/`tblticketreplies` → tickets. Map WHMCS pid → plan slug in a config map. Fill the `legacy_whmcs_*` columns,
-   upsert by them (idempotent), `--dry-run` prints counts. Imported invoices keep their old numbers and `tax_type = 'none'` unless taxed.
-5. **Scheduler:** daily `billing:renewals` raising renewal invoices `billing.renewal_notice_days` before `next_due_at` / `expires_at`
-   (auto-renew domains only), overdue → `suspended` after a grace period; mail the client.
-6. Tests for each step; keep `RouteAuditTest`, `LightThemeTest` and the billing suite green.
+**Go-live hardening with real credentials (needs the owner):**
+1. **Laravel 12 upgrade** (still PHP 8.2-compatible): `composer audit` lists 27 advisories in Laravel 11 that are fixed only
+   in 12.x/13.x. Bump `laravel/framework` to `^12.0`, run the suite on 8.2/8.3/8.4.
+2. **Verify drivers against sandboxes** and fix endpoint names where they differ: ConnectReseller (`ConnectResellerDriver`
+   endpoint names), Cosmotown (`CosmotownDriver::ENDPOINTS` + base URL), DirectAdmin login-as SSO URL. Namecheap gives no EPP code
+   over the API (it emails the owner); the client page already says so.
+3. **Rehearse the import** on a copy of the WHMCS DB: set `WHMCS_DB_*` and `WHMCS_PRODUCT_MAP` (or `hosting_plans.legacy_whmcs_pid`),
+   `php artisan whmcs:import --dry-run`, read the log, fix mappings, then import. Re-enter server API tokens at `/admin/servers`
+   (WHMCS encrypts them with its own key). Set `hosting_plans.server_module/server_package` per plan to automate provisioning.
+4. **Production cron + worker:** `* * * * * php artisan schedule:run` (runs the billing crons and `queue:work --stop-when-empty`).
+5. Next features: live `/status` from the WHM servers; PDF invoice file (the print view already prints to A4); refunds via gateways.
 
 ---
 
@@ -132,13 +131,37 @@ Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), ke
 - [x] **Dashboard:** overview, services (specs from the catalogue, renewal date, one-click renew, prorated upgrade),
       domains (nameservers, EPP code shown once on request or ticketed, auto-renew switch, renew 1–5 years),
       invoices, support tickets (open, thread, reply, close/reopen, emails the desk)
-- [ ] Provisioning (cPanel/WHM, VPS, registrar API) on the `InvoicePaid` event: services and registrations are marked
-      active on payment, but nothing creates the account on a server yet (later phase)
+- [x] Provisioning (cPanel/WHM, DirectAdmin, registrar APIs) on the `InvoicePaid` event: done in Phase 5
 
-### Phase 5: Admin pricing & product manager + WHMCS importer ⏳
-- [ ] `/admin/pricing` single table for plan/renewal/list/TLD prices and INR/USD exchange rates
-- [ ] Admin product manager; live `/status` fed from monitoring / WHM servers
-- [ ] `php artisan whmcs:import` (`tblclients`, `tblhosting`, `tbldomains`, `tblinvoices`, `tbltickets`, `tblproducts` → `legacy_whmcs_pid`), dry-run + idempotent
+### Phase 5: White-label, automation, admin control center, WHMCS importer ✅
+- [x] **Navbar:** one line (`whitespace-nowrap`), order Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security, utility
+      cluster currency switcher → Cart (badge) → Client login
+- [x] **White-label:** `site_settings` + `BrandService` (company name, tagline, logo URL, support email, WhatsApp, phone, GSTIN,
+      legal name, address, theme) edited at `/admin/settings`; renaming updates pages, emails and GST invoices immediately.
+      `ThemeManager`: `resources/themes/{name}/views` overrides views without touching backend services
+- [x] **Geo-IP currency:** `CountryResolver` (CF-IPCountry, CloudFront, App Engine, Fastly, X-Country-Code, optional lookup URL)
+      → INR for India, USD elsewhere on a first visit; the switcher still wins
+- [x] **Pricing:** realistic group names (Shared Linux Hosting, KVM Cloud VPS, WHM Reseller Hosting, …) and TLDs
+      `.in .co.in .com .net .org .io .xyz .online .shop .ai` (+ more); `/admin/pricing` one screen: plan prices per cycle and
+      currency, specs, server module/package, TLD register/renew/transfer, exchange rates
+- [x] **Auth:** legacy WHMCS passwords (bcrypt, `md5:salt`, md5) accepted once then rehashed; TOTP 2FA with recovery codes and
+      replay protection at `/dashboard/security` + `/login/two-factor`; closed accounts refused; throttled with per-route keys
+- [x] **Client area:** cPanel/DirectAdmin one-click SSO, downgrade at renewal, registrar lock, EPP via registrar, DNS records,
+      ticket attachments (private disk, 5 × 5 MB, type-checked)
+- [x] **Automation:** `Provisioner` + `CpanelDriver` / `DirectAdminDriver` (create, suspend, unsuspend, terminate, change package,
+      SSO); `DomainOperations` + Namecheap / ConnectReseller / Cosmotown drivers (register, renew, transfer, nameservers, lock,
+      EPP, DNS); `ProvisionPaidInvoice` on `InvoicePaid`; crons `billing:generate-renewals`, `billing:process-overdue`
+      (suspend after 3 days, terminate after 30, cancel unpaid new orders after 14), `domains:sync`, heartbeats in `cron_runs`
+- [x] **Admin `/admin`:** dashboard (INR + USD revenue, active services, open tickets, overdue, cron health), pricing, brand
+      settings, servers, registrars (credentials encrypted, write-only), clients (role/status), services (provision/suspend/
+      unsuspend/terminate), domains (sync/register/transfer), invoices (mark paid offline, cancel), tickets (staff replies email
+      the client), audit log. Roles support / billing / admin; staff need 2FA (`ADMIN_REQUIRE_2FA`)
+- [x] **WHMCS importer:** `php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services]` and `/admin/migrate-whmcs`
+      (connection check, row counts, queued dry run / import, run history with counts and log). Imports currencies, `tblclients`
+      (+ WHMCS 8 `tblusers` owner passwords, GSTIN checked, state name → GST code), `tblservers`, `tblhosting`, `tbldomains`,
+      `tblinvoices` + `tblinvoiceitems` (WHMCS tax 1+2 → CGST+SGST, tax 1 → IGST), `tblaccounts` payments, `tbltickets` +
+      `tblticketreplies`. Idempotent on `legacy_whmcs_*` ids; each chunk is a transaction; a dry run rolls everything back
+- [ ] Live `/status` fed from the WHM servers
 
 ---
 
@@ -185,6 +208,20 @@ Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), ke
 - **Gateways config:** `config/services.php` (`razorpay.*`, `stripe.*`) and `config/billing.php` (`preferred`, `test_mode`,
   seller state, SAC, LUT ARN, invoice prefix, due/notice days, default nameservers, GST state codes). `config/countries.php` lists countries.
 
+- **Brand (Phase 5):** `site_settings` → `BrandService::apply()` at boot → `config('ambition.*')`, `mail.from.name`,
+  `billing.seller_state` (from the GSTIN unless `AMBITION_GST_STATE`). A renamed company also replaces the default name inside
+  the config copy, so product copy follows. Cached; saving settings flushes it.
+- **Roles and 2FA:** `users.role`; `EnsureStaff` (`staff`, `staff:billing`, `staff:admin`). Staff log in to `/admin`; clients
+  get 404 there. Without 2FA, staff are sent to `/dashboard/security` (unless `ADMIN_REQUIRE_2FA=false`).
+- **Provisioning:** a plan is automated when `hosting_plans.server_module` + `server_package` are set; new accounts go to the
+  least-full active server of that module. Failures are stored in `services.provisioning_error`, audited, and retried from
+  `/admin/services`. Only an "Overdue invoice" suspension is lifted by paying.
+- **Registrars:** the domain's registrar if active, else an active registrar listing the TLD, else the default; none → the
+  action stays manual (staff complete it in `/admin/domains`). Errors go to `domains.sync_error`.
+- **Importer:** reads only. Unpaid WHMCS invoices get no number (they are numbered when paid here); paid ones keep their
+  WHMCS number (prefixed `WHMCS-` on a clash), so a WHMCS sequence in the `AH/2026-27/…` format continues. WHMCS server
+  passwords and service passwords cannot be decrypted, so imported servers start inactive until a token is entered.
+
 ## Routes (all GET pages must be reachable from `/`; enforced by `RouteAuditTest`)
 
 | Method | URI | Name |
@@ -213,6 +250,22 @@ Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), ke
 | GET/POST | `/dashboard/tickets`, `/dashboard/tickets/new`, `/dashboard/tickets/{ticket}`, POST `…/reply`, `…/close` | `dashboard.tickets*` |
 | GET/PUT | `/dashboard/account`, PUT `/dashboard/account/password` | `dashboard.account`, `.update`, `.password` |
 | POST | `/webhooks/razorpay`, `/webhooks/stripe` | `webhooks.razorpay`, `webhooks.stripe` (CSRF-exempt, signed) |
+| GET/POST | `/login/two-factor` | `two-factor.challenge`, `two-factor.verify` |
+| GET/POST/DELETE | `/dashboard/security`, `…/two-factor`, `…/two-factor/confirm`, `…/two-factor/recovery-codes` | `dashboard.security*` |
+| POST | `/dashboard/services/{service}/sso`, `…/downgrade` | `dashboard.services.sso`, `.downgrade` |
+| PUT/POST/DELETE | `/dashboard/domains/{domain}/lock`, `…/dns`, `…/dns/{record}` | `dashboard.domains.lock`, `.dns.store`, `.dns.destroy` |
+| GET | `/dashboard/tickets/{ticket}/attachments/{attachment}` | `dashboard.tickets.attachment` |
+| GET | `/admin` | `admin.dashboard` (staff) |
+| GET/PUT | `/admin/clients`, `/admin/clients/{user}` | `admin.clients*` (update: admin) |
+| GET/POST/PUT | `/admin/tickets`, `/admin/tickets/{ticket}`, `…/reply`, `…/attachments/{attachment}` | `admin.tickets*` (staff) |
+| GET/POST | `/admin/invoices`, `/admin/invoices/{invoice}`, `…/paid`, `…/cancel` | `admin.invoices*` (billing) |
+| GET/POST | `/admin/services`, `…/{service}/action`, `/admin/domains`, `…/{domain}/action` | `admin.services*`, `admin.domains*` (billing) |
+| GET/POST | `/admin/pricing`, `…/plans/{group}`, `…/tlds`, `…/tlds/add`, `…/currencies` | `admin.pricing*` (admin) |
+| GET/PUT | `/admin/settings` | `admin.settings`, `.update` (admin) |
+| GET/POST/PUT/DELETE | `/admin/servers`, `/admin/servers/new`, `…/{server}/edit`, `…/{server}/test` | `admin.servers*` (admin) |
+| GET/PUT/POST | `/admin/registrars`, `…/{module}`, `…/{module}/test` | `admin.registrars*` (admin) |
+| GET | `/admin/audit` | `admin.audit` (admin) |
+| GET/POST | `/admin/migrate-whmcs`, `/admin/migrate-whmcs/runs/{run}` | `admin.migrate`, `.store`, `.show` (admin) |
 
 ## Content to verify before launch
 - All prices/specs in `config/ambition_pricing.php` (placeholders).
@@ -236,9 +289,17 @@ Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), ke
   `PAYMENTS_TEST_MODE=false`. Register webhook URLs `https://ambitionhost.in/webhooks/razorpay` (events `payment.captured`,
   `order.paid`) and `/webhooks/stripe` (`checkout.session.completed`, `checkout.session.async_payment_succeeded`).
   Have your CA confirm the invoice layout and the CGST/SGST vs IGST rule for your registration.
+- **Phase 5 go-live:** create the first admin (`php artisan admin:user you@example.com --role=admin`), turn on 2FA, enter the
+  brand at `/admin/settings`, server API tokens at `/admin/servers`, registrar keys at `/admin/registrars` (start in sandbox),
+  set `server_module`/`server_package` per plan in `/admin/pricing`, and run `schedule:run` every minute from cron.
+  **Seed prices are placeholders**: ambitionhost.in could not be reached from the build container, so confirm every price in `/admin/pricing`.
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Phase 5:** one-line navbar; white-label brand + theme engine; geo-IP currency; legacy WHMCS passwords + TOTP 2FA;
+  cPanel/DirectAdmin provisioning, SSO; Namecheap/ConnectReseller/Cosmotown registrars, DNS, lock, EPP; downgrades; ticket
+  attachments; renewal/overdue/domain-sync crons; `/admin` control center with roles and audit log; WHMCS importer (CLI + admin);
+  92 tests on PHP 8.2 + 8.3.
 - **Phase 4:** native billing: register/reset/account; GST engine (CGST+SGST / IGST / export); checkout; Razorpay + Stripe +
   test simulator with verified, idempotent webhooks; FY-numbered GST tax invoices with print/PDF; dashboard for services
   (renew, prorated upgrade), domains (NS, EPP, auto-renew, renew), invoices and tickets; 62 tests on PHP 8.2 + 8.3.

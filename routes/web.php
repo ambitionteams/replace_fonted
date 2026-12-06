@@ -191,6 +191,10 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::post('/registrars/{module}/test', [Admin\RegistrarController::class, 'test'])->middleware('throttle:10,1,admin.registrars.test')->name('registrars.test');
 
         Route::get('/audit', Admin\AuditController::class)->name('audit');
+
+        Route::get('/migrate-whmcs', [Admin\MigrateController::class, 'index'])->name('migrate');
+        Route::post('/migrate-whmcs', [Admin\MigrateController::class, 'store'])->middleware('throttle:6,1,admin.migrate')->name('migrate.store');
+        Route::get('/migrate-whmcs/runs/{run}', [Admin\MigrateController::class, 'show'])->name('migrate.show');
     });
 });
 
