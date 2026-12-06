@@ -43,12 +43,12 @@ foreach (config('ambition_pricing.groups') as $group => $meta) {
 // Domains (native availability + transfers, no WHMCS)
 Route::get('/domains', [DomainController::class, 'index'])->name('domains.index');
 Route::view('/domains/transfer', 'pages.domain-transfer')->name('domains.transfer');
-Route::get('/domains/check', [DomainController::class, 'check'])->middleware('throttle:30,1')->name('domains.check');
+Route::get('/domains/check', [DomainController::class, 'check'])->middleware('throttle:30,1,domains.check')->name('domains.check');
 
 // Company, support & legal
 Route::view('/about', 'pages.about')->name('about');
 Route::get('/contact', [ContactController::class, 'show'])->name('contact');
-Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1')->name('contact.store');
+Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1,contact.store')->name('contact.store');
 Route::view('/status', 'pages.status')->name('status');
 Route::view('/terms', 'legal.terms')->name('legal.terms');
 Route::view('/privacy', 'legal.privacy')->name('legal.privacy');
@@ -70,15 +70,15 @@ Route::delete('/cart/{id}', [CartController::class, 'remove'])->name('cart.remov
 // Accounts
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1,login.store')->name('login.store');
     Route::get('/login/two-factor', [LoginController::class, 'challenge'])->name('two-factor.challenge');
-    Route::post('/login/two-factor', [LoginController::class, 'verify'])->middleware('throttle:6,1')->name('two-factor.verify');
+    Route::post('/login/two-factor', [LoginController::class, 'verify'])->middleware('throttle:6,1,two-factor.verify')->name('two-factor.verify');
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
-    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1')->name('register.store');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1,register.store')->name('register.store');
     Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
-    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1,password.email')->name('password.email');
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:5,1')->name('password.update');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:5,1,password.update')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
@@ -87,7 +87,7 @@ Route::middleware('auth')->group(function () {
     // Checkout: billing address -> review with GST -> order + invoice -> gateway
     Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
     Route::post('/checkout/address', [CheckoutController::class, 'saveAddress'])->name('checkout.address');
-    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1,checkout.store')->name('checkout.store');
 
     // Client area
     Route::prefix('dashboard')->name('dashboard.')->group(function () {
@@ -95,12 +95,17 @@ Route::middleware('auth')->group(function () {
         Route::get('/services/{service}', [Client\ServiceController::class, 'show'])->name('services.show');
         Route::post('/services/{service}/renew', [Client\ServiceController::class, 'renew'])->name('services.renew');
         Route::post('/services/{service}/upgrade', [Client\ServiceController::class, 'upgrade'])->name('services.upgrade');
+        Route::post('/services/{service}/downgrade', [Client\ServiceController::class, 'downgrade'])->name('services.downgrade');
+        Route::post('/services/{service}/sso', [Client\ServiceController::class, 'sso'])->middleware('throttle:10,1,services.sso')->name('services.sso');
 
         Route::get('/domains', [Client\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/{domain}', [Client\DomainController::class, 'show'])->name('domains.show');
         Route::put('/domains/{domain}/nameservers', [Client\DomainController::class, 'nameservers'])->name('domains.nameservers');
         Route::put('/domains/{domain}/auto-renew', [Client\DomainController::class, 'autoRenew'])->name('domains.auto-renew');
-        Route::post('/domains/{domain}/epp', [Client\DomainController::class, 'epp'])->middleware('throttle:5,1')->name('domains.epp');
+        Route::put('/domains/{domain}/lock', [Client\DomainController::class, 'lock'])->middleware('throttle:10,1,domains.lock')->name('domains.lock');
+        Route::post('/domains/{domain}/dns', [Client\DomainController::class, 'storeDns'])->middleware('throttle:30,1,domains.dns.store')->name('domains.dns.store');
+        Route::delete('/domains/{domain}/dns/{record}', [Client\DomainController::class, 'destroyDns'])->middleware('throttle:30,1,domains.dns.destroy')->name('domains.dns.destroy');
+        Route::post('/domains/{domain}/epp', [Client\DomainController::class, 'epp'])->middleware('throttle:5,1,domains.epp')->name('domains.epp');
         Route::post('/domains/{domain}/renew', [Client\DomainController::class, 'renew'])->name('domains.renew');
 
         Route::get('/invoices', [Client\InvoiceController::class, 'index'])->name('invoices');
@@ -108,10 +113,11 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/tickets', [Client\TicketController::class, 'index'])->name('tickets');
         Route::get('/tickets/new', [Client\TicketController::class, 'create'])->name('tickets.create');
-        Route::post('/tickets', [Client\TicketController::class, 'store'])->middleware('throttle:10,1')->name('tickets.store');
+        Route::post('/tickets', [Client\TicketController::class, 'store'])->middleware('throttle:10,1,tickets.store')->name('tickets.store');
         Route::get('/tickets/{ticket}', [Client\TicketController::class, 'show'])->name('tickets.show');
-        Route::post('/tickets/{ticket}/reply', [Client\TicketController::class, 'reply'])->middleware('throttle:20,1')->name('tickets.reply');
+        Route::post('/tickets/{ticket}/reply', [Client\TicketController::class, 'reply'])->middleware('throttle:20,1,tickets.reply')->name('tickets.reply');
         Route::post('/tickets/{ticket}/close', [Client\TicketController::class, 'close'])->name('tickets.close');
+        Route::get('/tickets/{ticket}/attachments/{attachment}', [Client\TicketController::class, 'attachment'])->name('tickets.attachment');
 
         Route::get('/account', [Client\AccountController::class, 'edit'])->name('account');
         Route::put('/account', [Client\AccountController::class, 'update'])->name('account.update');
@@ -119,14 +125,14 @@ Route::middleware('auth')->group(function () {
 
         Route::get('/security', [Client\SecurityController::class, 'show'])->name('security');
         Route::post('/security/two-factor', [Client\SecurityController::class, 'start'])->name('security.start');
-        Route::post('/security/two-factor/confirm', [Client\SecurityController::class, 'confirm'])->middleware('throttle:10,1')->name('security.confirm');
-        Route::post('/security/two-factor/recovery-codes', [Client\SecurityController::class, 'recovery'])->middleware('throttle:5,1')->name('security.recovery');
-        Route::delete('/security/two-factor', [Client\SecurityController::class, 'disable'])->middleware('throttle:5,1')->name('security.disable');
+        Route::post('/security/two-factor/confirm', [Client\SecurityController::class, 'confirm'])->middleware('throttle:10,1,security.confirm')->name('security.confirm');
+        Route::post('/security/two-factor/recovery-codes', [Client\SecurityController::class, 'recovery'])->middleware('throttle:5,1,security.recovery')->name('security.recovery');
+        Route::delete('/security/two-factor', [Client\SecurityController::class, 'disable'])->middleware('throttle:5,1,security.disable')->name('security.disable');
     });
     Route::get('/dashboard', Client\DashboardController::class)->name('dashboard');
 
     // Paying an invoice (gateway start + return URLs)
-    Route::post('/dashboard/invoices/{invoice}/pay', [Client\InvoiceController::class, 'pay'])->middleware('throttle:10,1')->name('invoices.pay');
+    Route::post('/dashboard/invoices/{invoice}/pay', [Client\InvoiceController::class, 'pay'])->middleware('throttle:10,1,invoices.pay')->name('invoices.pay');
     Route::post('/dashboard/invoices/{invoice}/razorpay', [Client\InvoiceController::class, 'razorpayCallback'])->name('invoices.razorpay.callback');
     Route::get('/dashboard/invoices/{invoice}/stripe', [Client\InvoiceController::class, 'stripeReturn'])->name('invoices.stripe.return');
     Route::post('/dashboard/invoices/{invoice}/test-payment', [Client\InvoiceController::class, 'testComplete'])->name('invoices.test.complete');

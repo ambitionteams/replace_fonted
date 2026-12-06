@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Services\Provisioning;
+
+use App\Models\Service;
+
+/**
+ * One control panel API. Implementations: Drivers\CpanelDriver (WHM API 1), Drivers\DirectAdminDriver.
+ * Every method throws ProvisioningException on failure; callers record the error on the service.
+ */
+interface ServerDriver
+{
+    /** @return array{ok: bool, message: string} */
+    public function testConnection(): array;
+
+    public function createAccount(Service $service, string $package, string $username, string $password, string $email): void;
+
+    public function suspend(Service $service, string $reason): void;
+
+    public function unsuspend(Service $service): void;
+
+    public function terminate(Service $service): void;
+
+    public function changePackage(Service $service, string $package): void;
+
+    /** One-time URL that logs the client straight into their control panel. */
+    public function ssoUrl(Service $service): string;
+}

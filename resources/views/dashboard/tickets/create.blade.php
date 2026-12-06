@@ -7,7 +7,7 @@
 <h1 class="mt-3 text-3xl font-bold">Open a ticket</h1>
 <p class="mt-1">Tell us what you see and what you expected. Screenshots or error messages help us fix it faster.</p>
 
-<form method="POST" action="{{ route('dashboard.tickets.store') }}" class="card mt-8 space-y-6 p-6 sm:p-8" novalidate>
+<form method="POST" action="{{ route('dashboard.tickets.store') }}" enctype="multipart/form-data" class="card mt-8 space-y-6 p-6 sm:p-8" novalidate>
     @csrf
     <fieldset>
         <legend class="field-label">Department</legend>
@@ -51,6 +51,8 @@
         @error('body')<p id="f-body-error" class="field-error">{{ $message }}</p>@enderror
         <p class="field-hint">Never send passwords here. If we need access, we'll ask for a temporary login.</p>
     </div>
+
+    <x-ticket.attachments-input />
 
     <button class="btn-primary">Open ticket</button>
 </form>

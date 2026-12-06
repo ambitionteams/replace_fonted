@@ -63,4 +63,19 @@ return [
         '35' => 'Andaman and Nicobar Islands', '36' => 'Telangana', '37' => 'Andhra Pradesh', '38' => 'Ladakh',
         '97' => 'Other Territory',
     ],
+
+    // Ticket attachments: private disk, downloaded only through ownership-checked routes.
+    'attachments' => [
+        'disk' => env('TICKET_ATTACHMENTS_DISK', 'local'),
+        'max_files' => 5,
+        'max_kb' => 5120,
+        'mimes' => ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'txt', 'log', 'csv', 'zip'],
+    ],
+
+    // Automation (php artisan schedule:run every minute): overdue suspension and termination after the due date.
+    'automation' => [
+        'suspend_after_days' => (int) env('BILLING_SUSPEND_AFTER_DAYS', 3),
+        'terminate_after_days' => (int) env('BILLING_TERMINATE_AFTER_DAYS', 30),
+        'cancel_unpaid_new_after_days' => (int) env('BILLING_CANCEL_UNPAID_ORDERS_DAYS', 14),
+    ],
 ];

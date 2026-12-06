@@ -67,6 +67,22 @@
     </div>
 
     <aside class="space-y-6">
+        @if ($service->hasPanel())
+            <section class="card p-6" aria-labelledby="h-panel">
+                <h2 id="h-panel" class="text-xl font-bold">{{ $service->server->moduleLabel() === 'DirectAdmin' ? 'DirectAdmin' : 'cPanel' }}</h2>
+                <p class="mt-1 text-sm">Username <span class="font-semibold text-ink">{{ $service->username }}</span></p>
+                @if ($service->status === 'active')
+                    <form method="POST" action="{{ route('dashboard.services.sso', $service) }}" target="_blank" class="mt-4">
+                        @csrf
+                        <button class="btn-primary w-full"><x-lucide name="log-in" class="size-4" />Log in to control panel</button>
+                    </form>
+                    <p class="mt-3 text-sm">Opens in a new tab with a one-time link. No password needed.</p>
+                @else
+                    <p class="mt-3 text-sm">Control panel login is paused while the service is suspended. Pay the open invoice to restore it.</p>
+                @endif
+            </section>
+        @endif
+
         <section class="card p-6" aria-labelledby="h-upgrade">
             <h2 id="h-upgrade" class="text-xl font-bold">Upgrade</h2>
             @if ($upgrades)
@@ -90,6 +106,35 @@
                 <p class="mt-2 text-sm">Upgrades are available once the service is active and paid up.</p>
             @endif
         </section>
+        @if ($downgrades || $pendingPlan)
+            <section class="card p-6" aria-labelledby="h-downgrade">
+                <h2 id="h-downgrade" class="text-xl font-bold">Downgrade</h2>
+                @if ($pendingPlan)
+                    <p class="mt-2 text-sm">Moving to <span class="font-semibold text-ink">{{ $pendingPlan['name'] }}</span> at your renewal on {{ $service->next_due_at?->format('j M Y') ?? 'the next renewal' }}.</p>
+                    <form method="POST" action="{{ route('dashboard.services.downgrade', $service) }}" class="mt-4">
+                        @csrf
+                        <input type="hidden" name="plan" value="">
+                        <button class="btn-outline w-full">Keep my current plan</button>
+                    </form>
+                @else
+                    <p class="mt-1 text-sm">Switch to a smaller plan from your next renewal{{ $service->next_due_at ? ' on '.$service->next_due_at->format('j M Y') : '' }}. Nothing changes before then, and there's no charge now.</p>
+                    <ul class="mt-4 space-y-3">
+                        @foreach ($downgrades as $slug => $option)
+                            <li>
+                                <form method="POST" action="{{ route('dashboard.services.downgrade', $service) }}" data-confirm="Move to {{ $option['name'] }} at your next renewal? Check your site fits the smaller plan's limits."
+                                      class="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line-sky px-4 py-3">
+                                    @csrf
+                                    <input type="hidden" name="plan" value="{{ $slug }}">
+                                    <span><span class="block font-semibold text-ink">{{ $option['name'] }}</span><span class="text-sm">Renews at <x-money :amount="$option['renewal']" :currency="$service->currency" class="font-semibold text-ink" /></span></span>
+                                    <button class="btn-outline shrink-0 px-3 py-2 text-sm">Schedule</button>
+                                </form>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </section>
+        @endif
+
         <section class="rounded-[var(--radius-panel)] border border-line-sky bg-paper p-6 text-sm">
             <h2 class="font-bold text-ink">Service details</h2>
             <dl class="mt-3 space-y-2">
@@ -97,7 +142,9 @@
                 <div class="flex justify-between gap-3"><dt>Activated</dt><dd class="font-semibold text-ink">{{ $service->activated_at?->format('j M Y') ?? 'Not yet' }}</dd></div>
                 <div class="flex justify-between gap-3"><dt>Ordered</dt><dd class="font-semibold text-ink">{{ $service->created_at->format('j M Y') }}</dd></div>
             </dl>
-            <p class="mt-4">Control panel and server login details are emailed to you when the service is set up.</p>
+            @unless ($service->hasPanel())
+                <p class="mt-4">Control panel and server login details are emailed to you when the service is set up.</p>
+            @endunless
         </section>
     </aside>
 </div>

@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\Enums\BillingCycle;
 use App\Events\InvoicePaid;
+use Carbon\CarbonInterface;
 use App\Models\Domain;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
@@ -114,17 +115,62 @@ class BillingService
         if ($open = $service->openInvoice('renew_service')) {
             return $open;
         }
-        $amount = $this->pricing->quote($service->plan_slug, $service->cycle, $service->currency)['renewal']
+        // A scheduled downgrade takes effect with this renewal, at the smaller plan's price.
+        $downgrade = $service->pending_plan_slug && $this->pricing->plan($service->pending_plan_slug) ? $service->pending_plan_slug : null;
+        $slug = $downgrade ?? $service->plan_slug;
+        $amount = $this->pricing->quote($slug, $service->cycle, $service->currency)['renewal']
             ?? (float) $service->recurring_amount;
         $months = BillingCycle::from($service->cycle)->months();
         $from = $service->next_due_at ?? now();
+        $name = $downgrade
+            ? $service->name().' moving to '.($this->pricing->plan($downgrade)['name'] ?? $downgrade)
+            : $service->name();
 
         return $this->raise($service->user, $service->currency, [[
             'kind' => 'renew_service', 'service_id' => $service->id, 'amount' => $amount,
-            'description' => 'Renewal: '.$service->name().($service->domain ? ' for '.$service->domain : '')
+            'description' => 'Renewal: '.$name.($service->domain ? ' for '.$service->domain : '')
                 .' ('.$from->format('j M Y').' to '.$from->copy()->addMonthsNoOverflow($months)->format('j M Y').')',
-            'meta' => ['months' => $months],
-        ]]);
+            'meta' => array_filter(['months' => $months, 'to_plan' => $downgrade]),
+        ]], dueAt: $service->next_due_at);
+    }
+
+    /**
+     * Smaller plans in the same group. A downgrade is not prorated: it is scheduled and applied at the next renewal.
+     *
+     * @return array<string, array{name: string, renewal: float}>
+     */
+    public function downgradeOptions(Service $service): array
+    {
+        if (! in_array($service->status, ['active', 'suspended'], true)) {
+            return [];
+        }
+        $current = $this->pricing->quote($service->plan_slug, $service->cycle, $service->currency)['renewal']
+            ?? (float) $service->recurring_amount;
+
+        $options = [];
+        foreach ($this->pricing->plans($service->group) as $plan) {
+            $quote = $this->pricing->quote($plan['slug'], $service->cycle, $service->currency);
+            if ($plan['slug'] !== $service->plan_slug && $quote && $quote['renewal'] < $current) {
+                $options[$plan['slug']] = ['name' => $plan['name'], 'renewal' => (float) $quote['renewal']];
+            }
+        }
+
+        return $options;
+    }
+
+    /** Schedules (or with null, cancels) a downgrade. An unpaid renewal at the old price is withdrawn so the next one is right. */
+    public function scheduleDowngrade(Service $service, ?string $toSlug): bool
+    {
+        if ($toSlug !== null && ! isset($this->downgradeOptions($service)[$toSlug])) {
+            return false;
+        }
+        $service->forceFill(['pending_plan_slug' => $toSlug])->save();
+        $open = $service->openInvoice('renew_service');
+        if ($open && $open->items()->count() === 1) {
+            $open->update(['status' => 'cancelled']);
+        }
+
+        return true;
     }
 
     public function renewDomain(Domain $domain, int $years = 1): Invoice
@@ -139,7 +185,7 @@ class BillingService
             'kind' => 'renew_domain', 'domain_id' => $domain->id, 'amount' => round($amount, 2),
             'description' => 'Domain renewal: '.$domain->name.' ('.$years.' '.Str::plural('year', $years).')',
             'meta' => ['years' => $years],
-        ]]);
+        ]], dueAt: $domain->expires_at);
     }
 
     /**
@@ -255,8 +301,9 @@ class BillingService
     }
 
     /** Raises an unpaid invoice with GST worked out from the customer's current billing address. */
-    private function raise(User $user, string $currency, array $items, ?Order $order = null): Invoice
+    private function raise(User $user, string $currency, array $items, ?Order $order = null, ?CarbonInterface $dueAt = null): Invoice
     {
+        $minimum = now()->addDays((int) config('billing.due_days'));
         $t = $this->tax->compute(array_sum(array_column($items, 'amount')), $this->tax->regimeFor($user));
 
         $invoice = Invoice::create([
@@ -273,7 +320,8 @@ class BillingService
             'total' => $t['total'],
             'place_of_supply' => $t['place_of_supply'],
             'billing' => $user->billingSnapshot(),
-            'due_at' => now()->addDays((int) config('billing.due_days')),
+            // Renewals fall due on the renewal date itself (never sooner than the usual payment window).
+            'due_at' => $dueAt && $dueAt->greaterThan($minimum) ? $dueAt : $minimum,
         ]);
 
         foreach ($items as $item) {
@@ -298,16 +346,21 @@ class BillingService
                     ? ['status' => 'pending_transfer']
                     : ['status' => 'active', 'registered_at' => now(), 'expires_at' => now()->addYears((int) ($meta['years'] ?? 1))],
             ),
-            'renew_service' => ($s = Service::find($item->service_id)) && $s->update([
-                'status' => $s->status === 'suspended' ? 'active' : $s->status,
+            // Suspended services are unsuspended by the InvoicePaid listener (control panel first, then status).
+            'renew_service' => ($s = Service::find($item->service_id)) && $s->forceFill([
                 'next_due_at' => ($s->next_due_at ?? now())->copy()->addMonthsNoOverflow((int) ($meta['months'] ?? 1)),
-            ]),
+            ] + (isset($meta['to_plan']) ? [
+                'plan_slug' => $meta['to_plan'],
+                'pending_plan_slug' => null,
+                'recurring_amount' => $item->amount,
+            ] : []))->save(),
             'renew_domain' => ($d = Domain::find($item->domain_id)) && $d->update([
                 'status' => $d->status === 'expired' ? 'active' : $d->status,
                 'expires_at' => ($d->expires_at ?? now())->copy()->addYears((int) ($meta['years'] ?? 1)),
             ]),
             'upgrade_service' => ($s = Service::find($item->service_id)) && $s->update([
                 'plan_slug' => $meta['to_plan'],
+                'pending_plan_slug' => null,
                 'recurring_amount' => $meta['new_recurring'],
             ]),
             default => null,

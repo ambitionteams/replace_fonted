@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
+use App\Models\TicketAttachment;
 use App\Services\Support\TicketService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** Support tickets: list, open, reply thread, close. Staff replies come from the admin portal (Phase 5). */
 class TicketController extends Controller
@@ -41,9 +44,9 @@ class TicketController extends Controller
             'priority' => ['required', Rule::in(array_keys(TicketService::PRIORITIES))],
             'subject' => ['required', 'string', 'max:150'],
             'body' => ['required', 'string', 'max:10000'],
-        ], [], ['body' => 'message', 'service_id' => 'service']);
+        ] + TicketService::attachmentRules(), [], ['body' => 'message', 'service_id' => 'service', 'attachments.*' => 'attachment']);
 
-        $ticket = $this->tickets->open($user, $data['department'], $data['subject'], $data['body'], $data['service_id'] ?? null, $data['priority']);
+        $ticket = $this->tickets->open($user, $data['department'], $data['subject'], $data['body'], $data['service_id'] ?? null, $data['priority'], $request->file('attachments', []));
 
         return redirect()->route('dashboard.tickets.show', $ticket)->with('status', 'Ticket '.$ticket->number.' is open. We reply by email and here.');
     }
@@ -51,7 +54,7 @@ class TicketController extends Controller
     public function show(Ticket $ticket): View
     {
         $this->own($ticket);
-        $ticket->load('messages', 'service');
+        $ticket->load('messages.attachments', 'service');
 
         return view('dashboard.tickets.show', ['ticket' => $ticket]);
     }
@@ -59,8 +62,8 @@ class TicketController extends Controller
     public function reply(Request $request, Ticket $ticket): RedirectResponse
     {
         $this->own($ticket);
-        $body = $request->validate(['body' => ['required', 'string', 'max:10000']], [], ['body' => 'reply'])['body'];
-        $this->tickets->reply($ticket, $request->user(), $body);
+        $body = $request->validate(['body' => ['required', 'string', 'max:10000']] + TicketService::attachmentRules(), [], ['body' => 'reply', 'attachments.*' => 'attachment'])['body'];
+        $this->tickets->reply($ticket, $request->user(), $body, $request->file('attachments', []));
 
         return redirect()->route('dashboard.tickets.show', $ticket)->with('status', 'Reply sent.');
     }
@@ -71,5 +74,14 @@ class TicketController extends Controller
         $ticket->update(['status' => 'closed']);
 
         return redirect()->route('dashboard.tickets.show', $ticket)->with('status', 'Ticket closed. Reply any time to reopen it.');
+    }
+
+    /** Downloads a file from one of the client's own tickets. */
+    public function attachment(Ticket $ticket, TicketAttachment $attachment): StreamedResponse
+    {
+        $this->own($ticket);
+        abort_unless($attachment->message?->ticket_id === $ticket->id, 404);
+
+        return Storage::disk(config('billing.attachments.disk', 'local'))->download($attachment->path, $attachment->original_name);
     }
 }

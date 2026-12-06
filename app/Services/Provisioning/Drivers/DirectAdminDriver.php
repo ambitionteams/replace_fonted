@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Services\Provisioning\Drivers;
+
+use App\Models\Server;
+use App\Models\Service;
+use App\Services\Provisioning\ProvisioningException;
+use App\Services\Provisioning\ServerDriver;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Throwable;
+
+/**
+ * DirectAdmin legacy CMD_API_* endpoints (https://docs.directadmin.com/developer/api/), HTTP basic auth with the
+ * admin/reseller username and a login key. Responses are url-encoded: error=0 means success, details in "text"/"details".
+ * Single sign-on uses the login-as URL endpoint of DirectAdmin 1.62+ (/api/login-as/url); verify it on your version.
+ */
+class DirectAdminDriver implements ServerDriver
+{
+    public function __construct(private readonly Server $server) {}
+
+    public function testConnection(): array
+    {
+        try {
+            $this->post('CMD_API_SHOW_USERS');
+
+            return ['ok' => true, 'message' => 'Connected to DirectAdmin.'];
+        } catch (ProvisioningException $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    public function createAccount(Service $service, string $package, string $username, string $password, string $email): void
+    {
+        $this->post('CMD_API_ACCOUNT_USER', [
+            'action' => 'create', 'add' => 'Submit', 'username' => $username, 'email' => $email,
+            'passwd' => $password, 'passwd2' => $password, 'domain' => $service->domain, 'package' => $package,
+            'ip' => $this->server->ip_address, 'notify' => 'no',
+        ]);
+    }
+
+    public function suspend(Service $service, string $reason): void
+    {
+        $this->post('CMD_API_SELECT_USERS', ['location' => 'CMD_SELECT_USERS', 'suspend' => 'Suspend', 'select0' => $service->username]);
+    }
+
+    public function unsuspend(Service $service): void
+    {
+        $this->post('CMD_API_SELECT_USERS', ['location' => 'CMD_SELECT_USERS', 'dounsuspend' => 'Unsuspend', 'select0' => $service->username]);
+    }
+
+    public function terminate(Service $service): void
+    {
+        $this->post('CMD_API_SELECT_USERS', ['confirmed' => 'Confirm', 'delete' => 'yes', 'select0' => $service->username]);
+    }
+
+    public function changePackage(Service $service, string $package): void
+    {
+        $this->post('CMD_API_MODIFY_USER', ['action' => 'package', 'user' => $service->username, 'package' => $package]);
+    }
+
+    public function ssoUrl(Service $service): string
+    {
+        try {
+            $response = $this->http()->asJson()->post('/api/login-as/url?username='.urlencode((string) $service->username), [
+                'expiry' => '5m',
+            ]);
+        } catch (Throwable $e) {
+            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
+        }
+        $url = $response->successful() ? $response->json('url') : null;
+        if (! $url) {
+            throw new ProvisioningException('DirectAdmin did not return a login URL (needs DirectAdmin 1.62 or newer).');
+        }
+
+        return $url;
+    }
+
+    private function post(string $command, array $params = []): array
+    {
+        try {
+            $response = $this->http()->asForm()->post('/'.$command, $params);
+        } catch (Throwable $e) {
+            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
+        }
+
+        return $this->parse($command, $response);
+    }
+
+    private function parse(string $command, Response $response): array
+    {
+        if (! $response->successful()) {
+            throw new ProvisioningException("DirectAdmin answered HTTP {$response->status()} to {$command}.");
+        }
+        parse_str(trim($response->body()), $data);
+        if (($data['error'] ?? '0') !== '0') {
+            throw new ProvisioningException("DirectAdmin {$command} failed: ".trim(($data['text'] ?? '').' '.($data['details'] ?? '')));
+        }
+
+        return $data;
+    }
+
+    private function http(): PendingRequest
+    {
+        return Http::baseUrl($this->server->baseUrl())
+            ->withBasicAuth($this->server->username, (string) $this->server->credentials)
+            ->withOptions(['verify' => $this->server->verify_tls])
+            ->timeout(60)->connectTimeout(10);
+    }
+}

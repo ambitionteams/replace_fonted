@@ -31,15 +31,17 @@
                 <time datetime="{{ $message->created_at->toIso8601String() }}">{{ $message->created_at->timezone('Asia/Kolkata')->format('j M Y, g:i a') }} IST</time>
             </div>
             <div class="mt-3 whitespace-pre-line break-words text-ink-strong">{{ $message->body }}</div>
+            <x-ticket.attachments :message="$message" />
         </li>
     @endforeach
 </ol>
 
-<form method="POST" action="{{ route('dashboard.tickets.reply', $ticket) }}" class="card mt-8 p-6" novalidate>
+<form method="POST" action="{{ route('dashboard.tickets.reply', $ticket) }}" enctype="multipart/form-data" class="card mt-8 p-6" novalidate>
     @csrf
     <label for="f-reply" class="field-label">{{ $ticket->status === 'closed' ? 'Reply to reopen this ticket' : 'Your reply' }}</label>
     <textarea id="f-reply" name="body" rows="5" required class="field" @error('body') aria-invalid="true" aria-describedby="f-reply-error" @enderror>{{ old('body') }}</textarea>
     @error('body')<p id="f-reply-error" class="field-error">{{ $message }}</p>@enderror
+    <x-ticket.attachments-input class="mt-4" />
     <button class="btn-primary mt-4">Send reply</button>
 </form>
 @endsection

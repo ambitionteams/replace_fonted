@@ -4,13 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A domain registered or transferred through us. EPP code is encrypted at rest and never put in page HTML unasked. */
 class Domain extends Model
 {
     protected $fillable = [
         'user_id', 'order_id', 'name', 'tld', 'status', 'currency', 'recurring_amount', 'auto_renew',
-        'nameservers', 'epp_code', 'registered_at', 'expires_at',
+        'nameservers', 'epp_code', 'registered_at', 'expires_at', 'registrar_id', 'registrar_lock', 'sync_error',
+        'legacy_whmcs_domain_id',
     ];
 
     protected $hidden = ['epp_code'];
@@ -18,6 +20,7 @@ class Domain extends Model
     protected $casts = [
         'recurring_amount' => 'decimal:2',
         'auto_renew' => 'boolean',
+        'registrar_lock' => 'boolean',
         'nameservers' => 'array',
         'epp_code' => 'encrypted',
         'registered_at' => 'datetime',
@@ -27,6 +30,24 @@ class Domain extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function registrar(): BelongsTo
+    {
+        return $this->belongsTo(Registrar::class);
+    }
+
+    public function dnsRecords(): HasMany
+    {
+        return $this->hasMany(DnsRecord::class)->orderBy('type')->orderBy('name');
+    }
+
+    /** Second-level label and TLD: "shop.co.in" -> ["shop", "co.in"]. */
+    public function parts(): array
+    {
+        $tld = $this->tld ?: substr($this->name, strpos($this->name, '.') + 1);
+
+        return [substr($this->name, 0, -strlen($tld) - 1), $tld];
     }
 
     public function openInvoice(): ?Invoice

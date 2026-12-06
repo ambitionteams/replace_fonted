@@ -13,14 +13,31 @@ class Service extends Model
 {
     protected $fillable = [
         'user_id', 'order_id', 'plan_slug', 'group', 'cycle', 'domain', 'status', 'currency',
-        'recurring_amount', 'activated_at', 'next_due_at',
+        'recurring_amount', 'activated_at', 'next_due_at', 'server_id', 'username', 'password', 'pending_plan_slug',
+        'suspended_at', 'suspension_reason', 'terminated_at', 'provisioning_error', 'legacy_whmcs_service_id',
     ];
+
+    protected $hidden = ['password'];
 
     protected $casts = [
         'recurring_amount' => 'decimal:2',
         'activated_at' => 'datetime',
         'next_due_at' => 'datetime',
+        'suspended_at' => 'datetime',
+        'terminated_at' => 'datetime',
+        'password' => 'encrypted',
     ];
+
+    public function server(): BelongsTo
+    {
+        return $this->belongsTo(Server::class);
+    }
+
+    /** True when a control panel account exists for single sign-on. */
+    public function hasPanel(): bool
+    {
+        return $this->server_id !== null && filled($this->username) && in_array($this->status, ['active', 'suspended'], true);
+    }
 
     public function user(): BelongsTo
     {
