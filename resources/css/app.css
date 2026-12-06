@@ -12,52 +12,75 @@
 @source '../../storage/framework/views/*.php';
 
 /*
-| AmbitionHost design tokens — "Peacock & Marigold". See CLAUDE.md > Design system.
-| Contrast rule: text on --color-peacock-deep / --color-peacock is ALWAYS paper (white);
-| text on paper / mist is ALWAYS ink. Marigold is a highlight surface with ink text, never a text colour.
+| AmbitionHost design tokens: "Midnight & Cobalt" enterprise palette. See CLAUDE.md > Design system.
+| Contrast contract (WCAG AA, zero dark-on-dark):
+|   on midnight / navy  -> headings paper (#FFF), body mute (#94A3B8, 7.9:1 on #090D16), accents cobalt-bright / emerald-bright
+|   on paper / ice      -> headings ink (#0F172A), body ink-soft (#334155), small emerald text uses emerald-strong
 */
 @theme {
     --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Familjen Grotesk', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
-    --color-ink: #0f1e2e;          /* body text, 16.5:1 on paper */
-    --color-ink-soft: #3d4c5c;     /* secondary text, 8.9:1 on paper */
+    /* Dark surfaces */
+    --color-midnight: #090d16;        /* hero & infrastructure bands */
+    --color-navy: #0f172a;            /* raised dark surface, footer */
+    --color-line-dark: #1e293b;       /* hairlines on dark */
+    --color-mute: #94a3b8;            /* body copy on dark */
+
+    /* Light surfaces */
     --color-paper: #ffffff;
-    --color-mist: #eef4f3;         /* quiet surface */
-    --color-line: #cbd8d6;         /* borders */
-    --color-peacock: #0a6464;      /* primary actions, links (6.9:1 on paper) */
-    --color-peacock-deep: #073f40; /* dark bands (paper text 11.6:1) */
-    --color-peacock-tint: #d7ebe9;
-    --color-marigold: #f4b31b;     /* offer highlights; ink text on it (9.7:1) */
-    --color-marigold-tint: #fdf1d2;
-    --color-success: #137a3b;
-    --color-danger: #b42318;
+    --color-ice: #f8fafc;             /* alternate light section */
+    --color-line: #e2e8f0;            /* hairlines on light */
+    --color-ink: #0f172a;             /* headings on light (17.9:1) */
+    --color-ink-soft: #334155;        /* body on light (10.4:1) */
+
+    /* Brand & CTA */
+    --color-cobalt: #2563eb;          /* buttons, links, active toggles (5.2:1 with white) */
+    --color-cobalt-hover: #1d4ed8;
+    --color-cobalt-bright: #60a5fa;   /* links/accents on dark only */
+    --color-cobalt-tint: #eff6ff;
+
+    /* Trust & savings (badges, uptime dots, "Most popular") */
+    --color-emerald: #059669;         /* borders, icons, large text */
+    --color-emerald-strong: #047857;  /* small text on light, solid badge bg with white text (5.5:1) */
+    --color-emerald-bright: #10b981;  /* status dots, emerald text on dark */
+    --color-emerald-tint: #ecfdf5;
+
+    --color-danger: #b91c1c;
 
     --radius-control: 0.625rem;
-    --radius-panel: 1.25rem;
+    --radius-panel: 1rem;
+
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+    --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 24px 48px -20px rgb(37 99 235 / 0.28);
 }
 
 @layer base {
     html {
-        @apply bg-paper text-ink antialiased;
-        font-feature-settings: 'ss01';
+        @apply bg-paper text-ink-soft antialiased;
         scroll-behavior: smooth;
     }
     h1, h2, h3, h4 {
+        @apply text-ink;
         font-family: var(--font-display);
-        letter-spacing: -0.02em;
+        letter-spacing: -0.022em;
         text-wrap: balance;
     }
     p { text-wrap: pretty; }
     :focus-visible {
-        outline: 3px solid var(--color-marigold);
+        outline: 3px solid var(--color-cobalt);
         outline-offset: 2px;
         border-radius: 4px;
     }
+    /* Dark bands flip heading/body colours and the focus ring. */
+    .on-dark { @apply text-mute; }
+    .on-dark h1, .on-dark h2, .on-dark h3, .on-dark h4 { @apply text-paper; }
+    .on-dark :focus-visible { outline-color: var(--color-cobalt-bright); }
+
     @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
-        *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
     }
 }
 
@@ -65,19 +88,29 @@
 @utility btn {
     @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-3 font-semibold transition-colors;
 }
-@utility btn-primary { @apply btn bg-peacock text-paper hover:bg-peacock-deep; }
-@utility btn-offer { @apply btn bg-marigold text-ink hover:bg-[#e3a30f]; }
-@utility btn-ghost-light { @apply btn border border-paper/40 text-paper hover:bg-paper/10; }
-@utility btn-outline { @apply btn border border-peacock text-peacock hover:bg-peacock-tint; }
+@utility btn-primary { @apply btn bg-cobalt text-paper hover:bg-cobalt-hover; }
+@utility btn-outline { @apply btn border border-line bg-paper text-ink hover:border-cobalt hover:text-cobalt; }
+@utility btn-ghost-light { @apply btn border border-line-dark bg-paper/5 text-paper hover:bg-paper/10; }
 
 @layer components {
     /* Every price on the site renders through .price (tabular, never wraps). */
     .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+    .badge-save { @apply inline-flex items-center rounded-md bg-emerald-tint px-2 py-0.5 text-sm font-bold text-emerald-strong; }
+    .status-dot { @apply relative inline-flex size-2.5 rounded-full bg-emerald-bright; }
+    .status-dot::after {
+        content: ''; position: absolute; inset: 0; border-radius: 9999px; background: inherit;
+        animation: status-ping 2.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    @keyframes status-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
+
+    .card { @apply rounded-[var(--radius-panel)] border border-line bg-paper; box-shadow: var(--shadow-card); }
+    .glass { @apply border-b border-line/80 bg-paper/80 backdrop-blur-xl backdrop-saturate-150; }
+
     /* Segmented control (currency switcher, billing-cycle toggle). */
     .segmented {
         @apply relative inline-flex rounded-full p-1 text-sm font-semibold;
-        background: var(--seg-bg, var(--color-mist));
+        background: var(--seg-bg, var(--color-ice));
         border: 1px solid var(--seg-border, var(--color-line));
     }
     .segmented > a,
@@ -88,15 +121,17 @@
     }
     .segmented > [aria-checked='true'],
     .segmented > label:has(input:checked) {
-        background: var(--seg-active-bg, var(--color-ink));
+        background: var(--seg-active-bg, var(--color-cobalt));
         color: var(--seg-active-fg, var(--color-paper));
     }
     .segmented input { @apply sr-only; }
     .segmented-on-dark {
-        --seg-bg: rgb(255 255 255 / 0.08);
-        --seg-border: rgb(255 255 255 / 0.25);
-        --seg-fg: rgb(255 255 255 / 0.85);
-        --seg-active-bg: var(--color-paper);
-        --seg-active-fg: var(--color-ink);
+        --seg-bg: rgb(255 255 255 / 0.05);
+        --seg-border: var(--color-line-dark);
+        --seg-fg: var(--color-mute);
     }
+
+    /* Mega-menu panels */
+    [data-menu-panel] { @apply invisible absolute inset-x-4 top-full mx-auto max-w-5xl translate-y-1 pt-2 opacity-0 transition duration-150; }
+    [data-menu-panel].is-open { @apply visible translate-y-0 opacity-100; }
 }

@@ -51,7 +51,19 @@ class RouteAuditTest extends TestCase
             }
         }
 
-        $this->assertArrayHasKey('/ai-hosting', $seen);
-        $this->assertArrayHasKey('/cart', $seen);
+        // Every public GET page must be reachable by links from the homepage (header/footer sitemap).
+        $public = collect(app('router')->getRoutes()->getRoutes())
+            ->filter(fn ($r) => in_array('GET', $r->methods())
+                && ! str_contains($r->uri(), '{')
+                && ! in_array('auth', $r->gatherMiddleware())
+                && ! in_array($r->getName(), ['domains.check', 'storage.local', 'storage.local.upload'], true)
+                && ! str_starts_with($r->uri(), '_') && $r->uri() !== 'up')
+            ->map(fn ($r) => '/'.ltrim($r->uri(), '/'))
+            ->values();
+
+        foreach ($public as $uri) {
+            $this->assertArrayHasKey($uri, $seen, "Page {$uri} is not linked from the site navigation");
+        }
+        $this->assertGreaterThanOrEqual(18, count($seen));
     }
 }

@@ -92,6 +92,21 @@ class PricingService
         return array_values($plans);
     }
 
+    /** Slug of the plan with the lowest per-unit price (at its default cycle) in a group, for "from ₹X/mo". */
+    public function cheapestPlan(string $group): ?string
+    {
+        $best = null;
+        $bestPrice = INF;
+        foreach ($this->plans($group) as $plan) {
+            $price = $this->quote($plan['slug'], null, $this->defaultCurrency())['per_unit'] ?? INF;
+            if ($price < $bestPrice) {
+                [$best, $bestPrice] = [$plan['slug'], $price];
+            }
+        }
+
+        return $best;
+    }
+
     public function plan(string $slug): ?array
     {
         return $this->catalog()['plans'][$slug] ?? null;

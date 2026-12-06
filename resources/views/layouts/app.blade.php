@@ -1,102 +1,241 @@
 {{--
-    Master layout. Phase 1 = foundation (head, pricing boot, compact header, footer).
-    Phase 2 replaces the header with the glassmorphism mega-menu and the footer with the full sitemap.
-    RULE: only link to named routes that exist (see routes/web.php).
+    Master layout: sticky glass mega-menu header + enterprise footer.
+    RULE (zero broken links): every href is route('...') for a route that exists in routes/web.php.
+    Menu content is built from PricingService groups + config/ambition.php, never hardcoded prices.
 --}}
 @php
-    $trust = config('ambition.trust');
+    /** @var \App\Services\Pricing\PricingService $pricing */
+    $pricing = app(\App\Services\Pricing\PricingService::class);
     $cartCount = app(\App\Services\Cart\Cart::class)->count();
+    $products = config('ambition.products');
+
+    // Mega-menu: panel => product groups (each must have a products.{group} route).
+    $menu = [
+        'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'wordpress', 'reseller']],
+        'cloud' => ['label' => 'Cloud & VPS', 'groups' => ['cloud', 'vps']],
+        'security' => ['label' => 'Email & Security', 'groups' => ['email', 'ssl']],
+    ];
+    $productLink = function (string $group) use ($pricing, $products) {
+        $slug = $pricing->cheapestPlan($group);
+        return [
+            'url' => route("products.{$group}"),
+            'name' => $pricing->group($group)['name'],
+            'desc' => $products[$group]['menu'] ?? '',
+            'slug' => $slug,
+            'unit' => ($pricing->group($group)['per'] ?? 'month') === 'year' ? '/yr' : '/mo',
+            'active' => request()->routeIs("products.{$group}"),
+        ];
+    };
+    $icons = [
+        'shared' => 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
+        'wordpress' => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM5 9l4 10 3-8 3 8 4-10',
+        'reseller' => 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1a3 3 0 0 0-2-2.8M4 19v-1a3 3 0 0 1 2-2.8',
+        'cloud' => 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7Z',
+        'vps' => 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3',
+        'email' => 'M4 6h16v12H4zM4 7l8 6 8-6',
+        'ssl' => 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
+    ];
+    $clientArea = auth()->check() ? route('dashboard') : route('login');
 @endphp
 <!DOCTYPE html>
 <html lang="en-IN" data-currency="{{ $currency ?? '' }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ isset($title) ? $title.' | ' : '' }}{{ config('ambition.brand') }}</title>
     @isset($description)<meta name="description" content="{{ $description }}">@endisset
-    <meta name="theme-color" content="#073f40">
+    <meta name="theme-color" content="#090d16">
     <x-pricing-boot />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
 </head>
-<body class="min-h-screen bg-paper font-sans text-ink">
-    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-marigold focus:px-4 focus:py-2 focus:text-ink">Skip to content</a>
+<body class="min-h-screen bg-paper font-sans text-ink-soft">
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-cobalt focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
 
-    <div class="bg-peacock-deep text-paper">
-        <ul class="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-6 gap-y-1 px-4 py-2 text-[13px] font-medium text-paper/90 sm:justify-start">
-            <li>Trusted by {{ $trust['clients'] }} clients</li>
-            <li>{{ $trust['datacenter'] }}</li>
-            <li class="hidden sm:block">{{ $trust['stack'] }}</li>
-            <li class="hidden sm:block">{{ $trust['security'] }} protection</li>
-            <li class="hidden md:block">Pay with UPI or RuPay</li>
-        </ul>
-    </div>
+    {{-- ============================== HEADER ============================== --}}
+    <header class="glass sticky top-0 z-50">
+        <div class="relative mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 lg:gap-8">
+            <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home" class="shrink-0"><x-logo /></a>
 
-    <header class="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur">
-        <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-6">
-            <a href="{{ route('home') }}" class="flex items-center gap-2 text-ink" aria-label="{{ config('ambition.brand') }} home">
-                <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-                    <rect width="32" height="32" rx="9" fill="#0a6464"/>
-                    <path d="M8 23 16 8l8 15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-                    <circle cx="16" cy="19" r="2.6" fill="#f4b31b"/>
-                </svg>
-                <span class="font-display text-lg font-bold tracking-tight sm:text-xl">Ambition<span class="text-peacock">Host</span></span>
-            </a>
-
-            <nav aria-label="Primary" class="hidden items-center gap-1 md:flex">
-                <a href="{{ route('home') }}" @class(['rounded-md px-3 py-2 text-[15px] font-semibold hover:bg-mist', 'text-peacock' => request()->routeIs('home')])>Home</a>
-                <a href="{{ route('hosting.ai') }}" @class(['rounded-md px-3 py-2 text-[15px] font-semibold hover:bg-mist', 'text-peacock' => request()->routeIs('hosting.ai')])>AI Hosting</a>
+            <nav aria-label="Primary" class="hidden lg:block">
+                <ul class="flex items-center gap-1 text-[15px] font-semibold text-ink">
+                    @foreach ($menu as $key => $section)
+                        <li data-menu-item>
+                            <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-{{ $key }}"
+                                    class="flex items-center gap-1 rounded-md px-3 py-2 hover:bg-ice aria-expanded:text-cobalt">
+                                {{ $section['label'] }} <x-icon.chevron class="size-4 text-ink-soft" />
+                            </button>
+                            <div id="menu-{{ $key }}" data-menu-panel>
+                                <div class="mx-auto grid max-w-3xl grid-cols-[1fr_16rem] overflow-hidden rounded-[var(--radius-panel)] border border-line bg-paper shadow-[0_24px_64px_-24px_rgb(15_23_42/0.35)]">
+                                    <ul class="space-y-1 p-3">
+                                        @foreach ($section['groups'] as $group)
+                                            @php $item = $productLink($group); @endphp
+                                            <li>
+                                                <a href="{{ $item['url'] }}" class="group flex items-start gap-4 rounded-lg p-4 hover:bg-ice">
+                                                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt group-hover:bg-cobalt group-hover:text-paper">
+                                                        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $icons[$group] ?? '' }}"/></svg>
+                                                    </span>
+                                                    <span class="min-w-0 flex-1">
+                                                        <span class="flex items-baseline justify-between gap-3">
+                                                            <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">{{ $item['name'] }}</span>
+                                                            @if ($item['slug'])
+                                                                <span class="shrink-0 text-sm font-medium text-ink-soft">from <x-price :plan="$item['slug']" class="font-bold text-ink" />{{ $item['unit'] }}</span>
+                                                            @endif
+                                                        </span>
+                                                        <span class="mt-0.5 block text-sm font-normal text-ink-soft">{{ $item['desc'] }}</span>
+                                                    </span>
+                                                </a>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                    <div class="on-dark flex flex-col justify-between gap-6 bg-navy p-6 text-sm font-normal">
+                                        <div>
+                                            <p class="font-display text-base font-semibold text-paper">Not sure which plan fits?</p>
+                                            <p class="mt-2">Tell us about your site and traffic. An engineer replies within one working day.</p>
+                                        </div>
+                                        <a href="{{ route('contact') }}" class="btn-ghost-light py-2 text-sm">Talk to sales</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </li>
+                    @endforeach
+                    <li>
+                        <a href="{{ route('hosting.ai') }}" @class(['flex items-center gap-2 rounded-md px-3 py-2 hover:bg-ice', 'text-cobalt' => request()->routeIs('hosting.ai')])>
+                            AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[11px] font-bold text-emerald-strong">New</span>
+                        </a>
+                    </li>
+                    <li data-menu-item>
+                        <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-domains"
+                                class="flex items-center gap-1 rounded-md px-3 py-2 hover:bg-ice aria-expanded:text-cobalt">
+                            Domains <x-icon.chevron class="size-4 text-ink-soft" />
+                        </button>
+                        <div id="menu-domains" data-menu-panel>
+                            <div class="mx-auto grid max-w-3xl grid-cols-[1fr_1fr] overflow-hidden rounded-[var(--radius-panel)] border border-line bg-paper shadow-[0_24px_64px_-24px_rgb(15_23_42/0.35)]">
+                                <ul class="space-y-1 p-3">
+                                    <li><a href="{{ route('domains.index') }}" class="group block rounded-lg p-4 hover:bg-ice">
+                                        <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Search for a domain</span>
+                                        <span class="mt-1 block text-sm font-normal text-ink-soft">Check availability across .in, .com, .co.in and more.</span>
+                                    </a></li>
+                                    <li><a href="{{ route('domains.index') }}#pricing" class="group block rounded-lg p-4 hover:bg-ice">
+                                        <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Domain pricing</span>
+                                        <span class="mt-1 block text-sm font-normal text-ink-soft">Registration, renewal and transfer prices for every extension.</span>
+                                    </a></li>
+                                </ul>
+                                <div class="border-l border-line bg-ice p-6">
+                                    <p class="text-sm font-semibold text-ink">Popular extensions</p>
+                                    <ul class="mt-3 divide-y divide-line text-sm font-normal">
+                                        @foreach (array_slice($pricing->tlds(featuredOnly: true), 0, 5) as $tld)
+                                            <li class="flex justify-between py-2"><span class="font-semibold text-ink">.{{ $tld['tld'] }}</span><span><x-tld-price :tld="$tld['tld']" class="font-semibold text-ink" />/yr</span></li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                </ul>
             </nav>
 
             <div class="ml-auto flex items-center gap-2 sm:gap-3">
-                <x-currency-switcher />
-                <a href="{{ route('cart.index') }}" class="relative inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-line px-3 py-2 text-sm font-semibold hover:bg-mist">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/></svg>
-                    <span class="max-sm:sr-only">Cart</span>
-                    @if ($cartCount)
-                        <span class="rounded-full bg-marigold px-1.5 text-xs font-bold text-ink">{{ $cartCount }}</span>
-                    @endif
+                <x-currency-switcher class="max-sm:hidden" />
+                <a href="{{ $clientArea }}" class="btn-outline hidden py-2 text-sm md:inline-flex">
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                    {{ auth()->check() ? 'Client area' : 'Client login' }}
                 </a>
+                <a href="{{ route('cart.index') }}" class="relative inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-ink px-3 py-2 text-sm font-semibold text-paper hover:bg-navy" aria-label="Cart, {{ $cartCount }} items">
+                    <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/></svg>
+                    <span class="max-sm:sr-only">Cart</span>
+                    <span data-cart-count class="rounded-full bg-emerald-bright px-1.5 text-xs font-bold text-ink" @if (! $cartCount) hidden @endif>{{ $cartCount }}</span>
+                </a>
+                <button type="button" data-drawer-toggle aria-expanded="false" aria-controls="mobile-drawer" class="rounded-md border border-line p-2 text-ink lg:hidden" aria-label="Open menu">
+                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                </button>
             </div>
         </div>
-        <nav aria-label="Primary mobile" class="flex gap-1 border-t border-line px-4 py-2 md:hidden">
-            <a href="{{ route('home') }}" class="rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-mist">Home</a>
-            <a href="{{ route('hosting.ai') }}" class="rounded-md px-3 py-1.5 text-sm font-semibold hover:bg-mist">AI Hosting</a>
-        </nav>
+
+        {{-- Mobile drawer --}}
+        <div id="mobile-drawer" class="max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-line bg-paper px-4 pb-8 pt-4 lg:hidden" hidden>
+            <x-currency-switcher class="sm:hidden" />
+            @foreach ($menu as $section)
+                <p class="mt-6 text-sm font-semibold text-ink-soft">{{ $section['label'] }}</p>
+                <ul class="mt-2 divide-y divide-line border-y border-line">
+                    @foreach ($section['groups'] as $group)
+                        @php $item = $productLink($group); @endphp
+                        <li><a href="{{ $item['url'] }}" class="flex items-center justify-between py-3 font-semibold text-ink">{{ $item['name'] }}
+                            @if ($item['slug'])<span class="text-sm font-medium text-ink-soft">from <x-price :plan="$item['slug']" class="text-ink" />{{ $item['unit'] }}</span>@endif
+                        </a></li>
+                    @endforeach
+                </ul>
+            @endforeach
+            <ul class="mt-6 divide-y divide-line border-y border-line">
+                <li><a href="{{ route('hosting.ai') }}" class="flex items-center gap-2 py-3 font-semibold text-ink">AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[11px] font-bold text-emerald-strong">New</span></a></li>
+                <li><a href="{{ route('domains.index') }}" class="block py-3 font-semibold text-ink">Domains</a></li>
+                <li><a href="{{ route('contact') }}" class="block py-3 font-semibold text-ink">Contact sales</a></li>
+            </ul>
+            <a href="{{ $clientArea }}" class="btn-primary mt-6 w-full">{{ auth()->check() ? 'Client area' : 'Client login' }}</a>
+        </div>
     </header>
 
     <main id="main">
         @yield('content')
     </main>
 
-    <footer class="mt-24 bg-peacock-deep text-paper">
-        <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 md:grid-cols-[2fr_1fr_1fr]">
-            <div class="max-w-sm">
-                <p class="font-display text-2xl font-bold">AmbitionHost</p>
-                <p class="mt-3 text-paper/80">Web, cloud and AI hosting on LiteSpeed and NVMe servers in an {{ $trust['datacenter'] }}, backed by people who answer.</p>
-                <ul class="mt-6 flex flex-wrap gap-2" aria-label="Payment methods we accept">
-                    @foreach ($trust['payments'] as $method)
-                        <li class="rounded-md border border-paper/25 px-2.5 py-1 text-xs font-semibold text-paper/90">{{ $method }}</li>
-                    @endforeach
-                </ul>
+    {{-- ============================== FOOTER ============================== --}}
+    <footer class="on-dark mt-0 bg-midnight">
+        <div class="mx-auto max-w-7xl px-4 pt-16">
+            <div class="grid gap-12 lg:grid-cols-[1.4fr_2.6fr]">
+                <div class="max-w-sm">
+                    <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home"><x-logo on-dark /></a>
+                    <p class="mt-4">Web, cloud and AI hosting on LiteSpeed and NVMe servers in an {{ config('ambition.trust.datacenter') }}, with support from people who answer.</p>
+                    <x-status-indicator class="mt-6" />
+                    <p class="mt-8 text-sm font-semibold text-paper">We accept</p>
+                    <x-payment-badges on-dark class="mt-3" />
+                </div>
+
+                <div class="grid grid-cols-2 gap-10 sm:grid-cols-4">
+                    <nav aria-label="Hosting">
+                        <p class="font-semibold text-paper">Hosting</p>
+                        <ul class="mt-4 space-y-3 text-[15px]">
+                            @foreach (['shared', 'wordpress', 'cloud', 'vps', 'reseller'] as $group)
+                                <li><a class="hover:text-paper" href="{{ route("products.{$group}") }}">{{ $pricing->group($group)['name'] }}</a></li>
+                            @endforeach
+                            <li><a class="hover:text-paper" href="{{ route('hosting.ai') }}">AI Hosting</a></li>
+                        </ul>
+                    </nav>
+                    <nav aria-label="Domains and security">
+                        <p class="font-semibold text-paper">Domains & Security</p>
+                        <ul class="mt-4 space-y-3 text-[15px]">
+                            <li><a class="hover:text-paper" href="{{ route('domains.index') }}">Domain search</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('domains.index') }}#pricing">Domain pricing</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('products.email') }}">Business Email</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('products.ssl') }}">SSL Certificates</a></li>
+                        </ul>
+                    </nav>
+                    <nav aria-label="Company">
+                        <p class="font-semibold text-paper">Company</p>
+                        <ul class="mt-4 space-y-3 text-[15px]">
+                            <li><a class="hover:text-paper" href="{{ route('about') }}">About us</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('contact') }}">Contact</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('status') }}">Service status</a></li>
+                            <li><a class="hover:text-paper" href="{{ $clientArea }}">Client login</a></li>
+                        </ul>
+                    </nav>
+                    <nav aria-label="Legal">
+                        <p class="font-semibold text-paper">Legal</p>
+                        <ul class="mt-4 space-y-3 text-[15px]">
+                            <li><a class="hover:text-paper" href="{{ route('legal.terms') }}">Terms of service</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('legal.privacy') }}">Privacy policy</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('legal.refund') }}">Refund policy</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('legal.aup') }}">Acceptable use</a></li>
+                        </ul>
+                    </nav>
+                </div>
             </div>
-            <div>
-                <p class="font-semibold">Products</p>
-                <ul class="mt-3 space-y-2 text-paper/80">
-                    <li><a class="hover:text-paper hover:underline" href="{{ route('hosting.ai') }}">AI Hosting</a></li>
-                    <li><a class="hover:text-paper hover:underline" href="{{ route('cart.index') }}">Your cart</a></li>
-                </ul>
+
+            <div class="mt-16 flex flex-col gap-3 border-t border-line-dark py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+                <p>&copy; {{ date('Y') }} {{ config('ambition.legal_name') }}. @if (config('ambition.gstin'))GSTIN {{ config('ambition.gstin') }}.@endif</p>
+                <p>Prices in {{ implode(' or ', array_keys($pricing->currencies())) }}. <x-tax-note class="font-semibold text-paper" /></p>
             </div>
-            <div>
-                <p class="font-semibold">Talk to us</p>
-                <ul class="mt-3 space-y-2 text-paper/80">
-                    <li><a class="hover:text-paper hover:underline" href="mailto:{{ config('ambition.contact.sales_email') }}">{{ config('ambition.contact.sales_email') }}</a></li>
-                    <li><a class="hover:text-paper hover:underline" href="mailto:{{ config('ambition.contact.support_email') }}">{{ config('ambition.contact.support_email') }}</a></li>
-                </ul>
-            </div>
-        </div>
-        <div class="border-t border-paper/15">
-            <p class="mx-auto max-w-7xl px-4 py-5 text-sm text-paper/70">&copy; {{ date('Y') }} AmbitionHost. Prices shown in your selected currency. <x-tax-note class="font-semibold text-paper/90" /></p>
         </div>
     </footer>
 </body>

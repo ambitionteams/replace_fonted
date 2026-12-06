@@ -44,7 +44,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 
 ## 4. Internal routes only
 
-- All "Buy now" / "Order" buttons → `POST /cart/add` (`route('cart.add')`). Domain search → `GET /domains/check` (JSON, RDAP-based).
+- All "Buy now" / "Order" buttons → `POST /cart/add` (`route('cart.add')`). Domain search → `GET /domains/check` (JSON, RDAP-based, concurrent).
+- Client login → `route('login')` (native Laravel auth); logged-in users → `route('dashboard')`.
 - No link may point to WHMCS (`my.ambitionhost.in`, `cart.php`, `clientarea.php`, …).
 
 ## 5. Zero broken links rule
@@ -54,31 +55,41 @@ nullable `legacy_whmcs_*` column used by that importer.
   in the same commit that creates the route.
 - `tests/Feature/RouteAuditTest.php` crawls every internal link from `/`. It must pass before every commit (`php artisan test`).
 
-## 6. Design system: "Peacock & Marigold"
+## 6. Design system: "Midnight & Cobalt" (enterprise cloud palette)
 
-Benchmark: beat Hostinger, Cloudways and Namecheap on clarity and trust, without looking like any of them
-(not purple, not orange, not generic SaaS blue).
+Benchmark: beat Hostinger, Cloudways and Namecheap on clarity and trust. Tokens live in `resources/css/app.css` (`@theme`);
+use the token utilities (`bg-midnight`, `text-ink-soft`, `bg-cobalt`, …), never raw hex in Blade.
 
 | Token | Hex | Use |
 |---|---|---|
-| `ink` | `#0F1E2E` | Body text on light surfaces |
-| `ink-soft` | `#3D4C5C` | Secondary text (≥ 8:1 on white) |
-| `paper` | `#FFFFFF` | Page background; text on dark bands |
-| `mist` | `#EEF4F3` | Quiet section surface |
-| `line` | `#CBD8D6` | Borders, dividers |
-| `peacock` | `#0A6464` | Primary buttons, links |
-| `peacock-deep` | `#073F40` | Dark bands (hero, footer, trust strip) |
-| `marigold` | `#F4B31B` | Offer highlights, "Most popular", focus ring. Ink text on it; never used as a text colour |
+| `midnight` | `#090D16` | Hero, infrastructure and footer bands |
+| `navy` | `#0F172A` | Raised surfaces on dark (cards, table heads, menu aside) |
+| `line-dark` | `#1E293B` | Hairline borders on dark |
+| `mute` | `#94A3B8` | Body text on dark (7.6:1 on midnight) |
+| `paper` | `#FFFFFF` | Light background; headings on dark |
+| `ice` | `#F8FAFC` | Alternate light section (pricing, FAQ) |
+| `line` | `#E2E8F0` | Hairline borders on light |
+| `ink` | `#0F172A` | Headings on light |
+| `ink-soft` | `#334155` | Body text on light (10.4:1) |
+| `cobalt` / `cobalt-hover` | `#2563EB` / `#1D4ED8` | Primary buttons, links, active toggles, focus ring |
+| `cobalt-bright` | `#60A5FA` | Links/accents on dark only |
+| `emerald` | `#059669` | Savings/trust icons and borders, "Most popular" card border |
+| `emerald-strong` | `#047857` | Small emerald text on light, solid "Most popular" badge with white text (5.5:1) |
+| `emerald-bright` | `#10B981` | Live/uptime status dots, emerald text on dark |
 
-- **Contrast rule (zero dark-on-dark):** text on `peacock`/`peacock-deep` is always `paper` (white, opacity ≥ 0.7);
-  text on `paper`/`mist`/`marigold` is always `ink`/`ink-soft`. Check every new section against this.
-- Type: **Familjen Grotesk** (display, h1–h4, 500–700) + **Hanken Grotesk** (body, 400–700). Monospace only inside real terminal/code samples.
-- Buttons: `btn-primary`, `btn-offer` (marigold, one per view), `btn-outline`, `btn-ghost-light` (on dark).
-- Avoid the generic-AI tells: no all-caps eyebrow labels, no fake "01/02/03" numbering on non-sequences, no
-  fade-up on every section, no gradient washes. One orchestrated motion moment per page at most; respect `prefers-reduced-motion`.
-- Copy: plain, sentence case, user-centred, active verbs ("Get AI Builder", not "Submit"). Indian context: GST, UPI, RuPay, ₹ first.
-- Trust signals come from `config/ambition.php` (`5,000+ clients`, Indian Data Center, LiteSpeed + NVMe, Imunify360, UPI/RuPay).
-- Every page: responsive to 360px, visible keyboard focus, semantic headings, `alt`/`aria` where needed.
+- **Contrast rule (WCAG AA, zero dark-on-dark):** wrap every dark band in `.on-dark` (sets h1–h4 to `paper`, body to `mute`,
+  focus ring to `cobalt-bright`). On light surfaces headings are `ink`, body `ink-soft`.
+  `#059669` is only 3.8:1 with white, so **small emerald text uses `emerald-strong`**; `emerald` is for icons, borders and large text.
+- **Emerald is reserved** for savings badges (`.badge-save`), status dots (`.status-dot`), "Most popular" and success states. Cobalt is the only CTA colour.
+- Surfaces: hairline borders + soft elevation (`.card`, `--shadow-card`, `--shadow-lift`). Header is `.glass` (white/80 + backdrop blur).
+- Type: **Familjen Grotesk** (display, h1–h4) + **Hanken Grotesk** (body). Monospace only inside real terminal/code samples.
+- Buttons: `btn-primary` (cobalt), `btn-outline` (light), `btn-ghost-light` (on dark).
+- Avoid generic-AI tells: no all-caps eyebrow labels, no fake "01/02/03" numbering, no fade-up on every section,
+  no gradient washes behind text. One orchestrated motion moment per page at most; respect `prefers-reduced-motion`.
+- Copy: plain, sentence case, user-centred, active verbs ("Get Business", "Add to cart"). Indian context: GST, UPI, RuPay, ₹ first.
+- Page copy (product headlines, FAQs, testimonials, status, contact) lives in `config/ambition.php`, never inline.
+- Testimonials with `'sample' => true` are placeholders and show a "Sample review" tag. Never present invented reviews as real.
+- Every page: responsive to 360px, visible keyboard focus, semantic headings, `aria` where needed.
 
 ## 7. Code map
 
@@ -93,8 +104,15 @@ app/Services/Domains/DomainAvailability.php  RDAP availability (registrar driver
 app/Services/Cart/Cart.php        session cart (stores choices, prices recalculated)
 app/Http/Middleware/ResolveCurrency.php
 resources/js/currency.js          currency + billing-cycle engine
-resources/views/components/*      price, tld-price, currency-switcher, cycle-toggle, add-to-cart, tax-note, pricing-boot
-resources/views/layouts/app.blade.php     master layout
+app/Http/Controllers/ProductController.php  data-driven product pages (one template for every pricing group)
+app/Http/Controllers/Auth/LoginController.php  client-area login/logout
+resources/js/{currency,menu,domain-search}.js  currency+cycle engine, mega-menu/drawer, live RDAP search
+resources/views/components/*      price, tld-price, currency-switcher, cycle-toggle, add-to-cart, tax-note, pricing-boot,
+                                  plan-card, domain-search, faq, page-hero, payment-badges, status-indicator, logo, icon/*
+resources/views/layouts/app.blade.php       master layout: glass mega-menu header + enterprise footer
+resources/views/layouts/document.blade.php  long-form text pages (legal, about)
+resources/views/home.blade.php    homepage
+resources/views/products/show.blade.php     all hosting product pages except AI
 ```
 
 ## 8. Workflow & handoff rule

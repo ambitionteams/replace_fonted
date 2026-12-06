@@ -4,11 +4,13 @@ namespace App\Services\Domains;
 
 use App\Services\Pricing\PricingService;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Native domain availability (no WHMCS). Default driver queries public RDAP:
+ * Native domain availability (no WHMCS). Default driver queries public RDAP concurrently:
  *   HTTP 404 -> available, HTTP 200 -> registered, anything else -> unknown.
  * A registrar API driver (for premium pricing / reserved names) can replace
  * lookup() later without changing callers.
@@ -55,34 +57,80 @@ class DomainAvailability
 
     public function check(string $domain): array
     {
-        $split = $this->split($domain);
-        if (! $split || str_contains($split[0], '.')) {
-            return ['domain' => $domain, 'tld' => null, 'status' => self::STATUS_UNSUPPORTED];
-        }
-
-        $status = Cache::remember(
-            'domain.availability.'.$domain,
-            (int) config('ambition.domains.cache_seconds', 600),
-            fn () => $this->lookup($domain),
-        );
-
-        return ['domain' => $domain, 'tld' => $split[1], 'status' => $status];
+        return $this->checkMany([$domain])[0];
     }
 
-    protected function lookup(string $domain): string
+    /**
+     * Checks several domains with concurrent RDAP requests. Only definite answers
+     * (available / registered) are cached, so a registry hiccup is retried next time.
+     *
+     * @param  string[]  $domains
+     */
+    public function checkMany(array $domains): array
     {
-        try {
-            $response = Http::timeout((int) config('ambition.domains.timeout', 6))
-                ->accept('application/rdap+json')
-                ->get(config('ambition.domains.rdap_endpoint').$domain);
+        $results = [];
+        $pending = [];
 
-            return match (true) {
-                $response->status() === 404 => self::STATUS_AVAILABLE,
-                $response->successful() => self::STATUS_REGISTERED,
+        foreach ($domains as $i => $domain) {
+            $split = $this->split($domain);
+            if (! $split || str_contains($split[0], '.')) {
+                $results[$i] = ['domain' => $domain, 'tld' => null, 'status' => self::STATUS_UNSUPPORTED];
+                continue;
+            }
+            $cached = Cache::get($this->cacheKey($domain));
+            $results[$i] = ['domain' => $domain, 'tld' => $split[1], 'status' => $cached ?? self::STATUS_UNKNOWN];
+            if (! $cached) {
+                $pending[$i] = $domain;
+            }
+        }
+
+        foreach ($this->lookupMany($pending) as $i => $status) {
+            $results[$i]['status'] = $status;
+            if ($status !== self::STATUS_UNKNOWN) {
+                Cache::put($this->cacheKey($pending[$i]), $status, (int) config('ambition.domains.cache_seconds', 600));
+            }
+        }
+
+        ksort($results);
+
+        return array_values($results);
+    }
+
+    /** @param  array<int,string>  $domains  @return array<int,string> */
+    protected function lookupMany(array $domains): array
+    {
+        if (! $domains) {
+            return [];
+        }
+
+        try {
+            $responses = Http::pool(fn (Pool $pool) => array_map(
+                fn ($i) => $pool->as((string) $i)
+                    ->timeout((int) config('ambition.domains.timeout', 6))
+                    ->accept('application/rdap+json')
+                    ->get(config('ambition.domains.rdap_endpoint').$domains[$i]),
+                array_keys($domains),
+            ));
+        } catch (Throwable) {
+            return array_map(fn () => self::STATUS_UNKNOWN, $domains);
+        }
+
+        $out = [];
+        foreach (array_keys($domains) as $i) {
+            $r = $responses[(string) $i] ?? null;
+            $out[$i] = match (true) {
+                ! $r instanceof Response => self::STATUS_UNKNOWN,
+                $r->status() === 404 => self::STATUS_AVAILABLE,
+                $r->successful() => self::STATUS_REGISTERED,
                 default => self::STATUS_UNKNOWN,
             };
-        } catch (Throwable) {
-            return self::STATUS_UNKNOWN;
         }
+
+        return $out;
+    }
+
+    private function cacheKey(string $domain): string
+    {
+        return 'domain.availability.'.$domain;
     }
 }

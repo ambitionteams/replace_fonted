@@ -6,13 +6,20 @@ use App\Services\Domains\DomainAvailability;
 use App\Services\Pricing\PricingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class DomainController extends Controller
 {
+    /** GET /domains: search + full TLD price table. */
+    public function index(PricingService $pricing): View
+    {
+        return view('pages.domains', ['tlds' => $pricing->tlds()]);
+    }
+
     /**
      * GET /domains/check?domain=example.in   -> that domain
-     * GET /domains/check?domain=example      -> the name across featured TLDs
-     * JSON only; the /domains page (Phase 3) renders results client-side.
+     * GET /domains/check?domain=example      -> the name across featured TLDs (checked concurrently)
+     * JSON only; the search component renders results client-side.
      */
     public function check(Request $request, DomainAvailability $availability, PricingService $pricing): JsonResponse
     {
@@ -27,15 +34,14 @@ class DomainController extends Controller
             ? [$domain]
             : array_map(fn ($t) => $domain.'.'.$t['tld'], $pricing->tlds(featuredOnly: true));
 
-        $results = array_map(function (string $d) use ($availability, $pricing) {
-            $r = $availability->check($d);
+        $results = array_map(function (array $r) use ($pricing) {
             if ($r['tld']) {
                 $r['register'] = $pricing->tldAmounts($r['tld'], 'register');
                 $r['renew'] = $pricing->tldAmounts($r['tld'], 'renew');
             }
 
             return $r;
-        }, array_slice($targets, 0, 12));
+        }, $availability->checkMany(array_slice($targets, 0, 12)));
 
         return response()->json([
             'query' => $domain,

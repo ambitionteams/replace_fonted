@@ -9,40 +9,40 @@
     $plans = $pricing->plans('ai');
     $cycles = $plans ? $pricing->cycles($plans[0]['slug']) : [];
     $defaultCycle = $plans ? $pricing->defaultCycle($plans[0]['slug']) : null;
-    $specLabels = ['cpu' => 'CPU', 'ram' => 'Memory', 'storage' => 'Storage', 'models' => 'Model size', 'ip' => 'IP addresses'];
     $entry = $plans[0]['slug'] ?? null;
 @endphp
 
 @section('content')
 
 {{-- HERO: the product itself, a private model answering on your own server. --}}
-<section class="relative overflow-hidden bg-peacock-deep text-paper">
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 opacity-[0.07]" style="background-image: radial-gradient(#fff 1px, transparent 1px); background-size: 22px 22px;"></div>
+<section class="on-dark relative overflow-hidden bg-midnight">
+    <div aria-hidden="true" class="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_30%_0%,black_25%,transparent_70%)] opacity-60"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-40 size-[36rem] rounded-full bg-cobalt/20 blur-[120px]"></div>
     <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 md:py-24 lg:grid-cols-[1.05fr_1fr]">
         <div>
-            <p class="inline-flex items-center gap-2 rounded-full border border-paper/25 px-3 py-1 text-sm font-medium text-paper/90">
-                <span class="size-2 rounded-full bg-marigold" aria-hidden="true"></span> New: AI Hosting
+            <p class="inline-flex items-center gap-2 rounded-full border border-line-dark bg-paper/5 px-3 py-1 text-sm font-medium text-paper">
+                <span class="status-dot" aria-hidden="true"></span> New: AI Hosting
             </p>
             <h1 class="mt-6 text-[2.75rem] font-bold leading-[1.02] md:text-[4.25rem]">Your own AI, running on servers in India.</h1>
-            <p class="mt-6 max-w-xl text-lg leading-relaxed text-paper/85">
+            <p class="mt-6 max-w-xl text-lg leading-relaxed">
                 Host open models like Llama, Qwen and Mistral, build agents with n8n, and keep every prompt and document on hardware you control. Ollama, Open WebUI and Qdrant come preinstalled.
             </p>
             <div class="mt-8 flex flex-wrap items-center gap-3">
-                <a href="#plans" class="btn-offer">See AI plans</a>
-                <a href="mailto:{{ config('ambition.contact.sales_email') }}?subject=AI%20Hosting" class="btn-ghost-light">Talk to an engineer</a>
+                <a href="#plans" class="btn-primary">See AI plans</a>
+                <a href="{{ route('contact') }}" class="btn-ghost-light">Talk to an engineer</a>
             </div>
             @if ($entry)
-                <p class="mt-6 text-paper/80">From <x-price :plan="$entry" class="font-display text-2xl font-bold text-paper" />/mo, billed {{ strtolower(\App\Enums\BillingCycle::from($pricing->defaultCycle($entry))->label()) }}. <x-tax-note class="text-sm" /></p>
+                <p class="mt-6">From <x-price :plan="$entry" class="font-display text-2xl font-bold text-paper" />/mo, billed {{ strtolower(\App\Enums\BillingCycle::from($pricing->defaultCycle($entry))->label()) }}. <x-tax-note class="text-sm" /></p>
             @endif
         </div>
 
-        <figure class="rounded-[var(--radius-panel)] border border-paper/15 bg-[#04292a] shadow-2xl shadow-black/30" aria-label="Example: a private model answering on an AmbitionHost AI server">
-            <div class="flex items-center gap-2 border-b border-paper/10 px-4 py-3">
-                <span class="size-3 rounded-full bg-paper/20"></span><span class="size-3 rounded-full bg-paper/20"></span><span class="size-3 rounded-full bg-paper/20"></span>
-                <span class="ml-3 font-mono text-xs text-paper/60">root@ai-builder:~</span>
+        <figure class="rounded-[var(--radius-panel)] border border-line-dark bg-navy shadow-2xl shadow-black/50" aria-label="Example: a private model answering on an AmbitionHost AI server">
+            <div class="flex items-center gap-2 border-b border-line-dark px-4 py-3">
+                <span class="size-3 rounded-full bg-line-dark"></span><span class="size-3 rounded-full bg-line-dark"></span><span class="size-3 rounded-full bg-line-dark"></span>
+                <span class="ml-3 font-mono text-xs text-mute">root@ai-builder:~</span>
             </div>
-            <pre class="min-h-[19rem] overflow-x-auto whitespace-pre-wrap px-5 py-5 font-mono text-[13.5px] leading-relaxed text-paper/90"><span class="text-marigold">$</span> ollama run qwen2.5:14b
-<span class="text-paper/60">&gt;&gt;&gt;</span> Summarise this customer email for our support team in 3 points.
+            <pre class="min-h-[19rem] overflow-x-auto whitespace-pre-wrap px-5 py-5 font-mono text-[13.5px] leading-relaxed text-paper"><span class="text-emerald-bright">$</span> ollama run qwen2.5:14b
+<span class="text-mute">&gt;&gt;&gt;</span> Summarise this customer email for our support team in 3 points.
 
 <span id="ai-demo-output" data-text="1. Customer was charged twice for invoice #4821 on 2 Dec.
 2. They want the duplicate refunded to their UPI ID.
@@ -70,7 +70,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
                 ['OpenAI-compatible API', 'Point existing apps at your own endpoint by changing a base URL.'],
             ] as [$tool, $what])
                 <div class="border-t border-line py-5">
-                    <dt class="font-display text-lg font-semibold">{{ $tool }}</dt>
+                    <dt class="font-display text-lg font-semibold text-ink">{{ $tool }}</dt>
                     <dd class="mt-1 text-ink-soft">{{ $what }}</dd>
                 </div>
             @endforeach
@@ -79,7 +79,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 </section>
 
 {{-- PLANS --}}
-<section id="plans" class="scroll-mt-24 bg-mist py-20" data-cycle-scope data-cycle="{{ $defaultCycle }}">
+<section id="plans" class="scroll-mt-20 bg-ice py-20" data-cycle-scope data-cycle="{{ $defaultCycle }}">
     <div class="mx-auto max-w-7xl px-4">
         <div class="flex flex-wrap items-end justify-between gap-6">
             <div>
@@ -93,56 +93,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 
         <div class="mt-10 grid gap-6 lg:grid-cols-3">
             @foreach ($plans as $plan)
-                @php
-                    $savings = [];
-                    foreach ($pricing->cycles($plan['slug']) as $c) {
-                        $pct = $pricing->quote($plan['slug'], $c)['savings_percent'] ?? 0;
-                        $savings[$c] = $pct > 0 ? "Save {$pct}%" : '';
-                    }
-                @endphp
-                <article @class([
-                    'relative flex flex-col rounded-[var(--radius-panel)] bg-paper p-7',
-                    'border-2 border-peacock shadow-xl shadow-peacock/10' => $plan['featured'],
-                    'border border-line' => ! $plan['featured'],
-                ])>
-                    @if ($plan['featured'])
-                        <p class="absolute -top-3.5 left-7 rounded-full bg-marigold px-3 py-1 text-sm font-bold text-ink">Most popular</p>
-                    @endif
-                    <h3 class="text-2xl font-bold">{{ $plan['name'] }}</h3>
-                    <p class="mt-2 min-h-12 text-ink-soft">{{ $plan['tagline'] }}</p>
-
-                    <div class="mt-6 flex items-center gap-3">
-                        <x-price :plan="$plan['slug']" field="list_per_unit" all-cycles class="text-ink-soft line-through" />
-                        <span class="rounded-md bg-peacock-tint px-2 py-0.5 text-sm font-bold text-peacock-deep" data-cycle-text='@json($savings)'>{{ $savings[$defaultCycle] ?? '' }}</span>
-                    </div>
-                    <p class="mt-1 flex items-baseline gap-1">
-                        <x-price :plan="$plan['slug']" all-cycles class="font-display text-5xl font-bold tracking-tight" />
-                        <span class="text-lg font-semibold text-ink-soft">/mo</span>
-                    </p>
-                    <p class="mt-2 text-sm text-ink-soft">Renews at <x-price :plan="$plan['slug']" field="renewal_per_unit" all-cycles class="font-semibold text-ink" />/mo. <x-tax-note /></p>
-
-                    <x-add-to-cart :plan="$plan['slug']" :cycle="$defaultCycle" :variant="$plan['featured'] ? 'btn-primary' : 'btn-outline'" class="mt-6">
-                        Get {{ $plan['name'] }}
-                    </x-add-to-cart>
-
-                    <dl class="mt-7 divide-y divide-line border-y border-line text-[15px]">
-                        @foreach ($plan['specs'] as $key => $value)
-                            <div class="flex justify-between gap-4 py-2.5">
-                                <dt class="text-ink-soft">{{ $specLabels[$key] ?? ucfirst($key) }}</dt>
-                                <dd class="text-right font-semibold">{{ $value }}</dd>
-                            </div>
-                        @endforeach
-                    </dl>
-
-                    <ul class="mt-6 space-y-2.5 text-[15px]">
-                        @foreach ($plan['features'] as $feature)
-                            <li class="flex gap-2.5">
-                                <svg class="mt-0.5 size-5 shrink-0 text-success" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z" clip-rule="evenodd"/></svg>
-                                {{ $feature }}
-                            </li>
-                        @endforeach
-                    </ul>
-                </article>
+                <x-plan-card :plan="$plan" :cycle="$defaultCycle" />
             @endforeach
         </div>
     </div>
@@ -154,7 +105,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
     <p class="mt-3 max-w-2xl text-lg text-ink-soft">Memory decides the largest model you can load. These figures are for 4-bit quantised models, the format Ollama uses by default.</p>
     <div class="mt-8 overflow-x-auto rounded-[var(--radius-panel)] border border-line">
         <table class="w-full min-w-[640px] text-left">
-            <thead class="bg-mist text-sm text-ink-soft">
+            <thead class="bg-ice text-sm text-ink-soft">
                 <tr>
                     <th scope="col" class="px-5 py-3 font-semibold">Model size</th>
                     <th scope="col" class="px-5 py-3 font-semibold">Open models in this size</th>
@@ -170,10 +121,10 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
                     ['27B – 32B', 'Gemma 3 27B, Qwen2.5 32B', 'about 18–22 GB', 'ai-scale'],
                 ] as [$size, $models, $memory, $slug])
                     <tr>
-                        <th scope="row" class="px-5 py-4 font-display font-semibold">{{ $size }}</th>
+                        <th scope="row" class="px-5 py-4 font-display font-semibold text-ink">{{ $size }}</th>
                         <td class="px-5 py-4 text-ink-soft">{{ $models }}</td>
-                        <td class="px-5 py-4">{{ $memory }}</td>
-                        <td class="px-5 py-4"><a href="#plans" class="font-semibold text-peacock underline-offset-2 hover:underline">{{ $pricing->plan($slug)['name'] ?? '' }}</a></td>
+                        <td class="px-5 py-4 text-ink">{{ $memory }}</td>
+                        <td class="px-5 py-4"><a href="#plans" class="font-semibold text-cobalt underline-offset-2 hover:underline">{{ $pricing->plan($slug)['name'] ?? '' }}</a></td>
                     </tr>
                 @endforeach
             </tbody>
@@ -202,38 +153,28 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 
 {{-- GPU --}}
 <section class="mx-auto max-w-7xl px-4 pt-20">
-    <div class="flex flex-col items-start justify-between gap-6 rounded-[var(--radius-panel)] bg-marigold-tint px-8 py-10 md:flex-row md:items-center">
+    <div class="flex flex-col items-start justify-between gap-6 rounded-[var(--radius-panel)] border border-line bg-cobalt-tint px-8 py-10 md:flex-row md:items-center">
         <div class="max-w-2xl">
             <h2 class="text-3xl font-bold">Need a GPU for faster answers or fine-tuning?</h2>
             <p class="mt-2 text-lg text-ink-soft">Tell us which model you want to run and how many people will use it. An engineer will size a GPU server and send you a quote.</p>
         </div>
-        <a href="mailto:{{ config('ambition.contact.sales_email') }}?subject=GPU%20server%20quote" class="btn-primary shrink-0">Request a GPU quote</a>
+        <a href="{{ route('contact') }}" class="btn-primary shrink-0">Request a GPU quote</a>
     </div>
 </section>
 
 {{-- FAQ --}}
 <section class="mx-auto max-w-3xl px-4 py-20">
     <h2 class="text-4xl font-bold">AI Hosting questions</h2>
-    <div class="mt-8 divide-y divide-line border-y border-line">
-        @foreach ([
+    <x-faq class="mt-8" :items="[
             ['Do I need to know Linux to use AI Hosting?', 'No. Open WebUI and n8n run in your browser, and the server arrives with them set up. If you do know Linux, you get full root access.'],
             ['Can I run ChatGPT or Claude on these servers?', 'Those models are only available through their companies\' APIs. You can run open models such as Llama, Qwen, Mistral, Gemma and Phi, or call any external API from n8n.'],
             ['Can I upgrade to a bigger plan later?', 'Yes. Upgrades keep your data and models, and you only pay the difference for the rest of your billing period.'],
             ['Is this a GPU server?', 'These plans use fast dedicated CPUs and large memory, which suits models up to about 32B parameters. For GPU servers, request a quote above.'],
-        ] as [$q, $a])
-            <details class="group py-5">
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 font-display text-lg font-semibold">
-                    {{ $q }}
-                    <span class="text-2xl leading-none text-peacock transition-transform group-open:rotate-45" aria-hidden="true">+</span>
-                </summary>
-                <p class="mt-3 text-ink-soft">{{ $a }}</p>
-            </details>
-        @endforeach
-    </div>
+        ]" />
 </section>
 
 <style>
-    .ai-caret { animation: ai-blink 1s steps(1) infinite; color: var(--color-marigold); }
+    .ai-caret { animation: ai-blink 1s steps(1) infinite; color: var(--color-cobalt-bright); }
     @keyframes ai-blink { 50% { opacity: 0; } }
 </style>
 <script>
