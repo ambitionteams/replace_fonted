@@ -12,25 +12,38 @@
         <figure class="rounded-[calc(var(--radius-panel)+6px)] border border-line-dark bg-navy/80 p-2 shadow-2xl shadow-black/50 backdrop-blur" aria-label="How a page request is served on shared hosting">
             <div class="rounded-[var(--radius-panel)] border border-line-dark bg-midnight p-6">
                 <p class="text-sm">A visitor in Delhi opens <span class="font-semibold text-paper">mybrand.in</span></p>
-                <ol class="mt-5 space-y-3 text-sm">
+                <ol class="mt-5 text-sm">
                     @foreach ([
-                        ['Request reaches our Indian data center', 'no undersea cable round trip'],
-                        ['Imunify360 checks the request', 'bad bots and exploits are blocked'],
-                        ['LiteSpeed serves the cached page', 'PHP and the database are not touched'],
-                        ['Page arrives', 'fast first byte'],
-                    ] as $i => [$what, $why])
-                        <li class="flex gap-3">
-                            <span @class(['mt-1 size-2.5 shrink-0 rounded-full', 'bg-emerald-bright' => $i === 3, 'bg-cobalt-bright' => $i < 3]) aria-hidden="true"></span>
-                            <span><span class="font-semibold text-paper">{{ $what }}</span><br>{{ $why }}</span>
+                        ['building-2', 'Request reaches our Indian data center', 'No undersea cable round trip', '~8 ms'],
+                        ['shield-check', 'Imunify360 checks the request', 'Bad bots and exploits are blocked', '<1 ms'],
+                        ['zap', 'LiteSpeed serves the cached page', 'PHP and the database are not touched', '~3 ms'],
+                        ['circle-check', 'Page arrives in the browser', 'Fast first byte, even on mobile data', 'Done'],
+                    ] as $i => [$icon, $what, $why, $time])
+                        <li class="relative flex gap-3.5 pb-5 last:pb-0">
+                            @unless ($loop->last)<span class="absolute left-[17px] top-9 h-[calc(100%-2.25rem)] w-px bg-gradient-to-b from-cobalt-bright/60 to-line-dark" aria-hidden="true"></span>@endunless
+                            <span @class(['grid size-9 shrink-0 place-items-center rounded-lg', 'bg-emerald-bright/15 text-emerald-bright' => $loop->last, 'bg-cobalt/20 text-cobalt-bright' => ! $loop->last])><x-lucide :name="$icon" class="size-[18px]" /></span>
+                            <span class="min-w-0 flex-1 pt-0.5"><span class="block font-semibold text-paper">{{ $what }}</span>{{ $why }}</span>
+                            <span @class(['price mt-1 h-fit shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold', 'bg-emerald-bright/15 text-emerald-bright' => $loop->last, 'bg-paper/5 text-paper' => ! $loop->last])>{{ $time }}</span>
                         </li>
                     @endforeach
                 </ol>
+                <p class="mt-5 border-t border-line-dark pt-3 text-xs">Illustrative timings for a cached page served inside India.</p>
             </div>
         </figure>
     </x-slot:aside>
 </x-page-hero>
 
 <x-product.plans group="shared" title="Shared hosting plans" intro="Every plan includes free SSL, cPanel, LiteSpeed Cache, Imunify360 and free migration. Longer terms cost less per month." />
+
+<section class="bg-paper py-24" aria-labelledby="panel-title">
+    <div class="mx-auto max-w-7xl px-4">
+        <div class="max-w-2xl">
+            <h2 id="panel-title" class="text-4xl font-bold">cPanel, WordPress and a free move, included</h2>
+            <p class="mt-4 text-lg">Run everything from the cPanel you know, install WordPress in a click, and let our engineers move your existing site.</p>
+        </div>
+        <x-art.panel-showcase class="mt-12" selected="cpanel" id="shared-showcase" />
+    </div>
+</section>
 
 <x-product.architecture :layers="$copy['architecture']" title="Built on the stack serious hosts use" intro="Six layers, each chosen for speed or safety. Visitors only feel the top; you benefit from all of them." />
 
@@ -41,15 +54,16 @@
         <h2 class="text-3xl font-bold md:text-4xl">When to move beyond shared hosting</h2>
         <div class="mt-10 grid gap-6 md:grid-cols-3">
             @foreach ([
-                ['shared', 'You are here', 'Blogs, portfolios and business sites with up to tens of thousands of visits a month.'],
-                ['cloud', 'Busy stores and portals', 'Guaranteed CPU and memory for traffic spikes, still fully managed with cPanel.'],
-                ['vps', 'Custom apps and full control', 'Root access for Node.js, Python, Docker, databases and bots.'],
-            ] as [$group, $when, $why])
+                ['shared', 'You are here', 'Blogs, portfolios and business sites with up to tens of thousands of visits a month.', 'globe'],
+                ['cloud', 'Busy stores and portals', 'Guaranteed CPU and memory for traffic spikes, still fully managed with cPanel.', 'cloud'],
+                ['vps', 'Custom apps and full control', 'Root access for Node.js, Python, Docker, databases and bots.', 'server'],
+            ] as [$group, $when, $why, $icon])
                 <a href="{{ $group === 'shared' ? '#plans' : $pricing->groupUrl($group) }}" @class([
                     'card group block p-7 hover:border-cobalt',
                     'ring-2 ring-cobalt' => $group === 'shared',
                 ])>
-                    <p class="text-sm font-semibold text-cobalt">{{ $when }}</p>
+                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
+                    <p class="mt-5 text-sm font-semibold text-cobalt">{{ $when }}</p>
                     <h3 class="mt-2 text-2xl font-bold group-hover:text-cobalt">{{ $pricing->group($group)['name'] }}</h3>
                     <p class="mt-2">{{ $why }}</p>
                     <p class="mt-4 text-sm">From <x-price :plan="$pricing->cheapestPlan($group)" class="font-bold text-ink" />/mo</p>

@@ -11,9 +11,10 @@
                 <span class="inline-flex items-center gap-2 rounded-full bg-emerald-tint px-2.5 py-1 text-xs font-bold text-emerald-strong"><span class="size-2 rounded-full bg-emerald" aria-hidden="true"></span>Healthy</span>
             </div>
             <dl class="divide-y divide-line">
-                @foreach ($copy['dashboard'] as [$k, $v])
+                @foreach ($copy['dashboard'] as $row)
+                    @php [$k, $v] = $row; @endphp
                     <div class="flex items-center justify-between gap-4 px-5 py-3.5 text-sm">
-                        <dt class="font-semibold text-ink">{{ $k }}</dt>
+                        <dt class="flex items-center gap-2.5 font-semibold text-ink"><span class="grid size-7 place-items-center rounded-md bg-cobalt-tint text-cobalt"><x-lucide :name="$row[2] ?? 'check'" class="size-4" /></span>{{ $k }}</dt>
                         <dd class="flex items-center gap-2 text-right text-ink-soft"><x-icon.check class="size-4 shrink-0 text-emerald" />{{ $v }}</dd>
                     </div>
                 @endforeach
@@ -23,15 +24,22 @@
     </x-slot:aside>
 </x-page-hero>
 
-<section class="mx-auto max-w-7xl px-4 py-20">
-    <h2 class="max-w-2xl text-3xl font-bold md:text-4xl">The four things that keep WordPress sites fast and safe, handled for you</h2>
-    <div class="mt-10 grid gap-x-12 gap-y-10 md:grid-cols-2">
-        @foreach ($copy['pillars'] as [$title, $text])
-            <div class="border-l-2 border-cobalt pl-6">
-                <h3 class="text-xl font-bold">{{ $title }}</h3>
-                <p class="mt-2 text-[17px]">{{ $text }}</p>
-            </div>
-        @endforeach
+<section class="mx-auto max-w-7xl px-4 py-24">
+    <h2 class="max-w-3xl text-3xl font-bold md:text-4xl">The four things that keep WordPress sites fast and safe, handled for you</h2>
+    <div class="mt-12 grid gap-12 lg:grid-cols-[1fr_1.15fr] lg:items-start">
+        <ul class="space-y-8">
+            @foreach ($copy['pillars'] as $row)
+                @php [$title, $text] = $row; @endphp
+                <li class="flex gap-5">
+                    <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$row[2] ?? 'check'" class="size-6" /></span>
+                    <div>
+                        <h3 class="text-xl font-bold">{{ $title }}</h3>
+                        <p class="mt-2 text-[17px]">{{ $text }}</p>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+        <x-art.lscache-panel class="lg:sticky lg:top-24" />
     </div>
 </section>
 

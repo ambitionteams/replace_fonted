@@ -88,6 +88,7 @@ return [
                 'tagline' => 'One website, everything it needs to go live.',
                 'specs' => ['websites' => '1', 'storage' => '20 GB NVMe', 'bandwidth' => 'Unmetered', 'email' => '5 accounts', 'databases' => '2 MySQL', 'backups' => 'Weekly'],
                 'features' => ['Free SSL', 'LiteSpeed web server', 'cPanel', '1-click WordPress', 'Imunify360 security'],
+                'resources' => ['cpu' => '1 core', 'ram' => '1 GB DDR5', 'storage' => '20 GB NVMe Gen4', 'io' => '50 MB/s', 'iops' => '1,024', 'ep' => '20', 'nproc' => '50', 'php_workers' => '10', 'inodes' => '250,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup weekly, 4 restore points', 'security' => 'Imunify360 malware scan + WAF'],
                 'list' => ['INR' => 299, 'USD' => 5.99],
                 'rates' => [
                     'monthly' => ['INR' => [149, 249], 'USD' => [2.99, 4.99]],
@@ -100,6 +101,8 @@ return [
                 'tagline' => 'For growing businesses running several sites.',
                 'specs' => ['websites' => '25', 'storage' => '75 GB NVMe', 'bandwidth' => 'Unmetered', 'email' => 'Unlimited', 'databases' => 'Unlimited', 'backups' => 'Daily'],
                 'features' => ['Free SSL', 'Free .in domain for 1 year', 'LiteSpeed + LSCache', 'cPanel', 'Imunify360 security', 'Daily backups'],
+                'resources' => ['cpu' => '2 cores', 'ram' => '2 GB DDR5', 'storage' => '75 GB NVMe Gen4', 'io' => '100 MB/s', 'iops' => '2,048', 'ep' => '40', 'nproc' => '100', 'php_workers' => '20', 'inodes' => '600,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 scan, WAF + auto-clean'],
+                'free_domain' => '.in',
                 'list' => ['INR' => 449, 'USD' => 8.99],
                 'rates' => [
                     'monthly' => ['INR' => [249, 349], 'USD' => [4.99, 6.99]],
@@ -111,7 +114,9 @@ return [
                 'slug' => 'shared-pro', 'name' => 'Pro', 'featured' => false,
                 'tagline' => 'More CPU and memory for busy stores and agencies.',
                 'specs' => ['websites' => '100', 'storage' => '150 GB NVMe', 'bandwidth' => 'Unmetered', 'email' => 'Unlimited', 'databases' => 'Unlimited', 'backups' => 'Daily'],
-                'features' => ['Free SSL', 'Free .com domain for 1 year', '2x CPU & RAM', 'Dedicated IP', 'Priority support', 'Daily backups'],
+                'features' => ['Free SSL', 'Free .com domain for 1 year', '3 CPU cores, 4 GB DDR5 RAM', 'Dedicated IP', 'Priority support', 'Daily backups'],
+                'resources' => ['cpu' => '3 cores', 'ram' => '4 GB DDR5', 'storage' => '150 GB NVMe Gen4', 'io' => '200 MB/s', 'iops' => '4,096', 'ep' => '60', 'nproc' => '150', 'php_workers' => '40', 'inodes' => '1,000,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 30 restore points', 'security' => 'Imunify360 + Proactive Defense'],
+                'free_domain' => '.com',
                 'list' => ['INR' => 699, 'USD' => 13.99],
                 'rates' => [
                     'monthly' => ['INR' => [399, 549], 'USD' => [7.99, 10.99]],
@@ -127,6 +132,7 @@ return [
                 'tagline' => 'A fast, managed home for one WordPress site.',
                 'specs' => ['websites' => '1', 'storage' => '30 GB NVMe', 'visits' => '~25,000 / mo', 'staging' => 'Yes', 'backups' => 'Daily'],
                 'features' => ['Managed WordPress updates', 'LSCache + QUIC.cloud CDN', 'Free SSL', 'Malware scan & cleanup', 'Staging site'],
+                'resources' => ['cpu' => '1 core', 'ram' => '1.5 GB DDR5', 'storage' => '30 GB NVMe Gen4', 'io' => '50 MB/s', 'iops' => '1,024', 'ep' => '20', 'nproc' => '60', 'php_workers' => '10', 'inodes' => '300,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 7 restore points', 'security' => 'Imunify360 + plugin vulnerability alerts'],
                 'list' => ['INR' => 349, 'USD' => 6.99],
                 'rates' => [
                     'monthly' => ['INR' => [179, 279], 'USD' => [3.49, 5.49]],
@@ -139,6 +145,8 @@ return [
                 'tagline' => 'WooCommerce-ready with object caching.',
                 'specs' => ['websites' => '10', 'storage' => '100 GB NVMe', 'visits' => '~100,000 / mo', 'staging' => 'Yes', 'backups' => 'Daily'],
                 'features' => ['Everything in WP Starter', 'Redis object cache', 'WooCommerce optimised', 'Free .in domain for 1 year', 'Priority support'],
+                'resources' => ['cpu' => '2 cores', 'ram' => '3 GB DDR5', 'storage' => '100 GB NVMe Gen4', 'io' => '150 MB/s', 'iops' => '3,072', 'ep' => '40', 'nproc' => '120', 'php_workers' => '24', 'inodes' => '800,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 + plugin vulnerability alerts'],
+                'free_domain' => '.in',
                 'list' => ['INR' => 549, 'USD' => 10.99],
                 'rates' => [
                     'monthly' => ['INR' => [299, 429], 'USD' => [5.99, 8.49]],
@@ -150,7 +158,9 @@ return [
                 'slug' => 'wp-pro', 'name' => 'WP Pro', 'featured' => false,
                 'tagline' => 'Dedicated resources for high-traffic WordPress.',
                 'specs' => ['websites' => '50', 'storage' => '200 GB NVMe', 'visits' => '~400,000 / mo', 'staging' => 'Yes', 'backups' => 'Daily + on-demand'],
-                'features' => ['Everything in WP Business', '3x CPU & RAM', 'Dedicated IP', 'White-label client reports'],
+                'features' => ['Everything in WP Business', '4 CPU cores, 6 GB DDR5 RAM', 'Dedicated IP', 'White-label client reports'],
+                'resources' => ['cpu' => '4 cores', 'ram' => '6 GB DDR5', 'storage' => '200 GB NVMe Gen4', 'io' => '250 MB/s', 'iops' => '6,144', 'ep' => '80', 'nproc' => '200', 'php_workers' => '48', 'inodes' => '1,500,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily + on demand, 30 restore points', 'security' => 'Imunify360 + Proactive Defense'],
+                'free_domain' => '.in',
                 'list' => ['INR' => 899, 'USD' => 17.99],
                 'rates' => [
                     'monthly' => ['INR' => [499, 699], 'USD' => [9.99, 13.99]],
@@ -166,6 +176,8 @@ return [
                 'tagline' => 'Isolated cloud resources with a managed control panel.',
                 'specs' => ['cpu' => '2 cores', 'ram' => '3 GB', 'storage' => '100 GB NVMe', 'websites' => '100', 'ip' => 'Dedicated IPv4'],
                 'features' => ['Guaranteed resources', 'LiteSpeed Enterprise', 'Daily backups', 'Free SSL', 'Free .com domain for 1 year'],
+                'resources' => ['cpu' => '2 dedicated cores', 'ram' => '3 GB DDR5 ECC', 'storage' => '100 GB NVMe Gen4', 'php_workers' => '30', 'php' => '7.4 to 8.3', 'network' => '1 Gbps port', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 + server firewall'],
+                'free_domain' => '.com',
                 'list' => ['INR' => 1299, 'USD' => 25.99],
                 'rates' => [
                     'monthly' => ['INR' => [899, 1099], 'USD' => [17.99, 21.99]],
@@ -178,6 +190,8 @@ return [
                 'tagline' => 'Headroom for traffic spikes and large catalogues.',
                 'specs' => ['cpu' => '4 cores', 'ram' => '6 GB', 'storage' => '200 GB NVMe', 'websites' => '300', 'ip' => 'Dedicated IPv4'],
                 'features' => ['Everything in Cloud Startup', 'Redis object cache', 'Priority support', 'Staging environments'],
+                'resources' => ['cpu' => '4 dedicated cores', 'ram' => '6 GB DDR5 ECC', 'storage' => '200 GB NVMe Gen4', 'php_workers' => '60', 'php' => '7.4 to 8.3', 'network' => '1 Gbps port', 'backups' => 'JetBackup daily, 30 restore points', 'security' => 'Imunify360 + server firewall'],
+                'free_domain' => '.com',
                 'list' => ['INR' => 2199, 'USD' => 43.99],
                 'rates' => [
                     'monthly' => ['INR' => [1599, 1899], 'USD' => [31.99, 37.99]],
@@ -190,6 +204,8 @@ return [
                 'tagline' => 'Enterprise capacity with a named account manager.',
                 'specs' => ['cpu' => '8 cores', 'ram' => '16 GB', 'storage' => '400 GB NVMe', 'websites' => '300', 'ip' => 'Dedicated IPv4'],
                 'features' => ['Everything in Cloud Pro', 'Account manager', 'Hourly snapshots', '99.95% uptime SLA'],
+                'resources' => ['cpu' => '8 dedicated cores', 'ram' => '16 GB DDR5 ECC', 'storage' => '400 GB NVMe Gen4', 'php_workers' => '120', 'php' => '7.4 to 8.3', 'network' => '1 Gbps port', 'backups' => 'Hourly snapshots + daily JetBackup', 'security' => 'Imunify360 + server firewall'],
+                'free_domain' => '.com',
                 'list' => ['INR' => 3999, 'USD' => 79.99],
                 'rates' => [
                     'monthly' => ['INR' => [2899, 3499], 'USD' => [57.99, 69.99]],
@@ -205,6 +221,7 @@ return [
                 'tagline' => 'Full root access for side projects and bots.',
                 'specs' => ['cpu' => '1 vCPU', 'ram' => '2 GB', 'storage' => '40 GB NVMe', 'bandwidth' => '2 TB', 'ip' => '1 IPv4'],
                 'features' => ['Full root access', 'KVM virtualisation', 'Choice of Linux OS', 'Weekly snapshots'],
+                'resources' => ['cpu' => '1 vCPU (AMD EPYC)', 'ram' => '2 GB DDR5 ECC', 'storage' => '40 GB NVMe Gen4', 'network' => '1 Gbps port, 2 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Weekly snapshots', 'ddos' => 'Always-on mitigation'],
                 'list' => ['INR' => 699, 'USD' => 13.99],
                 'rates' => [
                     'monthly' => ['INR' => [549, 549], 'USD' => [10.99, 10.99]],
@@ -216,6 +233,7 @@ return [
                 'tagline' => 'The sweet spot for apps and small databases.',
                 'specs' => ['cpu' => '2 vCPU', 'ram' => '4 GB', 'storage' => '80 GB NVMe', 'bandwidth' => '4 TB', 'ip' => '1 IPv4'],
                 'features' => ['Full root access', 'KVM virtualisation', 'Optional cPanel licence', 'Weekly snapshots'],
+                'resources' => ['cpu' => '2 vCPU (AMD EPYC)', 'ram' => '4 GB DDR5 ECC', 'storage' => '80 GB NVMe Gen4', 'network' => '1 Gbps port, 4 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Weekly snapshots', 'ddos' => 'Always-on mitigation'],
                 'list' => ['INR' => 1199, 'USD' => 23.99],
                 'rates' => [
                     'monthly' => ['INR' => [899, 899], 'USD' => [17.99, 17.99]],
@@ -227,6 +245,7 @@ return [
                 'tagline' => 'Production workloads with room to grow.',
                 'specs' => ['cpu' => '4 vCPU', 'ram' => '8 GB', 'storage' => '160 GB NVMe', 'bandwidth' => '6 TB', 'ip' => '1 IPv4'],
                 'features' => ['Full root access', 'KVM virtualisation', 'Optional cPanel licence', 'Daily snapshots'],
+                'resources' => ['cpu' => '4 vCPU (AMD EPYC)', 'ram' => '8 GB DDR5 ECC', 'storage' => '160 GB NVMe Gen4', 'network' => '1 Gbps port, 6 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots', 'ddos' => 'Always-on mitigation'],
                 'list' => ['INR' => 2199, 'USD' => 43.99],
                 'rates' => [
                     'monthly' => ['INR' => [1699, 1699], 'USD' => [33.99, 33.99]],
@@ -238,6 +257,7 @@ return [
                 'tagline' => 'Heavy databases, CI runners and game servers.',
                 'specs' => ['cpu' => '8 vCPU', 'ram' => '16 GB', 'storage' => '320 GB NVMe', 'bandwidth' => '8 TB', 'ip' => '2 IPv4'],
                 'features' => ['Full root access', 'KVM virtualisation', 'Optional cPanel licence', 'Daily snapshots'],
+                'resources' => ['cpu' => '8 vCPU (AMD EPYC)', 'ram' => '16 GB DDR5 ECC', 'storage' => '320 GB NVMe Gen4', 'network' => '1 Gbps port, 8 TB transfer', 'ipv6' => '/64 IPv6 block', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots', 'ddos' => 'Always-on mitigation'],
                 'list' => ['INR' => 3999, 'USD' => 79.99],
                 'rates' => [
                     'monthly' => ['INR' => [3199, 3199], 'USD' => [63.99, 63.99]],
@@ -252,6 +272,7 @@ return [
                 'tagline' => 'Run small open models and your first AI agents privately.',
                 'specs' => ['cpu' => '4 vCPU', 'ram' => '16 GB', 'storage' => '200 GB NVMe', 'models' => 'Up to ~8B (4-bit, CPU)', 'ip' => '1 IPv4'],
                 'features' => ['Ollama + Open WebUI preinstalled', 'n8n for agent workflows', 'Full root access', 'Data stays in India', 'Weekly snapshots'],
+                'resources' => ['cpu' => '4 vCPU (AMD EPYC)', 'ram' => '16 GB DDR5 ECC', 'storage' => '200 GB NVMe Gen4', 'inference' => 'CPU (llama.cpp / Ollama)', 'network' => '1 Gbps port', 'virt' => 'KVM, full root', 'backups' => 'Weekly snapshots'],
                 'list' => ['INR' => 2499, 'USD' => 49.99],
                 'rates' => [
                     'monthly' => ['INR' => [1499, 1799], 'USD' => [29.99, 35.99]],
@@ -263,6 +284,7 @@ return [
                 'tagline' => 'RAG apps, chatbots and automations for a whole team.',
                 'specs' => ['cpu' => '8 vCPU', 'ram' => '32 GB', 'storage' => '400 GB NVMe', 'models' => 'Up to ~14B (4-bit, CPU)', 'ip' => '1 IPv4'],
                 'features' => ['Everything in AI Starter', 'Qdrant vector database', 'Flowise visual agent builder', 'Daily snapshots', 'Priority support'],
+                'resources' => ['cpu' => '8 vCPU (AMD EPYC)', 'ram' => '32 GB DDR5 ECC', 'storage' => '400 GB NVMe Gen4', 'inference' => 'CPU (llama.cpp / Ollama)', 'network' => '1 Gbps port', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots'],
                 'list' => ['INR' => 4499, 'USD' => 89.99],
                 'rates' => [
                     'monthly' => ['INR' => [2799, 3299], 'USD' => [55.99, 65.99]],
@@ -274,6 +296,7 @@ return [
                 'tagline' => 'Several models side by side, served over your own API.',
                 'specs' => ['cpu' => '16 vCPU', 'ram' => '64 GB', 'storage' => '800 GB NVMe', 'models' => 'Up to ~32B (4-bit, CPU)', 'ip' => '2 IPv4'],
                 'features' => ['Everything in AI Builder', 'OpenAI-compatible API endpoint', 'Private networking', 'Daily snapshots', 'Onboarding call with an engineer'],
+                'resources' => ['cpu' => '16 vCPU (AMD EPYC)', 'ram' => '64 GB DDR5 ECC', 'storage' => '800 GB NVMe Gen4', 'inference' => 'CPU (llama.cpp / Ollama)', 'network' => '1 Gbps port, private network', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots'],
                 'list' => ['INR' => 8999, 'USD' => 179.99],
                 'rates' => [
                     'monthly' => ['INR' => [5499, 6299], 'USD' => [109.99, 125.99]],
@@ -288,6 +311,7 @@ return [
                 'tagline' => 'Start your own hosting brand with 25 cPanel accounts.',
                 'specs' => ['accounts' => '25 cPanel', 'storage' => '100 GB NVMe', 'bandwidth' => 'Unmetered', 'whm' => 'Yes'],
                 'features' => ['White-label nameservers', 'WHM access', 'Free SSL on every account', 'Imunify360'],
+                'resources' => ['cpu' => '1 core per account', 'ram' => '1 GB DDR5 per account', 'storage' => '100 GB NVMe Gen4 (shared pool)', 'io' => '50 MB/s per account', 'ep' => '20 per account', 'inodes' => '250,000 per account', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup weekly, 4 restore points', 'security' => 'Imunify360 on every account'],
                 'list' => ['INR' => 1499, 'USD' => 29.99],
                 'rates' => [
                     'monthly' => ['INR' => [999, 1299], 'USD' => [19.99, 25.99]],
@@ -299,6 +323,7 @@ return [
                 'tagline' => 'Room for a growing client list.',
                 'specs' => ['accounts' => '50 cPanel', 'storage' => '200 GB NVMe', 'bandwidth' => 'Unmetered', 'whm' => 'Yes'],
                 'features' => ['Everything in Reseller 25', 'Daily backups', 'Priority support'],
+                'resources' => ['cpu' => '1.5 cores per account', 'ram' => '1.5 GB DDR5 per account', 'storage' => '200 GB NVMe Gen4 (shared pool)', 'io' => '75 MB/s per account', 'ep' => '30 per account', 'inodes' => '400,000 per account', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 on every account'],
                 'list' => ['INR' => 2499, 'USD' => 49.99],
                 'rates' => [
                     'monthly' => ['INR' => [1699, 2199], 'USD' => [33.99, 43.99]],
@@ -310,6 +335,7 @@ return [
                 'tagline' => 'Agency scale with dedicated IP.',
                 'specs' => ['accounts' => '100 cPanel', 'storage' => '400 GB NVMe', 'bandwidth' => 'Unmetered', 'whm' => 'Yes'],
                 'features' => ['Everything in Reseller 50', 'Dedicated IP', 'Account manager'],
+                'resources' => ['cpu' => '2 cores per account', 'ram' => '2 GB DDR5 per account', 'storage' => '400 GB NVMe Gen4 (shared pool)', 'io' => '100 MB/s per account', 'ep' => '40 per account', 'inodes' => '600,000 per account', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 30 restore points', 'security' => 'Imunify360 on every account'],
                 'list' => ['INR' => 3999, 'USD' => 79.99],
                 'rates' => [
                     'monthly' => ['INR' => [2799, 3499], 'USD' => [55.99, 69.99]],

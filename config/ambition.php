@@ -40,6 +40,7 @@ return [
         'reply_time' => 'We reply to sales enquiries within 4 working hours.',
         // Where new contact-form enquiries are emailed (they are always stored in the `inquiries` table).
         'inquiry_recipient' => env('AMBITION_INQUIRY_EMAIL', env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.in')),
+        'languages' => 'Hindi and English',
         'departments' => ['sales' => 'Sales & plan advice', 'support' => 'Technical support', 'billing' => 'Billing & GST invoices', 'partnership' => 'Reseller & partnerships'],
     ],
 
@@ -82,6 +83,31 @@ return [
     ],
 
     /*
+    | Labels for the "See full server specs" drawer and the resources rows of comparison tables
+    | (keys of `resources` on each plan in config/ambition_pricing.php / hosting_plans.resources).
+    | Each entry: [label, lucide icon name, short explanation shown under the label].
+    */
+    'resource_labels' => [
+        'cpu' => ['CPU', 'cpu', 'Guaranteed processor share'],
+        'ram' => ['RAM', 'memory-stick', 'Physical memory for PHP and MySQL'],
+        'storage' => ['Storage', 'hard-drive', 'Enterprise NVMe Gen4 SSD'],
+        'io' => ['Disk I/O', 'gauge', 'CloudLinux LVE throughput limit'],
+        'iops' => ['IOPS', 'activity', 'CloudLinux LVE operations per second'],
+        'ep' => ['Entry processes', 'git-branch', 'Simultaneous PHP/CGI connections'],
+        'nproc' => ['Processes (NPROC)', 'layers', 'Total processes for your account'],
+        'php_workers' => ['PHP workers', 'zap', 'Uncached requests served in parallel'],
+        'inodes' => ['Inodes', 'files', 'Files and folders you can store'],
+        'php' => ['PHP versions', 'code', 'Switch per site from cPanel'],
+        'network' => ['Network', 'network', 'Indian upstream carriers'],
+        'ipv6' => ['IPv6', 'globe', 'Routed to your server'],
+        'virt' => ['Virtualisation', 'box', 'Your own kernel'],
+        'inference' => ['Inference', 'brain', 'Open-source models, on your server'],
+        'backups' => ['Backups', 'archive-restore', 'Self-service restore from cPanel or panel'],
+        'security' => ['Security', 'shield-check', 'Malware, WAF and brute-force protection'],
+        'ddos' => ['DDoS protection', 'shield', 'Network-level filtering'],
+    ],
+
+    /*
     | Copy for the product pages (/hosting/shared, /hosting/vps, /email, ...).
     | Keys match config('ambition_pricing.groups'). Prices are NEVER here (PricingService).
     | 'compare' rows: [label, [value per plan, in the plan order of the group]]; true/false render as check/cross.
@@ -93,12 +119,12 @@ return [
             'headline' => 'Shared hosting that is fast where your customers are.',
             'intro' => 'LiteSpeed web servers on NVMe storage, in an Indian data center, protected by Imunify360. cPanel and free SSL on every site, and we move your existing site for free.',
             'architecture' => [
-                ['Imunify360', 'Real-time malware scanning, web application firewall and proactive defence on every account.'],
-                ['LiteSpeed Enterprise + LSCache', 'Event-driven web server that serves cached pages without waking PHP. A drop-in replacement for Apache with .htaccess support.'],
-                ['PHP 8.1 to 8.3, MariaDB, Redis', 'Pick your PHP version per site from cPanel. Redis object cache on Business and Pro.'],
-                ['CloudLinux isolation', 'Each account gets its own guaranteed slice of CPU and memory, so a noisy neighbour cannot slow you down.'],
-                ['NVMe SSD in RAID-10', 'Up to 6x faster reads than SATA SSD, mirrored so a failed drive never takes your site down.'],
-                ['Indian data center', 'Tier III facility with redundant power and multiple upstream carriers. Lower latency for visitors in India.'],
+                ['Imunify360', 'Real-time malware scanning, web application firewall and proactive defence on every account.', 'shield-check'],
+                ['LiteSpeed Enterprise + LSCache', 'Event-driven web server that serves cached pages without waking PHP. A drop-in replacement for Apache with .htaccess support.', 'zap'],
+                ['PHP 7.4 to 8.3, MariaDB, Redis', 'Pick your PHP version per site from cPanel. Redis object cache on Business and Pro.', 'code'],
+                ['CloudLinux isolation', 'Each account gets its own guaranteed slice of CPU and memory, so a noisy neighbour cannot slow you down.', 'boxes'],
+                ['NVMe Gen4 SSD in RAID-10', 'Around 10x the random-read IOPS of SATA SSD, mirrored so a failed drive never takes your site down.', 'hard-drive'],
+                ['Indian data center', 'Tier III facility with redundant power and multiple upstream carriers. Lower latency for visitors in India.', 'building-2'],
             ],
             'compare' => [
                 ['Free SSL', [true, true, true]],
@@ -108,14 +134,13 @@ return [
                 ['Redis object cache', [false, true, true]],
                 ['Daily backups', [false, true, true]],
                 ['Dedicated IP', [false, false, true]],
-                ['CPU & memory', ['1x', '1.5x', '2x']],
                 ['Priority support', [false, false, true]],
             ],
             'steps_title' => 'Free migration in three steps',
             'steps' => [
-                ['Choose a plan', 'Pick any shared plan. Your account is ready in a minute.'],
-                ['Send us your old host login', 'Share it from the client area. We copy files, databases and email while your old site keeps running.'],
-                ['Point your domain', 'We check everything works on a preview link, then you update nameservers. No downtime.'],
+                ['Choose a plan', 'Pick any shared plan. Your account is ready in a minute.', 'mouse-pointer-click'],
+                ['Send us your old host login', 'Share it from the client area. We copy files, databases and email while your old site keeps running.', 'key-round'],
+                ['Point your domain', 'We check everything works on a preview link, then you update nameservers. No downtime.', 'globe'],
             ],
             'faq' => [
                 ['Can you move my site from another host?', 'Yes. Our team migrates websites, databases and email for free on every plan. Most moves finish within 24 hours.'],
@@ -130,17 +155,17 @@ return [
             'headline' => 'Managed WordPress that stays fast, patched and backed up.',
             'intro' => 'LiteSpeed Cache tuned for WordPress, one-click staging, and automatic updates that roll back if something breaks. You write and sell; we keep it running.',
             'pillars' => [
-                ['LiteSpeed Cache, preconfigured', 'Full-page cache, image optimisation, CSS/JS minification and QUIC.cloud CDN are switched on and tuned when your site is created. Logged-in WooCommerce carts stay uncached and correct.'],
-                ['Staging with one-click push', 'Clone your live site to a private staging copy, test a theme or plugin update, then push files, database or both back to live.'],
-                ['Safe automatic updates', 'Core and plugin security releases install automatically. We take a snapshot first and roll back if the site returns errors afterwards.'],
-                ['Malware scan and cleanup', 'Imunify360 scans every upload. If something gets through, we clean it at no cost.'],
+                ['LiteSpeed Cache, preconfigured', 'Full-page cache, image optimisation, CSS/JS minification and QUIC.cloud CDN are switched on and tuned when your site is created. Logged-in WooCommerce carts stay uncached and correct.', 'gauge'],
+                ['Staging with one-click push', 'Clone your live site to a private staging copy, test a theme or plugin update, then push files, database or both back to live.', 'git-branch'],
+                ['Safe automatic updates', 'Core and plugin security releases install automatically. We take a snapshot first and roll back if the site returns errors afterwards.', 'refresh-cw'],
+                ['Malware scan and cleanup', 'Imunify360 scans every upload. If something gets through, we clean it at no cost.', 'shield-check'],
             ],
             'dashboard' => [
-                ['LiteSpeed Cache', 'Active, 94% cache hit rate'],
-                ['Staging site', 'staging.mybrand.in, in sync'],
-                ['Auto-updates', 'WordPress 6.x, 14 plugins up to date'],
-                ['Last backup', 'Today, 02:00 IST'],
-                ['Malware scan', 'Clean'],
+                ['LiteSpeed Cache', 'Active, 94% cache hit rate', 'zap'],
+                ['Staging site', 'staging.mybrand.in, in sync', 'git-branch'],
+                ['Auto-updates', 'WordPress 6.x, 14 plugins up to date', 'refresh-cw'],
+                ['Last backup', 'Today, 02:00 IST', 'archive-restore'],
+                ['Malware scan', 'Clean', 'shield-check'],
             ],
             'compare' => [
                 ['Managed core updates', [true, true, true]],
@@ -153,9 +178,9 @@ return [
             ],
             'steps_title' => 'Ship changes without breaking your live site',
             'steps' => [
-                ['Create a staging copy', 'One click from the WordPress Toolkit. It is private and hidden from search engines.'],
-                ['Test your change', 'Update plugins, try a new theme or edit code on staging.'],
-                ['Push to live', 'Push files, database or both. A snapshot of the live site is taken first, so you can undo.'],
+                ['Create a staging copy', 'One click from the WordPress Toolkit. It is private and hidden from search engines.', 'copy'],
+                ['Test your change', 'Update plugins, try a new theme or edit code on staging.', 'flask-conical'],
+                ['Push to live', 'Push files, database or both. A snapshot of the live site is taken first, so you can undo.', 'upload'],
             ],
             'faq' => [
                 ['Do I need to know WordPress to start?', 'No. WordPress is installed and ready when you log in, with a starter theme you can change in a click.'],
@@ -182,14 +207,14 @@ return [
                 ['rocky', 'Rocky Linux', '9', 'dnf'],
             ],
             'kvm_specs' => [
-                ['Virtualisation', 'KVM, full hardware virtualisation with your own kernel'],
-                ['Processor', 'Dedicated vCPU threads on AMD EPYC'],
-                ['Storage', 'NVMe SSD in RAID-10'],
-                ['Network', '1 Gbps port, IPv4 + IPv6'],
-                ['Protection', 'Always-on network DDoS mitigation'],
-                ['Access', 'Full root, SSH keys, browser VNC console, rescue mode'],
-                ['Snapshots', 'Weekly on VPS 1–2, daily on VPS 4–8'],
-                ['Location', 'Indian data center'],
+                ['Virtualisation', 'KVM, full hardware virtualisation with your own kernel', 'box'],
+                ['Processor', 'Dedicated vCPU threads on AMD EPYC, DDR5 ECC memory', 'cpu'],
+                ['Storage', 'NVMe Gen4 SSD in RAID-10', 'hard-drive'],
+                ['Network', '1 Gbps port, IPv4 + IPv6', 'network'],
+                ['Protection', 'Always-on network DDoS mitigation', 'shield'],
+                ['Access', 'Full root, SSH keys, browser VNC console, rescue mode', 'terminal'],
+                ['Snapshots', 'Weekly on VPS 1–2, daily on VPS 4–8', 'history'],
+                ['Location', 'Indian data center', 'map-pin'],
             ],
             'managed_compare' => [
                 ['Root access', 'Yes', 'No (cPanel access)'],
@@ -214,18 +239,18 @@ return [
             // Starting values for the profit calculator, per currency (a business input, not our price).
             'calculator' => ['clients' => 20, 'charge' => ['INR' => 299, 'USD' => 5]],
             'agency' => [
-                ['White-label everything', 'Private nameservers (ns1.youragency.in), your logo in cPanel, and no AmbitionHost branding anywhere your clients look.'],
-                ['WHM account control', 'Create packages, set resource limits, suspend and unsuspend accounts, and reset passwords from WHM.'],
-                ['Free migrations for your clients', 'Bring every client over from your old host. We move them at no cost.'],
-                ['Security on every account', 'Imunify360 and free SSL on every cPanel account, so one hacked client site never spreads.'],
-                ['Billing is yours', 'Invoice your clients directly in your own currency and keep 100% of what you charge.'],
-                ['Partner support', 'Our engineers answer your technical tickets; you stay the face your clients know.'],
+                ['White-label everything', 'Private nameservers (ns1.youragency.in), your logo in cPanel, and no AmbitionHost branding anywhere your clients look.', 'badge-check'],
+                ['WHM account control', 'Create packages, set resource limits, suspend and unsuspend accounts, and reset passwords from WHM.', 'sliders-horizontal'],
+                ['Free migrations for your clients', 'Bring every client over from your old host. We move them at no cost.', 'truck'],
+                ['Security on every account', 'Imunify360 and free SSL on every cPanel account, so one hacked client site never spreads.', 'shield-check'],
+                ['Billing is yours', 'Invoice your clients directly in your own currency and keep 100% of what you charge.', 'receipt-indian-rupee'],
+                ['Partner support', 'Our engineers answer your technical tickets; you stay the face your clients know.', 'headset'],
             ],
             'architecture' => [
-                ['WHM + cPanel', 'Industry-standard control panels your clients already know.'],
-                ['LiteSpeed Enterprise', 'Faster sites for your clients, fewer support tickets for you.'],
-                ['CloudLinux + Imunify360', 'Every account isolated and protected.'],
-                ['NVMe SSD, Indian data center', 'Fast storage, close to Indian visitors.'],
+                ['WHM + cPanel', 'Industry-standard control panels your clients already know.', 'layout-dashboard'],
+                ['LiteSpeed Enterprise', 'Faster sites for your clients, fewer support tickets for you.', 'zap'],
+                ['CloudLinux + Imunify360', 'Every account isolated and protected.', 'shield-check'],
+                ['NVMe SSD, Indian data center', 'Fast storage, close to Indian visitors.', 'hard-drive'],
             ],
             'compare' => [
                 ['White-label nameservers', [true, true, true]],
@@ -255,10 +280,10 @@ return [
                 ['TXT', '_dmarc', 'v=DMARC1; p=quarantine; rua=mailto:dmarc@yourbrand.in', ''],
             ],
             'deliverability' => [
-                ['SPF, DKIM and DMARC', 'Signed and authenticated so Gmail and Outlook trust your mail.'],
-                ['Spam & virus filtering', 'Inbound mail is filtered before it reaches your inbox.'],
-                ['Works everywhere', 'Webmail, plus IMAP, POP and SMTP for Outlook, Apple Mail, Thunderbird, Android and iPhone.'],
-                ['Hosted in India', 'Your mail is stored on servers in India.'],
+                ['SPF, DKIM and DMARC', 'Signed and authenticated so Gmail and Outlook trust your mail.', 'mail-check'],
+                ['Spam & virus filtering', 'Inbound mail is filtered before it reaches your inbox.', 'shield-alert'],
+                ['Works everywhere', 'Webmail, plus IMAP, POP and SMTP for Outlook, Apple Mail, Thunderbird, Android and iPhone.', 'smartphone'],
+                ['Hosted in India', 'Your mail is stored on servers in India.', 'map-pin'],
             ],
             'compare' => [
                 ['Webmail, IMAP, POP, SMTP', [true, true, true]],
@@ -297,11 +322,11 @@ return [
     */
     'transfer' => [
         'steps' => [
-            ['Unlock your domain', 'At your current registrar, turn off the transfer lock (sometimes called "registrar lock").'],
-            ['Get the EPP code', 'Request the authorisation (EPP) code from your current registrar. It usually arrives by email.'],
-            ['Start the transfer here', 'Enter your domain and EPP code in the form on this page and pay the transfer fee, which adds one year to your registration.'],
-            ['Approve the request', 'Approve the confirmation email sent to the domain\'s admin contact. Some registries skip this step.'],
-            ['Done in 5 to 7 days', 'The transfer completes automatically. Your nameservers and DNS do not change, so your website and email stay online throughout.'],
+            ['Unlock your domain', 'At your current registrar, turn off the transfer lock (sometimes called "registrar lock").', 'lock-open'],
+            ['Get the EPP code', 'Request the authorisation (EPP) code from your current registrar. It usually arrives by email.', 'key-round'],
+            ['Start the transfer here', 'Enter your domain and EPP code in the form on this page and pay the transfer fee, which adds one year to your registration.', 'shopping-cart'],
+            ['Approve the request', 'Approve the confirmation email sent to the domain\'s admin contact. Some registries skip this step.', 'mail-check'],
+            ['Done in 5 to 7 days', 'The transfer completes automatically. Your nameservers and DNS do not change, so your website and email stay online throughout.', 'circle-check'],
         ],
         'faq' => [
             ['Will my website go down during the transfer?', 'No. A transfer changes who manages the registration, not your nameservers or DNS records, so your site and email keep working.'],
@@ -315,10 +340,53 @@ return [
     | Testimonials. Entries with 'sample' => true are PLACEHOLDERS and render with a visible
     | "Sample review" tag. Replace with real, permissioned customer reviews before launch.
     */
-    'testimonials' => [
-        ['quote' => 'We moved our WooCommerce store over a weekend and checkout pages now load in under a second for customers in India.', 'name' => 'Store owner', 'role' => 'E-commerce, Jaipur', 'sample' => true],
-        ['quote' => 'The support team answered on a Sunday night and had our DNS fixed before our launch the next morning.', 'name' => 'Agency founder', 'role' => 'Web agency, Pune', 'sample' => true],
-        ['quote' => 'Paying by UPI with a proper GST invoice made the switch an easy decision for our accounts team.', 'name' => 'Operations lead', 'role' => 'EdTech startup, Bengaluru', 'sample' => true],
+    /*
+    | Reviews. Only REAL, permissioned reviews go here: nothing renders until data is added.
+    | rating: an aggregate score from a public review platform (Google, Trustpilot, ...), shown as a
+    | badge in the hero only when AMBITION_RATING_SCORE and AMBITION_RATING_URL are set.
+    | items: ['quote' => ..., 'name' => ..., 'role' => ..., 'source' => 'Google'] for customers who agreed to be quoted.
+    */
+    'reviews' => [
+        'rating' => [
+            'source' => env('AMBITION_RATING_SOURCE', 'Google'),
+            'score' => env('AMBITION_RATING_SCORE'),
+            'count' => env('AMBITION_RATING_COUNT'),
+            'url' => env('AMBITION_RATING_URL'),
+        ],
+        'items' => [],
+    ],
+
+    /*
+    | Homepage content.
+    */
+    'home' => [
+        'ticker_tlds' => ['in', 'com', 'co.in', 'net', 'org', 'io', 'ai', 'store', 'online', 'tech', 'xyz', 'app'],
+        // Speed model in the hero: an ILLUSTRATIVE estimate for a typical WordPress page, labelled as such on the page.
+        // baseline = time to first byte (ms) on a typical budget host (US server, Apache, SATA, no page cache).
+        'speed' => [
+            'baseline' => 860,
+            'floor' => 60,
+            'layers' => [
+                ['Server in India', 'map-pin', 220, 'Shorter round trip than a US server'],
+                ['LiteSpeed Enterprise', 'zap', 90, 'Event-driven, instead of Apache'],
+                ['LSCache full-page cache', 'layers', 380, 'Serves HTML without running PHP'],
+                ['NVMe Gen4 storage', 'hard-drive', 60, 'Faster database reads than SATA'],
+                ['HTTP/3 (QUIC)', 'radio-tower', 30, 'Quicker connections on mobile data'],
+            ],
+        ],
+        'showcase' => [
+            ['wordpress', '1-click WordPress', 'download', 'WordPress installed in under a minute', 'Pick a domain, name your site and click install. LiteSpeed Cache, security hardening and automatic updates are switched on for you.'],
+            ['cpanel', 'cPanel control panel', 'layout-dashboard', 'Everything in one familiar panel', 'Email accounts, databases, files, PHP versions, SSL and JetBackup restores. The cPanel you already know, on faster hardware.'],
+            ['migration', 'Free migration', 'truck', 'Moved for free, with zero downtime', 'Our engineers copy your files, databases and email while your old site keeps running. You check a preview link before anything changes.'],
+            ['support', '24/7 support', 'headset', 'Engineers who answer in Hindi and English', 'Tickets around the clock from people who run the servers. Explain the problem in the language you are comfortable with.'],
+        ],
+        'datacenter' => [
+            ['Tier III facility', 'building-2', 'N+1 power and cooling, on-site security'],
+            ['Multiple upstream carriers', 'network', 'Automatic failover between networks'],
+            ['Always-on DDoS filtering', 'shield', 'Attacks filtered before they reach your server'],
+            ['Data stays in India', 'map-pin', 'Your files, databases and email stored in India'],
+        ],
+        'metros' => ['Delhi NCR', 'Mumbai', 'Bengaluru', 'Chennai', 'Kolkata', 'Hyderabad', 'Pune', 'Ahmedabad'],
     ],
 
     'home_faq' => [

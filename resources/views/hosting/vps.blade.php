@@ -51,16 +51,19 @@
 
 <x-product.plans group="vps" title="Self-managed KVM VPS" intro="Full root access, your choice of Linux, NVMe storage and DDoS protection. Ready in about 5 minutes." />
 
-<section class="on-dark bg-midnight py-20">
-    <div class="mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.5fr]">
+<section class="on-dark relative overflow-hidden bg-midnight py-24">
+    <div aria-hidden="true" class="pointer-events-none absolute -left-40 top-1/4 size-[30rem] rounded-full bg-cobalt/15 blur-[120px]"></div>
+    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.5fr] lg:items-center">
         <div>
             <h2 class="text-4xl font-bold">KVM specifications</h2>
             <p class="mt-4 max-w-md text-lg">Real hardware virtualisation: your own kernel, your own resources, no oversold containers.</p>
+            <x-art.server-rack class="mt-10 hidden w-56 lg:block" />
         </div>
         <dl class="divide-y divide-line-dark overflow-hidden rounded-[var(--radius-panel)] border border-line-dark">
-            @foreach ($copy['kvm_specs'] as [$k, $v])
-                <div class="grid gap-1 bg-navy/40 px-5 py-4 sm:grid-cols-[11rem_1fr]">
-                    <dt class="font-medium">{{ $k }}</dt>
+            @foreach ($copy['kvm_specs'] as $row)
+                @php [$k, $v] = $row; @endphp
+                <div class="grid items-center gap-x-4 gap-y-1 bg-navy/40 px-5 py-4 sm:grid-cols-[13rem_1fr]">
+                    <dt class="flex items-center gap-3 font-medium"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt/15 text-cobalt-bright"><x-lucide :name="$row[2] ?? 'check'" class="size-[18px]" /></span>{{ $k }}</dt>
                     <dd class="font-semibold text-paper">{{ $v }}</dd>
                 </div>
             @endforeach
@@ -69,6 +72,28 @@
 </section>
 
 <x-product.compare group="vps" title="Compare VPS plans" />
+
+<section class="border-y border-line bg-ice py-20" aria-labelledby="nvme-title">
+    <div class="mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+        <x-art.iops-chart />
+        <div>
+            <h2 id="nvme-title" class="text-3xl font-bold md:text-4xl">NVMe Gen4 under every server</h2>
+            <p class="mt-4 text-lg">Databases, build caches and queues live or die on random reads. Every VPS and cloud plan runs on enterprise NVMe Gen4 drives in RAID-10, never SATA.</p>
+            <ul class="mt-8 space-y-5">
+                @foreach ([
+                    ['database-zap', 'Faster databases', 'MySQL, PostgreSQL and Redis spend less time waiting on disk.'],
+                    ['shield', 'Mirrored for safety', 'RAID-10 keeps your server running if a drive fails.'],
+                    ['history', 'Snapshots you can roll back', 'Weekly or daily snapshots, restored from the client area.'],
+                ] as [$icon, $t, $d])
+                    <li class="flex gap-4">
+                        <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-paper text-cobalt shadow-[var(--shadow-card)]"><x-lucide :name="$icon" /></span>
+                        <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block">{{ $d }}</span></span>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    </div>
+</section>
 
 <x-product.plans id="cloud" group="cloud" :title="$cloud['headline'].' plans'" :intro="$cloud['intro']" />
 

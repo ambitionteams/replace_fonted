@@ -16,7 +16,7 @@
                 @if ($intro)<p class="mt-3 max-w-2xl text-lg">{{ $intro }}</p>@endif
             </div>
             @if (count($cycles) > 1)
-                <x-cycle-toggle :cycles="$cycles" :selected="$cycle" :name="$id.'-cycle'" class="bg-paper" />
+                <x-cycle-toggle :cycles="$cycles" :selected="$cycle" :name="$id.'-cycle'" :savings="$pricing->cycleSavings($group)" class="bg-paper" />
             @endif
         </div>
         <div @class(['mt-10 grid gap-6', 'lg:grid-cols-3' => $count === 3, 'md:grid-cols-2 xl:grid-cols-4' => $count >= 4, 'md:grid-cols-2' => $count < 3])>

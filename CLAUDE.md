@@ -15,7 +15,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 
 ## 2. Stack
 
-- Laravel 13 (PHP 8.3), Blade templates + anonymous Blade components.
+- Laravel 11 on **PHP 8.2+** (composer `config.platform.php` is pinned to 8.2.0 so the lock installs on 8.2; CI runs 8.2, 8.3, 8.4).
+  Blade templates + anonymous Blade components. Never put `<?xml` in a Blade file (breaks with `short_open_tag`): print it from PHP.
 - Tailwind CSS v4 via Vite (`@theme` tokens in `resources/css/app.css`), vanilla JS modules (Alpine.js allowed if needed).
 - Fonts self-hosted via `@fontsource/*` npm packages. No third-party font CDN.
 - DB: SQLite locally (`database/database.sqlite`), MySQL/MariaDB in production. Migrations must stay portable.
@@ -37,6 +38,9 @@ nullable `legacy_whmcs_*` column used by that importer.
   - `<x-add-to-cart plan="..." cycle="..." />` posts to the internal cart.
 - DB stores **cycle totals** (e.g. triennial ₹69/mo is stored as `price = 2484.00`); `PricingService::quote()` derives per-month figures.
   A currency with no explicit price row is auto-converted from the default currency with `currencies.exchange_rate`.
+- Plan technical data also lives on `hosting_plans`: `resources` (JSON: cpu, ram, storage, io, iops, ep, nproc, php_workers,
+  inodes, backups, security, …; labels/icons in `ambition.resource_labels`) and `free_domain` (e.g. `.in`). Offers and
+  discount badges are derived, never typed: `PricingService::cycleSavings($group)`, `cheapestPlan()`, `cheapestPlanWithFreeDomain()`.
 - Currency switcher: INR ₹ (default) / USD $. Choice persists in `localStorage` + the unencrypted `ah_currency`
   cookie, which `ResolveCurrency` middleware reads (cookie > session > default) and mirrors into the session.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
@@ -71,6 +75,7 @@ nullable `legacy_whmcs_*` column used by that importer.
 
 Benchmark: beat Hostinger, Cloudways and Namecheap on clarity and trust. Tokens live in `resources/css/app.css` (`@theme`);
 use the token utilities (`bg-midnight`, `text-ink-soft`, `bg-cobalt`, …), never raw hex in Blade.
+Exception: inside inline `<svg>` illustrations (`components/art/*`) palette hex values are allowed as SVG `fill`/`stroke`.
 
 | Token | Hex | Use |
 |---|---|---|
@@ -95,12 +100,18 @@ use the token utilities (`bg-midnight`, `text-ink-soft`, `bg-cobalt`, …), neve
 - **Emerald is reserved** for savings badges (`.badge-save`), status dots (`.status-dot`), "Most popular" and success states. Cobalt is the only CTA colour.
 - Surfaces: hairline borders + soft elevation (`.card`, `--shadow-card`, `--shadow-lift`). Header is `.glass` (white/80 + backdrop blur).
 - Type: **Familjen Grotesk** (display, h1–h4) + **Hanken Grotesk** (body). Monospace only inside real terminal/code samples.
+- Icons: **Lucide** only, via `<x-lucide name="server" class="size-5" />`. Icons are vendored into `resources/icons/lucide.php`
+  by `npm run icons` (scans quoted names in views + config). Run it after using a new icon name; outside production an unknown
+  name throws, so `php artisan test` (RouteAuditTest) catches a missing icon.
 - Buttons: `btn-primary` (cobalt), `btn-outline` (light), `btn-ghost-light` (on dark).
 - Avoid generic-AI tells: no all-caps eyebrow labels, no fake "01/02/03" numbering, no fade-up on every section,
   no gradient washes behind text. One orchestrated motion moment per page at most; respect `prefers-reduced-motion`.
+  Quiet ambient motion inside illustrations (`.art-led`, `.art-flow`, ticker) is allowed and stops under reduced motion.
+- Illustrative numbers (speed model, mock dashboards, example inboxes) are always labelled "Illustrative" / "Example" on the card.
 - Copy: plain, sentence case, user-centred, active verbs ("Get Business", "Add to cart"). Indian context: GST, UPI, RuPay, ₹ first.
 - Page copy (product headlines, FAQs, testimonials, status, contact) lives in `config/ambition.php`, never inline.
-- Testimonials with `'sample' => true` are placeholders and show a "Sample review" tag. Never present invented reviews as real.
+- **Reviews and ratings must be real.** `ambition.reviews.items` holds only real, permissioned customer quotes (empty = section hidden).
+  The rating badge renders only when `AMBITION_RATING_SCORE` + `AMBITION_RATING_URL` point at a real public profile. Never invent either.
 - Every page: responsive to 360px, visible keyboard focus, semantic headings, `aria` where needed.
 
 ## 7. Code map
@@ -120,8 +131,14 @@ app/Http/Controllers/ContactController.php  /contact form → Inquiry model (+ I
 app/Http/Controllers/SeoController.php      sitemap.xml, robots.txt, publicRoutes() (also used by RouteAuditTest)
 app/Http/Controllers/Auth/LoginController.php  client-area login/logout
 resources/js/{currency,menu,domain-search}.js  currency+cycle engine, mega-menu/drawer, live RDAP search
+resources/js/ui.js                progressive enhancement: specs drawers, tabs, speed model, TLD ticker, cache purge, play demos
 resources/views/components/*      price, tld-price, currency-switcher, cycle-toggle, add-to-cart, tax-note, pricing-boot,
-                                  plan-card, domain-search, faq, page-hero (optional aside), payment-badges, status-indicator, logo, icon/*
+                                  plan-card (with "See full server specs" drawer from plan `resources`), domain-search, faq,
+                                  page-hero (optional aside), payment-badges, status-indicator, logo, icon/*, lucide,
+                                  tld-ticker, rating-badge, reviews
+resources/views/components/art/*  SVG/HTML illustrations: server-rack, network-topology, iops-chart, speed-visualizer,
+                                  panel-showcase (tabs), lscache-panel, whm-panel, inbox, datacenter
+app/Support/Icons.php + resources/icons/lucide.php   vendored Lucide icons (`npm run icons`, scripts/build-icons.mjs)
 resources/views/layouts/app.blade.php       master layout: glass mega-menu header + enterprise footer
 resources/views/layouts/document.blade.php  long-form text pages (legal, about)
 resources/views/home.blade.php    homepage

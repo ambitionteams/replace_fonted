@@ -15,6 +15,9 @@
         $savings[$c] = $pct > 0 ? "Save {$pct}%" : '';
     }
     $labels = config('ambition.spec_labels');
+    $resourceLabels = config('ambition.resource_labels');
+    $resources = $plan['resources'] ?? [];
+    $drawerId = 'specs-'.$slug.'-'.substr(md5(uniqid('', true)), 0, 6);
 @endphp
 <article {{ $attributes->class([
     'relative flex flex-col rounded-[var(--radius-panel)] bg-paper p-7',
@@ -57,4 +60,27 @@
             <li class="flex gap-2.5"><x-icon.check class="mt-0.5 size-5 shrink-0 text-emerald" />{{ $feature }}</li>
         @endforeach
     </ul>
+
+    @if ($resources)
+        {{-- Full server specs: native <details>, works without JS and with the keyboard. --}}
+        <details class="group/specs mt-auto pt-6" data-specs-sync>
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line bg-ice px-4 py-3 text-[15px] font-semibold text-ink transition-colors hover:border-cobalt hover:text-cobalt [&::-webkit-details-marker]:hidden" aria-controls="{{ $drawerId }}">
+                <span class="flex items-center gap-2.5"><x-lucide name="server-cog" class="size-[18px] text-cobalt" />See full server specs</span>
+                <x-lucide name="chevron-down" class="size-[18px] transition-transform group-open/specs:rotate-180" />
+            </summary>
+            <dl id="{{ $drawerId }}" class="mt-3 divide-y divide-line rounded-[var(--radius-control)] border border-line text-sm">
+                @foreach ($resources as $key => $value)
+                    @php [$label, $icon, $hint] = $resourceLabels[$key] ?? [ucfirst($key), 'circle-dot', null]; @endphp
+                    <div class="flex items-start gap-3 px-4 py-3">
+                        <span class="mt-0.5 grid size-7 shrink-0 place-items-center rounded-md bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span>
+                        <dt class="min-w-0 flex-1 text-ink-soft">
+                            <span class="block font-medium text-ink">{{ $label }}</span>
+                            @if ($hint)<span class="block text-xs leading-snug">{{ $hint }}</span>@endif
+                        </dt>
+                        <dd class="max-w-[48%] text-right font-semibold text-ink">{{ $value }}</dd>
+                    </div>
+                @endforeach
+            </dl>
+        </details>
+    @endif
 </article>

@@ -44,6 +44,8 @@ class PricingSeeder extends Seeder
                     'tagline' => $p['tagline'],
                     'specs' => $p['specs'],
                     'features' => $p['features'],
+                    'resources' => $p['resources'] ?: null,
+                    'free_domain' => $p['free_domain'],
                     'default_cycle' => $p['default_cycle'],
                     'is_featured' => $p['featured'],
                     'is_active' => true,

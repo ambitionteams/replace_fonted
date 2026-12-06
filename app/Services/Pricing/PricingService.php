@@ -119,6 +119,45 @@ class PricingService
         return $values ? ['low' => min($values), 'high' => max($values)] : null;
     }
 
+    /**
+     * Biggest discount (vs list price) any plan in a group gets on each billing cycle, for the
+     * "-76%" badges on the cycle toggle. Cycles with no discount are left out.
+     *
+     * @return array<string, int>
+     */
+    public function cycleSavings(string $group): array
+    {
+        $out = [];
+        foreach ($this->plans($group) as $plan) {
+            foreach ($this->cycles($plan['slug']) as $cycle) {
+                $pct = $this->quote($plan['slug'], $cycle, $this->defaultCurrency())['savings_percent'] ?? 0;
+                if ($pct > 0) {
+                    $out[$cycle] = max($out[$cycle] ?? 0, $pct);
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** Cheapest plan in a group that includes a free domain (plan `free_domain`), for "free domain" offers. */
+    public function cheapestPlanWithFreeDomain(string $group): ?string
+    {
+        $best = null;
+        $bestPrice = INF;
+        foreach ($this->plans($group) as $plan) {
+            if (empty($plan['free_domain'])) {
+                continue;
+            }
+            $price = $this->quote($plan['slug'], null, $this->defaultCurrency())['per_unit'] ?? INF;
+            if ($price < $bestPrice) {
+                [$best, $bestPrice] = [$plan['slug'], $price];
+            }
+        }
+
+        return $best;
+    }
+
     /** Slug of the plan with the lowest per-unit price (at its default cycle) in a group, for "from ₹X/mo". */
     public function cheapestPlan(string $group): ?string
     {

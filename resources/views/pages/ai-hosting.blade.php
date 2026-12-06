@@ -62,16 +62,19 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
         </div>
         <dl class="grid gap-x-10 sm:grid-cols-2">
             @foreach ([
-                ['Ollama', 'Download and run open models with one command. Swap models without rebuilding the server.'],
-                ['Open WebUI', 'A private, ChatGPT-style chat for your team, with accounts and document upload.'],
-                ['n8n', 'Connect models to WhatsApp, Gmail, Sheets and your CRM to build agents that do real work.'],
-                ['Qdrant', 'A vector database for retrieval: answer questions from your own PDFs, policies and catalogues.'],
-                ['Flowise', 'Build RAG pipelines and chatbots visually, then embed them on your website.'],
-                ['OpenAI-compatible API', 'Point existing apps at your own endpoint by changing a base URL.'],
-            ] as [$tool, $what])
-                <div class="border-t border-line py-5">
-                    <dt class="font-display text-lg font-semibold text-ink">{{ $tool }}</dt>
-                    <dd class="mt-1 text-ink-soft">{{ $what }}</dd>
+                ['box', 'Ollama', 'Download and run open models with one command. Swap models without rebuilding the server.'],
+                ['messages-square', 'Open WebUI', 'A private, ChatGPT-style chat for your team, with accounts and document upload.'],
+                ['workflow', 'n8n', 'Connect models to WhatsApp, Gmail, Sheets and your CRM to build agents that do real work.'],
+                ['database', 'Qdrant', 'A vector database for retrieval: answer questions from your own PDFs, policies and catalogues.'],
+                ['git-fork', 'Flowise', 'Build RAG pipelines and chatbots visually, then embed them on your website.'],
+                ['plug', 'OpenAI-compatible API', 'Point existing apps at your own endpoint by changing a base URL.'],
+            ] as [$icon, $tool, $what])
+                <div class="flex gap-4 border-t border-line py-5">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
+                    <div>
+                        <dt class="font-display text-lg font-semibold text-ink">{{ $tool }}</dt>
+                        <dd class="mt-1 text-ink-soft">{{ $what }}</dd>
+                    </div>
                 </div>
             @endforeach
         </dl>
@@ -87,7 +90,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
                 <p class="mt-3 max-w-xl text-lg text-ink-soft">Dedicated vCPUs and memory, sized by the largest model you want to run. Upgrade in place as you grow.</p>
             </div>
             @if (count($cycles) > 1)
-                <x-cycle-toggle :cycles="$cycles" :selected="$defaultCycle" class="bg-paper" />
+                <x-cycle-toggle :cycles="$cycles" :selected="$defaultCycle" :savings="$pricing->cycleSavings('ai')" class="bg-paper" />
             @endif
         </div>
 
@@ -137,15 +140,18 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 <section class="border-y border-line">
     <div class="mx-auto grid max-w-7xl gap-10 px-4 py-16 md:grid-cols-3">
         <div>
-            <h3 class="text-xl font-bold">Your data stays in India</h3>
+            <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="map-pin" /></span>
+            <h3 class="mt-4 text-xl font-bold">Your data stays in India</h3>
             <p class="mt-2 text-ink-soft">Prompts, chats and uploaded files never go to a third-party AI API. That makes DPDP Act compliance much simpler to show.</p>
         </div>
         <div>
-            <h3 class="text-xl font-bold">No per-token bills</h3>
+            <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="receipt-indian-rupee" /></span>
+            <h3 class="mt-4 text-xl font-bold">No per-token bills</h3>
             <p class="mt-2 text-ink-soft">You pay one fixed monthly price, however many questions your team or customers ask.</p>
         </div>
         <div>
-            <h3 class="text-xl font-bold">Pay in rupees, get a GST invoice</h3>
+            <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="badge-indian-rupee" /></span>
+            <h3 class="mt-4 text-xl font-bold">Pay in rupees, get a GST invoice</h3>
             <p class="mt-2 text-ink-soft">Pay by UPI, RuPay or net banking. Every payment comes with a GST invoice your business can claim input credit on.</p>
         </div>
     </div>
@@ -155,7 +161,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 <section class="mx-auto max-w-7xl px-4 pt-20">
     <div class="flex flex-col items-start justify-between gap-6 rounded-[var(--radius-panel)] border border-line bg-cobalt-tint px-8 py-10 md:flex-row md:items-center">
         <div class="max-w-2xl">
-            <h2 class="text-3xl font-bold">Need a GPU for faster answers or fine-tuning?</h2>
+            <h2 class="flex items-center gap-3 text-3xl font-bold"><x-lucide name="cpu" class="size-8 text-cobalt" />Need a GPU for faster answers or fine-tuning?</h2>
             <p class="mt-2 text-lg text-ink-soft">Tell us which model you want to run and how many people will use it. An engineer will size a GPU server and send you a quote.</p>
         </div>
         <a href="{{ route('contact') }}" class="btn-primary shrink-0">Request a GPU quote</a>

@@ -30,6 +30,22 @@
 
 <x-product.plans group="ssl" title="SSL certificates" intro="Priced per year. Installation help and unlimited reissues included." />
 
+<section class="border-b border-line bg-paper py-16" aria-label="Included with every certificate">
+    <ul class="mx-auto grid max-w-7xl gap-6 px-4 sm:grid-cols-2 lg:grid-cols-4">
+        @foreach ([
+            ['lock', '256-bit encryption', 'Logins, forms and payments encrypted between browser and server.'],
+            ['badge-check', 'Trusted by every browser', 'No "Not secure" warning in Chrome, Safari, Firefox or Edge.'],
+            ['wrench', 'Installed for you', 'We install it on AmbitionHost servers, or guide you anywhere else.'],
+            ['refresh-cw', 'Unlimited reissues', 'Changed server or lost the key? Reissue at no cost.'],
+        ] as [$icon, $t, $d])
+            <li class="flex gap-4">
+                <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
+                <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block text-[15px]">{{ $d }}</span></span>
+            </li>
+        @endforeach
+    </ul>
+</section>
+
 <section class="mx-auto max-w-7xl px-4 py-20">
     <h2 class="text-3xl font-bold md:text-4xl">Which certificate do you need?</h2>
     <div class="relative mt-8 overflow-x-auto rounded-[var(--radius-panel)] border border-line shadow-[var(--shadow-card)]">

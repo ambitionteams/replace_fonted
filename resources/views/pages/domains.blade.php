@@ -11,7 +11,57 @@
 @section('content')
 <x-page-hero title="Find the domain your business deserves." intro="Search .in, .com, .co.in and 20+ more extensions. Renewal prices are shown up front, so there are no surprises in year two.">
     <x-domain-search id="domains-page" on-dark :value="request('domain', '')" :autorun="filled(request('domain'))" class="mt-9 max-w-2xl" />
+    <x-slot:aside>
+        {{-- Example of what a search returns: live status pills, register and renewal price from PricingService. --}}
+        <figure class="rounded-[calc(var(--radius-panel)+6px)] border border-line-dark bg-navy/80 p-2 shadow-2xl shadow-black/50 backdrop-blur" aria-label="Example search results">
+            <div class="overflow-hidden rounded-[var(--radius-panel)] bg-paper">
+                <div class="flex items-center gap-2 border-b border-line bg-ice px-4 py-3 text-sm text-ink-soft"><x-lucide name="search" class="size-4 text-cobalt" />Results for <span class="font-semibold text-ink">mybrand</span></div>
+                <ul class="divide-y divide-line">
+                    @foreach ([['in', 'available'], ['co.in', 'available'], ['com', 'registered'], ['store', 'available']] as [$tld, $status])
+                        @if ($pricing->tld($tld))
+                            <li class="flex items-center gap-3 px-4 py-3.5">
+                                <span class="min-w-0 flex-1">
+                                    <span class="block truncate font-display text-lg font-semibold text-ink">mybrand.{{ $tld }}</span>
+                                    @if ($status === 'available')
+                                        <span class="mt-0.5 inline-flex items-center gap-1.5 rounded-md bg-emerald-tint px-2 py-0.5 text-xs font-bold text-emerald-strong"><span class="size-1.5 rounded-full bg-emerald" aria-hidden="true"></span>Available</span>
+                                    @else
+                                        <span class="mt-0.5 inline-flex items-center gap-1.5 rounded-md bg-ice px-2 py-0.5 text-xs font-bold text-ink-soft"><span class="size-1.5 rounded-full bg-ink-soft/50" aria-hidden="true"></span>Taken</span>
+                                    @endif
+                                </span>
+                                @if ($status === 'available')
+                                    <span class="text-right text-sm"><x-tld-price :tld="$tld" class="font-bold text-ink" /><span class="text-ink-soft">/yr</span><span class="block text-xs text-ink-soft">Renews at <x-tld-price :tld="$tld" action="renew" /></span></span>
+                                    <span class="grid size-9 place-items-center rounded-lg bg-cobalt text-paper" aria-hidden="true"><x-lucide name="shopping-cart" class="size-4" /></span>
+                                @else
+                                    <span class="text-sm text-ink-soft">Try another</span>
+                                @endif
+                            </li>
+                        @endif
+                    @endforeach
+                </ul>
+                <p class="border-t border-line px-4 py-2.5 text-xs text-ink-soft">Example results. Search above for live availability.</p>
+            </div>
+        </figure>
+    </x-slot:aside>
 </x-page-hero>
+<x-tld-ticker for="domains-page" />
+
+<section class="border-b border-line bg-paper py-16" aria-label="Included with every domain">
+    <ul class="mx-auto grid max-w-7xl gap-x-8 gap-y-8 px-4 sm:grid-cols-2 lg:grid-cols-3">
+        @foreach ([
+            ['network', 'Free DNS management', 'A, CNAME, MX, TXT and SRV records, edited from your dashboard.'],
+            ['lock', 'Transfer lock', 'Your domain stays locked against unauthorised transfers until you unlock it.'],
+            ['refresh-cw', 'Auto-renew with reminders', 'Renewal reminders by email before expiry, so you never lose your name.'],
+            ['forward', 'Email forwarding', 'Forward hello@yourbrand.in to the inbox you already use.'],
+            ['badge-indian-rupee', 'Renewal price up front', 'The renewal rate is shown next to every price. No surprise in year two.'],
+            ['arrow-right-left', 'Easy transfers in', 'Bring domains from another registrar and add a year to each.'],
+        ] as [$icon, $t, $d])
+            <li class="flex gap-4">
+                <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
+                <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block text-[15px]">{{ $d }}</span></span>
+            </li>
+        @endforeach
+    </ul>
+</section>
 
 <section id="pricing" class="scroll-mt-20 mx-auto max-w-7xl px-4 py-20">
     <div class="flex flex-wrap items-end justify-between gap-6">

@@ -11,7 +11,7 @@ class HostingPlan extends Model
     use FlushesPricingCache;
 
     protected $fillable = [
-        'group', 'slug', 'name', 'tagline', 'specs', 'features', 'default_cycle',
+        'group', 'slug', 'name', 'tagline', 'specs', 'features', 'resources', 'free_domain', 'default_cycle',
         'is_featured', 'is_active', 'sort_order', 'legacy_whmcs_pid',
     ];
 
@@ -20,6 +20,7 @@ class HostingPlan extends Model
         return [
             'specs' => 'array',
             'features' => 'array',
+            'resources' => 'array',
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
         ];

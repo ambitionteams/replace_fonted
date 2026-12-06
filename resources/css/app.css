@@ -57,6 +57,8 @@
 }
 
 @layer base {
+    :root { --header-h: 4.0625rem; } /* glass header height, for sticky offsets */
+    fieldset { min-inline-size: 0; } /* browsers default it to min-content, which lets long rows overflow a card */
     html {
         @apply bg-paper text-ink-soft antialiased;
         scroll-behavior: smooth;
@@ -125,11 +127,60 @@
         color: var(--seg-active-fg, var(--color-paper));
     }
     .segmented input { @apply sr-only; }
+    /* Discount badge inside a cycle option: emerald on the idle option, white-on-emerald when selected. */
+    .seg-badge { @apply ml-1.5 rounded-full bg-emerald-tint px-1.5 py-0.5 text-[11px] font-bold leading-none text-emerald-strong; }
+    .segmented > label:has(input:checked) .seg-badge { @apply bg-emerald-strong text-paper; }
+    .segmented-on-dark .seg-badge { @apply bg-emerald-bright/15 text-emerald-bright; }
+    @media (max-width: 40rem) { .segmented > label:not(:has(input:checked)) .seg-badge { display: none; } }
     .segmented-on-dark {
         --seg-bg: rgb(255 255 255 / 0.05);
         --seg-border: var(--color-line-dark);
         --seg-fg: var(--color-mute);
     }
+
+    /* Comparison matrix (x-product.compare). Header sticks below the glass site header on desktop. */
+    .compare-head { @apply border-b border-line bg-ice/95 backdrop-blur; }
+    @media (min-width: 64rem) { .compare-head { position: sticky; top: var(--header-h); z-index: 20; } }
+    .compare-group { @apply border-y border-line bg-cobalt-tint/60 px-5 py-2.5 text-sm font-semibold text-ink; }
+    .compare-row > * { @apply border-b border-line; }
+    .compare-row:hover > * { @apply bg-ice; }
+
+    /* Illustrations (components/art). Ambient motion only; the global reduced-motion rule stops it. */
+    .art-led { animation: art-blink 2.8s steps(1, end) infinite; }
+    .art-led-slow { animation-duration: 4.6s; }
+    @keyframes art-blink { 0%, 62% { opacity: 1; } 63%, 70% { opacity: .25; } 71%, 100% { opacity: 1; } }
+    .art-meter { transform-box: fill-box; transform-origin: left; animation: art-meter 3.4s ease-in-out infinite alternate; }
+    @keyframes art-meter { from { transform: scaleX(.45); } to { transform: scaleX(1); } }
+    .art-flow { stroke-dasharray: 5 100; animation: art-flow 2.8s linear infinite; }
+    @keyframes art-flow { from { stroke-dashoffset: 5; } to { stroke-dashoffset: -100; } }
+    .art-pulse { transform-box: fill-box; transform-origin: center; animation: art-pulse 3s ease-out infinite; }
+    @keyframes art-pulse { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .art-flow { stroke-dasharray: none; stroke-opacity: .35; } }
+
+    /* Bars that grow to --w (speed model, IOPS chart, installer progress). */
+    .bar-fill { width: var(--w, 0%); transition: width 600ms cubic-bezier(.2, .8, .2, 1); }
+
+    /* Speed grade pill */
+    [data-speed-grade][data-grade='good'] { @apply bg-emerald-bright/15 text-emerald-bright; }
+    [data-speed-grade][data-grade='warn'] { @apply bg-amber-400/15 text-amber-300; }
+    [data-speed-grade][data-grade='bad'] { @apply bg-red-400/15 text-red-300; }
+
+    /* Toggle switch (checkbox) */
+    .switch { @apply relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-line-dark transition-colors; }
+    .switch::after { content: ''; @apply absolute left-0.5 size-5 rounded-full bg-paper shadow transition-transform; }
+    input:checked + .switch { @apply bg-cobalt; }
+    input:checked + .switch::after { transform: translateX(1.25rem); }
+    input:focus-visible + .switch { outline: 3px solid var(--color-cobalt-bright); outline-offset: 2px; }
+    .switch-light { @apply bg-line; }
+
+    /* TLD ticker */
+    .ticker-track { animation: ticker 60s linear infinite; }
+    [data-ticker]:hover .ticker-track, [data-ticker]:focus-within .ticker-track { animation-play-state: paused; }
+    @keyframes ticker { to { transform: translateX(-50%); } }
+    @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } [data-ticker] { overflow-x: auto; } }
+
+    /* Tabs (mockup showcase) */
+    [role='tab'][aria-selected='true'] { @apply border-cobalt bg-paper text-ink shadow-[var(--shadow-card)]; }
 
     /* Mega-menu panels */
     [data-menu-panel] { @apply invisible absolute inset-x-4 top-full mx-auto max-w-5xl translate-y-1 pt-2 opacity-0 transition duration-150; }

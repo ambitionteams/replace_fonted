@@ -18,7 +18,7 @@ use Throwable;
  *  default    'INR'
  *  currencies [CODE => [code,name,symbol,locale,decimals,exchange_rate,tax_label]]
  *  groups     [key => [name, per, default_cycle, path]]
- *  plans      [slug => [slug,group,name,tagline,specs,features,featured,default_cycle,sort,
+ *  plans      [slug => [slug,group,name,tagline,specs,features,resources,free_domain,featured,default_cycle,sort,
  *                       prices => [cycle => [CODE => [price,renewal,list,setup]]]]]   (cycle TOTALS)
  *  tlds       [tld  => [tld,category,featured,promo,min_years,max_years,sort,
  *                       prices => [CODE => [register,renew,transfer,restore]]]]     (per year)
@@ -91,6 +91,8 @@ class CatalogCompiler
                 'tagline' => $plan->tagline,
                 'specs' => $plan->specs ?? [],
                 'features' => $plan->features ?? [],
+                'resources' => $plan->resources ?? [],
+                'free_domain' => $plan->free_domain,
                 'featured' => $plan->is_featured,
                 'default_cycle' => $plan->default_cycle,
                 'sort' => $plan->sort_order,
@@ -172,6 +174,8 @@ class CatalogCompiler
                     'tagline' => $plan['tagline'] ?? null,
                     'specs' => $plan['specs'] ?? [],
                     'features' => $plan['features'] ?? [],
+                    'resources' => $plan['resources'] ?? [],
+                    'free_domain' => $plan['free_domain'] ?? null,
                     'featured' => (bool) ($plan['featured'] ?? false),
                     'default_cycle' => $plan['default_cycle'] ?? ($config['groups'][$group]['default_cycle'] ?? null),
                     'sort' => $i + 1,

@@ -36,6 +36,7 @@
                     @foreach ($departments as $key => $label)
                         <label class="flex cursor-pointer items-center gap-3 rounded-[var(--radius-control)] border border-line px-4 py-3 text-ink has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cobalt">
                             <input type="radio" name="department" value="{{ $key }}" class="size-4 accent-cobalt" @checked($selected === $key)>
+                            <x-lucide :name="['sales' => 'messages-square', 'support' => 'life-buoy', 'billing' => 'receipt-indian-rupee', 'partnership' => 'handshake'][$key] ?? 'mail'" class="size-[18px] text-cobalt" />
                             <span class="font-medium">{{ $label }}</span>
                         </label>
                     @endforeach
@@ -95,8 +96,8 @@
                 <ul class="mt-5 space-y-4">
                     <li>
                         <a href="mailto:{{ $c['support_email'] }}?subject=Support%20ticket" class="group flex items-start gap-3">
-                            <span class="status-dot mt-1.5" aria-hidden="true"></span>
-                            <span><span class="block font-semibold text-paper group-hover:underline">Open a 24/7 support ticket</span>Email {{ $c['support_email'] }}. Every email becomes a tracked ticket.</span>
+                            <x-lucide name="ticket" class="mt-0.5 text-emerald-bright" />
+                            <span><span class="block font-semibold text-paper group-hover:underline">Open a 24/7 support ticket</span>Email {{ $c['support_email'] }}. Every email becomes a tracked ticket, answered in {{ $c['languages'] }}.</span>
                         </a>
                     </li>
                     @if ($c['whatsapp'])
@@ -110,20 +111,20 @@
                     @if ($c['phone'])
                         <li>
                             <a href="tel:{{ preg_replace('/[^\d+]/', '', $c['phone']) }}" class="group flex items-start gap-3">
-                                <svg class="mt-0.5 size-5 shrink-0 text-cobalt-bright" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z"/></svg>
+                                <x-lucide name="phone" class="mt-0.5 text-cobalt-bright" />
                                 <span><span class="block font-semibold text-paper group-hover:underline">Call {{ $c['phone'] }}</span>9 am to 9 pm IST, Monday to Saturday</span>
                             </a>
                         </li>
                     @endif
                     <li>
                         <a href="{{ route('status') }}" class="group flex items-start gap-3">
-                            <svg class="mt-0.5 size-5 shrink-0 text-cobalt-bright" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+                            <x-lucide name="activity" class="mt-0.5 text-cobalt-bright" />
                             <span><span class="block font-semibold text-paper group-hover:underline">Check service status</span>See if there's a known issue first.</span>
                         </a>
                     </li>
                     <li>
                         <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="group flex items-start gap-3">
-                            <svg class="mt-0.5 size-5 shrink-0 text-cobalt-bright" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+                            <x-lucide name="circle-user" class="mt-0.5 text-cobalt-bright" />
                             <span><span class="block font-semibold text-paper group-hover:underline">Client area</span>Services, invoices and tickets.</span>
                         </a>
                     </li>

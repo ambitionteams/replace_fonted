@@ -4,10 +4,12 @@
 
 ## Current status
 
-**Phase 3: complete.** Dedicated product pages, domain transfer, a working contact form and technical SEO are live.
-25 tests pass, including the zero-broken-links crawl.
+**Visual overhaul + PHP 8.2 compatibility: complete.** The app now runs on Laravel 11 / PHP 8.2+, and every
+public page has rich illustrations, interactive mockups, Lucide icons and full per-plan server specs.
+31 tests pass on **PHP 8.2.36 (Docker `php:8.2-cli`) and PHP 8.3**, including the zero-broken-links crawl.
+No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages; no console errors.
 
-✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–3).
+✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–3 + overhaul).
 
 ### ▶ Exact next step to execute
 **Start Phase 4: native checkout and client dashboard.** In this order:
@@ -31,7 +33,7 @@
 
 ### Phase 1: Foundation: pricing DB, PricingService, currency switcher ✅
 - [x] `CLAUDE.md` rules, `PROGRESS.md` tracker
-- [x] Laravel 13 + Tailwind 4 + Vite; self-hosted fonts (Fontsource)
+- [x] Laravel 13 (now 11, see Overhaul) + Tailwind 4 + Vite; self-hosted fonts (Fontsource)
 - [x] Migrations/models: `currencies`, `hosting_plans`, `hosting_plan_prices`, `domain_tlds`, `domain_tld_prices` (auto cache-flush)
 - [x] `config/ambition_pricing.php` seed + fallback (INR/USD, 8 groups, 25 plans, 23 TLDs) + idempotent `PricingSeeder`
 - [x] `PricingService` + `CatalogCompiler` (DB → config fallback, currency auto-conversion, cached)
@@ -69,6 +71,30 @@
 - [x] Tests: 25 passing (new `PhaseThreeTest`; `RouteAuditTest` now checks the sitemap's page list is all linked)
 - [x] Earlier in Phase 2/3: AI Hosting, `/domains`, About, Status, legal pages (**legal pages are drafts: need legal review**)
 
+### Overhaul: PHP 8.2 compatibility + flagship UI ✅
+- [x] **Compatibility:** `composer.json` → `php ^8.2`, `laravel/framework ^11.0`, `phpunit ^11.0`, `laravel/pao` removed, platform pinned
+      to PHP 8.2.0, fresh `composer.lock` (Laravel 11.57). `config/database.php` uses `PDO::MYSQL_ATTR_SSL_CA` (no `Pdo\Mysql`).
+      CI matrix PHP 8.2/8.3/8.4; `TestCase` uses `withoutVite()` so CI needs no build. Sitemap's `<?xml` moved out of Blade
+      (it crashed under `short_open_tag` on 8.2).
+- [x] **Plan data:** `hosting_plans.resources` (JSON) + `free_domain` (migration `2026_12_08_000000`), seeded from
+      `config/ambition_pricing.php` for every shared/WordPress/reseller/cloud/VPS/AI plan (CPU, DDR5 RAM, NVMe Gen4, I/O, IOPS,
+      entry processes, nproc, PHP workers, inodes, PHP versions, JetBackup, Imunify360, …). `PricingService::cycleSavings()` and
+      `cheapestPlanWithFreeDomain()`.
+- [x] **Plan cards:** 1 / 12 / 36-month toggle with live "−N%" badges (derived from prices), strikethrough list price,
+      renewal disclosure, "See full server specs" drawer (drawers in a row open together).
+- [x] **Comparison matrix:** sticky header under the site header on desktop, grouped Plan basics / Server resources / Features,
+      Most popular badge, live prices, Add to cart row; specs never shown twice.
+- [x] **Icons:** Lucide, vendored (`npm run icons` → `resources/icons/lucide.php`, ISC licence alongside), `<x-lucide>`.
+- [x] **Illustrations (`components/art/*`):** glowing server rack, Indian DC network topology, NVMe vs SATA vs HDD IOPS chart,
+      server stack & speed visualizer (toggle layers), tabbed control-panel showcase (WordPress / cPanel / migration / support),
+      LiteSpeed Cache panel (toggles + purge), WHM reseller panel, business inbox with SPF/DKIM/DMARC, data-center facts.
+- [x] **Home:** offer pill ("Starting at ₹69/mo + free .in domain on Business", all derived), domain search, live TLD price ticker
+      (click fills the search), speed visualizer, trust bar, plans, showcase, data center, IOPS chart, matrix, FAQ, CTA.
+- [x] **Pages enriched:** shared, WordPress, VPS (+cloud), reseller, AI hosting, domains, domain transfer, email, SSL, contact.
+- [x] **Honesty:** placeholder testimonials deleted; reviews section and rating badge render only from real data
+      (`ambition.reviews.items`, `AMBITION_RATING_*`). Illustrative figures are labelled on each card.
+- [x] Tests: 31 passing (new `OverhaulTest`).
+
 ### Phase 4: Native cart, checkout, client dashboard ⏳
 - [x] Client login (`/login`, `POST /login`, `POST /logout`) + guarded `/dashboard` shell
 - [ ] Registration + password reset (migrated WHMCS clients will need a "set your password" email)
@@ -88,7 +114,14 @@
 
 - **No WHMCS at runtime.** Pricing, cart, domain checks and login are native.
 - **Pricing flow:** `config/ambition_pricing.php` → `PricingSeeder` → DB → `CatalogCompiler` → cached catalogue → `PricingService` → components → `data-amounts` JSON → `currency.js`. `PricingService::cheapestPlan($group)` powers every "from ₹X" label.
-- **Copy flow:** product headlines/intros/included/FAQ, home FAQ, testimonials, status, contact, spec labels → `config/ambition.php`.
+- **Copy flow:** product headlines/intros/included/FAQ, home FAQ, reviews, status, contact, spec + resource labels, home speed model,
+  showcase and data-center facts → `config/ambition.php`.
+- **Plan resources:** `hosting_plans.resources` / `free_domain` → `CatalogCompiler` → `plan-card` drawer + `product/compare` "Server resources".
+- **Progressive enhancement (`resources/js/ui.js`):** `[data-specs-sync]`, `[data-tabs]` (ARIA tabs + arrow keys), `[data-speed-model]`,
+  `[data-ticker]`, `[data-purge]`, `[data-play]`. Every widget renders a correct static state without JS.
+- **Icons:** `scripts/build-icons.mjs` scans quoted lowercase names in `resources/views` + `config`; unknown icon throws outside production.
+- **Mobile layout traps (fixed, keep in mind):** grid children need `min-w-0` / `grid-cols-1`; `fieldset` min-width is reset in
+  `app.css`; wrap `sr-only` tables in a `div.sr-only` (tables ignore overflow).
 - **Product URLs:** each pricing group in `config/ambition_pricing.php` has `route` (+ optional `anchor`, e.g. cloud → `hosting.vps#cloud`) and `legacy_path`.
   Always link with `PricingService::groupUrl($group)`; menu, footer and homepage do. A new group needs a route + view in `routes/web.php`.
 - **Product page building blocks** (`resources/views/components/product/*`): `hero-cta`, `plans`, `compare` (specs from PricingService + config feature rows;
@@ -125,9 +158,14 @@
 - All prices/specs in `config/ambition_pricing.php` (placeholders).
 - Business claims in copy: "30-day money-back", "free migration", "99.99% uptime" (`AMBITION_UPTIME_30D`), "engineer replies within one working day", support hours.
 - Legal drafts in `resources/views/legal/*`; GSTIN / legal name / address via `.env` (`AMBITION_GSTIN`, `AMBITION_LEGAL_NAME`, `AMBITION_ADDRESS`).
-- Replace sample testimonials with real, permissioned reviews.
-- **Technical claims written in Phase 3 copy (confirm or edit in `config/ambition.php`):** AMD EPYC vCPUs, NVMe in RAID-10, "up to 6x faster than SATA SSD",
-  Tier III Indian data center, CloudLinux isolation, PHP 8.1–8.3, Redis on Business/Pro, 1 Gbps ports, DDoS mitigation, VPS OS list
+- Add real, permissioned reviews to `ambition.reviews.items` and set `AMBITION_RATING_SCORE` / `_COUNT` / `_SOURCE` / `_URL` from your
+  real Google or Trustpilot profile; until then both stay hidden (by design: no invented ratings).
+- **Claims added in the overhaul (confirm or edit in `config/ambition_pricing.php` `resources` and `config/ambition.php`):** DDR5 ECC RAM,
+  NVMe Gen4, per-plan LVE limits (I/O, IOPS, entry processes, nproc, PHP workers, inodes), JetBackup restore points, Imunify360 on every plan,
+  AMD EPYC, free domain per plan (`free_domain`), "around 10x the random-read IOPS of SATA", 24/7 support in Hindi and English,
+  Tier III data center facts, the speed-model numbers (`ambition.home.speed`, labelled illustrative) and IOPS chart figures.
+- **Technical claims written in Phase 3 copy (confirm or edit in `config/ambition.php`):** AMD EPYC vCPUs, NVMe Gen4 in RAID-10,
+  Tier III Indian data center, CloudLinux isolation, PHP 7.4–8.3, Redis on Business/Pro, 1 Gbps ports, DDoS mitigation, VPS OS list
   (Ubuntu/Debian/AlmaLinux/Rocky), provisioning "about 5 minutes", transfer "5 to 7 days", email DNS records (`mx1.ambitionhost.in` etc.),
   SSL warranty amounts, reseller calculator default charge (₹299 / $5 per client).
 - Set `AMBITION_WHATSAPP`, `AMBITION_PHONE`, `AMBITION_GSTIN`, `AMBITION_LEGAL_NAME`, `AMBITION_ADDRESS`, `AMBITION_INQUIRY_EMAIL` in production `.env`
@@ -135,6 +173,8 @@
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Overhaul:** Laravel 11 / PHP 8.2+; plan resources + free domain in the DB; spec drawers, savings badges, sticky matrix; Lucide icons;
+  SVG/interactive art on every product page; new home hero with TLD ticker and speed visualizer; real-only reviews/rating; 31 tests on PHP 8.2 + 8.3.
 - **Phase 3:** dedicated Shared/WordPress/VPS+Cloud/Reseller/Email/SSL pages with comparison tables, architecture specs, calculators and FAQs; 301s from old URLs; `/domains/transfer` with encrypted EPP; working `/contact` with DB storage + mail; sitemap, robots, OG/Twitter, Organization/Product/FAQPage JSON-LD; 25 tests passing.
 - **Phase 2:** new enterprise palette; glass mega-menu header; enterprise footer with status + payment badges; homepage; data-driven product pages; domains page; company/status/legal pages; client login + dashboard shell; concurrent RDAP; 17 tests passing.
 - **Phase 1:** Laravel 13 scaffold; WHMCS retired for native architecture; pricing DB + `PricingService`; currency switcher; native cart + RDAP check; AI Hosting page.

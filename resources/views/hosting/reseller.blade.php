@@ -18,6 +18,9 @@
         <a href="#calculator" class="btn-primary">Calculate your profit</a>
         <a href="#plans" class="btn-ghost-light">See reseller plans</a>
     </div>
+    <x-slot:aside>
+        <x-art.whm-panel />
+    </x-slot:aside>
 </x-page-hero>
 
 {{-- Signature interaction: the white-label profit calculator. --}}
@@ -74,9 +77,11 @@
     <div class="mx-auto max-w-7xl px-4">
         <h2 class="max-w-2xl text-3xl font-bold md:text-4xl">Everything an agency needs to sell hosting</h2>
         <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            @foreach ($copy['agency'] as [$title, $text])
-                <div class="card p-7">
-                    <h3 class="text-xl font-bold">{{ $title }}</h3>
+            @foreach ($copy['agency'] as $row)
+                @php [$title, $text] = $row; @endphp
+                <div class="card p-7 transition-shadow hover:shadow-[var(--shadow-lift)]">
+                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$row[2] ?? 'check'" /></span>
+                    <h3 class="mt-5 text-xl font-bold">{{ $title }}</h3>
                     <p class="mt-2">{{ $text }}</p>
                 </div>
             @endforeach

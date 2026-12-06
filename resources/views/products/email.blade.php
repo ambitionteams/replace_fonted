@@ -38,13 +38,38 @@
 
 <x-product.plans group="email" title="Business email plans" intro="Priced per mailbox, per month. Mix and match mailbox counts at checkout." />
 
+<section class="on-dark relative overflow-hidden bg-midnight py-24" aria-labelledby="inbox-title">
+    <div aria-hidden="true" class="pointer-events-none absolute -right-32 top-0 size-[30rem] rounded-full bg-cobalt/20 blur-[120px]"></div>
+    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+        <x-art.inbox />
+        <div>
+            <h2 id="inbox-title" class="text-4xl font-bold">An inbox that looks like a business</h2>
+            <p class="mt-4 text-lg">Customers trust accounts@yourbrand.in more than a free webmail address. Read it in the browser or on any phone and laptop.</p>
+            <ul class="mt-8 grid gap-5 sm:grid-cols-2">
+                @foreach ([
+                    ['globe', 'Webmail anywhere', 'A fast web inbox at webmail.yourbrand.in.'],
+                    ['smartphone', 'Phone and laptop sync', 'IMAP and SMTP for Gmail app, Outlook and Apple Mail.'],
+                    ['calendar', 'Calendars and contacts', 'Shared calendars on Mail Business and above.'],
+                    ['inbox', 'Free import', 'We bring over mail from Gmail, Microsoft 365 or any IMAP host.'],
+                ] as [$icon, $t, $d])
+                    <li class="flex gap-3.5">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt/15 text-cobalt-bright"><x-lucide :name="$icon" /></span>
+                        <span><span class="block font-semibold text-paper">{{ $t }}</span><span class="block text-sm">{{ $d }}</span></span>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+    </div>
+</section>
+
 <section class="mx-auto max-w-7xl px-4 py-20">
     <div class="grid gap-12 lg:grid-cols-[1fr_1.4fr] [&>*]:min-w-0">
         <div>
             <h2 class="text-3xl font-bold md:text-4xl">Mail that lands in the inbox, not spam</h2>
             <ul class="mt-8 space-y-6">
-                @foreach ($copy['deliverability'] as [$t, $d])
-                    <li class="flex gap-3"><x-icon.check class="mt-1 size-5 shrink-0 text-emerald" /><span><span class="block font-semibold text-ink">{{ $t }}</span>{{ $d }}</span></li>
+                @foreach ($copy['deliverability'] as $row)
+                    @php [$t, $d] = $row; @endphp
+                    <li class="flex gap-4"><span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$row[2] ?? 'check'" /></span><span><span class="block font-semibold text-ink">{{ $t }}</span>{{ $d }}</span></li>
                 @endforeach
             </ul>
         </div>
