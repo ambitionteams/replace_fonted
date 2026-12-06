@@ -175,7 +175,13 @@ Route::middleware('auth')->group(function () {
 });
 
 // Admin control center: staff roles only (EnsureStaff: clients get 404, staff need two-factor sign-in).
-Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(function () {
+// Staff sign-in, on the admin path (changeable at /{path}/settings; config admin.path, saved in site_settings).
+Route::prefix(config('admin.path'))->name('admin.')->group(function () {
+    Route::get('/login', [LoginController::class, 'adminShow'])->name('login');
+    Route::post('/login', [LoginController::class, 'adminStore'])->middleware('throttle:8,1,admin.login.store')->name('login.store');
+});
+
+Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
 
     Route::middleware('staff:support,billing')->group(function () {
@@ -228,6 +234,7 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
 
         Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('settings');
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
+        Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
 
         Route::get('/servers', [Admin\ServerController::class, 'index'])->name('servers');
         Route::get('/servers/new', [Admin\ServerController::class, 'create'])->name('servers.create');

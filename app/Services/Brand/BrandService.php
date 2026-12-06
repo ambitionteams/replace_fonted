@@ -31,6 +31,7 @@ class BrandService
         'phone' => ['ambition.contact.phone', 'Phone', 'text'],
         'whatsapp' => ['ambition.contact.whatsapp', 'WhatsApp number (digits with country code)', 'text'],
         'theme' => ['ambition.theme', 'Active frontend theme', 'theme'],
+        'admin_path' => ['admin.path', 'Admin URL path', 'admin_path'],
     ];
 
     private ?array $settings = null;

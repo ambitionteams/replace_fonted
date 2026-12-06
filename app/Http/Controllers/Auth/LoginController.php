@@ -26,7 +26,28 @@ class LoginController extends Controller
         return view('auth.login');
     }
 
+    /** Staff sign-in page on the admin path. Signed-in staff go straight to the admin area. */
+    public function adminShow(Request $request): View|RedirectResponse
+    {
+        if ($request->user()?->isStaff()) {
+            return redirect()->route('admin.dashboard');
+        }
+
+        return view('admin.login');
+    }
+
+    /** Same checks as the client login, but only staff accounts get in (clients see the same generic error). */
+    public function adminStore(Request $request): RedirectResponse
+    {
+        return $this->attempt($request, staffOnly: true);
+    }
+
     public function store(Request $request): RedirectResponse
+    {
+        return $this->attempt($request);
+    }
+
+    private function attempt(Request $request, bool $staffOnly = false): RedirectResponse
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
@@ -37,8 +58,8 @@ class LoginController extends Controller
         $provider = Auth::getProvider();
         $user = $provider->retrieveByCredentials(['email' => $credentials['email']]);
 
-        if (! $user || ! $provider->validateCredentials($user, $credentials)) {
-            Audit::log('login.failed', $user, ['email' => $credentials['email']], $user?->id);
+        if (! $user || ! $provider->validateCredentials($user, $credentials) || ($staffOnly && ! $user->isStaff())) {
+            Audit::log($staffOnly ? 'admin.login.failed' : 'login.failed', $user, ['email' => $credentials['email']], $user?->id);
             throw ValidationException::withMessages([
                 'email' => 'That email and password don\'t match an account. Check both and try again.',
             ]);
@@ -52,13 +73,14 @@ class LoginController extends Controller
             $request->session()->put(self::CHALLENGE, [
                 'id' => $user->id,
                 'remember' => $request->boolean('remember'),
+                'admin' => $staffOnly,
                 'expires' => now()->addMinutes(10)->timestamp,
             ]);
 
             return redirect()->route('two-factor.challenge');
         }
 
-        return $this->complete($request, $user, $request->boolean('remember'));
+        return $this->complete($request, $user, $request->boolean('remember'), $staffOnly);
     }
 
     public function challenge(Request $request): View|RedirectResponse
@@ -82,7 +104,7 @@ class LoginController extends Controller
 
         $request->session()->forget(self::CHALLENGE);
 
-        return $this->complete($request, $user, $pending['remember']);
+        return $this->complete($request, $user, $pending['remember'], (bool) ($pending['admin'] ?? false));
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -94,8 +116,16 @@ class LoginController extends Controller
         return redirect()->route('home');
     }
 
-    private function complete(Request $request, User $user, bool $remember): RedirectResponse
+    private function complete(Request $request, User $user, bool $remember, bool $admin = false): RedirectResponse
     {
+        if ($admin) {
+            Auth::login($user, $remember);
+            $request->session()->regenerate();
+            Audit::log('admin.login', $user);
+
+            return redirect()->intended(route('admin.dashboard'));
+        }
+
         Auth::login($user, $remember);
         $request->session()->regenerate();
         Audit::log('login', $user);

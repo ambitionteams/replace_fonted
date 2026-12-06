@@ -25,7 +25,7 @@ class ApplyTheme
         // Start every request from the active theme (long-running workers reuse the singleton).
         $this->themes->reset();
 
-        if ($request->is('admin', 'admin/*')) {
+        if ($request->is(config('admin.path'), config('admin.path').'/*')) {
             $this->themes->preview(ThemeManager::DEFAULT);
 
             return $next($request);

@@ -234,6 +234,16 @@ Earlier next steps, kept for reference:
 - [x] Fixes found on the way: `npm run icons` broke on Windows (`C:\C:\` path), now uses `fileURLToPath` and scans
       `resources/themes`; `phpunit.xml` listed a missing `tests/Unit` suite (PHPUnit 11 refused to start on a fresh clone)
 
+### Separate staff login + changeable admin URL (2026-12-06) ✅
+- `config/admin.php` `path` (env `ADMIN_PATH`, default `admin`); `BrandService::FIELDS['admin_path']` overlays it at boot (before routes load).
+- Routes: `admin.login` / `admin.login.store` (`/{path}/login`, throttle 8/min) outside the auth group; admin group prefix = `config('admin.path')`;
+  `admin.settings.admin-path` (PUT, staff:admin): regex `a-z0-9` + single dashes, 3-40 chars, refuses first segments of other routes; audit
+  `settings.admin_path_changed`; re-runs `route:cache` when routes are cached; redirects to the new `/{path}/settings`.
+- `LoginController::adminShow/adminStore` share `attempt()` with the client login (2FA challenge carries an `admin` flag); non-staff get the
+  generic error + `admin.login.failed` audit; success audits `admin.login`. `bootstrap/app.php` `redirectGuestsTo` sends admin-area guests to the staff login.
+- View `admin/login.blade.php` (noindex, `SeoController::PRIVATE`); settings page has an "Admin URL" card. `ApplyTheme` + robots use the config path.
+- Tests: `tests/Feature/Admin/AdminLoginTest.php`. Local admin account created for the owner (password given in chat, not stored anywhere).
+
 ### Live catalogue sync (2026-12-06) ✅
 - [x] Read every live page (home, Premium, Unlimited, Cloud, Self-managed / Fully managed / Optimised VPS, Agency, Business
       Email, Business Gmail, Offers, Sales). Plan data, names and monthly / yearly prices copied into

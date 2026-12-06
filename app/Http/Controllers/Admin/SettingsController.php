@@ -27,6 +27,38 @@ class SettingsController extends Controller
         ]);
     }
 
+    /**
+     * Moves the admin area (and its staff login) to a new path, like renaming the WHMCS admin folder. The path must not
+     * clash with a public page. Cached routes are rebuilt so the change applies at once.
+     */
+    public function updateAdminPath(Request $request): RedirectResponse
+    {
+        $current = (string) config('admin.path');
+        $reserved = collect(\Illuminate\Support\Facades\Route::getRoutes()->getRoutes())
+            ->map(fn ($route) => strtolower(explode('/', $route->uri())[0]))
+            ->reject(fn ($segment) => $segment === $current || $segment === '' || str_starts_with($segment, '{'))
+            ->merge(['api', 'storage', 'build', 'vendor', 'up', 'webhooks'])->unique()->values()->all();
+
+        $data = $request->validate([
+            'admin_path' => ['required', 'string', 'min:3', 'max:40', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::notIn($reserved)],
+        ], [
+            'admin_path.regex' => 'Use lowercase letters, numbers and single dashes only, like team-panel-7.',
+            'admin_path.not_in' => 'That path is already used by a page of the site. Pick another.',
+        ]);
+        $path = $data['admin_path'];
+        if ($path === $current) {
+            return back()->with('status', 'The admin URL is unchanged.');
+        }
+
+        $this->brand->set(['admin_path' => $path]);
+        Audit::log('settings.admin_path_changed', null, ['from' => $current, 'to' => $path]);
+        if (app()->routesAreCached()) {
+            \Illuminate\Support\Facades\Artisan::call('route:cache');
+        }
+
+        return redirect()->to(url($path.'/settings'))->with('status', 'Admin URL changed. Staff now sign in at '.url($path.'/login').'. Bookmark it.');
+    }
+
     public function update(Request $request): RedirectResponse
     {
         $data = $request->validate([

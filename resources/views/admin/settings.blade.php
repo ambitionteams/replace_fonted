@@ -8,6 +8,7 @@
     @csrf @method('PUT')
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         @foreach ($fields as $key => [$path, $label, $type])
+            @continue($type === 'admin_path')
             @if ($type === 'textarea')
                 <div class="md:col-span-2">
                     <label for="s-{{ $key }}" class="field-label">{{ $label }}</label>
@@ -29,5 +30,19 @@
         @endforeach
     </div>
     <button class="btn-primary mt-8">Save settings</button>
+</form>
+
+<form method="POST" action="{{ route('admin.settings.admin-path') }}" class="card mt-8 p-6 sm:p-8" novalidate>
+    @csrf @method('PUT')
+    <h2 class="text-xl font-bold">Admin URL</h2>
+    <p class="mt-1 max-w-3xl text-sm">The admin area and its staff login live under this path. Pick one that is hard to guess; after saving, the old address stops working (404) and you are taken to the new one. Bookmark it.</p>
+    <label for="s-admin-path" class="field-label mt-5">Admin URL path</label>
+    <div class="flex max-w-xl items-stretch">
+        <span class="flex items-center rounded-l-[var(--radius-control)] border border-r-0 border-line-strong bg-ice px-3 text-sm text-ink-strong">{{ rtrim(url('/'), '/') }}/</span>
+        <input id="s-admin-path" name="admin_path" value="{{ old('admin_path', $values['admin_path']) }}" class="field rounded-l-none font-mono" autocomplete="off" spellcheck="false" required
+               @error('admin_path') aria-invalid="true" aria-describedby="s-admin-path-error" @else aria-describedby="s-admin-path-hint" @enderror>
+    </div>
+    @error('admin_path')<p id="s-admin-path-error" class="field-error">{{ $message }}</p>@else<p id="s-admin-path-hint" class="field-hint">3 to 40 lowercase letters, numbers and dashes. Staff login: {{ rtrim(url('/'), '/') }}/{{ $values['admin_path'] }}/login</p>@enderror
+    <button class="btn-outline mt-6">Change admin URL</button>
 </form>
 @endsection

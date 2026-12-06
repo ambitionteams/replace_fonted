@@ -101,6 +101,11 @@ nullable `legacy_whmcs_*` column used by that importer.
   (`LightThemeTest` scans `resources/themes` too) and render every public page (`ThemeTest`).
 - **First-visit currency:** cookie > session > visitor country (`CountryResolver`: CF-IPCountry and other CDN headers, then
   optional `GEOIP_LOOKUP_URL`) mapped through `billing.currency_by_country` > default.
+- **Admin URL + staff login:** the admin area lives under `config('admin.path')` (default `admin`, env `ADMIN_PATH`, changed by an
+  admin at `/{path}/settings` > Admin URL, saved as `site_settings.admin_path`; reserved first segments of public routes are refused;
+  cached routes are rebuilt). Staff sign in at `route('admin.login')` (`/{path}/login`, clients get the generic error); guests of the
+  admin area are sent there (`redirectGuestsTo`). Never hardcode `/admin` or `is('admin/*')`: use the route names / `config('admin.path')`.
+  A custom path is never listed in robots.txt. First admin: `php artisan admin:user`.
 - **Roles:** `users.role` = client | support | billing | admin. `/admin` routes use `staff` / `staff:billing` / `staff:admin`
   (`EnsureStaff`: clients get 404, admins pass every role, staff need 2FA when `ADMIN_REQUIRE_2FA`). First admin: `php artisan admin:user`.
 - **Passwords:** the `legacy-eloquent` provider accepts WHMCS hashes in `users.legacy_password` once, then rehashes to bcrypt.

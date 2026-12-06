@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route as Router;
 class SeoController extends Controller
 {
     /** Named routes that must never appear in the sitemap (private, transactional or utility URLs). */
-    public const PRIVATE = ['login', 'dashboard', 'cart.index', 'currency.switch', 'domains.check', 'sitemap', 'robots', 'storage.local', 'storage.local.upload'];
+    public const PRIVATE = ['login', 'admin.login', 'dashboard', 'cart.index', 'currency.switch', 'domains.check', 'sitemap', 'robots', 'storage.local', 'storage.local.upload'];
 
     /** Every public, parameter-free GET page, built from the route table so new pages appear automatically. */
     public static function publicRoutes(): array
@@ -50,7 +50,7 @@ class SeoController extends Controller
     {
         $lines = ['User-agent: *'];
         if (app()->environment('production')) {
-            foreach (['/admin', '/cart', '/checkout', '/dashboard', '/login', '/register', '/currency/', '/domains/check'] as $path) {
+            foreach ([...(config('admin.path') === 'admin' ? ['/admin'] : []), '/cart', '/checkout', '/dashboard', '/login', '/register', '/currency/', '/domains/check'] as $path) {
                 $lines[] = "Disallow: {$path}";
             }
         } else {

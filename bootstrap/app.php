@@ -21,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias(['staff' => EnsureStaff::class, 'email.code' => \App\Http\Middleware\EnsureEmailVerified::class]);
         // Payment gateways post webhooks without a session; WebhookController verifies their signatures instead.
         $middleware->validateCsrfTokens(except: ['webhooks/*']);
+        // Signed-out visitors of the admin area go to the staff login; everyone else to the client login.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is(config('admin.path'), config('admin.path').'/*')
+            ? route('admin.login') : route('login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
