@@ -11,9 +11,9 @@
 
     // Mega-menu: panel => product groups (URLs from PricingService::groupUrl(), config: ambition_pricing.groups.*.route).
     $menu = [
-        'hosting' => ['label' => 'Hosting', 'groups' => ['unlimited', 'shared', 'wordpress', 'reseller']],
-        'cloud' => ['label' => 'Cloud & VPS', 'groups' => ['cloud', 'vps', 'vps-managed']],
-        'security' => ['label' => 'Email & Security', 'groups' => ['email', 'ssl']],
+        'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'unlimited', 'wordpress', 'agency', 'reseller']],
+        'cloud' => ['label' => 'Cloud & VPS', 'groups' => ['cloud', 'vps', 'vps-managed', 'vps-optimised']],
+        'security' => ['label' => 'Email & Security', 'groups' => ['email', 'workspace', 'ssl']],
     ];
     $productLink = function (string $group) use ($pricing, $products) {
         $slug = $pricing->cheapestPlan($group);
@@ -34,6 +34,9 @@
         'cloud' => 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7Z',
         'vps' => 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3',
         'vps-managed' => 'M4 5h16v14H4zM9 12l2 2 4-4',
+        'vps-optimised' => 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z',
+        'agency' => 'M4 8h16v11H4zM9 8V5h6v3',
+        'workspace' => 'M4 6h16v12H4zM4 7l8 6 8-6M15 17l2 2 3-4',
         'email' => 'M4 6h16v12H4zM4 7l8 6 8-6',
         'ssl' => 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
     ];
@@ -74,6 +77,10 @@
                                     <li><a href="{{ route('domains.index') }}#pricing" class="group block rounded-lg p-4 hover:bg-ice">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Domain pricing</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Registration, renewal and transfer prices for every extension.</span>
+                                    </a></li>
+                                    <li><a href="{{ route('offers') }}" class="group block rounded-lg p-4 hover:bg-ice">
+                                        <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Domain offers</span>
+                                        <span class="mt-1 block text-sm font-normal text-ink-soft">.in and bulk .com deals through our sales team.</span>
                                     </a></li>
                                 </ul>
                                 <div class="border-l border-line bg-ice p-6">
@@ -122,6 +129,7 @@
             <ul class="mt-2 divide-y divide-line border-y border-line">
                 <li><a href="{{ route('domains.index') }}" class="block py-3 font-semibold text-ink">Domain search</a></li>
                 <li><a href="{{ route('domains.transfer') }}" class="block py-3 font-semibold text-ink">Domain transfer</a></li>
+                <li><a href="{{ route('offers') }}" class="block py-3 font-semibold text-ink">Domain offers</a></li>
             </ul>
             @foreach (['hosting', 'cloud', 'ai', 'security'] as $key)
                 @if ($key === 'ai')
@@ -141,7 +149,7 @@
                 </ul>
             @endforeach
             <ul class="mt-6 divide-y divide-line border-y border-line">
-                <li><a href="{{ route('contact') }}" class="block py-3 font-semibold text-ink">Contact sales</a></li>
+                <li><a href="{{ route('sales') }}" class="block py-3 font-semibold text-ink">Contact sales</a></li>
             </ul>
             <a href="{{ $clientArea }}" class="btn-primary mt-6 w-full">{{ auth()->check() ? 'Client area' : 'Client Login' }}</a>
         </div>
@@ -167,7 +175,7 @@
                     <nav aria-label="Hosting">
                         <p class="font-semibold text-ink">Hosting</p>
                         <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
-                            @foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'vps', 'vps-managed', 'reseller'] as $group)
+                            @foreach (['shared', 'unlimited', 'cloud', 'vps', 'vps-managed', 'vps-optimised', 'agency', 'wordpress', 'reseller'] as $group)
                                 <li><a class="hover:text-cobalt hover:underline" href="{{ $pricing->groupUrl($group) }}">{{ $pricing->group($group)['name'] }}</a></li>
                             @endforeach
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('hosting.ai') }}">AI Hosting</a></li>
@@ -179,7 +187,9 @@
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.index') }}">Domain search</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.index') }}#pricing">Domain pricing</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.transfer') }}">Domain transfer</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('offers') }}">Domain offers</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('email') }}">Business Email</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('email.workspace') }}">Business Gmail</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('ssl') }}">SSL Certificates</a></li>
                         </ul>
                     </nav>
@@ -188,6 +198,7 @@
                         <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('about') }}">About us</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('contact') }}">Contact</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('sales') }}">Sales team</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('status') }}">Service status</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ $clientArea }}">{{ auth()->check() ? 'Client area' : 'Client login' }}</a></li>
                         </ul>

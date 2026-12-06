@@ -24,7 +24,7 @@ class PhaseThreeTest extends TestCase
     {
         $this->get('/hosting/shared')->assertOk()->assertSee('Built on the stack serious hosts use')->assertSee('Free migration in three steps');
         $this->get('/hosting/wordpress')->assertOk()->assertSee('LiteSpeed Cache, preconfigured')->assertSee('Staging with one-click push');
-        $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('KVM specifications')->assertSee('data-server-filter', false)->assertSee('Fully Managed VPS')->assertSee('32 vCPU');
+        $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('VPS specifications')->assertSee('data-server-filter', false)->assertSee('Fully Managed VPS')->assertSee('Titan (India)');
         $this->get('/hosting/reseller')->assertOk()->assertSee('data-reseller-calc', false)->assertSee('White-label everything');
         $this->get('/email')->assertOk()->assertSee('data-mail-calc', false)->assertSee('_dmarc');
         $this->get('/ssl')->assertOk()->assertSee('Which certificate do you need?')->assertSee('Extended Validation SSL');
@@ -120,7 +120,7 @@ class PhaseThreeTest extends TestCase
 
         $product = collect($m[1])->map(fn ($j) => json_decode($j, true))->firstWhere('@type', 'Product');
         $this->assertSame('INR', $product['offers']['priceCurrency']);
-        $this->assertEquals(38, $product['offers']['lowPrice']);   // from PricingService, never hardcoded
+        $this->assertEquals(59, $product['offers']['lowPrice']);   // from PricingService, never hardcoded
 
         $this->get(route('cart.index'))->assertSee('<meta name="robots" content="noindex">', false);
     }

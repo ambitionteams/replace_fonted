@@ -19,7 +19,11 @@ use Illuminate\Support\Facades\DB;
 class PricingSeeder extends Seeder
 {
     /** Slugs earlier versions of this seed created and the live-site catalogue (2026-12) replaced. */
-    private const RETIRED_PLANS = ['shared-business', 'cloud-startup', 'cloud-pro', 'cloud-enterprise', 'email-business'];
+    private const RETIRED_PLANS = [
+        'shared-business', 'cloud-startup', 'cloud-pro', 'cloud-enterprise', 'email-business',
+        'vps-1', 'vps-2', 'vps-3', 'vps-4', 'vps-5', 'vps-6', 'vps-7', 'vps-8', 'vps-9', 'vps-10', 'vps-11',
+        'managed-2', 'managed-4', 'managed-4x', 'managed-8', 'managed-16', 'managed-32',
+    ];
 
     public function run(CatalogCompiler $compiler): void
     {

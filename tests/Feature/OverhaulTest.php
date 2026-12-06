@@ -52,11 +52,12 @@ class OverhaulTest extends TestCase
 
     public function test_cycle_toggle_shows_savings_derived_from_prices(): void
     {
-        $savings = app(PricingService::class)->cycleSavings('shared');
+        // Live prices: hosting yearly = 12 x monthly (no badge); Business Email yearly is 40% off the first year.
+        $this->assertArrayNotHasKey('annually', app(PricingService::class)->cycleSavings('shared'));
+        $savings = app(PricingService::class)->cycleSavings('email');
 
-        $this->assertArrayHasKey('triennially', $savings);
-        $this->assertGreaterThanOrEqual($savings['annually'] ?? 0, $savings['triennially']);
-        $this->get('/hosting/shared')->assertSee('save up to '.$savings['triennially'].'%');
+        $this->assertArrayHasKey('annually', $savings);
+        $this->get('/email')->assertSee('save up to '.$savings['annually'].'%');
     }
 
     public function test_free_domain_offer_points_at_a_plan_that_includes_one(): void

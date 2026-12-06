@@ -99,22 +99,22 @@ class AdminTest extends BillingTestCase
         $tld = DomainTld::where('tld', 'in')->first();
 
         $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee('shared-plus')->assertSee('.co.in')
-            ->assertSee('name="plans['.$plan->id.'][prices][INR][triennially][price]" value="129.35"', false);
+            ->assertSee('name="plans['.$plan->id.'][prices][INR][annually][price]" value="199"', false);
 
         $this->post(route('admin.pricing.plans', 'shared'), ['plans' => [$plan->id => [
             'name' => 'Business Plus', 'tagline' => 'More sites', 'free_domain' => '.in', 'is_active' => '1', 'is_featured' => '1',
             'server_module' => 'cpanel', 'server_package' => 'ah_bizplus',
             'resources' => "cpu: 4 cores\nram: 6 GB DDR5",
-            'prices' => ['INR' => ['triennially' => ['price' => '79', 'renewal' => '159'], 'monthly' => ['price' => '', 'renewal' => '']]],
+            'prices' => ['INR' => ['annually' => ['price' => '79', 'renewal' => '159'], 'monthly' => ['price' => '', 'renewal' => '']]],
         ]]])->assertRedirect();
 
         $plan->refresh();
         $this->assertSame('Business Plus', $plan->name);
         $this->assertSame('ah_bizplus', $plan->server_package);
         $this->assertSame(['cpu' => '4 cores', 'ram' => '6 GB DDR5'], $plan->resources);
-        $this->assertEquals(79 * 36, (float) $plan->prices()->where(['currency_code' => 'INR', 'billing_cycle' => 'triennially'])->value('price'));
+        $this->assertEquals(79 * 12, (float) $plan->prices()->where(['currency_code' => 'INR', 'billing_cycle' => 'annually'])->value('price'));
         $this->assertFalse($plan->prices()->where(['currency_code' => 'INR', 'billing_cycle' => 'monthly'])->exists());
-        $this->assertEquals(79.0, app(PricingService::class)->quote('shared-plus', 'triennially', 'INR')['per_unit']);
+        $this->assertEquals(79.0, app(PricingService::class)->quote('shared-plus', 'annually', 'INR')['per_unit']);
 
         $this->post(route('admin.pricing.tlds'), ['tlds' => [$tld->id => ['is_active' => '1', 'prices' => ['INR' => ['register' => '449', 'renew' => '799', 'transfer' => '']]]]])->assertRedirect();
         $this->assertEquals(449.0, app(PricingService::class)->tldPrice('in', 'register', 'INR'));

@@ -262,10 +262,13 @@ resources/themes/{default,cloud-pro}/     bundled themes (theme.json + screensho
 tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
 
 # Phase 7: live catalogue, VPS finder, cart + coupons
-config/ambition_pricing.php `$terms()`     monthly base → 1y −20% / 3y −35% rates; groups unlimited, shared (Premium), cloud, vps, vps-managed, email
+config/ambition_pricing.php `$live()`      live monthly + yearly prices (ambitionhost.in); `$vpsSeries` = the 39 live VPS plans;
+                                  groups unlimited, shared (Premium), cloud, vps, vps-managed, vps-optimised, agency, email, workspace;
+                                  managed_addons + domain_offers (sold via sales, shown on pages)
 config/ambition.php live_redirects         live-site *.php paths → route (+anchor), 301 (routes/web.php legacy.live.*)
 config/ambition.php server_location, group_icons, cart_trust   cart badge, item icons, trust strip
-resources/views/hosting/{unlimited,cloud}.blade.php; hosting/vps.blade.php (tabs #plans/#managed + filter) + components/product/server-list
+resources/views/hosting/{unlimited,cloud,managed-vps,optimised-vps,agency}.blade.php, products/workspace, pages/{offers,sales}
+resources/views/hosting/vps.blade.php (tabs #plans/#managed, location/vCPU/RAM/storage filter) + components/product/server-list
 app/Models/PromoCode.php + app/Services/Cart/Promotions.php   coupon rules; Cart::summary() = lines, savings, discount, total
 app/Http/Controllers/CartController.php    cart.cycle, cart.promo, cart.promo.remove; Admin\CouponController (/admin/coupons, staff:billing)
 resources/views/cart/index.blade.php + components/art/empty-cart   two-column cart; discount = negative `discount` invoice item

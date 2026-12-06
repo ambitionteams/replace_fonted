@@ -27,7 +27,7 @@
     </x-slot:aside>
 </x-page-hero>
 
-<x-product.plans group="unlimited" title="Unlimited hosting plans" intro="Pay monthly, or save 20% for a year and 35% for three years. Every term renews at its own rate." />
+<x-product.plans group="unlimited" title="Unlimited hosting plans" intro="The lowest-cost way to get a site online. Pay monthly or yearly; a free .com comes with yearly Apex." />
 
 <x-product.compare group="unlimited" :rows="$copy['compare']" />
 

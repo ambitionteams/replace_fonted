@@ -39,8 +39,40 @@ return [
     // Lucide icon per product group (cart items, menus). Unknown groups fall back to "server".
     'group_icons' => [
         'unlimited' => 'infinity', 'shared' => 'zap', 'wordpress' => 'layout-template', 'cloud' => 'cloud',
-        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'ai' => 'brain', 'reseller' => 'store',
+        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'vps-optimised' => 'gauge', 'agency' => 'briefcase', 'workspace' => 'mail-check', 'ai' => 'brain', 'reseller' => 'store',
         'email' => 'mail', 'ssl' => 'lock', 'domains' => 'globe',
+    ],
+
+    // /offers: manual domain deals ordered through the sales team (prices live in ambition_pricing.offers).
+    'offers' => [
+        'headline' => 'Domain deals, ordered through our sales team.',
+        'intro' => 'Grab premium .in and .com domains at special prices. Check availability, then send the names to our sales team to claim the offer.',
+        'steps' => [
+            ['search', 'Search your domain', 'Use the search to check the name is available.'],
+            ['message-circle', 'Message our sales team', 'Send the available names and your email address.'],
+            ['credit-card', 'Make the payment', 'Pay securely as our team guides you.'],
+            ['badge-check', 'Get registered', 'The domain is registered to your email address.'],
+        ],
+        'faq' => [
+            ['Why is KYC needed for .in domains?', 'The .in registry (NIXI) requires the registrant\'s identity to be verified, which keeps .in domains secure and compliant.'],
+            ['How long does registration take?', 'Usually 10 to 15 minutes after you share the names and complete the payment.'],
+            ['Do I get full control of the domain?', 'Yes. It is registered under your email address and you manage DNS and settings from your client area.'],
+            ['What does renewal cost?', 'Offer prices apply to the first year. Renewals are charged at our standard rates, listed on the domain pricing page.'],
+        ],
+    ],
+
+    // /sales: talk to the sales team.
+    'sales' => [
+        'headline' => 'Talk to our sales team.',
+        'intro' => 'Personal offers and discounts on hosting, VPS and domains. WhatsApp is the fastest way to reach us.',
+        'hours' => 'Monday to Saturday, 9 am to 6 pm IST',
+        'notes' => [
+            ['zap', 'WhatsApp is fastest', 'Message us during business hours for the quickest reply.'],
+            ['badge-check', 'Offers are activated by our team', 'Special offers are processed directly by the sales team.'],
+            ['tag', 'Product eligibility', 'Discounts apply to specific products; we confirm before you pay.'],
+            ['layers', 'No stacking', 'Special offers cannot be combined with other promotions or coupons.'],
+            ['clock', 'Reply time', 'We aim to reply within 30 minutes during business hours.'],
+        ],
     ],
 
     // Cart trust strip (copy only; the payment marks come from <x-payment-badges>).
@@ -57,6 +89,8 @@ return [
         'abuse_email' => env('AMBITION_ABUSE_EMAIL', 'abuse@ambitionhost.in'),
         'phone' => env('AMBITION_PHONE', ''),
         'whatsapp' => env('AMBITION_WHATSAPP', ''),
+        // Sales team WhatsApp (international format, digits only) for /sales and /offers. Empty = link to /contact.
+        'sales_whatsapp' => env('AMBITION_SALES_WHATSAPP', env('AMBITION_WHATSAPP', '')),
         'hours' => 'Support tickets 24/7. Phone and chat 9 am to 9 pm IST, Monday to Saturday.',
         'reply_time' => 'We reply to sales enquiries within 4 working hours.',
         // Where new contact-form enquiries are emailed (they are always stored in the `inquiries` table).
@@ -101,6 +135,7 @@ return [
         'cpu' => 'CPU', 'ram' => 'Memory', 'ip' => 'IP addresses', 'models' => 'Model size', 'accounts' => 'Client accounts',
         'whm' => 'WHM access', 'aliases' => 'Aliases', 'webmail' => 'Webmail', 'validation' => 'Validation',
         'domains' => 'Covers', 'warranty' => 'Warranty', 'subdomains' => 'Subdomains', 'sending' => 'Sending limit',
+        'location' => 'Location', 'apps' => 'Apps',
     ],
 
     /*
@@ -139,6 +174,7 @@ return [
     | [path, route name, #anchor or null]. Inbound only: nothing links to them.
     */
     'live_redirects' => [
+        ['/index.php', 'home', null],
         ['/domains.php', 'domains.index', null],
         ['/pricings.php', 'domains.index', 'pricing'],
         ['/transfer.php', 'domains.transfer', null],
@@ -146,15 +182,15 @@ return [
         ['/unlimited-shared-hosting.php', 'hosting.unlimited', null],
         ['/cloud-hosting.php', 'hosting.cloud', null],
         ['/vps-hosting.php', 'hosting.vps', null],
-        ['/optimised-vps.php', 'hosting.vps', null],
-        ['/fully-managed-vps.php', 'hosting.vps', 'managed'],
-        ['/agency.php', 'hosting.reseller', null],
+        ['/optimised-vps.php', 'hosting.optimised-vps', null],
+        ['/fully-managed-vps.php', 'hosting.managed-vps', null],
+        ['/agency.php', 'hosting.agency', null],
         ['/business-email.php', 'email', null],
-        ['/gmail.php', 'email', null],
-        ['/offers.php', 'home', null],
+        ['/gmail.php', 'email.workspace', null],
+        ['/offers.php', 'offers', null],
         ['/about.php', 'about', null],
         ['/support.php', 'contact', null],
-        ['/sales.php', 'contact', null],
+        ['/sales.php', 'sales', null],
         ['/terms.php', 'legal.terms', null],
         ['/privacy.php', 'legal.privacy', null],
         ['/refund.php', 'legal.refund', null],
@@ -250,7 +286,7 @@ return [
             ],
             'faq' => [
                 ['What does "unlimited" cover?', 'Storage and bandwidth are not metered for normal website use. Fair-use limits on CPU and memory keep every site on the server fast; see our acceptable use policy.'],
-                ['Which plan includes a free domain?', 'Apex includes a free .com domain when you pay yearly or for three years.'],
+                ['Which plan includes a free domain?', 'Apex includes a free .com domain when you pay yearly.'],
                 ['Can I move up to Premium or Cloud hosting later?', 'Yes. Upgrade from the client area at any time and pay only the difference for the rest of your term.'],
                 ['Is there a setup fee?', 'No. You pay the plan price shown and nothing else. GST is added at checkout for Indian customers.'],
             ],
@@ -269,20 +305,78 @@ return [
             'faq' => [
                 ['How is cloud hosting different from Premium hosting?', 'Cloud plans give every account 4 GB of memory, so busy stores and portals stay quick when traffic jumps. You still manage your sites from a control panel, not a server.'],
                 ['Does the price go up when I renew?', 'No. Each plan renews at the same rate as the term you choose.'],
-                ['Which domain do I get free?', 'Power includes a free .in domain and Advanced and Ultra a free .com, when you pay yearly or for three years.'],
+                ['Which domain do I get free?', 'Power includes a free .in domain and Advanced and Ultra a free .com, when you pay yearly.'],
                 ['Can you move my site here?', 'Yes. Our team migrates websites, databases and email for free.'],
             ],
         ],
         'vps-managed' => [
-            'menu' => 'Our server team runs it for you',
-            'headline' => 'Fully managed VPS',
-            'intro' => 'The same KVM servers with a control panel, LiteSpeed and our server team handling setup, security updates and monitoring.',
+            'menu' => 'Our server team runs your VPS',
+            'seo_title' => 'Fully Managed VPS Hosting: cPanel, LiteSpeed, Server Team',
+            'headline' => 'Managed VPS hosting, worry-free.',
+            'intro' => 'Add a management plan to any of our VPS servers. Our server team sets it up with a control panel and LiteSpeed, applies security updates, watches it and fixes problems.',
+            'includes' => [
+                ['layout-dashboard', 'Control panel and LiteSpeed', 'Included with every management plan for easy site management and fast pages.'],
+                ['shield-check', 'Security patches', 'We apply OS and software updates for you.'],
+                ['history', 'Backups', 'Advanced Managed includes 50 GB of free backup space.'],
+                ['activity', 'Monitoring', 'Our team watches your server and often fixes issues before you notice.'],
+                ['truck', 'Free website migration', 'We move your existing sites to your managed VPS.'],
+                ['headset', 'Server team support', 'Help from the people who run the servers, by chat and ticket.'],
+            ],
+            'faq' => [
+                ['What does managed VPS mean?', 'We handle the server administration for you: initial setup, OS updates, security patches, monitoring and troubleshooting, so you can focus on your business.'],
+                ['Do I buy a VPS separately?', 'Yes. Pick any self-managed, optimised or business VPS, then add a management plan. Every management plan is valid on all our VPS servers.'],
+                ['Which plan should I choose?', 'Basic covers setup, a control panel, LiteSpeed and server team support. Standard adds Imunify360 and Softaculous. Advanced adds CloudLinux, a weekly report and 50 GB of backup.'],
+                ['Can I scale my server later?', 'Yes. Grow CPU, memory and NVMe storage as you need; contact sales to plan the upgrade.'],
+            ],
+        ],
+        'vps-optimised' => [
+            'menu' => 'High-performance VPS, 4 to 24 vCPU',
+            'seo_title' => 'Optimised VPS Hosting: NVMe, Full Root, Up to 24 vCPU',
+            'headline' => 'Optimised VPS, engineered for peak performance.',
+            'intro' => 'Dedicated resources, full root access and fast NVMe storage for demanding applications, with multiple OS and location choices.',
+            'faq' => [
+                ['What is Optimised VPS and who is it for?', 'Powerful, dedicated server resources with full root access, for experienced users, developers and businesses running high-demand sites, custom applications or game servers.'],
+                ['Can I upgrade my plan later?', 'Yes. Upgrade CPU, memory and storage as your project grows.'],
+                ['Do these plans include backups?', 'No. Optimised VPS is self-managed, so set up your own regular, automated backups. Add a managed plan if you want us to look after it.'],
+                ['What operating systems and locations can I choose?', 'Popular Linux distributions such as Ubuntu and Debian, and several data center locations. You pick both when you order.'],
+            ],
+        ],
+        'agency' => [
+            'menu' => 'Guaranteed resources for agencies',
+            'seo_title' => 'Agency Hosting: White-Label cPanel, NVMe, Guaranteed Resources',
+            'headline' => 'Agency hosting with white-label flexibility.',
+            'intro' => 'For digital agencies, developers and resellers: guaranteed CPU and DDR5 memory, NVMe storage, cPanel users for every client and daily backups.',
+            'features' => [
+                ['tag', 'White-label control', 'Rebrandable control panels. Your clients see your brand.'],
+                ['gauge', 'Guaranteed resources', 'Dedicated CPU, memory and NVMe I/O for each account. No overselling.'],
+                ['headset', '24/7 expert support', 'Hosting experts around the clock by chat and ticket.'],
+                ['shield', 'DDoS protection', 'Network-level filtering keeps your sites online during attacks.'],
+                ['truck', 'Free migrations', 'Moved from any provider by our migration team.'],
+                ['history', 'Daily backups', 'Automated off-site snapshots with one-click restore.'],
+            ],
+            'faq' => [
+                ['Can I rebrand the control panel?', 'Yes. Add your own logo and colours so your clients see your brand throughout.'],
+                ['How are resources guaranteed?', 'Each account gets CPU cores and memory allocated to it on our semi-dedicated nodes, so other users cannot slow it down.'],
+                ['What uptime do you offer?', 'A 99.9% uptime target, with redundant systems and round-the-clock monitoring.'],
+            ],
+        ],
+        'workspace' => [
+            'menu' => 'Gmail on your domain with Google Workspace',
+            'seo_title' => 'Business Gmail: Google Workspace Business Email in India',
+            'headline' => 'Professional Gmail for your business.',
+            'intro' => 'Google Workspace on your own domain: Gmail, Google Meet, Drive, Docs, Calendar and Google security, set up by our team.',
+            'faq' => [
+                ['What is Google Workspace?', 'Google\'s business email and productivity suite, with Gmail, Meet, Drive, Docs and more.'],
+                ['Will I get email on my own domain?', 'Yes. Create addresses like info@yourdomain.com or support@yourdomain.com.'],
+                ['Do you help with setup?', 'Yes. Our team handles DNS, activation and email configuration, and can migrate your old email for free.'],
+                ['Can I use it on my phone?', 'Yes. Google Workspace works on Android, iPhone, desktop and tablets.'],
+            ],
         ],
         'vps' => [
-            'menu' => 'Full root access on KVM, 1 to 32 vCPU',
-            'seo_title' => 'VPS Hosting in India: Unmanaged KVM or Fully Managed, NVMe',
-            'headline' => 'KVM VPS hosting, unmanaged or fully managed.',
-            'intro' => 'NVMe-backed virtual servers from 1 vCPU and 2 GB up to 32 vCPU and 128 GB. Take full root access, or let our server team run it for you.',
+            'menu' => '39 Linux VPS plans in USA, India, Canada and Europe',
+            'seo_title' => 'Cloud VPS Hosting: 39 Linux VPS Plans in 4 Locations',
+            'headline' => 'Cloud power, your way.',
+            'intro' => 'From small development projects to demanding cloud workloads: 39 Linux VPS plans across USA, India, Canada and Europe, from 1 vCPU and 2 GB to 20 vCPU and 96 GB.',
             'os' => [
                 ['ubuntu', 'Ubuntu', '24.04 LTS', 'apt'],
                 ['debian', 'Debian', '12', 'apt'],
@@ -290,13 +384,12 @@ return [
                 ['rocky', 'Rocky Linux', '9', 'dnf'],
             ],
             'kvm_specs' => [
-                ['Virtualisation', 'KVM, full hardware virtualisation with your own kernel', 'box'],
-                ['Processor', 'Dedicated vCPU threads on AMD EPYC, DDR5 ECC memory', 'cpu'],
-                ['Storage', 'NVMe Gen4 SSD in RAID-10', 'hard-drive'],
-                ['Network', '1 Gbps port, IPv4 + IPv6', 'network'],
-                ['Protection', 'Always-on network DDoS mitigation', 'shield'],
-                ['Access', 'Full root, SSH keys, browser VNC console, rescue mode', 'terminal'],
-                ['Location', 'Indian data center', 'map-pin'],
+                ['Virtualisation', 'Linux VPS with full root access and your own resources', 'box'],
+                ['Processor', 'vCPU cores as listed on each plan', 'cpu'],
+                ['Storage', 'SSD or NVMe, listed on each plan', 'hard-drive'],
+                ['Network', 'Monthly transfer listed per plan; 1 Gbps port on Business NVMe', 'network'],
+                ['Access', 'Full root, choice of Linux OS; Windows on request', 'terminal'],
+                ['Locations', 'USA, India, Canada and Europe; more on request', 'map-pin'],
             ],
             'managed_compare' => [
                 ['Root access', 'Yes', 'Yes, with our team managing the server'],
@@ -308,7 +401,10 @@ return [
             ],
             'faq' => [
                 ['Which operating systems can I install?', 'Ubuntu, Debian, AlmaLinux and Rocky Linux are one-click on deploy, and you can reinstall any time. Contact support for a custom ISO.'],
-                ['What is the difference between unmanaged and fully managed?', 'Unmanaged VPS gives you a clean server with full root access. Fully managed adds a control panel, LiteSpeed and our server team for setup, updates and monitoring. See the comparison above.'],
+                ['What is the difference between self-managed and fully managed?', 'A self-managed VPS is a clean server with full root access. Add a management plan and our server team sets up a control panel and LiteSpeed, applies updates and monitors it. See the comparison above.'],
+                ['Can I change the server location?', 'Developer Cloud and Business NVMe plans come in USA or India. Canada Cloud is hosted in Canada and Europe Cloud in Europe, with Standard and Pro tiers. Ask sales about other locations.'],
+                ['Are SSD and NVMe the same?', 'No. NVMe is faster. Each plan lists its storage type: Developer, Canada and the entry Europe Standard plan use SSD, the rest NVMe.'],
+                ['Are Windows VPS plans available?', 'Yes. Contact our sales team for Windows VPS plans and larger configurations.'],
                 ['How fast is provisioning?', 'VPS servers are usually ready within 5 minutes of payment.'],
                 ['Can I upgrade without migrating?', 'Yes. Resize CPU, memory and storage from the client area; a reboot applies the change.'],
             ],

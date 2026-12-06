@@ -88,8 +88,8 @@
 
                                         <div class="mt-3 flex flex-wrap gap-2">
                                             @if ($isPlan)
-                                                <span class="pill-info"><x-lucide name="map-pin" class="size-3.5" />{{ config('ambition.server_location') }}</span>
-                                                @foreach (array_slice($plan['specs'] ?? [], 0, 4, true) as $key => $value)
+                                                <span class="pill-info"><x-lucide name="map-pin" class="size-3.5" />{{ $plan['specs']['location'] ?? config('ambition.server_location') }}</span>
+                                                @foreach (array_slice(array_diff_key($plan['specs'] ?? [], ['location' => 1]), 0, 4, true) as $key => $value)
                                                     <span class="pill-muted">{{ $value }} <span class="font-normal">{{ strtolower($specLabels[$key] ?? $key) }}</span></span>
                                                 @endforeach
                                             @else

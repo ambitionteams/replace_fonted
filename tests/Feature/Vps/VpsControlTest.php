@@ -34,8 +34,8 @@ class VpsControlTest extends BillingTestCase
         $pricing = app(PricingService::class);
 
         return Service::create($attrs + [
-            'user_id' => $user->id, 'plan_slug' => 'vps-2', 'group' => 'vps', 'cycle' => 'monthly', 'domain' => 'server.myshop.in',
-            'status' => 'active', 'currency' => 'INR', 'recurring_amount' => $pricing->quote('vps-2', 'monthly', 'INR')['renewal'],
+            'user_id' => $user->id, 'plan_slug' => 'vps-dev-usa-launch', 'group' => 'vps', 'cycle' => 'monthly', 'domain' => 'server.myshop.in',
+            'status' => 'active', 'currency' => 'INR', 'recurring_amount' => $pricing->quote('vps-dev-usa-launch', 'monthly', 'INR')['renewal'],
             'activated_at' => now()->subMonth(), 'next_due_at' => now()->addMonth(), 'vps_node_id' => $node->id, 'vm_id' => '101',
         ]);
     }
@@ -253,7 +253,7 @@ class VpsControlTest extends BillingTestCase
         $this->assertEquals(['api_key' => 'KEY1', 'api_pass' => 'PASS2'], $node->fresh()->credentials);
         $this->assertStringNotContainsString('PASS2', AuditLog::where('action', 'vps_node.updated')->sole()->toJson());
 
-        $service = Service::create(['user_id' => User::factory()->create()->id, 'plan_slug' => 'vps-2', 'group' => 'vps', 'cycle' => 'monthly',
+        $service = Service::create(['user_id' => User::factory()->create()->id, 'plan_slug' => 'vps-dev-usa-launch', 'group' => 'vps', 'cycle' => 'monthly',
             'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 999]);
         $this->get(route('admin.vps-nodes'))->assertSee('#'.$service->id);
         $this->put(route('admin.vps-nodes.link', $service), ['vps_node_id' => $node->id, 'vm_id' => '42; rm -rf /'])->assertSessionHasErrors('vm_id');

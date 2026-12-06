@@ -33,7 +33,7 @@
     </x-slot:aside>
 </x-page-hero>
 
-<x-product.plans group="shared" title="Premium hosting plans" intro="LiteSpeed, NVMe, CloudLinux, Imunify360 and free SSL on every plan. Pay monthly, or save 20% for a year and 35% for three years." />
+<x-product.plans group="shared" title="Premium hosting plans" intro="LiteSpeed, NVMe, CloudLinux, Imunify360 and free SSL on every plan. Pay monthly or yearly. Free domain on yearly Plus and Pro." />
 
 <section class="bg-paper py-24" aria-labelledby="panel-title">
     <div class="mx-auto max-w-7xl px-4">

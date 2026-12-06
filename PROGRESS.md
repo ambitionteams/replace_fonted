@@ -4,12 +4,14 @@
 
 ## Current status
 
-**Project status: 100% feature-complete for launch (Phase 7 done).** The live ambitionhost.in catalogue is in place
-(Unlimited, Premium, Cloud, Business Email at the live monthly rates, 20% off for 1 year, 35% off for 3 years; Unmanaged KVM
-VPS 1 vCPU / 2 GB to 32 vCPU / 128 GB and Fully Managed VPS behind tabs with a vCPU / RAM / NVMe filter; 37 live TLD prices),
+**Project status: 100% feature-complete for launch (Phase 7 + live catalogue sync done).** Every product, plan name and price
+of https://www.ambitionhost.in (read 2026-12-06) is in the catalogue, monthly and yearly exactly as the live site (owner's
+choice: no 1-year / 3-year discount invented; Business Email keeps the live 40% first-year yearly offer): Unlimited, Premium,
+Cloud, the 39 named self-managed VPS plans in USA / India / Canada / Europe, Fully Managed VPS (Basic / Standard / Advanced),
+Optimised VPS, Agency Hosting, Business Email, Business Gmail (Google Workspace), domain offers and the sales page; 37 TLDs,
 the live `*.php` URLs 301 to the new pages, and the cart is a two-column page with in-place billing-period switching,
 domain pairing, promo codes (`/admin/coupons`), estimated GST and a sticky summary. Checkout charges GST on the discounted
-amount. **128 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
+amount. **129 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
 Playwright (2026-12-06): `/cart` (empty and filled with a promo), `/hosting/vps`, `/admin/themes`, `/admin/coupons` and the
 coupon form at 360 / 1280 px: no overflow, no AA contrast failures (the scan cannot measure text on the cobalt gradient
 controls; those are white-on-cobalt by design). What is left is launch work with real credentials: see the checklist below.
@@ -36,10 +38,12 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 ✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–5).
 
 ### ▶ Exact next step to execute: live deployment checklist
-1. **Owner confirms the catalogue** in `/admin/pricing` (DB edits win over the seed): only ₹428 for KVM 1 vCPU / 2 GB was
-   read from the live site; the other 10 KVM tiers and the Fully Managed prices (= unmanaged + the live ₹1,500 "Basic
-   Managed" fee) are placeholders. Confirm USD prices (today converted with `currencies.exchange_rate`), the Mumbai location
-   badge (`AMBITION_SERVER_LOCATION`), the shared-plan resources, and the 30-day refund scope in `legal/refund`.
+1. **Owner checks** `/admin/pricing` after `php artisan db:seed --class=PricingSeeder` (DB edits win over the seed). All INR
+   prices now come from the live site. Still to confirm: USD prices (converted with `currencies.exchange_rate`), the
+   "Mumbai, India" badge for hosting plans (`AMBITION_SERVER_LOCATION`; VPS plans show their own location), the managed
+   Standard yearly price (live: ₹25,188, more than 12 x ₹2,000), and the 30-day refund scope in `legal/refund`.
+   Live VPS orders go through sales on WhatsApp; here they go through the cart, so set `server_module` per plan or
+   provision them by hand from `/admin/services`.
 2. **Server:** PHP 8.2+ with `intl`, `pdo_mysql`, `sodium`; MySQL/MariaDB; `composer install --no-dev -o`, `npm ci && npm run build`,
    `php artisan migrate --force`, `php artisan db:seed --class=PricingSeeder --force` (first deploy only), `php artisan
    config:cache route:cache view:cache`. Point the web root at `public/`. **nginx/Apache must send `*.php` requests to Laravel**
@@ -223,6 +227,19 @@ Earlier next steps, kept for reference:
 - [x] Fixes found on the way: `npm run icons` broke on Windows (`C:\C:\` path), now uses `fileURLToPath` and scans
       `resources/themes`; `phpunit.xml` listed a missing `tests/Unit` suite (PHPUnit 11 refused to start on a fresh clone)
 
+### Live catalogue sync (2026-12-06) ✅
+- [x] Read every live page (home, Premium, Unlimited, Cloud, Self-managed / Fully managed / Optimised VPS, Agency, Business
+      Email, Business Gmail, Offers, Sales). Plan data, names and monthly / yearly prices copied into
+      `config/ambition_pricing.php` (`$live()` helper, `$vpsSeries` = the 39 live VPS plans); 20% / 35% term pricing removed
+      on the owner's instruction (live yearly = 12 x monthly; no 3-year term)
+- [x] New groups and pages: `vps-managed` (/hosting/managed-vps, add-ons from `ambition_pricing.managed_addons`),
+      `vps-optimised` (/hosting/optimised-vps), `agency` (/hosting/agency), `workspace` (/email/google-workspace),
+      `/offers` (domain deals from `ambition_pricing.domain_offers`, claimed on WhatsApp `AMBITION_SALES_WHATSAPP`),
+      `/sales`. Live `.php` URLs 301 to each. Menus and footer list them
+- [x] `/hosting/vps`: Self-managed tab filters the 39 plans by location, vCPU, memory and storage (1 TB parsed);
+      Fully managed tab shows the 3 management plans. Cart location badge follows the plan's location
+- [x] Old placeholder slugs (`vps-1`…`vps-11`, `managed-2`…`managed-32`) are deactivated by the seeder
+
 ### Phase 7: Live catalogue, VPS finder, two-column cart with coupons ✅
 - [x] **Catalogue = live site**: groups `unlimited` (Seed 29 / Grow 44 / Connect 75 / Apex 175), `shared` renamed **Premium**
       (Starter 59 / Basic 149 / Plus 199 / Pro 269), `cloud` (Power 249 / Advanced 299 / Ultra 375), `email` (Starter 99 /
@@ -362,7 +379,7 @@ Earlier next steps, kept for reference:
   (gitignored) and linked after the core CSS. Bundled themes may add Vite entries (`theme.json` `assets`); `app.css` has
   `@source '../themes'` so Tailwind sees their classes. The installer is defence in depth, not a sandbox: Blade is PHP.
 
-## Live site catalogue (read from https://www.ambitionhost.in/ on 2026-12-06; monthly INR unless noted)
+## Live site catalogue (read from https://www.ambitionhost.in/ on 2026-12-06; now fully in config/ambition_pricing.php)
 - **Unlimited hosting** (`/unlimited-shared-hosting.php`): Seed ₹29 (1 domain, 1 GB SSD), Grow ₹44 (1 domain, unlimited SSD,
   5 subdomains), Connect ₹75 (most popular, 5 domains), Apex ₹175 (unlimited domains, free .COM on yearly).
 - **Premium hosting** (`/shared-hosting.php`): Starter ₹59 (1 site, 10 GB NVMe, 1 GB RAM, 1 email), Basic ₹149 (3 sites, 25 GB,
@@ -383,7 +400,7 @@ Earlier next steps, kept for reference:
   Business Gmail, offers, sales. (WordPress, reseller, SSL and AI pages exist here but not in the live menu.)
 
 ## Content to verify before launch
-- VPS tier prices beyond ₹428 and the Fully Managed prices (placeholders), USD prices, `AMBITION_SERVER_LOCATION` ("Mumbai, India"),
+- USD prices, `AMBITION_SERVER_LOCATION` ("Mumbai, India"),
   the cart trust copy in `ambition.cart_trust` (30-day money-back scope must match `legal/refund`).
 - Business claims in copy: "30-day money-back", "free migration", "99.99% uptime" (`AMBITION_UPTIME_30D`), "engineer replies within one working day", support hours.
 - Legal drafts in `resources/views/legal/*`; GSTIN / legal name / address via `.env` (`AMBITION_GSTIN`, `AMBITION_LEGAL_NAME`, `AMBITION_ADDRESS`).
@@ -412,6 +429,8 @@ Earlier next steps, kept for reference:
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Live catalogue sync:** every live plan name and price (39 VPS, managed, optimised, agency, email, Gmail);
+  live monthly + yearly prices only; new pages managed VPS, optimised VPS, agency, Business Gmail, offers, sales; 129 tests.
 - **Phase 7:** live catalogue (Unlimited, Premium, Cloud, Email, KVM + managed VPS) with 20% / 35% term savings;
   VPS tabs + filter; live `.php` 301s; two-column cart with cycle switch, domain pairing, coupons (`/admin/coupons`), GST
   estimate; discount invoice line; 128 tests.

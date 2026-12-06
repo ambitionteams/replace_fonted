@@ -28,8 +28,7 @@ class CartCouponTest extends BillingTestCase
         $this->get(route('cart.index'))->assertOk()
             ->assertSee('Order summary')
             ->assertSee(config('ambition.server_location'))
-            ->assertSee('12 months')->assertSee('36 months')
-            ->assertSee('&minus;20%', false)->assertSee('&minus;35%', false)
+            ->assertSee('1 month')->assertSee('12 months')->assertDontSee('36 months')
             ->assertSee('Add a domain to your hosting')
             ->assertSee('Estimated GST (18%)')
             ->assertSee('Continue to checkout')
@@ -51,16 +50,18 @@ class CartCouponTest extends BillingTestCase
         $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'shared-plus', 'cycle' => 'monthly']);
         $id = $this->cartLineId();
 
-        $this->post(route('cart.cycle', $id), ['cycle' => 'triennially'])->assertRedirect(route('cart.index'));
-        $this->assertSame('triennially', session('cart.items')[$id]['cycle']);
+        $this->post(route('cart.cycle', $id), ['cycle' => 'annually'])->assertRedirect(route('cart.index'));
+        $this->assertSame('annually', session('cart.items')[$id]['cycle']);
+        $this->get(route('cart.index'))->assertSee(app(PricingService::class)->format(2388, 'INR', 2)); // live yearly Plus
 
-        $quote = app(PricingService::class)->quote('shared-plus', 'triennially', 'INR');
-        $this->assertSame(35, $quote['savings_percent']);
+        // Business Email yearly is 40% off the first year on the live site: the cart shows the saving.
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'email-starter', 'cycle' => 'annually']);
+        $quote = app(PricingService::class)->quote('email-starter', 'annually', 'INR');
         $this->get(route('cart.index'))->assertSee('You save')->assertSee(app(PricingService::class)->format($quote['list'] - $quote['price'], 'INR', 2));
 
-        $this->post(route('cart.cycle', $id), ['cycle' => 'biennially'])->assertSessionHasErrors('cycle');
+        $this->post(route('cart.cycle', $id), ['cycle' => 'triennially'])->assertSessionHasErrors('cycle');
         $this->post(route('cart.cycle', 'not-a-line'), ['cycle' => 'annually'])->assertSessionHasErrors('cycle');
-        $this->assertSame('triennially', session('cart.items')[$id]['cycle']);
+        $this->assertSame('annually', session('cart.items')[$id]['cycle']);
     }
 
     public function test_percent_coupon_applies_and_the_invoice_charges_gst_on_the_discounted_amount(): void

@@ -12,7 +12,7 @@
     </x-slot:aside>
 </x-page-hero>
 
-<x-product.plans group="cloud" title="Cloud hosting plans" intro="Every plan has 4 GB of memory and NVMe storage. Pay monthly, or save 20% for a year and 35% for three years." />
+<x-product.plans group="cloud" title="Cloud hosting plans" intro="Every plan has 4 GB of memory and NVMe storage. Pay monthly or yearly; each renews at the same price." />
 
 <x-product.compare group="cloud" :rows="$copy['compare']" />
 

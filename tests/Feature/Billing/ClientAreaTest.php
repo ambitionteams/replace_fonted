@@ -120,7 +120,7 @@ class ClientAreaTest extends BillingTestCase
         $this->post(route('invoices.test.complete', $invoice), ['outcome' => 'success']);
 
         $this->assertSame('shared-plus', $service->fresh()->plan_slug);
-        $this->post(route('dashboard.services.upgrade', $service), ['plan' => 'vps-1'])->assertSessionHas('error'); // other group
+        $this->post(route('dashboard.services.upgrade', $service), ['plan' => 'vps-dev-usa-spark'])->assertSessionHas('error'); // other group
     }
 
     public function test_domain_manager_nameservers_auto_renew_epp_and_renewal(): void
