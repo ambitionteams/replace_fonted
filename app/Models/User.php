@@ -72,6 +72,11 @@ class User extends Authenticatable
         return $this->hasMany(Domain::class);
     }
 
+    public function sshKeys(): HasMany
+    {
+        return $this->hasMany(SshKey::class);
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);

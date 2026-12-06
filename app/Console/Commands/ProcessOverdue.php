@@ -36,7 +36,7 @@ class ProcessOverdue extends Command
             $cfg = config('billing.automation');
             $n = ['reminded' => 0, 'suspended' => 0, 'terminated' => 0, 'cancelled' => 0, 'expired' => 0];
 
-            $overdue = Invoice::with('items', 'user')->where('status', 'unpaid')->whereDate('due_at', '<', today());
+            $overdue = Invoice::billable()->with('items', 'user')->where('status', 'unpaid')->whereDate('due_at', '<', today());
             foreach ($overdue->lazyById(200) as $invoice) {
                 $days = (int) $invoice->due_at->copy()->startOfDay()->diffInDays(today());
 

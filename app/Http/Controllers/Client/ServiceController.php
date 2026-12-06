@@ -8,6 +8,7 @@ use App\Services\Billing\BillingService;
 use App\Services\Pricing\PricingService;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Provisioning\ProvisioningException;
+use App\Services\Provisioning\ServerDriver;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -83,21 +84,22 @@ class ServiceController extends Controller
             : 'Downgrade cancelled. You stay on your current plan.');
     }
 
-    /** One-time control panel login (cPanel create_user_session / DirectAdmin login URL). */
-    public function sso(Service $service): RedirectResponse
+    /** One-time control panel or webmail login (cPanel create_user_session / DirectAdmin login URL). */
+    public function sso(Request $request, Service $service): RedirectResponse
     {
         $this->own($service);
         abort_unless($service->status === 'active' && $service->hasPanel(), 404);
+        $target = in_array($request->input('target'), ServerDriver::SSO_TARGETS, true) ? $request->input('target') : 'panel';
 
         try {
-            $url = $this->provisioner->ssoUrl($service);
+            $url = $this->provisioner->ssoUrl($service, $target);
         } catch (ProvisioningException $e) {
             report($e);
 
             return redirect()->route('dashboard.services.show', $service)
                 ->with('error', 'We could not open your control panel right now. Please try again in a minute, or open a ticket.');
         }
-        Audit::log('service.sso', $service);
+        Audit::log('service.sso', $service, ['target' => $target]);
 
         return redirect()->away($url);
     }

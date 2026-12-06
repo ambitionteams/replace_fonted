@@ -17,7 +17,7 @@ class DashboardController extends Controller
 {
     public function __invoke(): View
     {
-        $paid = fn ($from, $to = null) => Invoice::where('status', 'paid')->where('paid_at', '>=', $from)
+        $paid = fn ($from, $to = null) => Invoice::billable()->where('status', 'paid')->where('paid_at', '>=', $from)
             ->when($to, fn ($q) => $q->where('paid_at', '<', $to))
             ->selectRaw('currency, sum(total) as total, sum(subtotal) as net, count(*) as invoices')
             ->groupBy('currency')->get()->keyBy('currency');
@@ -36,8 +36,8 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'thisMonth' => $paid(now()->startOfMonth()),
             'lastMonth' => $paid(now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth()),
-            'unpaid' => Invoice::where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency'),
-            'overdue' => Invoice::where('status', 'unpaid')->whereDate('due_at', '<', today())->count(),
+            'unpaid' => Invoice::billable()->where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency'),
+            'overdue' => Invoice::billable()->where('status', 'unpaid')->whereDate('due_at', '<', today())->count(),
             'counts' => [
                 'clients' => User::where('role', 'client')->where('status', 'active')->count(),
                 'services' => Service::where('status', 'active')->count(),

@@ -109,7 +109,21 @@ Route::middleware('auth')->group(function () {
         Route::post('/domains/{domain}/epp', [Client\DomainController::class, 'epp'])->middleware('throttle:5,1,domains.epp')->name('domains.epp');
         Route::post('/domains/{domain}/renew', [Client\DomainController::class, 'renew'])->name('domains.renew');
 
+        Route::get('/search', Client\SearchController::class)->middleware('throttle:30,1,dashboard.search')->name('search');
+        Route::view('/order', 'dashboard.order')->name('order');
+
+        Route::get('/vps', [Client\VpsController::class, 'index'])->name('vps');
+        Route::get('/vps/{service}', [Client\VpsController::class, 'show'])->name('vps.show');
+        Route::get('/vps/{service}/status', [Client\VpsController::class, 'status'])->middleware('throttle:30,1,dashboard.vps.status')->name('vps.status');
+        Route::post('/vps/{service}/power', [Client\VpsController::class, 'power'])->middleware('throttle:10,1,dashboard.vps.power')->name('vps.power');
+        Route::post('/vps/{service}/reinstall', [Client\VpsController::class, 'reinstall'])->middleware('throttle:3,10,dashboard.vps.reinstall')->name('vps.reinstall');
+        Route::post('/vps/{service}/password', [Client\VpsController::class, 'password'])->middleware('throttle:3,10,dashboard.vps.password')->name('vps.password');
+        Route::post('/vps/{service}/console', [Client\VpsController::class, 'console'])->middleware('throttle:10,1,dashboard.vps.console')->name('vps.console');
+        Route::post('/ssh-keys', [Client\SshKeyController::class, 'store'])->middleware('throttle:10,1,dashboard.ssh-keys.store')->name('ssh-keys.store');
+        Route::delete('/ssh-keys/{key}', [Client\SshKeyController::class, 'destroy'])->name('ssh-keys.destroy');
+
         Route::get('/invoices', [Client\InvoiceController::class, 'index'])->name('invoices');
+        Route::post('/invoices/pay-all', [Client\InvoiceController::class, 'payAll'])->middleware('throttle:10,1,dashboard.invoices.pay-all')->name('invoices.pay-all');
         Route::get('/invoices/{invoice}', [Client\InvoiceController::class, 'show'])->name('invoices.show');
 
         Route::get('/tickets', [Client\TicketController::class, 'index'])->name('tickets');
@@ -189,6 +203,15 @@ Route::middleware(['auth', 'staff'])->prefix('admin')->name('admin.')->group(fun
         Route::get('/registrars', [Admin\RegistrarController::class, 'index'])->name('registrars');
         Route::put('/registrars/{module}', [Admin\RegistrarController::class, 'update'])->name('registrars.update');
         Route::post('/registrars/{module}/test', [Admin\RegistrarController::class, 'test'])->middleware('throttle:10,1,admin.registrars.test')->name('registrars.test');
+
+        Route::get('/vps-nodes', [Admin\VpsNodeController::class, 'index'])->name('vps-nodes');
+        Route::get('/vps-nodes/new', [Admin\VpsNodeController::class, 'create'])->name('vps-nodes.create');
+        Route::post('/vps-nodes', [Admin\VpsNodeController::class, 'store'])->name('vps-nodes.store');
+        Route::get('/vps-nodes/{node}/edit', [Admin\VpsNodeController::class, 'edit'])->name('vps-nodes.edit');
+        Route::put('/vps-nodes/{node}', [Admin\VpsNodeController::class, 'update'])->name('vps-nodes.update');
+        Route::delete('/vps-nodes/{node}', [Admin\VpsNodeController::class, 'destroy'])->name('vps-nodes.destroy');
+        Route::post('/vps-nodes/{node}/test', [Admin\VpsNodeController::class, 'test'])->middleware('throttle:10,1,admin.vps-nodes.test')->name('vps-nodes.test');
+        Route::put('/vps-nodes/services/{service}', [Admin\VpsNodeController::class, 'link'])->name('vps-nodes.link');
 
         Route::get('/audit', Admin\AuditController::class)->name('audit');
 

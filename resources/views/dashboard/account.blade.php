@@ -1,6 +1,6 @@
-@extends('layouts.dashboard', ['title' => 'Account'])
+@extends('layouts.client', ['title' => 'Account'])
 
-@section('dashboard')
+@section('client')
 <h1 class="text-3xl font-bold">Account</h1>
 <p class="mt-1">Your login, contact and billing details.</p>
 

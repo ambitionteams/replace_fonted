@@ -60,12 +60,13 @@ class DirectAdminDriver implements ServerDriver
         $this->post('CMD_API_MODIFY_USER', ['action' => 'package', 'user' => $service->username, 'package' => $package]);
     }
 
-    public function ssoUrl(Service $service): string
+    public function ssoUrl(Service $service, string $target = 'panel'): string
     {
         try {
+            // Webmail: DirectAdmin has no separate webmail session, so land on the account's email page (Roundcube link).
             $response = $this->http()->asJson()->post('/api/login-as/url?username='.urlencode((string) $service->username), [
                 'expiry' => '5m',
-            ]);
+            ] + ($target === 'webmail' ? ['redirect-url' => '/evo/user/email/accounts'] : []));
         } catch (Throwable $e) {
             throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
         }

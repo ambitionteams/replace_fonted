@@ -1,6 +1,6 @@
-@extends('layouts.dashboard', ['title' => 'Ticket #'.$ticket->number])
+@extends('layouts.client', ['title' => 'Ticket #'.$ticket->number])
 
-@section('dashboard')
+@section('client')
 <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('dashboard.tickets') }}" class="font-semibold text-cobalt hover:underline">Support tickets</a> <span aria-hidden="true">/</span> #{{ $ticket->number }}</nav>
 
 <div class="mt-3 flex flex-wrap items-start justify-between gap-4">

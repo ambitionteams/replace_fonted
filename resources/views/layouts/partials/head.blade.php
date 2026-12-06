@@ -1,0 +1,51 @@
+{{-- <head> contents shared by the site, client and admin layouts: SEO meta, Organization JSON-LD, pricing boot, theme assets. --}}
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    @php
+        $seoTitle = (isset($title) ? $title.' | ' : '').config('ambition.brand');
+        $seoDescription = $description ?? config('ambition.seo.description');
+        $seoImage = asset($ogImage ?? config('ambition.seo.og_image'));
+        $canonical = $canonical ?? url()->current();
+    @endphp
+    <title>{{ $seoTitle }}</title>
+    <meta name="description" content="{{ $seoDescription }}">
+    <link rel="canonical" href="{{ $canonical }}">
+    @if (! empty($noindex))<meta name="robots" content="noindex">@endif
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config('ambition.brand') }}">
+    <meta property="og:locale" content="en_IN">
+    <meta property="og:title" content="{{ $seoTitle }}">
+    <meta property="og:description" content="{{ $seoDescription }}">
+    <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:image" content="{{ $seoImage }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $seoTitle }}">
+    <meta name="twitter:description" content="{{ $seoDescription }}">
+    <meta name="twitter:image" content="{{ $seoImage }}">
+    @if (config('ambition.seo.twitter'))<meta name="twitter:site" content="{{ config('ambition.seo.twitter') }}">@endif
+    <script type="application/ld+json">{!! json_encode(array_filter([
+        '@context' => 'https://schema.org',
+        '@type' => 'Organization',
+        'name' => config('ambition.brand'),
+        'legalName' => config('ambition.legal_name'),
+        'url' => route('home'),
+        'logo' => config('ambition.logo_url') ?: asset('images/logo.png'),
+        'email' => config('ambition.contact.support_email'),
+        'telephone' => config('ambition.contact.phone') ?: null,
+        'taxID' => config('ambition.gstin') ?: null,
+        'address' => ['@type' => 'PostalAddress', 'addressCountry' => 'IN', 'streetAddress' => config('ambition.address')],
+        'contactPoint' => [
+            ['@type' => 'ContactPoint', 'contactType' => 'sales', 'email' => config('ambition.contact.sales_email'), 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi']],
+            ['@type' => 'ContactPoint', 'contactType' => 'technical support', 'email' => config('ambition.contact.support_email'), 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi'], 'hoursAvailable' => 'Mo-Su 00:00-23:59'],
+        ],
+        'sameAs' => config('ambition.seo.same_as') ?: null,
+    ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+    @stack('schema')
+    <x-pricing-boot />
+    @vite(app(\App\Services\Brand\ThemeManager::class)->assets())
+    @stack('head')

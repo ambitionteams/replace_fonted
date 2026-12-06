@@ -1,0 +1,109 @@
+<?php
+
+namespace App\Services\Virtualization\Drivers;
+
+use App\Services\Virtualization\VirtualizationException;
+use App\Services\Virtualization\VncConsole;
+use App\Services\Virtualization\VpsStatus;
+
+/**
+ * SolusVM 1 Admin API: POST https://host:5656/api/admin/command.php with id, key, action, vserverid, rdtype=json.
+ * Actions: vserver-boot, vserver-shutdown, vserver-reboot, vserver-status, vserver-infoall, vserver-info,
+ * vserver-rebuild, vserver-rootpassword, vserver-vnc. SolusVM has no graceful shutdown: Stop powers off.
+ */
+class SolusVmDriver extends HttpDriver
+{
+    public function supports(string $feature): bool
+    {
+        return $feature !== 'graceful_stop';
+    }
+
+    public function testConnection(): void
+    {
+        $this->call('node-idlist', ['type' => 'kvm']);
+    }
+
+    public function status(string $vmId): VpsStatus
+    {
+        $all = $this->call('vserver-infoall', ['vserverid' => $vmId, 'nostatus' => 'false', 'nographs' => 'true']);
+        $info = $this->call('vserver-info', ['vserverid' => $vmId]);
+        $ips = array_filter(array_map('trim', explode(',', (string) ($all['ipaddresses'] ?? $all['ipaddress'] ?? ''))));
+        // "total,used,free,percent" in bytes
+        $triple = fn (?string $v) => $v ? array_map('floatval', explode(',', $v)) : [];
+        [$hddTotal, $hddUsed] = array_pad($triple($all['hdd'] ?? null), 2, null);
+        [$memTotal, $memUsed] = array_pad($triple($all['mem'] ?? null), 2, null);
+        [$bwTotal, $bwUsed] = array_pad($triple($all['bandwidth'] ?? null), 2, null);
+
+        return new VpsStatus(
+            state: match (strtolower((string) ($all['state'] ?? $all['statusmsg'] ?? ''))) {
+                'online' => 'running', 'offline' => 'stopped', 'suspended' => 'suspended', default => 'unknown',
+            },
+            hostname: $all['hostname'] ?? ($info['hostname'] ?? null),
+            ipv4: array_values(array_filter($ips, fn ($ip) => filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))),
+            ipv6: array_values(array_filter($ips, fn ($ip) => filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6))),
+            os: $info['template'] ?? null,
+            ramUsed: $memUsed !== null ? (int) $memUsed : null,
+            ramTotal: $memTotal ? (int) $memTotal : null,
+            diskUsed: $hddUsed !== null ? (int) $hddUsed : null,
+            diskTotal: $hddTotal ? (int) $hddTotal : null,
+            bandwidthUsed: $bwUsed !== null ? (int) $bwUsed : null,
+            bandwidthLimit: $bwTotal ? (int) $bwTotal : null,
+        );
+    }
+
+    public function start(string $vmId): void
+    {
+        $this->call('vserver-boot', ['vserverid' => $vmId]);
+    }
+
+    public function stop(string $vmId): void
+    {
+        $this->call('vserver-shutdown', ['vserverid' => $vmId]);
+    }
+
+    public function reboot(string $vmId): void
+    {
+        $this->call('vserver-reboot', ['vserverid' => $vmId]);
+    }
+
+    public function powerOff(string $vmId): void
+    {
+        $this->call('vserver-shutdown', ['vserverid' => $vmId]);
+    }
+
+    public function reinstall(string $vmId, string $template, string $rootPassword, array $sshKeys = []): void
+    {
+        $this->call('vserver-rebuild', ['vserverid' => $vmId, 'template' => $template]);
+        $this->call('vserver-rootpassword', ['vserverid' => $vmId, 'rootpassword' => $rootPassword]);
+    }
+
+    public function resetPassword(string $vmId, string $rootPassword): void
+    {
+        $this->call('vserver-rootpassword', ['vserverid' => $vmId, 'rootpassword' => $rootPassword]);
+    }
+
+    public function console(string $vmId): VncConsole
+    {
+        $vnc = $this->call('vserver-vnc', ['vserverid' => $vmId]);
+        if (empty($vnc['vncport'])) {
+            throw new VirtualizationException('SolusVM returned no VNC details.');
+        }
+
+        return new VncConsole(null, $vnc['vncip'] ?? $this->node->hostname, (int) $vnc['vncport'], $vnc['vncpassword'] ?? null);
+    }
+
+    /** @return array<string, mixed> */
+    private function call(string $action, array $params = []): array
+    {
+        $response = $this->send(fn ($http) => $http->asForm()->post('/api/admin/command.php', [
+            'id' => $this->node->credential('api_id'), 'key' => $this->node->credential('api_key'), 'action' => $action, 'rdtype' => 'json',
+        ] + $params), $action);
+
+        $data = $response->json();
+        if (! is_array($data) || ($data['status'] ?? '') !== 'success') {
+            throw new VirtualizationException('SolusVM: '.(is_array($data) ? ($data['statusmsg'] ?? 'request failed') : 'unexpected answer').' ('.$action.')');
+        }
+
+        return $data;
+    }
+}

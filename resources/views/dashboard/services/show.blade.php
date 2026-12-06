@@ -1,4 +1,4 @@
-@extends('layouts.dashboard', ['title' => $service->name()])
+@extends('layouts.client', ['title' => $service->name()])
 
 @php
     $plan = $service->plan();
@@ -6,7 +6,7 @@
     $resourceLabels = config('ambition.resource_labels');
 @endphp
 
-@section('dashboard')
+@section('client')
 <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('dashboard.services') }}" class="font-semibold text-cobalt hover:underline">My services</a> <span aria-hidden="true">/</span> {{ $service->name() }}</nav>
 
 <div class="mt-3 flex flex-wrap items-start justify-between gap-4">
@@ -67,14 +67,25 @@
     </div>
 
     <aside class="space-y-6">
+        @if ($service->hasVpsControl() && $service->vpsNode?->is_active)
+            <section class="card p-6" aria-labelledby="h-vps">
+                <h2 id="h-vps" class="text-xl font-bold">Server controls</h2>
+                <p class="mt-1 text-sm">Power, console, OS reinstall, root password and live usage.</p>
+                <a href="{{ route('dashboard.vps.show', $service) }}" class="btn-primary mt-4 w-full"><x-lucide name="terminal" class="size-4" />Manage VPS</a>
+            </section>
+        @endif
         @if ($service->hasPanel())
             <section class="card p-6" aria-labelledby="h-panel">
                 <h2 id="h-panel" class="text-xl font-bold">{{ $service->server->moduleLabel() === 'DirectAdmin' ? 'DirectAdmin' : 'cPanel' }}</h2>
                 <p class="mt-1 text-sm">Username <span class="font-semibold text-ink">{{ $service->username }}</span></p>
                 @if ($service->status === 'active')
                     <form method="POST" action="{{ route('dashboard.services.sso', $service) }}" target="_blank" class="mt-4">
-                        @csrf
+                        @csrf<input type="hidden" name="target" value="panel">
                         <button class="btn-primary w-full"><x-lucide name="log-in" class="size-4" />Log in to control panel</button>
+                    </form>
+                    <form method="POST" action="{{ route('dashboard.services.sso', $service) }}" target="_blank" class="mt-3">
+                        @csrf<input type="hidden" name="target" value="webmail">
+                        <button class="btn-outline w-full"><x-lucide name="mail" class="size-4" />Log in to Webmail</button>
                     </form>
                     <p class="mt-3 text-sm">Opens in a new tab with a one-time link. No password needed.</p>
                 @else

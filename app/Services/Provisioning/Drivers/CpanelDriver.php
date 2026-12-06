@@ -61,9 +61,10 @@ class CpanelDriver implements ServerDriver
         $this->call('changepackage', ['user' => $service->username, 'pkg' => $package]);
     }
 
-    public function ssoUrl(Service $service): string
+    public function ssoUrl(Service $service, string $target = 'panel'): string
     {
-        $data = $this->call('create_user_session', ['user' => $service->username, 'service' => 'cpaneld']);
+        // cpaneld = cPanel, webmaild = Webmail (Roundcube) for the account's main mailbox.
+        $data = $this->call('create_user_session', ['user' => $service->username, 'service' => $target === 'webmail' ? 'webmaild' : 'cpaneld']);
         if (empty($data['url'])) {
             throw new ProvisioningException('WHM did not return a login URL.');
         }

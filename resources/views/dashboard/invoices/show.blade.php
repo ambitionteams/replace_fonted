@@ -3,10 +3,10 @@
     financial-year number, when we have a GSTIN; without one it is titled "Invoice". Print / Save as PDF uses
     the browser (the header, footer, side navigation and pay box are print:hidden).
 --}}
-@extends('layouts.dashboard', ['title' => $invoice->displayNumber()])
+@extends('layouts.client', ['title' => $invoice->displayNumber()])
 
 
-@section('dashboard')
+@section('client')
 <div class="flex flex-wrap items-center justify-between gap-4 print:hidden">
     <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('dashboard.invoices') }}" class="font-semibold text-cobalt hover:underline">Invoices</a> <span aria-hidden="true">/</span> {{ $invoice->displayNumber() }}</nav>
     <button type="button" class="btn-outline py-2 text-sm" data-print><x-lucide name="printer" class="size-4" />Print / save as PDF</button>
@@ -40,5 +40,9 @@
     </section>
 @endif
 
-@include('invoices.document')
+@if ($invoice->isMassPay())
+    @include('invoices.mass-pay', ['linkRoute' => 'dashboard.invoices.show'])
+@else
+    @include('invoices.document')
+@endif
 @endsection

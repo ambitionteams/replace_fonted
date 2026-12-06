@@ -27,5 +27,9 @@
 @endif
 
 <p class="mt-6 text-sm print:hidden">Client: <a href="{{ route('admin.clients.show', $invoice->user) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->user->name }} ({{ $invoice->user->email }})</a></p>
-@include('invoices.document')
+@if ($invoice->isMassPay())
+    @include('invoices.mass-pay', ['linkRoute' => 'admin.invoices.show'])
+@else
+    @include('invoices.document')
+@endif
 @endsection

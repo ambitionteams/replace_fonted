@@ -1,6 +1,6 @@
-@extends('layouts.dashboard', ['title' => 'Invoices'])
+@extends('layouts.client', ['title' => 'Invoices'])
 
-@section('dashboard')
+@section('client')
 <h1 class="text-3xl font-bold">Invoices</h1>
 <p class="mt-1">GST tax invoices for every payment. Open one to print it or save it as a PDF.</p>
 

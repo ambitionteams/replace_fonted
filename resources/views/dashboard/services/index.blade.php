@@ -1,6 +1,6 @@
-@extends('layouts.dashboard', ['title' => 'My services'])
+@extends('layouts.client', ['title' => 'My services'])
 
-@section('dashboard')
+@section('client')
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div>
         <h1 class="text-3xl font-bold">My services</h1>

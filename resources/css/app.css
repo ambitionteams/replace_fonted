@@ -231,6 +231,22 @@
     .side-link { @apply flex shrink-0 items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 text-sm font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt; }
     .side-link[aria-current='page'] { @apply bg-cobalt-tint text-cobalt; }
 
+    /* Client portal (layouts/client): count badges, top-bar dropdown, modal dialogs, usage meters */
+    .count-badge { @apply ml-auto inline-grid min-w-5 place-items-center rounded-full bg-cobalt px-1.5 text-xs font-bold leading-5 text-paper; }
+    .icon-btn { @apply relative inline-grid size-10 shrink-0 place-items-center rounded-[var(--radius-control)] border border-line-strong bg-paper text-ink hover:border-cobalt hover:text-cobalt; }
+    .icon-btn .count-badge { @apply absolute -right-1.5 -top-1.5 ml-0; }
+    /* Native popover (no JS needed): a dropdown under the top bar... */
+    .dropdown[popover] { position: fixed; inset: 4.25rem 1rem auto auto; margin: 0; @apply w-[min(24rem,calc(100vw-2rem))] rounded-[var(--radius-panel)] border border-line-sky bg-paper p-2 text-ink-soft; box-shadow: var(--shadow-mock); }
+    /* ...and a centred modal on a light frosted backdrop (never a dark scrim). */
+    .modal[popover] { margin: auto; @apply w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[var(--radius-panel)] border border-line-sky bg-paper p-6 text-ink-soft; box-shadow: var(--shadow-mock); }
+    .modal[popover]::backdrop, .dropdown[popover]::backdrop { background: rgb(244 247 254 / 0.72); backdrop-filter: blur(3px); }
+    .dropdown[popover]::backdrop { background: transparent; backdrop-filter: none; }
+    .meter { @apply h-2.5 overflow-hidden rounded-full bg-cloud-deep ring-1 ring-line-sky; }
+    .meter > span { @apply block h-full rounded-full bg-linear-to-r from-cobalt to-indigo transition-[width] duration-500; }
+    .meter[data-level='warn'] > span { @apply from-amber to-amber; }
+    .meter[data-level='bad'] > span { @apply from-danger to-danger; }
+    @media (prefers-reduced-motion: reduce) { .meter > span { transition: none; } }
+
     /* Data tables in the client area */
     .data-table { @apply w-full text-left text-sm; }
     .data-table thead { @apply bg-ice text-xs text-ink-soft; }

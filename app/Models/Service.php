@@ -14,7 +14,7 @@ class Service extends Model
     protected $fillable = [
         'user_id', 'order_id', 'plan_slug', 'group', 'cycle', 'domain', 'status', 'currency',
         'recurring_amount', 'activated_at', 'next_due_at', 'server_id', 'username', 'password', 'pending_plan_slug',
-        'suspended_at', 'suspension_reason', 'terminated_at', 'provisioning_error', 'legacy_whmcs_service_id',
+        'suspended_at', 'suspension_reason', 'terminated_at', 'provisioning_error', 'legacy_whmcs_service_id', 'vps_node_id', 'vm_id',
     ];
 
     protected $hidden = ['password'];
@@ -37,6 +37,25 @@ class Service extends Model
     public function hasPanel(): bool
     {
         return $this->server_id !== null && filled($this->username) && in_array($this->status, ['active', 'suspended'], true);
+    }
+
+    /** Groups listed under "VPS & Cloud Servers" in the client area. */
+    public const SERVER_GROUPS = ['vps', 'cloud'];
+
+    public function vpsNode(): BelongsTo
+    {
+        return $this->belongsTo(VpsNode::class);
+    }
+
+    /** Linked to a virtual machine on a VPS node: the client gets power, reinstall, console and usage controls. */
+    public function hasVpsControl(): bool
+    {
+        return $this->vps_node_id !== null && filled($this->vm_id) && in_array($this->status, ['active', 'suspended'], true);
+    }
+
+    public function isServer(): bool
+    {
+        return in_array($this->group, self::SERVER_GROUPS, true) || $this->vps_node_id !== null;
     }
 
     public function user(): BelongsTo

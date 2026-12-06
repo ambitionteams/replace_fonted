@@ -26,7 +26,7 @@ class InvoiceController extends Controller
     public function index(Request $request): View
     {
         return view('dashboard.invoices.index', [
-            'invoices' => $request->user()->invoices()->latest()->paginate(20),
+            'invoices' => $request->user()->invoices()->where(fn ($q) => $q->billable()->orWhere('status', 'unpaid'))->latest('id')->paginate(20),
         ]);
     }
 
@@ -39,6 +39,22 @@ class InvoiceController extends Controller
             'invoice' => $invoice,
             'gateways' => $invoice->status === 'unpaid' ? $this->gateways->forCurrency($invoice->currency) : [],
         ]);
+    }
+
+    /** "Pay all": one combined payment for every unpaid invoice in the billing currency, then its payment page. */
+    public function payAll(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $currency = $request->validate(['currency' => ['nullable', 'string', 'size:3']])['currency'] ?? $this->billing->currencyFor($user);
+        $invoice = $this->billing->massPay($user, strtoupper($currency));
+
+        if (! $invoice) {
+            return redirect()->route('dashboard.invoices')->with('status', 'Nothing to pay. You are all paid up.');
+        }
+
+        return redirect()->route('dashboard.invoices.show', $invoice)->with('status', $invoice->isMassPay()
+            ? 'One payment for '.$invoice->items()->count().' invoices. Each invoice is marked paid and gets its GST tax invoice number.'
+            : 'You have one unpaid invoice: pay it here.');
     }
 
     public function pay(Request $request, Invoice $invoice): Response

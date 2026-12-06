@@ -112,6 +112,9 @@ class AutomationTest extends BillingTestCase
 
         $this->actingAs($user)->get(route('dashboard.services.show', $service))->assertSee('Log in to control panel');
         $this->post(route('dashboard.services.sso', $service))->assertRedirect('https://web1.example.net:2083/cpsess123/login/?session=x');
+        $this->post(route('dashboard.services.sso', $service), ['target' => 'webmail'])->assertRedirect('https://web1.example.net:2083/cpsess123/login/?session=x');
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'create_user_session') && str_contains($r->url(), 'service=webmaild'));
+        $this->get(route('dashboard'))->assertSee('Login to cPanel')->assertSee('Login to Webmail');
 
         $other = User::factory()->create();
         $this->actingAs($other)->post(route('dashboard.services.sso', $service))->assertNotFound();

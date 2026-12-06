@@ -23,6 +23,8 @@ interface ServerDriver
 
     public function changePackage(Service $service, string $package): void;
 
-    /** One-time URL that logs the client straight into their control panel. */
-    public function ssoUrl(Service $service): string;
+    public const SSO_TARGETS = ['panel', 'webmail'];
+
+    /** One-time URL that logs the client straight into their control panel ("panel") or webmail ("webmail"). */
+    public function ssoUrl(Service $service, string $target = 'panel'): string;
 }

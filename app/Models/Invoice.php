@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Billing\TaxCalculator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Invoice extends Model
 {
     protected $fillable = [
-        'user_id', 'order_id', 'number', 'status', 'currency', 'tax_type', 'tax_rate', 'subtotal', 'cgst', 'sgst',
+        'user_id', 'order_id', 'number', 'status', 'type', 'currency', 'tax_type', 'tax_rate', 'subtotal', 'cgst', 'sgst',
         'igst', 'total', 'place_of_supply', 'billing', 'due_at', 'paid_at',
     ];
 
@@ -50,14 +51,29 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /** Real GST invoices only: leaves out "mass_pay" combined payments, which would count their invoices twice. */
+    public function scopeBillable(Builder $query): Builder
+    {
+        return $query->where('type', 'tax');
+    }
+
+    public function isMassPay(): bool
+    {
+        return $this->type === 'mass_pay';
+    }
+
     public function isPaid(): bool
     {
         return $this->status === 'paid';
     }
 
-    /** "AH/2026-27/00001" once paid, "Proforma P-000042" before. */
+    /** "AH/2026-27/00001" once paid, "Proforma P-000042" before, "Combined payment C-000042" for a mass payment. */
     public function displayNumber(): string
     {
+        if ($this->isMassPay()) {
+            return 'Combined payment C-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+        }
+
         return $this->number ?? 'Proforma P-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 

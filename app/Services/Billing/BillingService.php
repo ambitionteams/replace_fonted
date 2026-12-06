@@ -272,11 +272,15 @@ class BillingService
             }
 
             $record('captured');
-            $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $this->nextInvoiceNumber()]);
+            // A combined payment is not a supply: it never takes a tax invoice number. Its invoices get theirs below.
+            $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $invoice->isMassPay() ? null : $this->nextInvoiceNumber()]);
             $invoice->order?->update(['status' => 'paid']);
 
             foreach ($invoice->items as $item) {
-                $this->apply($item);
+                $this->apply($item, $gateway, $paymentId);
+            }
+            if (! $invoice->isMassPay()) {
+                $this->cancelMassPaysIncluding($invoice);
             }
 
             return $invoice;
@@ -298,6 +302,45 @@ class BillingService
         $last = Invoice::where('number', 'like', $prefix.'%')->orderByDesc('number')->value('number');
 
         return $prefix.str_pad((string) ((int) substr((string) $last, strlen($prefix)) + 1), 5, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * "Pay all": one combined payment for every unpaid invoice of the client in $currency (WHMCS calls it mass pay).
+     * Returns the single invoice itself when there is only one, null when nothing is due. Any earlier open combined
+     * payment is cancelled, so a client never holds two that overlap.
+     */
+    public function massPay(User $user, string $currency): ?Invoice
+    {
+        return DB::transaction(function () use ($user, $currency) {
+            Invoice::where('user_id', $user->id)->where('type', 'mass_pay')->where('status', 'unpaid')->update(['status' => 'cancelled']);
+            $due = Invoice::billable()->where('user_id', $user->id)->where('status', 'unpaid')->where('currency', $currency)->orderBy('id')->get();
+            if ($due->count() < 2) {
+                return $due->first();
+            }
+
+            $total = round((float) $due->sum('total'), 2);
+            $mass = Invoice::create([
+                'user_id' => $user->id, 'status' => 'unpaid', 'type' => 'mass_pay', 'currency' => $currency,
+                'tax_type' => 'none', 'tax_rate' => 0, 'subtotal' => $total, 'cgst' => 0, 'sgst' => 0, 'igst' => 0, 'total' => $total,
+                'place_of_supply' => $due->first()->place_of_supply, 'billing' => $user->billingSnapshot(), 'due_at' => today(),
+            ]);
+            foreach ($due as $invoice) {
+                $mass->items()->create([
+                    'kind' => 'invoice_payment', 'description' => 'Payment for '.$invoice->displayNumber(),
+                    'amount' => $invoice->total, 'meta' => ['invoice_id' => $invoice->id],
+                ]);
+            }
+
+            return $mass;
+        });
+    }
+
+    /** An invoice paid on its own leaves any open combined payment that includes it out of date: cancel those. */
+    private function cancelMassPaysIncluding(Invoice $invoice): void
+    {
+        Invoice::where('user_id', $invoice->user_id)->where('type', 'mass_pay')->where('status', 'unpaid')
+            ->whereHas('items', fn ($q) => $q->where('kind', 'invoice_payment')->where('meta->invoice_id', $invoice->id))
+            ->update(['status' => 'cancelled']);
     }
 
     /** Raises an unpaid invoice with GST worked out from the customer's current billing address. */
@@ -331,11 +374,15 @@ class BillingService
         return $invoice;
     }
 
-    private function apply(InvoiceItem $item): void
+    private function apply(InvoiceItem $item, string $gateway = '', string $paymentId = ''): void
     {
         $meta = $item->meta ?? [];
 
         match ($item->kind) {
+            // One line of a combined payment: pays that invoice in full (numbers it, applies its items).
+            'invoice_payment' => ($inv = Invoice::find($meta['invoice_id'] ?? 0)) && $inv->status === 'unpaid' && $this->markPaid(
+                $inv, 'mass_pay', "{$paymentId}#{$inv->id}", (float) $inv->total, $inv->currency, null, ['mass_pay_invoice_id' => $item->invoice_id],
+            ),
             'new_service' => ($s = Service::find($item->service_id)) && $s->status === 'pending' && $s->update([
                 'status' => 'active',
                 'activated_at' => now(),

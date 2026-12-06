@@ -1,4 +1,4 @@
-@extends('layouts.dashboard', ['title' => $domain->name])
+@extends('layouts.client', ['title' => $domain->name])
 
 @php
     $ns = old('ns', $domain->nameservers ?: $defaultNameservers);
@@ -6,7 +6,7 @@
     $active = $domain->status === 'active';
 @endphp
 
-@section('dashboard')
+@section('client')
 <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('dashboard.domains') }}" class="font-semibold text-cobalt hover:underline">My domains</a> <span aria-hidden="true">/</span> {{ $domain->name }}</nav>
 
 <div class="mt-3 flex flex-wrap items-center gap-3">

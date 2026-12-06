@@ -1,6 +1,6 @@
-@extends('layouts.dashboard', ['title' => 'Security'])
+@extends('layouts.client', ['title' => 'Security'])
 
-@section('dashboard')
+@section('client')
 <h1 class="text-3xl font-bold">Security</h1>
 <p class="mt-1">Protect your account with a second step at sign-in.</p>
 

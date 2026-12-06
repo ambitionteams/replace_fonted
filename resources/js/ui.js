@@ -186,7 +186,73 @@ function initRazorpay() {
     wait();
 }
 
+/** [data-copy="text"] buttons start hidden (the value stays selectable without JS) and copy to the clipboard. */
+function initCopy() {
+    document.querySelectorAll('[data-copy]').forEach((btn) => {
+        btn.hidden = false;
+        const label = btn.querySelector('[data-copy-label]') ?? btn;
+        const idle = label.textContent;
+        btn.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(btn.dataset.copy);
+                label.textContent = 'Copied';
+            } catch {
+                label.textContent = 'Press Ctrl+C';
+            }
+            setTimeout(() => { label.textContent = idle; }, 1600);
+        });
+    });
+}
+
+/**
+ * VPS telemetry: [data-vps-status="/dashboard/vps/1/status"] polls the JSON while the tab is visible and updates
+ * [data-vps-meter], [data-vps-field] and the [data-vps-state] pill. Without JS the server-rendered values stay.
+ */
+const VPS_STATES = {
+    running: ['Running', 'pill-good'], stopped: ['Stopped', 'pill-muted'],
+    suspended: ['Suspended', 'pill-bad'], unknown: ['Status unknown', 'pill-warn'],
+};
+
+function initVpsStatus() {
+    const panel = document.querySelector('[data-vps-status]');
+    if (!panel) return;
+    const every = Math.max(5, Number(panel.dataset.poll) || 15) * 1000;
+    const get = (obj, path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), obj);
+
+    const apply = (d) => {
+        document.querySelectorAll('[data-vps-state]').forEach((pill) => {
+            const [text, cls] = VPS_STATES[d.state] ?? VPS_STATES.unknown;
+            pill.className = cls;
+            pill.innerHTML = `<span class="pill-dot"></span>${text}`;
+        });
+        document.querySelectorAll('[data-vps-field]').forEach((el) => {
+            const v = get(d, el.dataset.vpsField);
+            el.textContent = v == null || v === '' ? '–' : `${v}${el.dataset.suffix ?? ''}`;
+        });
+        document.querySelectorAll('[data-vps-meter]').forEach((m) => {
+            const pct = get(d, `${m.dataset.vpsMeter}.percent`) ?? (m.dataset.vpsMeter === 'cpu' ? get(d, 'cpu.percent') : null);
+            const bar = m.querySelector('span');
+            const value = pct == null ? 0 : pct;
+            bar.style.width = `${value}%`;
+            m.setAttribute('aria-valuenow', String(value));
+            m.dataset.level = value >= 90 ? 'bad' : value >= 75 ? 'warn' : 'ok';
+        });
+        const stamp = document.querySelector('[data-vps-updated]');
+        if (stamp) stamp.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+    };
+
+    const tick = () => {
+        if (document.hidden) return;
+        fetch(panel.dataset.vpsStatus, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then((r) => (r.ok ? r.json() : null)).then((d) => d && apply(d)).catch(() => {});
+    };
+    setInterval(tick, every);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+}
+
 export function initUi() {
+    initCopy();
+    initVpsStatus();
     initForms();
     initRazorpay();
     initSpecsSync();

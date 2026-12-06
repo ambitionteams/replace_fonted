@@ -1,8 +1,8 @@
-@extends('layouts.dashboard', ['title' => 'Open a ticket'])
+@extends('layouts.client', ['title' => 'Open a ticket'])
 
 @php $department = old('department', 'support'); @endphp
 
-@section('dashboard')
+@section('client')
 <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('dashboard.tickets') }}" class="font-semibold text-cobalt hover:underline">Support tickets</a> <span aria-hidden="true">/</span> New</nav>
 <h1 class="mt-3 text-3xl font-bold">Open a ticket</h1>
 <p class="mt-1">Tell us what you see and what you expected. Screenshots or error messages help us fix it faster.</p>

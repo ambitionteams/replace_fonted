@@ -121,13 +121,13 @@ class Provisioner
         return ! $auto || $this->run($service, 'change_package', fn (ServerDriver $d) => $d->changePackage($service, $auto['package']));
     }
 
-    public function ssoUrl(Service $service): string
+    public function ssoUrl(Service $service, string $target = 'panel'): string
     {
         if (! $service->hasPanel() || ! $service->server) {
             throw new ProvisioningException('This service has no control panel account yet.');
         }
 
-        return $this->driver($service->server)->ssoUrl($service);
+        return $this->driver($service->server)->ssoUrl($service, $target);
     }
 
     private function run(Service $service, string $action, callable $call): bool
