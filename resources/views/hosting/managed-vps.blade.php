@@ -70,6 +70,12 @@
     </div>
 </section>
 
+<x-product.why-us set="managed" />
+
+<x-product.use-cases :items="$copy['use_cases'] ?? []" title="Who a managed VPS is for" />
+
+<x-product.steps :steps="config('ambition.migration.steps')" :title="config('ambition.migration.title')" :intro="config('ambition.migration.intro')" />
+
 <x-product.faq-section :items="$copy['faq']" title="Managed VPS questions" />
 <x-product.schema group="vps-managed" :description="$copy['intro']" />
 @endsection

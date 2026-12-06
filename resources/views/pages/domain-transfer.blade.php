@@ -70,6 +70,10 @@
     </div>
 </section>
 
+<x-product.why-us set="domains" />
+
+<x-product.cross-sell :items="['domains', 'shared', 'email']" title="While you are moving" intro="Bring your website and email along too. Our team migrates them for free." class="border-t border-line-sky" />
+
 <x-product.faq-section :items="$copy['faq']" title="Domain transfer questions" />
 
 <script type="module">

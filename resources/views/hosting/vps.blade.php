@@ -220,6 +220,12 @@
     </div>
 </section>
 
+<x-product.why-us set="vps" class="border-t border-line-sky" />
+
+<x-product.use-cases :items="$copy['use_cases'] ?? []" />
+
+<x-product.cross-sell :items="['vps-managed', 'domains', 'email', 'workspace']" title="Complete your server setup" intro="Add management, a domain and business email to your VPS, all on one GST invoice." />
+
 <x-product.faq-section :items="$copy['faq']" title="VPS questions" />
 <x-product.schema group="vps" :description="$copy['intro']" />
 <x-product.schema group="vps-managed" :description="$managedCopy['intro']" />

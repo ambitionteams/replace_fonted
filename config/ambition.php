@@ -208,6 +208,12 @@ return [
 
     'products' => [
         'shared' => [
+            'use_cases' => [
+                ['briefcase', 'Business websites', 'Company sites that need to load fast for customers across India.'],
+                ['shopping-bag', 'Online stores', 'WooCommerce and other carts, with free SSL for safe checkouts.'],
+                ['pen-line', 'Blogs and portfolios', 'Write, publish and show your work on a quick, secure site.'],
+                ['users', 'Freelancers and agencies', 'Host several client sites, each with its own email and SSL.'],
+            ],
             'menu' => 'NVMe, LiteSpeed and CloudLinux for business sites',
             'seo_title' => 'Premium Web Hosting in India: LiteSpeed, NVMe, Free SSL',
             'headline' => 'Premium hosting that is fast where your customers are.',
@@ -241,6 +247,12 @@ return [
             ],
         ],
         'wordpress' => [
+            'use_cases' => [
+                ['pen-line', 'Bloggers and creators', 'Fast pages and safe updates, so you can focus on writing.'],
+                ['shopping-bag', 'WooCommerce stores', 'Caching that keeps carts and checkouts quick on busy days.'],
+                ['users', 'Agencies', 'Staging sites to show clients changes before they go live.'],
+                ['newspaper', 'News and magazines', 'LiteSpeed Cache handles traffic spikes when a story takes off.'],
+            ],
             'menu' => 'Managed WordPress and WooCommerce',
             'seo_title' => 'Managed WordPress Hosting in India: LiteSpeed Cache, Staging',
             'headline' => 'Managed WordPress that stays fast, patched and backed up.',
@@ -281,6 +293,12 @@ return [
             ],
         ],
         'unlimited' => [
+            'use_cases' => [
+                ['user', 'Personal websites', 'Your first website, a resume or a family blog at the lowest cost.'],
+                ['store', 'Small business sites', 'A clean site with your own email for a local shop or service.'],
+                ['megaphone', 'Landing pages', 'Pages for a campaign, an event or a product launch.'],
+                ['graduation-cap', 'Learning and testing', 'Try WordPress, PHP or a new idea without spending much.'],
+            ],
             'menu' => 'Unlimited SSD and bandwidth from a tiny price',
             'seo_title' => 'Unlimited Web Hosting in India: Unlimited SSD and Bandwidth',
             'headline' => 'Unlimited hosting for the price of a cup of tea.',
@@ -298,6 +316,12 @@ return [
             ],
         ],
         'cloud' => [
+            'use_cases' => [
+                ['trending-up', 'Growing stores', 'More memory and CPU when your store outgrows shared hosting.'],
+                ['users', 'Agencies with many sites', 'Room for dozens of client sites on one fast plan.'],
+                ['activity', 'High-traffic sites', 'Resources reserved for you, so busy hours stay smooth.'],
+                ['layout-dashboard', 'Web apps and portals', 'PHP apps, CRMs and dashboards without managing a server.'],
+            ],
             'menu' => 'More memory for busy sites, with a free domain',
             'seo_title' => 'Cloud Hosting in India: 4 GB RAM, NVMe, Free Domain',
             'headline' => 'Cloud hosting with room for traffic spikes.',
@@ -316,6 +340,12 @@ return [
             ],
         ],
         'vps-managed' => [
+            'use_cases' => [
+                ['code', 'Web developers', 'Hand off server care and spend your time on client work.'],
+                ['shopping-bag', 'E-commerce', 'Stores that need speed, security and a team on call.'],
+                ['newspaper', 'High-traffic blogs', 'A tuned LiteSpeed server for big audiences.'],
+                ['building-2', 'CRM and ERP hosting', 'Business software on a secure, monitored server.'],
+            ],
             'menu' => 'Our server team runs your VPS',
             'seo_title' => 'Fully Managed VPS Hosting: cPanel, LiteSpeed, Server Team',
             'headline' => 'Managed VPS hosting, worry-free.',
@@ -349,6 +379,12 @@ return [
             ],
         ],
         'vps' => [
+            'use_cases' => [
+                ['globe', 'Websites and portfolios', 'Host sites with your own stack and full control.'],
+                ['workflow', 'Automations and APIs', 'Bots, scripts, cron jobs and APIs that run around the clock.'],
+                ['building-2', 'Business applications', 'ERP, CRM, accounting and internal tools on a private server.'],
+                ['code', 'Development and testing', 'Docker, CI runners and staging environments with root access.'],
+            ],
             'menu' => '39 Linux VPS plans in USA, India, Canada and Europe',
             'seo_title' => 'Cloud VPS Hosting: 39 Linux VPS Plans in 4 Locations',
             'headline' => 'Cloud power, your way.',
@@ -418,6 +454,12 @@ return [
             ],
         ],
         'email' => [
+            'use_cases' => [
+                ['rocket', 'Startups', 'Look established from the first email you send.'],
+                ['handshake', 'Sales teams', 'Shared contacts and a mailbox for every person on the team.'],
+                ['school', 'Schools and clinics', 'Separate addresses for staff and departments.'],
+                ['users', 'Agencies', 'Professional email for every client you build a site for.'],
+            ],
             'menu' => 'Professional email on your domain',
             'seo_title' => 'Business Email Hosting in India: Your Domain, Per Mailbox',
             'headline' => 'Email on your own domain, delivered to the inbox.',
@@ -476,6 +518,102 @@ return [
     | badge in the hero only when AMBITION_RATING_SCORE and AMBITION_RATING_URL are set.
     | items: ['quote' => ..., 'name' => ..., 'role' => ..., 'source' => 'Google'] for customers who agreed to be quoted.
     */
+    /*
+    | Shared page sections (components/product/why-us, use-cases, cross-sell, steps).
+    | Copy follows the live ambitionhost.in "Why choose" and "Need even more reasons" blocks. Keep every claim true.
+    | why_us.{set}: title suffix after "Why choose {brand}", intro, items [icon, title, text].
+    */
+    'why_us' => [
+        'hosting' => [
+            'suffix' => '',
+            'intro' => 'Everything a business website needs is included from day one, with a team that answers when you need it.',
+            'items' => [
+                ['badge-indian-rupee', 'Free domain with yearly plans', 'Selected yearly plans include a free .in or .com for the first year, so your name and your website start together.'],
+                ['mouse-pointer-click', 'Super easy to use', 'cPanel with one-click installs for WordPress and 400+ apps. Email, databases and SSL take a few clicks.'],
+                ['headset', 'Support 24/7', 'Reach real people on WhatsApp, email or a ticket at any hour. Plain answers, not scripts.'],
+                ['lock', 'Free SSL on every site', 'Let\'s Encrypt certificates are issued and renewed automatically, so the padlock never lapses.'],
+                ['archive-restore', 'Backups twice a day', 'Files and databases are backed up twice daily, and you can restore them yourself whenever you need.'],
+                ['hard-drive', 'NVMe SSD on LiteSpeed', 'Every web hosting plan runs on NVMe SSD storage with LiteSpeed, so pages stay quick under load.'],
+            ],
+        ],
+        'domains' => [
+            'suffix' => ' for your domain',
+            'intro' => 'Fair prices on day one and at renewal, with the tools to manage your name yourself.',
+            'items' => [
+                ['badge-indian-rupee', 'Best renewal rates', 'The renewal price is shown before you buy and stays fair in year two and beyond. No surprise bills.'],
+                ['settings-2', 'Easy to manage', 'Set nameservers, edit DNS records and turn on forwarding from one simple dashboard.'],
+                ['shield-check', 'Free WHOIS privacy', 'Where the registry allows it, your personal details are hidden from public WHOIS lookups at no cost.'],
+                ['lock', 'Domain lock', 'Lock your domain against accidental or unauthorised transfers. Unlock it only when you decide to move.'],
+                ['arrow-right-left', 'Easy, fast transfers', 'Bring domains in with one year added to each, or move them out when you choose.'],
+                ['headset', 'Help with DNS 24/7', 'Our team helps with DNS, email records and transfers at any hour, in plain language.'],
+            ],
+        ],
+        'vps' => [
+            'suffix' => ' for your VPS',
+            'intro' => 'Clear specifications, fair INR pricing and real people behind every server.',
+            'items' => [
+                ['list-checks', 'Clear specifications', 'vCPU, RAM, storage and bandwidth are listed for every plan. Compare and pick without guesswork.'],
+                ['globe', 'Four regions', 'Run your server in India, the USA, Canada or Europe, close to the people who use it.'],
+                ['terminal', 'Full root access', 'Your own kernel and root SSH. Install any stack, panel or tool your project needs.'],
+                ['hard-drive', 'NVMe storage', 'Fast NVMe drives on almost every plan, on a listed 1 Gbps network port.'],
+                ['indian-rupee', 'Pay in INR with GST invoice', 'UPI, RuPay, cards or net banking, with a proper GST invoice. For USD, talk to our sales team.'],
+                ['wrench', 'Management when you want it', 'Add cPanel & WHM and our server team to any VPS, now or later.'],
+            ],
+        ],
+        'managed' => [
+            'suffix' => ' for a managed VPS',
+            'intro' => 'Your server, set up and looked after by our team, so you can focus on your websites and customers.',
+            'items' => [
+                ['badge-indian-rupee', 'Fair managed pricing', 'Management is priced as an add-on to your VPS, with no setup fees and no long-term contract.'],
+                ['layout-dashboard', 'Effortless management', 'cPanel & WHM installed and configured for you, so you manage sites, not servers.'],
+                ['headset', 'Dedicated server support', 'Our server team is on hand 24/7 for setup, fixes and questions.'],
+                ['shield-check', 'Security handled', 'Security patches, firewall rules and hardening are applied for you and kept up to date.'],
+                ['terminal', 'Root access on request', 'Need root? Ask on a ticket and we enable it after a short confirmation.'],
+                ['zap', 'LiteSpeed on NVMe', 'LiteSpeed web server on NVMe storage for fast PHP and WordPress sites.'],
+            ],
+        ],
+        'email' => [
+            'suffix' => ' for business email',
+            'intro' => 'Professional email on your own domain, set up by our team and supported around the clock.',
+            'items' => [
+                ['at-sign', 'Your name, your domain', 'you@yourbusiness.in on every card, invoice and quote builds trust from the first email.'],
+                ['shield-check', 'Spam and virus filtering', 'Incoming mail is scanned, and SPF, DKIM and DMARC are set so your mail lands in the inbox.'],
+                ['smartphone', 'Works on every device', 'Use webmail, or add your mailbox to Gmail, Outlook or the mail app on your phone.'],
+                ['truck', 'Free email migration', 'We move your old mailboxes for you, so no message gets left behind.'],
+                ['receipt-indian-rupee', 'GST invoice, INR billing', 'Pay with UPI, RuPay or cards and get a proper GST invoice for your books.'],
+                ['headset', 'Support 24/7', 'Our team helps with DNS, setup on devices and delivery questions at any hour.'],
+            ],
+        ],
+    ],
+
+    // Free migration (live site: create account, share details, done by our experts).
+    'migration' => [
+        'title' => 'Free migration, done by our experts',
+        'intro' => 'Moving from another host? Our team moves your website, databases and email for free, usually within a few hours.',
+        'steps' => [
+            ['Create your account', 'Sign up and pick a plan. Your hosting is ready in minutes.', 'user-plus'],
+            ['Share your old host details', 'Send your current host login or a cPanel backup through a ticket or WhatsApp.', 'key-round'],
+            ['We move everything', 'We copy files, databases and email and test them before you point your domain. No downtime.', 'circle-check'],
+        ],
+    ],
+
+    // /domains: extension guide (descriptions from the live domains page) and FAQ.
+    'domain_guide' => [
+        'com' => 'The most popular extension in the world. Ideal for brands that sell across borders.',
+        'in' => 'A unique symbol of India. Tells visitors and Google that you serve Indian customers.',
+        'co.in' => 'The Indian business classic. Often available when the .in is taken.',
+        'org' => 'The best known name for organisations, trusts, NGOs and communities.',
+        'net' => 'The true internet original. A strong choice for tech, networks and services.',
+        'online' => 'Short, modern and memorable. Great for startups and new projects.',
+    ],
+    'domain_faq' => [
+        ['Which extension should I choose?', 'If your customers are in India, a .in or .co.in builds local trust. If you sell worldwide, pick .com. Many businesses register both so nobody else can take their name.'],
+        ['How long does registration take?', 'Most domains are active within minutes of payment. Some country extensions take a little longer while the registry checks your details.'],
+        ['What will the domain cost to renew?', 'The renewal price is shown next to every registration price in the table above. We email reminders before expiry, and you can turn on auto-renew.'],
+        ['Is WHOIS privacy included?', 'Yes, for free on every extension whose registry allows it. Some extensions, such as .in, do not publish personal details anyway.'],
+        ['Can I use my domain with another host?', 'Yes. Point the nameservers anywhere, or edit DNS records in your dashboard to connect any website or email service.'],
+        ['Can I transfer my domain to you?', 'Yes. Unlock it at your current registrar, get the EPP code and start the transfer here. One year is added to the registration.'],
+    ],
     'reviews' => [
         'rating' => [
             'source' => env('AMBITION_RATING_SOURCE', 'Google'),

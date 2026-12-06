@@ -37,6 +37,14 @@
     </div>
 </section>
 
+<x-product.why-us set="hosting" :stats="true" />
+
+<x-product.use-cases :items="$copy['use_cases'] ?? []" />
+
+<x-product.steps :steps="config('ambition.migration.steps')" :title="config('ambition.migration.title')" :intro="config('ambition.migration.intro')" />
+
+<x-product.cross-sell :items="['domains', 'email', 'vps', 'vps-managed']" class="border-t border-line-sky" />
+
 <x-product.faq-section :items="$copy['faq']" title="Cloud hosting questions" />
 <x-product.schema group="cloud" :description="$copy['intro']" />
 @endsection

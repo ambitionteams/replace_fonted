@@ -169,6 +169,10 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 </section>
 
 {{-- FAQ --}}
+<x-product.why-us set="vps" class="mt-20 border-t border-line-sky" />
+
+<x-product.cross-sell :items="['vps', 'vps-managed', 'domains']" title="More ways to run your stack" class="border-t border-line-sky" />
+
 <section class="mx-auto max-w-3xl px-4 py-20">
     <h2 class="text-4xl font-bold">AI Hosting questions</h2>
     <x-faq class="mt-8" :items="[

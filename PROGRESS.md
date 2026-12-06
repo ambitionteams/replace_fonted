@@ -234,6 +234,13 @@ Earlier next steps, kept for reference:
 - [x] Fixes found on the way: `npm run icons` broke on Windows (`C:\C:\` path), now uses `fileURLToPath` and scans
       `resources/themes`; `phpunit.xml` listed a missing `tests/Unit` suite (PHPUnit 11 refused to start on a fresh clone)
 
+### Richer product pages (2026-12-06) ✅
+- New components `product/why-us`, `product/use-cases`, `product/cross-sell`; copy in `config/ambition.php` (`why_us`, `migration`,
+  `domain_guide`, `domain_faq`, `products.*.use_cases`), taken from the live site's "Why choose / Need even more reasons" blocks (no invented stats).
+- Added 2 to 4 sections to: domains (why us, extension guide with live prices, hosting cross-sell, FAQ + FAQPage schema), domain transfer,
+  premium / unlimited / WordPress / cloud hosting (why us + trust chips, use cases, free migration where missing, cross-sell), self-managed and
+  managed VPS, AI hosting, business email and Business Gmail.
+
 ### Separate staff login + changeable admin URL (2026-12-06) ✅
 - `config/admin.php` `path` (env `ADMIN_PATH`, default `admin`); `BrandService::FIELDS['admin_path']` overlays it at boot (before routes load).
 - Routes: `admin.login` / `admin.login.store` (`/{path}/login`, throttle 8/min) outside the auth group; admin group prefix = `config('admin.path')`;

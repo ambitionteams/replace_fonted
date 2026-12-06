@@ -234,7 +234,9 @@ resources/views/layouts/document.blade.php  long-form text pages (legal, about)
 resources/views/home.blade.php    homepage
 resources/views/hosting/{shared,wordpress,vps}.blade.php   dedicated product pages
 resources/views/products/{email,ssl}.blade.php  email + SSL product pages; resources/views/pages/ai-hosting.blade.php AI hosting
-resources/views/components/product/*        hero-cta, plans, compare, architecture, steps, faq-section, schema (product page building blocks)
+resources/views/components/product/*        hero-cta, plans, compare, architecture, steps, faq-section, schema, why-us (config ambition.why_us.{hosting,domains,vps,managed,email}),
+                                  use-cases (ambition.products.{key}.use_cases), cross-sell (other groups / domains / transfer with live from-prices)
+                                  (product page building blocks; free migration = steps with ambition.migration; domains page: ambition.domain_guide + domain_faq)
 resources/views/pages/{domains,domain-transfer,contact,about,status}.blade.php
 
 # Phase 4: client billing (no WHMCS)

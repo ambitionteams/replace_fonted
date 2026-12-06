@@ -52,6 +52,14 @@
     </div>
 </section>
 
+<x-product.why-us set="hosting" :stats="true" />
+
+<x-product.use-cases :items="$copy['use_cases'] ?? []" />
+
+<x-product.steps :steps="config('ambition.migration.steps')" :title="config('ambition.migration.title')" :intro="config('ambition.migration.intro')" />
+
+<x-product.cross-sell :items="['domains', 'email', 'shared']" class="border-t border-line-sky" />
+
 <x-product.faq-section :items="$copy['faq']" title="Unlimited hosting questions" />
 <x-product.schema group="unlimited" :description="$copy['intro']" />
 @endsection

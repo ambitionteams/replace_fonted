@@ -93,7 +93,13 @@
     </div>
 </section>
 
+<x-product.why-us set="email" class="border-t border-line-sky" />
+
+<x-product.use-cases :items="$copy['use_cases'] ?? []" title="Who uses business email" />
+
 <x-product.compare group="email" :rows="$copy['compare']" />
+
+<x-product.cross-sell :items="['domains', 'shared', 'workspace']" class="border-t border-line-sky" />
 <x-product.faq-section :items="$copy['faq']" title="Business email questions" />
 <x-product.schema group="email" :description="$copy['intro']" />
 

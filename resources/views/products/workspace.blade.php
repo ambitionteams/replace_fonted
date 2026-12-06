@@ -40,6 +40,10 @@
     </div>
 </section>
 
+<x-product.why-us set="email" class="border-t border-line-sky" />
+
+<x-product.cross-sell :items="['domains', 'email', 'shared']" class="border-t border-line-sky" />
+
 <x-product.faq-section :items="$copy['faq']" title="Google Workspace questions" />
 <x-product.schema group="workspace" :description="$copy['intro']" />
 @endsection

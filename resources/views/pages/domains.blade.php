@@ -112,6 +112,33 @@
     </div>
 </section>
 
+<x-product.why-us set="domains" class="border-t border-line-sky" />
+
+<section class="border-y border-line-sky bg-cloud py-20" aria-labelledby="guide-title">
+    <div class="mx-auto max-w-7xl px-4">
+        <h2 id="guide-title" class="text-3xl font-bold md:text-4xl">Pick the right extension</h2>
+        <p class="mt-3 max-w-2xl text-lg">The ending of your domain tells visitors who you are and where you work. Here is how the popular ones compare.</p>
+        <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            @foreach (config('ambition.domain_guide') as $tld => $text)
+                @if ($pricing->tld($tld))
+                    <li class="flex flex-col rounded-[var(--radius-panel)] border border-line-sky bg-paper p-6">
+                        <p class="font-display text-3xl font-bold text-cobalt">.{{ $tld }}</p>
+                        <p class="mt-3 flex-1">{{ $text }}</p>
+                        <p class="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-line pt-4 text-sm text-ink-soft">
+                            <span><x-tld-price :tld="$tld" class="font-display text-xl font-bold text-ink" />/yr</span>
+                            <span>Renews at <x-tld-price :tld="$tld" action="renew" class="font-semibold text-ink-strong" /></span>
+                        </p>
+                    </li>
+                @endif
+            @endforeach
+        </ul>
+    </div>
+</section>
+
+<x-product.cross-sell :items="['shared', 'wordpress', 'email', 'transfer']" title="Put your domain to work" intro="A domain is the start. Add hosting and email on the same account and one GST invoice." />
+
+<x-product.faq-section :items="config('ambition.domain_faq')" title="Domain name questions" />
+
 <script>
     (() => {
         const rows = [...document.querySelectorAll('[data-tld-row]')];

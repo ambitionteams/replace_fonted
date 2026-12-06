@@ -51,6 +51,12 @@
 
 <x-product.steps :steps="$copy['steps']" :title="$copy['steps_title']" />
 
+<x-product.why-us set="hosting" :stats="true" />
+
+<x-product.use-cases :items="$copy['use_cases'] ?? []" />
+
+<x-product.cross-sell :items="['domains', 'email', 'cloud']" class="border-t border-line-sky" />
+
 <x-product.faq-section :items="$copy['faq']" title="WordPress hosting questions" />
 <x-product.schema group="wordpress" :description="$copy['intro']" />
 @endsection
