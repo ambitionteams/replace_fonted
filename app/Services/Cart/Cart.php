@@ -76,7 +76,7 @@ class Cart
     /**
      * Lines plus the money summary the cart and checkout show: subtotal, savings against list price, promo discount.
      *
-     * @return array{lines: array, subtotal: float, savings: float, promo: ?PromoCode, discount: float, promo_error: ?string, total: float}
+     * @return array{lines: array, subtotal: float, savings: float, promo: ?PromoCode, discount: float, promo_error: ?string, total: float, needs_server: bool}
      */
     public function summary(?string $currency = null, ?User $user = null): array
     {
@@ -96,7 +96,22 @@ class Cart
             'discount' => $discount,
             'promo_error' => $result['error'] ?? null,
             'total' => round($subtotal - $discount, 2),
+            'needs_server' => $this->needsServer($lines, $user),
         ];
+    }
+
+    /**
+     * A management plan (group vps-managed: cPanel & WHM + our server team) is not a server: it runs on a VPS.
+     * True when the cart holds one but no VPS, and the client has no VPS with us yet. Checkout is blocked until then.
+     */
+    public function needsServer(array $lines, ?User $user = null): bool
+    {
+        $groups = array_column(array_filter($lines, fn ($l) => $l['type'] === 'plan'), 'group');
+        if (! in_array('vps-managed', $groups, true) || in_array('vps', $groups, true)) {
+            return false;
+        }
+
+        return ! ($user && $user->services()->where('group', 'vps')->whereNotIn('status', ['cancelled', 'terminated'])->exists());
     }
 
     public function remove(string $id): void

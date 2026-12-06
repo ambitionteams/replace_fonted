@@ -40,6 +40,9 @@ class CheckoutController extends Controller
             return redirect()->route('cart.index');
         }
         $user = $request->user();
+        if ($this->cart->needsServer($this->cart->lines(), $user)) {
+            return redirect()->route('cart.index')->with('error', 'A management plan runs on a VPS. Add a VPS to your order first.');
+        }
 
         if (! $user->hasBillingAddress() || $request->boolean('edit')) {
             return view('checkout.address', ['user' => $user]);
@@ -83,7 +86,7 @@ class CheckoutController extends Controller
         }
         $currency = $this->billing->currencyFor($user);
         $lines = $this->cart->lines($currency);
-        if (! $lines) {
+        if (! $lines || $this->cart->needsServer($lines, $user)) {
             return redirect()->route('cart.index');
         }
 

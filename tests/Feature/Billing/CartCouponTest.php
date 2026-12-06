@@ -142,6 +142,43 @@ class CartCouponTest extends BillingTestCase
         $this->post(route('cart.promo'), ['code' => 'welcome'])->assertSessionHasErrors(['code' => 'You have already used this code.']);
     }
 
+    public function test_a_management_plan_is_sold_only_together_with_a_vps(): void
+    {
+        // Adding management alone sends the buyer to pick the VPS it runs on, and the cart will not check out without one.
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'managed-basic', 'cycle' => 'monthly'])
+            ->assertRedirect(app(PricingService::class)->groupUrl('vps'))->assertSessionHas('status');
+        $this->get(route('hosting.vps'))->assertSee('the VPS it runs on')->assertSee('View cart');
+        $this->get(route('cart.index'))->assertSee('Choose the VPS for your management plan')->assertSee('Add a VPS to continue')
+            ->assertDontSee('Continue to checkout');
+
+        $user = User::factory()->billedIn('27')->create();
+        $this->actingAs($user)->get(route('checkout'))->assertRedirect(route('cart.index'));
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertRedirect(route('cart.index'));
+        $this->assertSame(0, Invoice::count());
+
+        // With a VPS in the same order the notice goes and checkout opens.
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'vps-dev-usa-spark', 'cycle' => 'monthly']);
+        $this->get(route('cart.index'))->assertDontSee('Choose the VPS for your management plan')->assertSee('Continue to checkout')
+            ->assertDontSee('Want cPanel &amp; WHM on your VPS?', false);
+        $this->get(route('checkout'))->assertOk();
+    }
+
+    public function test_a_vps_in_the_cart_is_offered_management_and_existing_vps_owners_can_buy_it_alone(): void
+    {
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'vps-dev-in-spark', 'cycle' => 'monthly']);
+        $this->get(route('cart.index'))->assertSee('Want cPanel &amp; WHM on your VPS?', false)->assertSee('Standard Managed');
+
+        $owner = User::factory()->billedIn('27')->create();
+        \App\Models\Service::create([
+            'user_id' => $owner->id, 'plan_slug' => 'vps-dev-in-spark', 'group' => 'vps', 'cycle' => 'monthly', 'status' => 'active',
+            'currency' => 'INR', 'recurring_amount' => 522, 'activated_at' => now(), 'next_due_at' => now()->addMonth(),
+        ]);
+        $this->actingAs($owner);
+        session()->forget('cart');
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'managed-standard', 'cycle' => 'monthly'])->assertRedirect(route('cart.index'));
+        $this->get(route('checkout'))->assertOk();
+    }
+
     public function test_admin_coupon_crud_is_billing_only_and_audited(): void
     {
         config(['admin.require_two_factor' => false]);

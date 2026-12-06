@@ -74,6 +74,8 @@ nullable `legacy_whmcs_*` column used by that importer.
   takes payment (WhatsApp / UPI / bank); a top-up **requires a transaction ID, unique across top-ups**, and carries **no GST** (an advance,
   not a sale). Clients pay checkout or an unpaid invoice with `gateway=wallet` (full amount only); `payInvoice()` debits and calls
   `markPaid(..., 'wallet', 'WALLET-{line id}')` in one transaction, so GST stays on the invoice. One currency per wallet.
+- **Management plans need a VPS:** `vps-managed` is an add-on (cPanel & WHM + server team), never a server. `Cart::needsServer()`
+  blocks checkout until the cart has a `vps` plan or the client already owns a VPS service.
 - **Sign-up** is short: account type (personal / business + company + GSTIN or VAT/tax ID), name, email, phone with country code
   (`config/dial_codes.php`), password (8+, letters + numbers). The address is asked at checkout. A 6-digit email code
   (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
@@ -278,8 +280,8 @@ tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
 
 # Phase 7: live catalogue, VPS finder, cart + coupons
 config/ambition_pricing.php `$live()`      live monthly + yearly prices (ambitionhost.in); `$vpsSeries` = the 39 live VPS plans;
-                                  groups unlimited, shared (Premium), wordpress, cloud, vps, vps-managed, ai, email, workspace, ssl
-                                  (agency, reseller, optimised VPS are retired: seeder deactivates them, URLs 301 to cloud / vps);
+                                  groups unlimited, shared (Premium), wordpress, cloud, vps, vps-managed, ai, email, workspace
+                                  (agency, reseller, optimised VPS, SSL are retired: seeder deactivates them, URLs 301 to cloud / vps);
                                   managed_addons + domain_offers (sold via sales, shown on pages)
 config/ambition.php live_redirects         live-site *.php paths → route (+anchor), 301 (routes/web.php legacy.live.*)
 config/ambition.php server_location, group_icons, cart_trust   cart badge, item icons, trust strip

@@ -58,7 +58,7 @@ class CurrencyAndCartTest extends TestCase
     public function test_cart_rejects_unknown_plan_and_cycle(): void
     {
         $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'nope'])->assertSessionHasErrors('slug');
-        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'ssl-dv', 'cycle' => 'monthly'])->assertSessionHasErrors('cycle');
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'workspace-business', 'cycle' => 'monthly'])->assertSessionHasErrors('cycle');
     }
 
     public function test_add_domain_to_cart(): void

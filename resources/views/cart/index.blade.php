@@ -21,6 +21,9 @@
         @if (session('status'))
             <p role="status" class="mt-6 rounded-[var(--radius-control)] border border-emerald/30 bg-emerald-tint px-4 py-3 font-medium text-emerald-strong">{{ session('status') }}</p>
         @endif
+        @if (session('error'))
+            <p role="alert" class="mt-6 rounded-[var(--radius-control)] border border-danger/30 bg-danger-tint px-4 py-3 font-medium text-danger">{{ session('error') }}</p>
+        @endif
         @error('cycle')<p role="alert" class="mt-6 rounded-[var(--radius-control)] border border-danger/30 bg-danger-tint px-4 py-3 font-medium text-danger">{{ $message }}</p>@enderror
 
         @if (empty($lines))
@@ -57,6 +60,17 @@
             <div class="mt-8 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] lg:items-start">
                 {{-- ============================== ITEMS (65%) ============================== --}}
                 <div class="min-w-0 space-y-4">
+                    @if ($needs_server)
+                        {{-- A management plan is an add-on: it needs a VPS in the same order (or one the client already has). --}}
+                        <section class="flex flex-wrap items-start gap-4 rounded-[var(--radius-panel)] border border-amber/40 bg-amber-tint p-5" role="alert" aria-labelledby="needs-server">
+                            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-paper text-amber-strong"><x-lucide name="server" class="size-5" /></span>
+                            <div class="min-w-0 flex-1">
+                                <h2 id="needs-server" class="font-bold text-ink">Choose the VPS for your management plan</h2>
+                                <p class="mt-1 text-sm text-ink-strong">Management is not a server on its own: our team installs cPanel &amp; WHM on a VPS and looks after it. Add a VPS to this order to continue.</p>
+                            </div>
+                            <a href="{{ $pricing->groupUrl('vps') }}" class="btn-primary shrink-0">Choose a VPS</a>
+                        </section>
+                    @endif
                     <ul class="space-y-4" role="list" aria-label="Items in your cart">
                         @foreach ($lines as $line)
                             @php
@@ -139,6 +153,28 @@
                         @endforeach
                     </ul>
 
+                    @if ($offerManagement)
+                        {{-- A VPS without management: offer cPanel & WHM + our server team (vps-managed plans) as an add-on. --}}
+                        <section class="card p-5 sm:p-6" aria-labelledby="add-management">
+                            <div class="flex items-start gap-4">
+                                <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="server-cog" class="size-6" /></span>
+                                <div class="min-w-0 flex-1">
+                                    <h2 id="add-management" class="text-xl font-bold">Want cPanel &amp; WHM on your VPS?</h2>
+                                    <p class="mt-1 text-sm">Your VPS is self-managed. Add a management plan and our server team installs cPanel &amp; WHM with LiteSpeed, sets it up and looks after it.</p>
+                                </div>
+                            </div>
+                            <ul class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3" role="list">
+                                @foreach ($offerManagement as $m)
+                                    <li @class(['flex flex-col rounded-[var(--radius-control)] border p-4', 'border-emerald' => $m['featured'], 'border-line-sky' => ! $m['featured']])>
+                                        <span class="font-semibold text-ink">{{ $m['name'] }}</span>
+                                        <span class="mt-1 text-sm"><x-price :plan="$m['slug']" cycle="monthly" class="font-bold text-ink" />/mo</span>
+                                        <x-add-to-cart :plan="$m['slug']" cycle="monthly" :variant="$m['featured'] ? 'btn-primary' : 'btn-outline'" small class="mt-3">Add<span class="sr-only"> {{ $m['name'] }}</span></x-add-to-cart>
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </section>
+                    @endif
+
                     @if ($needsDomain)
                         {{-- Domain pairing: a hosting plan without a domain in the cart. --}}
                         <section class="card border-dashed p-5 sm:p-6" aria-labelledby="pair-domain">
@@ -211,7 +247,11 @@
                             @endif
                         </div>
 
-                        <a href="{{ route('checkout') }}" class="btn-primary mt-6 w-full"><x-lucide name="lock" class="size-4" />Continue to checkout</a>
+                        @if ($needs_server)
+                            <a href="{{ $pricing->groupUrl('vps') }}" class="btn-primary mt-6 w-full"><x-lucide name="server" class="size-4" />Add a VPS to continue</a>
+                        @else
+                            <a href="{{ route('checkout') }}" class="btn-primary mt-6 w-full"><x-lucide name="lock" class="size-4" />Continue to checkout</a>
+                        @endif
                         <p class="mt-3 text-center text-xs">
                             @guest You'll log in or create an account next. @endguest
                             Final GST is worked out from your billing address. Orders outside India are billed in US dollars with no GST.

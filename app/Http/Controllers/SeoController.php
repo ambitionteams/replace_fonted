@@ -31,7 +31,7 @@ class SeoController extends Controller
     {
         $priority = fn (string $name) => match (true) {
             $name === 'home' => '1.0',
-            str_starts_with($name, 'hosting.'), in_array($name, ['email', 'ssl', 'domains.index'], true) => '0.9',
+            str_starts_with($name, 'hosting.'), in_array($name, ['email', 'domains.index'], true) => '0.9',
             str_starts_with($name, 'domains.') => '0.8',
             str_starts_with($name, 'legal.') => '0.3',
             default => '0.6',

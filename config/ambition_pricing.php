@@ -160,7 +160,6 @@ return [
         'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
         'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/business-email'],
         'workspace' => ['name' => 'Business Gmail', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'email.workspace'],
-        'ssl' => ['name' => 'SSL Certificates', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'ssl', 'legacy_path' => '/ssl-certificates'],
     ],
 
     'plans' => [
@@ -412,40 +411,6 @@ return [
                 'features' => ['Professional Gmail for your domain', 'Google Meet video meetings', 'Google Calendar & schedule sharing', 'Docs, Sheets, Slides & Forms', 'Google Keep & Chat', 'Mobile & desktop access', 'Basic security and admin controls'],
                 'list' => ['INR' => 2400],
                 'rates' => ['annually' => ['INR' => [1500, 2400]]],
-            ],
-        ],
-        'ssl' => [
-            [
-                'slug' => 'ssl-dv', 'name' => 'Domain Validated SSL', 'featured' => false,
-                'tagline' => 'Padlock and HTTPS for one domain, issued in minutes.',
-                'specs' => ['validation' => 'Domain', 'domains' => '1 (+www)', 'warranty' => '$10,000'],
-                'features' => ['Issued in minutes', 'Site seal', '256-bit encryption'],
-                'list' => ['INR' => 1499, 'USD' => 24.99],
-                'rates' => ['annually' => ['INR' => [699, 999], 'USD' => [9.99, 14.99]]],
-            ],
-            [
-                'slug' => 'ssl-wildcard', 'name' => 'Wildcard SSL', 'featured' => true,
-                'tagline' => 'Every subdomain of one domain, one certificate.',
-                'specs' => ['validation' => 'Domain', 'domains' => 'Unlimited subdomains', 'warranty' => '$10,000'],
-                'features' => ['Covers *.yourdomain.com', 'Site seal', '256-bit encryption'],
-                'list' => ['INR' => 9999, 'USD' => 149.00],
-                'rates' => ['annually' => ['INR' => [5999, 7499], 'USD' => [79.99, 99.99]]],
-            ],
-            [
-                'slug' => 'ssl-ov', 'name' => 'Organisation Validated SSL', 'featured' => false,
-                'tagline' => 'Shows your verified company name in the certificate.',
-                'specs' => ['validation' => 'Organisation', 'domains' => '1 (+www)', 'warranty' => '$250,000'],
-                'features' => ['Business identity verified', 'Site seal', '256-bit encryption'],
-                'list' => ['INR' => 6999, 'USD' => 99.00],
-                'rates' => ['annually' => ['INR' => [3999, 4999], 'USD' => [54.99, 69.99]]],
-            ],
-            [
-                'slug' => 'ssl-ev', 'name' => 'Extended Validation SSL', 'featured' => false,
-                'tagline' => 'Highest assurance for banks, fintech and e-commerce.',
-                'specs' => ['validation' => 'Extended', 'domains' => '1 (+www)', 'warranty' => '$1,750,000'],
-                'features' => ['Strictest identity checks', 'Site seal', '256-bit encryption'],
-                'list' => ['INR' => 14999, 'USD' => 199.00],
-                'rates' => ['annually' => ['INR' => [8999, 10999], 'USD' => [119.99, 149.99]]],
             ],
         ],
     ],

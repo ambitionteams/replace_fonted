@@ -42,6 +42,9 @@ class CartController extends Controller
             'gstRate' => $gstRate,
             'gst' => round(($summary['total']) * $gstRate / 100, 2),
             'needsDomain' => $hasPlan && ! $hasDomain,
+            // A VPS without a management plan: offer cPanel & WHM + our server team as an add-on.
+            'offerManagement' => in_array('vps', array_column($summary['lines'], 'group'), true) && ! in_array('vps-managed', array_column($summary['lines'], 'group'), true)
+                ? $this->pricing->plans('vps-managed') : [],
         ]);
     }
 
@@ -105,6 +108,12 @@ class CartController extends Controller
             }
             $this->cart->addPlan($input['slug'], $cycle);
             $message = $this->pricing->plan($input['slug'])['name'].' added to your cart.';
+
+            // A management plan goes with a VPS: send them to pick the server it runs on.
+            if (! $request->expectsJson() && $this->cart->needsServer($this->cart->lines(), $request->user())) {
+                return redirect()->to($this->pricing->groupUrl('vps'))
+                    ->with('status', $message.' Now choose the VPS it runs on: cPanel & WHM are installed on that server.');
+            }
         } else {
             $input = $request->validate([
                 'domain' => ['required', 'string', 'max:253'],

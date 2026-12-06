@@ -26,7 +26,7 @@ class PhaseThreeTest extends TestCase
         $this->get('/hosting/wordpress')->assertOk()->assertSee('LiteSpeed Cache, preconfigured')->assertSee('Staging with one-click push');
         $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('VPS specifications')->assertSee('data-vps-series', false)->assertSee('Titan');
         $this->get('/email')->assertOk()->assertSee('data-mail-calc', false)->assertSee('_dmarc');
-        $this->get('/ssl')->assertOk()->assertSee('Which certificate do you need?')->assertSee('Extended Validation SSL');
+        $this->get('/ssl')->assertStatus(301)->assertRedirect(route('home'));
     }
 
     public function test_old_urls_redirect_permanently(): void
@@ -88,7 +88,7 @@ class PhaseThreeTest extends TestCase
     {
         $xml = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8')->getContent();
 
-        foreach (['/', '/hosting/shared', '/hosting/vps', '/ai-hosting', '/email', '/ssl', '/domains', '/domains/transfer', '/contact', '/privacy'] as $path) {
+        foreach (['/', '/hosting/shared', '/hosting/vps', '/ai-hosting', '/email', '/domains', '/domains/transfer', '/contact', '/privacy'] as $path) {
             $this->assertStringContainsString('<loc>'.url($path).'</loc>', $xml, $path);
         }
         foreach (['/cart', '/login', '/dashboard', '/domains/check', '/shared-hosting'] as $path) {

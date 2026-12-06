@@ -13,7 +13,8 @@ the live `*.php` URLs 301 to the new pages, and the cart is a two-column page wi
 domain pairing, promo codes (`/admin/coupons`), estimated GST and a sticky summary. Checkout charges GST on the discounted
 amount. Agency, WHM Reseller and Optimised VPS were removed on the owner's instruction (pages 301 to Cloud Hosting / VPS).
 Client **wallet** (staff add funds with a mandatory transaction ID after sales takes payment; no GST on top-ups; pay checkout
-or invoices from it) and a short **Personal / Business sign-up** with a 6-digit email code before checkout. **135 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
+or invoices from it) and a short **Personal / Business sign-up** with a 6-digit email code before checkout. SSL certificates removed (301 to home); a **management plan is sold only with a VPS** (or to a client who already has one).
+**137 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
 Playwright (2026-12-06): `/cart` (empty and filled with a promo), `/hosting/vps`, `/admin/themes`, `/admin/coupons` and the
 coupon form at 360 / 1280 px: no overflow, no AA contrast failures (the scan cannot measure text on the cobalt gradient
 controls; those are white-on-cobalt by design). What is left is launch work with real credentials: see the checklist below.
@@ -246,6 +247,14 @@ Earlier next steps, kept for reference:
       Fully managed tab shows the 3 management plans. Cart location badge follows the plan's location
 - [x] Old placeholder slugs (`vps-1`…`vps-11`, `managed-2`…`managed-32`) are deactivated by the seeder
 
+### SSL removed + management only with a VPS (2026-12-06) ✅
+- [x] SSL certificates removed (group, plans `ssl-*` retired, page, menu, footer); `/ssl` and `/ssl-certificates` 301 to home.
+      Menu panel renamed "Email" (Business Email, Business Gmail)
+- [x] `Cart::needsServer()`: a `vps-managed` line needs a `vps` line in the cart or an existing VPS service. Adding management
+      alone redirects to the VPS plans with a banner; the cart shows "Choose the VPS for your management plan" and
+      "Add a VPS to continue" instead of checkout; checkout refuses server-side. A VPS without management gets a
+      "Want cPanel & WHM on your VPS?" card with the 3 management plans
+
 ### Wallet + Personal / Business sign-up (2026-12-06) ✅
 - [x] `wallet_transactions` ledger + `users.wallet_balance` / `wallet_currency`; `WalletService` (row lock, ledger, audit)
 - [x] Admin: Wallet card on `/admin/clients/{user}` (billing staff): Add funds (payment received: method + **required, unique
@@ -458,6 +467,7 @@ Earlier next steps, kept for reference:
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **SSL removed; management only with a VPS** (cart notice, checkout block, VPS upsell in the cart); 137 tests.
 - **Wallet + sign-up:** client wallet (staff top-up with transaction ID, no GST; pay checkout / invoices), `/admin/wallet`;
   Personal / Business sign-up with phone country code and a 6-digit email code before checkout; 135 tests.
 - **Catalogue trim:** live-style `/hosting/vps` (4 series, toggles, card carousels, cPanel & WHM add-on); Agency, WHM

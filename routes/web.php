@@ -37,7 +37,6 @@ Route::view('/email', 'products.email')->name('email');
 Route::view('/email/google-workspace', 'products.workspace')->name('email.workspace');
 Route::view('/offers', 'pages.offers')->name('offers');
 Route::view('/sales', 'pages.sales')->name('sales');
-Route::view('/ssl', 'products.ssl')->name('ssl');
 
 // Old Phase 2 URLs → permanent redirects to the new pages (keeps shared links and search rankings).
 foreach (config('ambition_pricing.groups') as $group => $meta) {

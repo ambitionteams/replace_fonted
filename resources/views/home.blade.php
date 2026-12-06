@@ -11,7 +11,7 @@
     $freeDomainPlan = $pricing->cheapestPlanWithFreeDomain('shared');
     $more = [
         ['unlimited', 'infinity'], ['wordpress', 'layout-template'], ['cloud', 'cloud'], ['vps', 'server'],
-        ['vps-managed', 'server-cog'], ['ai', 'brain'], ['ssl', 'lock'], ['email', 'mail'],
+        ['vps-managed', 'server-cog'], ['ai', 'brain'], ['workspace', 'mail-check'], ['email', 'mail'],
     ];
 @endphp
 

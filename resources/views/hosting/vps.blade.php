@@ -12,6 +12,8 @@
     $osData = collect($copy['os'])->map(fn ($o) => ['id' => $o[0], 'name' => $o[1], 'version' => $o[2], 'pkg' => $o[3]])->values();
     $defaultPlan = $pickerPlans->first();
     $locations = $vpsPlans->pluck('specs.location')->filter()->unique()->values();
+    $cart = app(\App\Services\Cart\Cart::class);
+    $waitingManagement = $cart->count() > 0 && $cart->needsServer($cart->lines(), auth()->user());
     $series = collect($copy['series'])->map(function ($sec) use ($vpsPlans, $pricing) {
         $sec['tracks'] = collect($sec['options'])->map(fn ($label, $prefix) => ['label' => $label, 'plans' => $vpsPlans->filter(fn ($p) => str_starts_with($p['slug'], $prefix))->values()->all()])->filter(fn ($t) => $t['plans'])->all();
         $all = collect($sec['tracks'])->flatMap(fn ($t) => $t['plans']);
@@ -78,6 +80,15 @@
 </section>
 
 <div id="plans" class="scroll-mt-20" data-cycle-scope data-cycle="monthly">
+    @if (session('status') || $waitingManagement)
+        <div class="mx-auto max-w-7xl px-4 pt-10">
+            <p role="status" class="flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] border border-cobalt/30 bg-cobalt-tint px-4 py-3 font-medium text-ink">
+                <x-lucide name="server-cog" class="size-5 shrink-0 text-cobalt" />
+                <span class="min-w-0 flex-1">{{ session('status') ?: 'Your management plan is in the cart. Choose the VPS it runs on below.' }}</span>
+                <a href="{{ route('cart.index') }}" class="font-semibold text-cobalt hover:underline">View cart</a>
+            </p>
+        </div>
+    @endif
     <div class="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-4 pt-16">
         <div class="max-w-2xl">
             <h2 class="text-4xl font-bold">One platform. Four ways to cloud.</h2>

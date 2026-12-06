@@ -34,7 +34,7 @@ class PagesAndAuthTest extends TestCase
         $html = $this->get('/')->assertOk()
             ->assertSee('data-domain-search', false)
             ->assertSee('Choose your hosting plan')
-            ->assertSee('₹69')                       // shared-starter triennial, from PricingService
+            ->assertSee('₹59')                       // Premium Starter monthly (live price), from PricingService
             ->getContent();
 
         $this->assertDoesNotMatchRegularExpression('/cart\.php|clientarea\.php|whmcs/i', $html);

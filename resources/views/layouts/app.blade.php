@@ -13,7 +13,7 @@
     $menu = [
         'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'unlimited', 'wordpress', 'cloud']],
         'cloud' => ['label' => 'VPS', 'groups' => ['vps', 'vps-managed']],
-        'security' => ['label' => 'Email & Security', 'groups' => ['email', 'workspace', 'ssl']],
+        'security' => ['label' => 'Email', 'groups' => ['email', 'workspace']],
     ];
     $productLink = function (string $group) use ($pricing, $products) {
         $slug = $pricing->cheapestPlan($group);
@@ -37,7 +37,6 @@
         'agency' => 'M4 8h16v11H4zM9 8V5h6v3',
         'workspace' => 'M4 6h16v12H4zM4 7l8 6 8-6M15 17l2 2 3-4',
         'email' => 'M4 6h16v12H4zM4 7l8 6 8-6',
-        'ssl' => 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
     ];
     $clientArea = auth()->check() ? route('dashboard') : route('login');
 @endphp
@@ -54,7 +53,7 @@
         <div class="relative mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 xl:gap-6">
             <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home" class="shrink-0"><x-logo /></a>
 
-            {{-- Primary nav, in this order: Domains, Hosting, Cloud & VPS, AI Hosting, Email & Security (one line from xl up). --}}
+            {{-- Primary nav, in this order: Domains, Hosting, VPS, AI Hosting, Email (one line from xl up). --}}
             <nav aria-label="Primary" class="hidden xl:block">
                 <ul class="flex items-center gap-0.5 whitespace-nowrap text-[15px] font-semibold text-ink">
                     <li data-menu-item>
@@ -189,7 +188,6 @@
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('offers') }}">Domain offers</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('email') }}">Business Email</a></li>
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('email.workspace') }}">Business Gmail</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('ssl') }}">SSL Certificates</a></li>
                         </ul>
                     </nav>
                     <nav aria-label="Company">

@@ -73,7 +73,7 @@ class CatalogueTest extends TestCase
     public function test_hosting_menu_lists_cloud_and_no_agency_or_reseller(): void
     {
         $this->get('/')->assertOk()->assertSee(route('hosting.cloud'), false)
-            ->assertDontSee('Agency Hosting')->assertDontSee('WHM Reseller')->assertDontSee('Optimised VPS');
+            ->assertDontSee('Agency Hosting')->assertDontSee('WHM Reseller')->assertDontSee('Optimised VPS')->assertDontSee('SSL Certificates');
         $this->get('/hosting/reseller')->assertStatus(301)->assertRedirect(route('hosting.cloud'));
         $this->get('/hosting/agency')->assertStatus(301)->assertRedirect(route('hosting.cloud'));
         $this->get('/hosting/optimised-vps')->assertStatus(301)->assertRedirect(route('hosting.vps').'#plans');
