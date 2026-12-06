@@ -36,7 +36,7 @@
                 <span class="shrink-0 rounded-full bg-emerald-strong px-2.5 py-0.5 text-xs font-bold text-paper">Most popular</span>
             @endif
         </div>
-        <p class="mt-1.5 min-h-12 text-[15px] text-ink-soft">{{ $plan['tagline'] }}</p>
+        <p class="mt-1.5 min-h-12 text-[0.9375rem] text-ink-soft">{{ $plan['tagline'] }}</p>
         @if ($chips)
             <ul class="mt-4 flex min-h-[4.75rem] flex-wrap content-start gap-2" aria-label="Key resources">
                 @foreach ($chips as $key => $value)

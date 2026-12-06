@@ -57,7 +57,7 @@
         ] as [$icon, $t, $d])
             <li class="flex gap-4">
                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
-                <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block text-[15px]">{{ $d }}</span></span>
+                <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block text-[0.9375rem]">{{ $d }}</span></span>
             </li>
         @endforeach
     </ul>

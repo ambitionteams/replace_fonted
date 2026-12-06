@@ -66,7 +66,7 @@ class LightThemeTest extends TestCase
         $this->get('/')->assertOk()
             ->assertSee('hero-light', false)
             ->assertSee('<meta name="theme-color" content="#ffffff">', false)
-            ->assertSee('<footer class="mt-0 border-t border-line bg-ice', false);
+            ->assertSee('<footer class="mt-0 border-t border-line-sky bg-sky', false);
         $this->get('/hosting/vps')->assertOk()->assertSee('hero-light', false);
     }
 

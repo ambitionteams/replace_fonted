@@ -23,7 +23,7 @@
                             <span class="font-display text-base font-bold text-ink group-hover:text-cobalt">.{{ $tld }}</span>
                             <x-tld-price :tld="$tld" class="font-semibold text-ink" /><span>/yr</span>
                             @if (($entry['category'] ?? null) === 'india')
-                                <span class="pill-good px-1.5 text-[11px]">India</span>
+                                <span class="pill-good px-1.5 text-[0.75rem]">India</span>
                             @endif
                             <span class="ml-3 h-4 w-px bg-line-sky" aria-hidden="true"></span>
                         </button>

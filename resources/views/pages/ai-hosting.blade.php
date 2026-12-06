@@ -41,7 +41,7 @@
                 <span class="size-3 rounded-full bg-danger/60"></span><span class="size-3 rounded-full bg-amber"></span><span class="size-3 rounded-full bg-emerald-bright"></span>
                 <span class="ml-3 font-mono text-xs text-ink-soft">root@ai-builder:~</span>
             </div>
-            <pre class="min-h-[19rem] overflow-x-auto whitespace-pre-wrap px-5 py-5 font-mono text-[13.5px] leading-relaxed text-ink"><span class="text-emerald-strong">$</span> ollama run qwen2.5:14b
+            <pre class="min-h-[19rem] overflow-x-auto whitespace-pre-wrap px-5 py-5 font-mono text-[0.84375rem] leading-relaxed text-ink"><span class="text-emerald-strong">$</span> ollama run qwen2.5:14b
 <span class="text-ink-soft">&gt;&gt;&gt;</span> Summarise this customer email for our support team in 3 points.
 
 <span id="ai-demo-output" data-text="1. Customer was charged twice for invoice #4821 on 2 Dec.

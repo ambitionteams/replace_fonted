@@ -44,7 +44,7 @@
                     <th scope="col" class="compare-head w-[30%] rounded-tl-[var(--radius-panel)] px-5 py-4 align-bottom text-sm font-semibold text-ink-soft">Plan</th>
                     @foreach ($plans as $plan)
                         <th scope="col" @class(['compare-head px-5 py-4 align-bottom', 'rounded-tr-[var(--radius-panel)]' => $loop->last])>
-                            @if ($plan['featured'])<span class="mb-1.5 inline-block rounded-full bg-emerald-strong px-2 py-0.5 text-[11px] font-bold text-paper">Most popular</span>@endif
+                            @if ($plan['featured'])<span class="mb-1.5 inline-block rounded-full bg-emerald-strong px-2 py-0.5 text-[0.75rem] font-bold text-paper">Most popular</span>@endif
                             <span class="block font-display text-lg font-semibold text-ink">{{ $plan['name'] }}</span>
                             <span class="text-sm font-normal text-ink-soft"><x-price :plan="$plan['slug']" class="font-semibold text-ink" />{{ $unit }}</span>
                         </th>

@@ -81,7 +81,7 @@
                     <thead class="bg-ice text-ink-soft">
                         <tr><th scope="col" class="px-4 py-3 font-semibold">Type</th><th scope="col" class="px-4 py-3 font-semibold">Host</th><th scope="col" class="px-4 py-3 font-semibold">Value</th><th scope="col" class="px-4 py-3 font-semibold">Priority</th></tr>
                     </thead>
-                    <tbody class="divide-y divide-line font-mono text-[13px] text-ink">
+                    <tbody class="divide-y divide-line font-mono text-[0.8125rem] text-ink">
                         @foreach ($copy['dns'] as [$type, $host, $value, $prio])
                             <tr><td class="px-4 py-3 font-semibold">{{ $type }}</td><td class="px-4 py-3">{{ $host }}</td><td class="break-all px-4 py-3">{{ $value }}</td><td class="px-4 py-3">{{ $prio }}</td></tr>
                         @endforeach

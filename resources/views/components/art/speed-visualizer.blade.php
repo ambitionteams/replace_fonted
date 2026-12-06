@@ -60,7 +60,7 @@
                     @endforeach
                 </ul>
             </fieldset>
-            <p class="mt-3 flex items-start gap-1.5 text-[11px] leading-snug text-ink-soft"><x-lucide name="info" class="mt-px size-3.5" />Illustrative model of a typical WordPress page for visitors in India. Real results depend on your site, theme and plugins.</p>
+            <p class="mt-3 flex items-start gap-1.5 text-[0.75rem] leading-snug text-ink-soft"><x-lucide name="info" class="mt-px size-3.5" />Illustrative model of a typical WordPress page for visitors in India. Real results depend on your site, theme and plugins.</p>
         </div>
     </div>
 </figure>

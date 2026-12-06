@@ -152,6 +152,7 @@ and none may be darker than cobalt (relative luminance < 0.08 fails `LightThemeT
 | `paper` | `#FFFFFF` | Page canvas, cards, mock-ups |
 | `cloud` | `#F4F7FE` | Soft sky-tinted section (plans, infrastructure, FAQ) |
 | `cloud-deep` | `#EEF4FF` | Hero gradient end, tinted panels |
+| `sky` | `#DBEAFE` | Footer canvas only (white cards and badges sit on it) |
 | `ice` | `#F8FAFC` | Neutral light slate: footer, table heads, hovers |
 | `line` | `#E2E8F0` | Neutral hairlines, hero grid lines |
 | `line-sky` | `#DBEAFE` | Card and mock-up borders |
@@ -171,7 +172,8 @@ and none may be darker than cobalt (relative luminance < 0.08 fails `LightThemeT
 - **Hero:** `<section class="hero-light …">` + `<div class="hero-grid …">` (white → ice-blue radial light, faint `line` grid).
   Headings `ink`, body `ink-soft`. `x-page-hero` already does this.
 - **Section rhythm:** alternate `bg-paper` and `bg-cloud` (with `border-line-sky` hairlines). The only saturated band is the
-  final CTA (`bg-linear-to-r from-cobalt to-indigo`, white text). Footer is `bg-ice` with a `line` top border and `ink-strong` links.
+  final CTA (`bg-linear-to-r from-cobalt to-indigo`, white text). Footer is `bg-sky` (#DBEAFE, clear light blue) with a `line-sky` top border, a 4px cobalt→indigo→violet accent hairline (decoration, never behind text),
+  a help strip of three white cards (sales / support / email, tinted icon chips), icon-chip column headings and `ink-strong` links.
 - **Cards & mock-ups:** `.card` (white, `line-sky` border, `--shadow-card` = `0 20px 40px -15px rgb(37 99 235 / .12)`),
   `.mock` / `.mock-bar` / `.mock-tile` for dashboard previews (`--shadow-mock`). Glass bezel: `bg-paper/60 backdrop-blur border-line-sky`.
 - **Status pills:** `.pill-good`, `.pill-warn`, `.pill-info`, `.pill-bad`, `.pill-muted` (+ `.pill-dot`). Tint background,

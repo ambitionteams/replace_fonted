@@ -51,7 +51,7 @@
             <g>
                 <circle cx="{{ $x }}" cy="{{ $y }}" r="11" fill="#2563eb" opacity=".12" />
                 <circle cx="{{ $x }}" cy="{{ $y }}" r="5" fill="#ffffff" stroke="#2563eb" stroke-width="2.2" />
-                <text x="{{ $right ? $x + 14 : $x - 14 }}" y="{{ $y + 4 }}" text-anchor="{{ $right ? 'start' : 'end' }}" class="fill-ink text-[13px] font-semibold" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" font-family="var(--font-sans)">{{ $name }}</text>
+                <text x="{{ $right ? $x + 14 : $x - 14 }}" y="{{ $y + 4 }}" text-anchor="{{ $right ? 'start' : 'end' }}" class="fill-ink text-[0.8125rem] font-semibold" paint-order="stroke" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" font-family="var(--font-sans)">{{ $name }}</text>
             </g>
         @endforeach
 
@@ -59,7 +59,7 @@
         @foreach ([[[60, 40], 'Upstream carrier', 'start'], [[520, 40], 'Upstream carrier', 'end'], [[540, 300], 'CDN edge', 'end']] as [[$x, $y], $label, $anchor])
             <g>
                 <rect x="{{ $x - 6 }}" y="{{ $y - 6 }}" width="12" height="12" rx="3" fill="#ffffff" stroke="#a5b4fc" stroke-width="1.5" />
-                <text x="{{ $anchor === 'start' ? $x + 14 : $x - 14 }}" y="{{ $y + 4 }}" text-anchor="{{ $anchor }}" class="fill-ink-soft text-[12px]" font-family="var(--font-sans)">{{ $label }}</text>
+                <text x="{{ $anchor === 'start' ? $x + 14 : $x - 14 }}" y="{{ $y + 4 }}" text-anchor="{{ $anchor }}" class="fill-ink-soft text-[0.75rem]" font-family="var(--font-sans)">{{ $label }}</text>
             </g>
         @endforeach
 
@@ -71,7 +71,7 @@
             <rect x="1" y="1" width="26" height="10" rx="2.5" /><rect x="1" y="17" width="26" height="10" rx="2.5" />
             <path d="M6 6h.01M6 22h.01" stroke-width="3" />
         </g>
-        <text x="{{ $dc[0] }}" y="{{ $dc[1] + 52 }}" text-anchor="middle" class="fill-ink text-[14px] font-bold" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" font-family="var(--font-display)">{{ config('ambition.brand') }} data center</text>
-        <text x="{{ $dc[0] }}" y="{{ $dc[1] + 69 }}" text-anchor="middle" class="fill-ink-soft text-[12px]" paint-order="stroke" stroke="#ffffff" stroke-width="5" font-family="var(--font-sans)">India</text>
+        <text x="{{ $dc[0] }}" y="{{ $dc[1] + 52 }}" text-anchor="middle" class="fill-ink text-sm font-bold" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" font-family="var(--font-display)">{{ config('ambition.brand') }} data center</text>
+        <text x="{{ $dc[0] }}" y="{{ $dc[1] + 69 }}" text-anchor="middle" class="fill-ink-soft text-[0.75rem]" paint-order="stroke" stroke="#ffffff" stroke-width="5" font-family="var(--font-sans)">India</text>
     </svg>
 </figure>

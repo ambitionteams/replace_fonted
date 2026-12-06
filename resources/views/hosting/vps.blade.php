@@ -58,7 +58,7 @@
                         @endforeach
                     </div>
                 </fieldset>
-                <pre class="mt-5 min-h-[11.5rem] overflow-x-auto rounded-lg border border-line-sky bg-cloud p-4 font-mono text-[12.5px] leading-relaxed text-ink-strong" aria-live="polite" data-vps-terminal></pre>
+                <pre class="mt-5 min-h-[11.5rem] overflow-x-auto rounded-lg border border-line-sky bg-cloud p-4 font-mono text-[0.78125rem] leading-relaxed text-ink-strong" aria-live="polite" data-vps-terminal></pre>
             </div>
         </div>
     </x-slot:aside>

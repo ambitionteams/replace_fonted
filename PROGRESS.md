@@ -247,6 +247,12 @@ Earlier next steps, kept for reference:
       Fully managed tab shows the 3 management plans. Cart location badge follows the plan's location
 - [x] Old placeholder slugs (`vps-1`…`vps-11`, `managed-2`…`managed-32`) are deactivated by the seeder
 
+### Larger type + coloured footer (2026-12-06) ✅
+- [x] Root font size 17px (`html { font-size: 106.25% }`): every rem size scales ~6%; hard-coded `text-[Npx]` converted to rem;
+      header nav 15px → 17px; 11px badges → 12.75px. Header fits at 1280 / 1366 / 1920 (nav on one line), no overflow at 360 / 768
+- [x] Footer on the new `sky` token (#DBEAFE) with a cobalt→indigo→violet hairline, a help strip (sales / 24/7 support / email
+      cards), icon-chip column headings; AA contrast passes at 360 and 1280
+
 ### SSL removed + management only with a VPS (2026-12-06) ✅
 - [x] SSL certificates removed (group, plans `ssl-*` retired, page, menu, footer); `/ssl` and `/ssl-certificates` 301 to home.
       Menu panel renamed "Email" (Business Email, Business Gmail)
@@ -467,6 +473,7 @@ Earlier next steps, kept for reference:
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Type + footer:** 17px root type scale, larger header nav; sky-blue footer with help strip and icon headings.
 - **SSL removed; management only with a VPS** (cart notice, checkout block, VPS upsell in the cart); 137 tests.
 - **Wallet + sign-up:** client wallet (staff top-up with transaction ID, no GST; pay checkout / invoices), `/admin/wallet`;
   Personal / Business sign-up with phone country code and a 6-digit email code before checkout; 135 tests.

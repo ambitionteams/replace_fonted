@@ -45,7 +45,7 @@
     </x-add-to-cart>
 
     @if ($specs && $plan['specs'])
-        <dl class="mt-7 divide-y divide-line border-y border-line text-[15px]">
+        <dl class="mt-7 divide-y divide-line border-y border-line text-[0.9375rem]">
             @foreach ($plan['specs'] as $key => $value)
                 <div class="flex justify-between gap-4 py-2.5">
                     <dt class="text-ink-soft">{{ $labels[$key] ?? ucfirst($key) }}</dt>
@@ -55,7 +55,7 @@
         </dl>
     @endif
 
-    <ul class="mt-6 space-y-2.5 text-[15px] text-ink-soft">
+    <ul class="mt-6 space-y-2.5 text-[0.9375rem] text-ink-soft">
         @foreach ($plan['features'] as $feature)
             <li class="flex gap-2.5"><x-icon.check class="mt-0.5 size-5 shrink-0 text-emerald" />{{ $feature }}</li>
         @endforeach
@@ -64,7 +64,7 @@
     @if ($resources)
         {{-- Full server specs: native <details>, works without JS and with the keyboard. --}}
         <details class="group/specs mt-auto pt-6" data-specs-sync>
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line-sky bg-cloud px-4 py-3 text-[15px] font-semibold text-ink transition-colors hover:border-cobalt hover:text-cobalt [&::-webkit-details-marker]:hidden" aria-controls="{{ $drawerId }}">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line-sky bg-cloud px-4 py-3 text-[0.9375rem] font-semibold text-ink transition-colors hover:border-cobalt hover:text-cobalt [&::-webkit-details-marker]:hidden" aria-controls="{{ $drawerId }}">
                 <span class="flex items-center gap-2.5"><x-lucide name="server-cog" class="size-[18px] text-cobalt" />See full server specs</span>
                 <x-lucide name="chevron-down" class="size-[18px] transition-transform group-open/specs:rotate-180" />
             </summary>

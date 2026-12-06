@@ -28,6 +28,7 @@
     --color-paper: #ffffff;           /* page canvas, cards */
     --color-cloud: #f4f7fe;           /* soft sky-tinted section */
     --color-cloud-deep: #eef4ff;      /* hero gradient end, tinted panels */
+    --color-sky: #dbeafe;             /* footer canvas: clear light blue (ink-soft 6.4:1, ink-strong 12.6:1) */
     --color-ice: #f8fafc;             /* neutral light slate: footer, hovers, table heads */
 
     /* Lines */
@@ -70,11 +71,14 @@
 }
 
 @layer base {
-    :root { --header-h: 4.0625rem; } /* glass header height, for sticky offsets */
+    :root { --header-h: 4.125rem; } /* glass header height, for sticky offsets */
     fieldset { min-inline-size: 0; } /* browsers default it to min-content, which lets long rows overflow a card */
     html {
         @apply bg-paper text-ink-soft antialiased;
         scroll-behavior: smooth;
+        /* 17px root: Hanken Grotesk has a small x-height, so 16px reads small. Every rem size (text, spacing) follows;
+           breakpoints do not (media queries use the browser default), and user font settings still scale it. */
+        font-size: 106.25%;
     }
     h1, h2, h3, h4 {
         @apply text-ink;

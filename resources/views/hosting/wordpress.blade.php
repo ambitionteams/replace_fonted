@@ -34,7 +34,7 @@
                     <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$row[2] ?? 'check'" class="size-6" /></span>
                     <div>
                         <h3 class="text-xl font-bold">{{ $title }}</h3>
-                        <p class="mt-2 text-[17px]">{{ $text }}</p>
+                        <p class="mt-2 text-[1.0625rem]">{{ $text }}</p>
                     </div>
                 </li>
             @endforeach

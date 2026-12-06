@@ -27,7 +27,7 @@
                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt group-aria-selected:bg-indigo group-aria-selected:text-paper"><x-lucide :name="$icon" class="size-5" /></span>
                 <span>
                     <span class="block font-display text-lg font-semibold text-ink">{{ $title }}</span>
-                    <span class="mt-0.5 block text-[15px] leading-snug text-ink-soft">{{ $headline }}</span>
+                    <span class="mt-0.5 block text-[0.9375rem] leading-snug text-ink-soft">{{ $headline }}</span>
                 </span>
             </button>
         @endforeach
@@ -44,7 +44,7 @@
 
             @foreach ($tabs as [$key, $title, $icon, $headline, $body])
                 <div role="tabpanel" id="{{ $id }}-panel-{{ $key }}" aria-labelledby="{{ $id }}-tab-{{ $key }}" data-tab-panel="{{ $key }}" tabindex="0" class="p-5 sm:p-7">
-                    <p class="max-w-xl text-[15px]">{{ $body }}</p>
+                    <p class="max-w-xl text-[0.9375rem]">{{ $body }}</p>
 
                     @if ($key === 'wordpress')
                         <div class="mt-5 rounded-[var(--radius-panel)] border border-line-sky" data-play-root>
@@ -79,7 +79,7 @@
                                 </div>
                                 <ul class="grid grid-cols-3 gap-1 p-3 sm:grid-cols-4">
                                     @foreach ($tools as [$ti, $tn])
-                                        <li class="flex flex-col items-center gap-1.5 rounded-lg px-1 py-3 text-center text-[12px] font-medium leading-tight text-ink hover:bg-cloud">
+                                        <li class="flex flex-col items-center gap-1.5 rounded-lg px-1 py-3 text-center text-[0.75rem] font-medium leading-tight text-ink hover:bg-cloud">
                                             <span class="grid size-9 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$ti" class="size-[18px]" /></span>{{ $tn }}
                                         </li>
                                     @endforeach
@@ -95,7 +95,7 @@
                                         </div>
                                     @endforeach
                                 </dl>
-                                <p class="mt-3 text-[11px] text-ink-soft">Example account</p>
+                                <p class="mt-3 text-[0.75rem] text-ink-soft">Example account</p>
                             </div>
                         </div>
                     @elseif ($key === 'migration')
@@ -130,7 +130,7 @@
                                 <span class="rounded-full bg-emerald-tint px-2 py-0.5 text-xs font-bold text-emerald-strong">Resolved</span>
                                 <span class="ml-auto text-xs text-ink-soft">Example conversation</span>
                             </div>
-                            <div class="space-y-4 p-4 text-[15px]">
+                            <div class="space-y-4 p-4 text-[0.9375rem]">
                                 <div class="flex gap-3">
                                     <span class="grid size-8 shrink-0 place-items-center rounded-full bg-cloud text-xs font-bold text-ink">RS</span>
                                     <p class="max-w-[85%] rounded-2xl rounded-tl-sm bg-cloud px-4 py-2.5 text-ink">Plugin update ke baad mera WooCommerce checkout bahut slow ho gaya hai. Please check karein.</p>

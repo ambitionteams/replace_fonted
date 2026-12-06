@@ -55,7 +55,7 @@
 
             {{-- Primary nav, in this order: Domains, Hosting, VPS, AI Hosting, Email (one line from xl up). --}}
             <nav aria-label="Primary" class="hidden xl:block">
-                <ul class="flex items-center gap-0.5 whitespace-nowrap text-[15px] font-semibold text-ink">
+                <ul class="flex items-center gap-0.5 whitespace-nowrap text-base font-semibold text-ink">
                     <li data-menu-item>
                         <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-domains"
                                 class="flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-2 hover:bg-ice aria-expanded:text-cobalt 2xl:px-3">
@@ -95,7 +95,7 @@
                     @include('layouts.partials.menu-panels', ['keys' => ['hosting', 'cloud']])
                     <li>
                         <a href="{{ route('hosting.ai') }}" @class(['flex items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-2 hover:bg-ice 2xl:px-3', 'text-cobalt' => request()->routeIs('hosting.ai')])>
-                            AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[11px] font-bold text-emerald-strong">New</span>
+                            AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[0.75rem] font-bold text-emerald-strong">New</span>
                         </a>
                     </li>
                     @include('layouts.partials.menu-panels', ['keys' => ['security']])
@@ -132,7 +132,7 @@
             @foreach (['hosting', 'cloud', 'ai', 'security'] as $key)
                 @if ($key === 'ai')
                     <ul class="mt-6 divide-y divide-line border-y border-line">
-                        <li><a href="{{ route('hosting.ai') }}" class="flex items-center gap-2 py-3 font-semibold text-ink">AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[11px] font-bold text-emerald-strong">New</span></a></li>
+                        <li><a href="{{ route('hosting.ai') }}" class="flex items-center gap-2 py-3 font-semibold text-ink">AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[0.75rem] font-bold text-emerald-strong">New</span></a></li>
                     </ul>
                     @continue
                 @endif
@@ -158,9 +158,31 @@
     </main>
 
     {{-- ============================== FOOTER ============================== --}}
-    <footer class="mt-0 border-t border-line bg-ice text-ink-soft print:hidden">
-        <div class="mx-auto max-w-7xl px-4 pt-16">
-            <div class="grid gap-12 lg:grid-cols-[1.4fr_2.6fr]">
+    <footer class="mt-0 border-t border-line-sky bg-sky text-ink-soft print:hidden">
+        <div class="h-1 bg-linear-to-r from-cobalt via-indigo to-violet" aria-hidden="true"></div>
+        <div class="mx-auto max-w-7xl px-4 pt-12">
+            {{-- Help strip: the three ways to reach a person. --}}
+            @php $c = config('ambition.contact'); @endphp
+            <ul class="grid grid-cols-1 gap-4 md:grid-cols-3" role="list" aria-label="Get help">
+                @foreach ([
+                    ['message-circle', 'bg-emerald-tint text-emerald-strong', 'Talk to sales', 'Plans, custom servers and offers', route('sales'), 'Contact sales'],
+                    ['life-buoy', 'bg-cobalt-tint text-cobalt', 'Support, 24/7', 'Tickets answered day and night', auth()->check() ? route('dashboard.tickets') : route('contact'), auth()->check() ? 'Open a ticket' : 'Get support'],
+                    ['mail', 'bg-violet-tint text-violet', 'Email us', $c['support_email'], 'mailto:'.$c['support_email'], 'Write to support'],
+                ] as [$icon, $chip, $title, $text, $url, $cta])
+                    <li>
+                        <a href="{{ $url }}" class="group flex h-full items-center gap-4 rounded-[var(--radius-panel)] border border-paper bg-paper p-5 shadow-[var(--shadow-card)] transition-colors hover:border-cobalt">
+                            <span class="grid size-11 shrink-0 place-items-center rounded-xl {{ $chip }}"><x-lucide :name="$icon" class="size-5" /></span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-semibold text-ink">{{ $title }}</span>
+                                <span class="block text-sm [overflow-wrap:anywhere]">{{ $text }}</span>
+                            </span>
+                            <span class="grid size-9 shrink-0 place-items-center rounded-full border border-line-sky text-cobalt transition-colors group-hover:border-cobalt group-hover:bg-cobalt-tint"><span class="sr-only">{{ $cta }}</span><x-lucide name="arrow-right" class="size-4" /></span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+
+            <div class="mt-14 grid gap-12 lg:grid-cols-[1.4fr_2.6fr]">
                 <div class="max-w-sm">
                     <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home"><x-logo /></a>
                     <p class="mt-4">{{ config('ambition.tagline') }}</p>
@@ -169,50 +191,42 @@
                     <x-payment-badges class="mt-3" />
                 </div>
 
-                <div class="grid grid-cols-2 gap-10 sm:grid-cols-4">
-                    <nav aria-label="Hosting">
-                        <p class="font-semibold text-ink">Hosting</p>
-                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
-                            @foreach (['shared', 'unlimited', 'wordpress', 'cloud', 'vps', 'vps-managed'] as $group)
-                                <li><a class="hover:text-cobalt hover:underline" href="{{ $pricing->groupUrl($group) }}">{{ $pricing->group($group)['name'] }}</a></li>
-                            @endforeach
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('hosting.ai') }}">AI Hosting</a></li>
-                        </ul>
-                    </nav>
-                    <nav aria-label="Domains and security">
-                        <p class="font-semibold text-ink">Domains & Security</p>
-                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.index') }}">Domain search</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.index') }}#pricing">Domain pricing</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.transfer') }}">Domain transfer</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('offers') }}">Domain offers</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('email') }}">Business Email</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('email.workspace') }}">Business Gmail</a></li>
-                        </ul>
-                    </nav>
-                    <nav aria-label="Company">
-                        <p class="font-semibold text-ink">Company</p>
-                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('about') }}">About us</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('contact') }}">Contact</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('sales') }}">Sales team</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('status') }}">Service status</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ $clientArea }}">{{ auth()->check() ? 'Client area' : 'Client login' }}</a></li>
-                        </ul>
-                    </nav>
-                    <nav aria-label="Legal">
-                        <p class="font-semibold text-ink">Legal</p>
-                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.terms') }}">Terms of service</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.privacy') }}">Privacy policy</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.refund') }}">Refund policy</a></li>
-                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.aup') }}">Acceptable use</a></li>
-                        </ul>
-                    </nav>
+                @php
+                    $footerLinks = [
+                        ['Hosting', 'server', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'vps', 'vps-managed'])
+                            ->map(fn ($g) => [$pricing->group($g)['name'], $pricing->groupUrl($g)])->push(['AI Hosting', route('hosting.ai')])->all()],
+                        ['Domains & Email', 'globe', [
+                            ['Domain search', route('domains.index')], ['Domain pricing', route('domains.index').'#pricing'],
+                            ['Domain transfer', route('domains.transfer')], ['Domain offers', route('offers')],
+                            ['Business Email', route('email')], ['Business Gmail', route('email.workspace')],
+                        ]],
+                        ['Company', 'building-2', [
+                            ['About us', route('about')], ['Contact', route('contact')], ['Sales team', route('sales')],
+                            ['Service status', route('status')], [auth()->check() ? 'Client area' : 'Client login', $clientArea],
+                        ]],
+                        ['Legal', 'scale', [
+                            ['Terms of service', route('legal.terms')], ['Privacy policy', route('legal.privacy')],
+                            ['Refund policy', route('legal.refund')], ['Acceptable use', route('legal.aup')],
+                        ]],
+                    ];
+                @endphp
+                <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
+                    @foreach ($footerLinks as [$heading, $icon, $links])
+                        <nav aria-label="{{ $heading }}">
+                            <p class="flex items-center gap-2 whitespace-nowrap font-display font-semibold text-ink">
+                                <span class="grid size-7 place-items-center rounded-lg bg-paper text-cobalt"><x-lucide :name="$icon" class="size-4" /></span>{{ $heading }}
+                            </p>
+                            <ul class="mt-4 space-y-3 text-[0.9375rem] text-ink-strong">
+                                @foreach ($links as [$label, $url])
+                                    <li><a class="hover:text-cobalt hover:underline" href="{{ $url }}">{{ $label }}</a></li>
+                                @endforeach
+                            </ul>
+                        </nav>
+                    @endforeach
                 </div>
             </div>
 
-            <div class="mt-16 flex flex-col gap-3 border-t border-line py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div class="mt-14 flex flex-col gap-3 border-t border-paper py-6 text-sm text-ink-strong sm:flex-row sm:items-center sm:justify-between">
                 <p>&copy; {{ date('Y') }} {{ config('ambition.legal_name') }}. @if (config('ambition.gstin'))GSTIN {{ config('ambition.gstin') }}.@endif</p>
                 <p>Prices in {{ implode(' or ', array_keys($pricing->currencies())) }}. <x-tax-note class="font-semibold text-ink" /></p>
             </div>
