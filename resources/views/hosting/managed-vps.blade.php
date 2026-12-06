@@ -26,13 +26,12 @@
 <section class="bg-paper py-20" aria-labelledby="steps-title">
     <div class="mx-auto max-w-7xl px-4">
         <h2 id="steps-title" class="text-3xl font-bold md:text-4xl">Pick a server for your management plan</h2>
-        <div class="mt-10 grid gap-6 md:grid-cols-2">
-            @foreach (['vps' => 'terminal', 'vps-optimised' => 'gauge'] as $group => $icon)
-                <a href="{{ $pricing->groupUrl($group) }}" class="card group block p-7 hover:border-cobalt">
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
-                    <h3 class="mt-5 text-2xl font-bold group-hover:text-cobalt">{{ $pricing->group($group)['name'] }}</h3>
-                    <p class="mt-2">{{ config("ambition.products.{$group}.menu") }}</p>
-                    <p class="mt-4 text-sm">From <x-price :plan="$pricing->cheapestPlan($group)" class="font-bold text-ink" />/mo</p>
+        <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            @foreach (config('ambition.products.vps.series') as $key => $sec)
+                <a href="{{ route('hosting.vps') }}#{{ $key }}" class="card group block p-7 hover:border-cobalt">
+                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$sec['icon']" /></span>
+                    <h3 class="mt-5 text-xl font-bold group-hover:text-cobalt">{{ $sec['title'] }}</h3>
+                    <p class="mt-2 text-sm">{{ $sec['intro'] }}</p>
                 </a>
             @endforeach
         </div>

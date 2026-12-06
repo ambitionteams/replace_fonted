@@ -38,7 +38,7 @@ class WhiteLabelTest extends TestCase
         $this->assertSame('29', config('billing.seller_state'));
         $this->assertSame('NimbusCloud', config('mail.from.name'));
 
-        foreach (['/', route('about'), route('hosting.reseller'), route('domains.transfer')] as $url) {
+        foreach (['/', route('about'), route('hosting.cloud'), route('domains.transfer')] as $url) {
             $this->get($url)->assertOk()->assertSee('NimbusCloud')->assertDontSee('AmbitionHost');
         }
         $this->get('/')->assertSee('Hosting that never sleeps.')->assertSee('help@nimbus.example');

@@ -7,11 +7,12 @@
 **Project status: 100% feature-complete for launch (Phase 7 + live catalogue sync done).** Every product, plan name and price
 of https://www.ambitionhost.in (read 2026-12-06) is in the catalogue, monthly and yearly exactly as the live site (owner's
 choice: no 1-year / 3-year discount invented; Business Email keeps the live 40% first-year yearly offer): Unlimited, Premium,
-Cloud, the 39 named self-managed VPS plans in USA / India / Canada / Europe, Fully Managed VPS (Basic / Standard / Advanced),
-Optimised VPS, Agency Hosting, Business Email, Business Gmail (Google Workspace), domain offers and the sales page; 37 TLDs,
+Cloud, the 39 named self-managed VPS plans in USA / India / Canada / Europe, Fully Managed VPS (Basic / Standard / Advanced:
+a cPanel & WHM + server-team add-on for any VPS, not a separate server), Business Email, Business Gmail (Google Workspace), domain offers and the sales page; 37 TLDs,
 the live `*.php` URLs 301 to the new pages, and the cart is a two-column page with in-place billing-period switching,
 domain pairing, promo codes (`/admin/coupons`), estimated GST and a sticky summary. Checkout charges GST on the discounted
-amount. **129 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
+amount. Agency, WHM Reseller and Optimised VPS were removed on the owner's instruction (pages 301 to Cloud Hosting / VPS).
+**130 tests pass** (PHP 8.2.12, Windows) incl. `LightThemeTest`, `RouteAuditTest`, `CartCouponTest`, `CatalogueTest`.
 Playwright (2026-12-06): `/cart` (empty and filled with a promo), `/hosting/vps`, `/admin/themes`, `/admin/coupons` and the
 coupon form at 360 / 1280 px: no overflow, no AA contrast failures (the scan cannot measure text on the cobalt gradient
 controls; those are white-on-cobalt by design). What is left is launch work with real credentials: see the checklist below.
@@ -37,7 +38,7 @@ servers, registrars, clients, services, domains, invoices, tickets, brand settin
 Playwright: AA contrast passes and nothing overflows at 360 / 1280 px on the 19 new admin/client pages.
 
 Earlier: bright "Daylight & Cobalt" theme approved by the owner (2026-12-06), keep it. Navbar is one line in the order
-Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [INR | USD] · Cart · Client login.
+Logo · Domains · Hosting (Premium, Unlimited, WordPress, Cloud) · VPS (Self-managed, Fully managed) · AI Hosting · Email & Security · [INR | USD] · Cart · Client login.
 
 ✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–5).
 
@@ -244,6 +245,16 @@ Earlier next steps, kept for reference:
       Fully managed tab shows the 3 management plans. Cart location badge follows the plan's location
 - [x] Old placeholder slugs (`vps-1`…`vps-11`, `managed-2`…`managed-32`) are deactivated by the seeder
 
+### Catalogue trim + live-style VPS page (2026-12-06) ✅
+- [x] `/hosting/vps` rebuilt like https://www.ambitionhost.in/vps-hosting: quick links, then Developer (USA / India),
+      Canada, Europe (Standard / Pro) and Business NVMe (USA / India) sections, each a toggle + arrow-driven card carousel
+      (`components/product/vps-card`, 39 cards), monthly / yearly toggle. Management is shown as an add-on (`#panel`, `#managed`):
+      "Want cPanel & WHM on your VPS?" with the 3 management plans. `server-list` and the vCPU/RAM filter were removed
+- [x] Removed on the owner's instruction: Agency Hosting, WHM Reseller Hosting, Optimised VPS (groups, plans, pages,
+      `whm-panel` art). Their slugs are in `PricingSeeder::RETIRED_PLANS`; `/hosting/agency`, `/hosting/reseller`,
+      `/reseller-hosting`, `/agency.php` 301 to Cloud Hosting, `/hosting/optimised-vps` + `/optimised-vps.php` to `/hosting/vps#plans`
+- [x] Hosting menu: Premium, Unlimited, WordPress, Cloud. VPS menu: Self-Managed VPS, Fully Managed VPS
+
 ### Phase 7: Live catalogue, VPS finder, two-column cart with coupons ✅
 - [x] **Catalogue = live site**: groups `unlimited` (Seed 29 / Grow 44 / Connect 75 / Apex 175), `shared` renamed **Premium**
       (Starter 59 / Basic 149 / Plus 199 / Pro 269), `cloud` (Power 249 / Advanced 299 / Ultra 375), `email` (Starter 99 /
@@ -433,6 +444,8 @@ Earlier next steps, kept for reference:
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Catalogue trim:** live-style `/hosting/vps` (4 series, toggles, card carousels, cPanel & WHM add-on); Agency, WHM
+  Reseller and Optimised VPS removed (301s); Hosting menu = Premium, Unlimited, WordPress, Cloud; 130 tests.
 - **Live catalogue sync:** every live plan name and price (39 VPS, managed, optimised, agency, email, Gmail);
   live monthly + yearly prices only; new pages managed VPS, optimised VPS, agency, Business Gmail, offers, sales; 129 tests.
 - **Phase 7:** live catalogue (Unlimited, Premium, Cloud, Email, KVM + managed VPS) with 20% / 35% term savings;

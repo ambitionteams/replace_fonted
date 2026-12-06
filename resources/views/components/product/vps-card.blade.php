@@ -1,0 +1,36 @@
+{{-- One VPS plan card (live ambitionhost.in layout: region + storage chips, name, monthly price, specs, order). --}}
+@props(['plan', 'cycle' => 'monthly', 'region' => null])
+@php
+    $s = $plan['specs'];
+    $storageType = str_contains($s['storage'] ?? '', 'NVMe') ? 'NVMe' : 'SSD';
+    $name = preg_replace('/\s*\([^)]*\)$/', '', $plan['name']);
+    $specs = array_filter([
+        ['cpu', ($s['cpu'] ?? '').' cores'],
+        ['memory-stick', ($s['ram'] ?? '').' RAM'],
+        ['hard-drive', ($s['storage'] ?? '').' storage'],
+        isset($s['bandwidth']) ? ['activity', $s['bandwidth'].(str_contains($s['bandwidth'], 'Gbps') ? ' network port' : ' bandwidth')] : ['map-pin', ($s['location'] ?? '').' server location'],
+    ]);
+@endphp
+<article data-vps-card {{ $attributes->class('flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col rounded-[var(--radius-panel)] border border-line-sky bg-paper shadow-[var(--shadow-card)] transition-colors hover:border-cobalt') }}>
+    <div class="p-6 pb-5">
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="pill-info">{{ $region ?? ($s['location'] ?? '') }}</span>
+            <span class="pill-muted">{{ $storageType }} storage</span>
+        </div>
+        <h3 class="mt-4 text-2xl font-bold">{{ $name }}</h3>
+        <p class="mt-3 flex items-baseline gap-1">
+            <x-price :plan="$plan['slug']" :cycle="$cycle" all-cycles class="font-display text-4xl font-bold tracking-tight text-ink" />
+            <span class="font-semibold">/ month</span>
+        </p>
+        <p class="mt-1 text-sm"><x-tax-note /></p>
+    </div>
+    <ul class="flex-1 space-y-3 border-t border-line-sky px-6 py-5 text-[15px]" role="list">
+        @foreach ($specs as [$icon, $label])
+            <li class="flex items-center gap-3"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span><span class="font-medium text-ink">{{ $label }}</span></li>
+        @endforeach
+    </ul>
+    <div class="px-6 pb-6">
+        <x-add-to-cart :plan="$plan['slug']" :cycle="$cycle" variant="btn-primary">Add to cart<span class="sr-only">: {{ $plan['name'] }}</span></x-add-to-cart>
+        <p class="mt-3 text-center text-xs">Self-managed · <a href="#panel" class="font-semibold text-cobalt hover:underline">add cPanel &amp; WHM</a></p>
+    </div>
+</article>

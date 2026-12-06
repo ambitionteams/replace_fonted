@@ -11,8 +11,8 @@
 
     // Mega-menu: panel => product groups (URLs from PricingService::groupUrl(), config: ambition_pricing.groups.*.route).
     $menu = [
-        'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'unlimited', 'wordpress', 'agency', 'reseller']],
-        'cloud' => ['label' => 'Cloud & VPS', 'groups' => ['cloud', 'vps', 'vps-managed', 'vps-optimised']],
+        'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'unlimited', 'wordpress', 'cloud']],
+        'cloud' => ['label' => 'VPS', 'groups' => ['vps', 'vps-managed']],
         'security' => ['label' => 'Email & Security', 'groups' => ['email', 'workspace', 'ssl']],
     ];
     $productLink = function (string $group) use ($pricing, $products) {
@@ -34,7 +34,6 @@
         'cloud' => 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7Z',
         'vps' => 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3',
         'vps-managed' => 'M4 5h16v14H4zM9 12l2 2 4-4',
-        'vps-optimised' => 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z',
         'agency' => 'M4 8h16v11H4zM9 8V5h6v3',
         'workspace' => 'M4 6h16v12H4zM4 7l8 6 8-6M15 17l2 2 3-4',
         'email' => 'M4 6h16v12H4zM4 7l8 6 8-6',
@@ -175,7 +174,7 @@
                     <nav aria-label="Hosting">
                         <p class="font-semibold text-ink">Hosting</p>
                         <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
-                            @foreach (['shared', 'unlimited', 'cloud', 'vps', 'vps-managed', 'vps-optimised', 'agency', 'wordpress', 'reseller'] as $group)
+                            @foreach (['shared', 'unlimited', 'wordpress', 'cloud', 'vps', 'vps-managed'] as $group)
                                 <li><a class="hover:text-cobalt hover:underline" href="{{ $pricing->groupUrl($group) }}">{{ $pricing->group($group)['name'] }}</a></li>
                             @endforeach
                             <li><a class="hover:text-cobalt hover:underline" href="{{ route('hosting.ai') }}">AI Hosting</a></li>

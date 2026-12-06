@@ -39,7 +39,7 @@ return [
     // Lucide icon per product group (cart items, menus). Unknown groups fall back to "server".
     'group_icons' => [
         'unlimited' => 'infinity', 'shared' => 'zap', 'wordpress' => 'layout-template', 'cloud' => 'cloud',
-        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'vps-optimised' => 'gauge', 'agency' => 'briefcase', 'workspace' => 'mail-check', 'ai' => 'brain', 'reseller' => 'store',
+        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'workspace' => 'mail-check', 'ai' => 'brain',
         'email' => 'mail', 'ssl' => 'lock', 'domains' => 'globe',
     ],
 
@@ -182,9 +182,13 @@ return [
         ['/unlimited-shared-hosting.php', 'hosting.unlimited', null],
         ['/cloud-hosting.php', 'hosting.cloud', null],
         ['/vps-hosting.php', 'hosting.vps', null],
-        ['/optimised-vps.php', 'hosting.optimised-vps', null],
+        ['/optimised-vps.php', 'hosting.vps', 'plans'],
+        ['/hosting/optimised-vps', 'hosting.vps', 'plans'],
         ['/fully-managed-vps.php', 'hosting.managed-vps', null],
-        ['/agency.php', 'hosting.agency', null],
+        ['/agency.php', 'hosting.cloud', null],
+        ['/hosting/agency', 'hosting.cloud', null],
+        ['/hosting/reseller', 'hosting.cloud', null],
+        ['/reseller-hosting', 'hosting.cloud', null],
         ['/business-email.php', 'email', null],
         ['/gmail.php', 'email.workspace', null],
         ['/offers.php', 'offers', null],
@@ -313,9 +317,9 @@ return [
             'menu' => 'Our server team runs your VPS',
             'seo_title' => 'Fully Managed VPS Hosting: cPanel, LiteSpeed, Server Team',
             'headline' => 'Managed VPS hosting, worry-free.',
-            'intro' => 'Add a management plan to any of our VPS servers. Our server team sets it up with a control panel and LiteSpeed, applies security updates, watches it and fixes problems.',
+            'intro' => 'Managed VPS is not a separate server: pick any of our VPS plans and add a management plan. Our server team installs cPanel & WHM with LiteSpeed, sets everything up, applies security updates and watches the server for you.',
             'includes' => [
-                ['layout-dashboard', 'Control panel and LiteSpeed', 'Included with every management plan for easy site management and fast pages.'],
+                ['layout-dashboard', 'cPanel & WHM with LiteSpeed', 'Installed on your VPS with every management plan, for easy site management and fast pages.'],
                 ['shield-check', 'Security patches', 'We apply OS and software updates for you.'],
                 ['history', 'Backups', 'Advanced Managed includes 50 GB of free backup space.'],
                 ['activity', 'Monitoring', 'Our team watches your server and often fixes issues before you notice.'],
@@ -324,40 +328,10 @@ return [
             ],
             'faq' => [
                 ['What does managed VPS mean?', 'We handle the server administration for you: initial setup, OS updates, security patches, monitoring and troubleshooting, so you can focus on your business.'],
-                ['Do I buy a VPS separately?', 'Yes. Pick any self-managed, optimised or business VPS, then add a management plan. Every management plan is valid on all our VPS servers.'],
+                ['Do I buy a VPS separately?', 'Yes. Pick any VPS (Developer, Canada, Europe or Business NVMe), then add a management plan in the same order, or later for a VPS you already have. Every management plan is valid on all our VPS servers.'],
+                ['Can I just get cPanel or WHM on my VPS?', 'Yes. Every management plan includes the control panel installed and set up by our team. Basic Managed is the simplest way to get cPanel & WHM on a VPS.'],
                 ['Which plan should I choose?', 'Basic covers setup, a control panel, LiteSpeed and server team support. Standard adds Imunify360 and Softaculous. Advanced adds CloudLinux, a weekly report and 50 GB of backup.'],
                 ['Can I scale my server later?', 'Yes. Grow CPU, memory and NVMe storage as you need; contact sales to plan the upgrade.'],
-            ],
-        ],
-        'vps-optimised' => [
-            'menu' => 'High-performance VPS, 4 to 24 vCPU',
-            'seo_title' => 'Optimised VPS Hosting: NVMe, Full Root, Up to 24 vCPU',
-            'headline' => 'Optimised VPS, engineered for peak performance.',
-            'intro' => 'Dedicated resources, full root access and fast NVMe storage for demanding applications, with multiple OS and location choices.',
-            'faq' => [
-                ['What is Optimised VPS and who is it for?', 'Powerful, dedicated server resources with full root access, for experienced users, developers and businesses running high-demand sites, custom applications or game servers.'],
-                ['Can I upgrade my plan later?', 'Yes. Upgrade CPU, memory and storage as your project grows.'],
-                ['Do these plans include backups?', 'No. Optimised VPS is self-managed, so set up your own regular, automated backups. Add a managed plan if you want us to look after it.'],
-                ['What operating systems and locations can I choose?', 'Popular Linux distributions such as Ubuntu and Debian, and several data center locations. You pick both when you order.'],
-            ],
-        ],
-        'agency' => [
-            'menu' => 'Guaranteed resources for agencies',
-            'seo_title' => 'Agency Hosting: White-Label cPanel, NVMe, Guaranteed Resources',
-            'headline' => 'Agency hosting with white-label flexibility.',
-            'intro' => 'For digital agencies, developers and resellers: guaranteed CPU and DDR5 memory, NVMe storage, cPanel users for every client and daily backups.',
-            'features' => [
-                ['tag', 'White-label control', 'Rebrandable control panels. Your clients see your brand.'],
-                ['gauge', 'Guaranteed resources', 'Dedicated CPU, memory and NVMe I/O for each account. No overselling.'],
-                ['headset', '24/7 expert support', 'Hosting experts around the clock by chat and ticket.'],
-                ['shield', 'DDoS protection', 'Network-level filtering keeps your sites online during attacks.'],
-                ['truck', 'Free migrations', 'Moved from any provider by our migration team.'],
-                ['history', 'Daily backups', 'Automated off-site snapshots with one-click restore.'],
-            ],
-            'faq' => [
-                ['Can I rebrand the control panel?', 'Yes. Add your own logo and colours so your clients see your brand throughout.'],
-                ['How are resources guaranteed?', 'Each account gets CPU cores and memory allocated to it on our semi-dedicated nodes, so other users cannot slow it down.'],
-                ['What uptime do you offer?', 'A 99.9% uptime target, with redundant systems and round-the-clock monitoring.'],
             ],
         ],
         'workspace' => [
@@ -377,6 +351,38 @@ return [
             'seo_title' => 'Cloud VPS Hosting: 39 Linux VPS Plans in 4 Locations',
             'headline' => 'Cloud power, your way.',
             'intro' => 'From small development projects to demanding cloud workloads: 39 Linux VPS plans across USA, India, Canada and Europe, from 1 vCPU and 2 GB to 20 vCPU and 96 GB.',
+            // Plan sections of /hosting/vps, in the live order. 'options' = slug prefix => toggle label (one option = no toggle).
+            'series' => [
+                'developer' => [
+                    'title' => 'Developer Cloud VPS', 'icon' => 'code',
+                    'intro' => 'Practical Linux VPS plans for personal projects, test environments, small websites and applications. Choose USA or India; SSD plans start at 2 GB RAM.',
+                    'options' => ['vps-dev-usa-' => 'USA', 'vps-dev-in-' => 'India'],
+                    'note' => null,
+                ],
+                'canada' => [
+                    'title' => 'Canada Cloud VPS', 'icon' => 'map-pin',
+                    'intro' => 'Simple Linux VPS options hosted in Canada: three SSD plans with straightforward monthly pricing.',
+                    'options' => ['vps-ca-' => 'Canada'],
+                    'note' => 'Bandwidth and additional IPs for Canada plans are confirmed by our team before setup.',
+                ],
+                'europe' => [
+                    'title' => 'Europe Cloud VPS', 'icon' => 'globe',
+                    'intro' => 'Pick your tier: Standard is the accessible entry point, Pro gives larger NVMe configurations for heavier workloads. Six Linux plans in each.',
+                    'options' => ['vps-eu-std-' => 'Standard', 'vps-eu-pro-' => 'Pro'],
+                    'note' => 'The entry Standard 8 GB plan uses SSD; every other Standard and every Pro plan uses NVMe.',
+                ],
+                'business' => [
+                    'title' => 'Business NVMe VPS', 'icon' => 'briefcase',
+                    'intro' => 'Higher-memory Linux VPS with NVMe storage for production apps, multiple services and demanding projects. Pick USA or India.',
+                    'options' => ['vps-biz-usa-' => 'USA', 'vps-biz-in-' => 'India'],
+                    'note' => 'All 7 plans include NVMe storage and a 1 Gbps network port.',
+                ],
+            ],
+            // Every VPS is self-managed. The vps-managed plans add a control panel and our server team to any VPS.
+            'panel_addon' => [
+                'title' => 'Want cPanel & WHM on your VPS?',
+                'intro' => 'Every VPS above is self-managed: you get full root access and install what you like. Add a management plan to any VPS and our server team installs cPanel & WHM with LiteSpeed, sets the server up and looks after it for you.',
+            ],
             'os' => [
                 ['ubuntu', 'Ubuntu', '24.04 LTS', 'apt'],
                 ['debian', 'Debian', '12', 'apt'],
@@ -407,42 +413,6 @@ return [
                 ['Are Windows VPS plans available?', 'Yes. Contact our sales team for Windows VPS plans and larger configurations.'],
                 ['How fast is provisioning?', 'VPS servers are usually ready within 5 minutes of payment.'],
                 ['Can I upgrade without migrating?', 'Yes. Resize CPU, memory and storage from the client area; a reboot applies the change.'],
-            ],
-        ],
-        'reseller' => [
-            'menu' => 'Start your own hosting brand',
-            'seo_title' => 'White-label Reseller Hosting in India: WHM & cPanel',
-            'headline' => 'Run your own hosting brand. We run the servers.',
-            'intro' => 'WHM and cPanel accounts under your name, white-label nameservers, and LiteSpeed + Imunify360 behind every client site. You set the prices and keep the margin.',
-            // Starting values for the profit calculator, per currency (a business input, not our price).
-            'calculator' => ['clients' => 20, 'charge' => ['INR' => 299, 'USD' => 5]],
-            'agency' => [
-                ['White-label everything', 'Private nameservers (ns1.youragency.in), your logo in cPanel, and no AmbitionHost branding anywhere your clients look.', 'badge-check'],
-                ['WHM account control', 'Create packages, set resource limits, suspend and unsuspend accounts, and reset passwords from WHM.', 'sliders-horizontal'],
-                ['Free migrations for your clients', 'Bring every client over from your old host. We move them at no cost.', 'truck'],
-                ['Security on every account', 'Imunify360 and free SSL on every cPanel account, so one hacked client site never spreads.', 'shield-check'],
-                ['Billing is yours', 'Invoice your clients directly in your own currency and keep 100% of what you charge.', 'receipt-indian-rupee'],
-                ['Partner support', 'Our engineers answer your technical tickets; you stay the face your clients know.', 'headset'],
-            ],
-            'architecture' => [
-                ['WHM + cPanel', 'Industry-standard control panels your clients already know.', 'layout-dashboard'],
-                ['LiteSpeed Enterprise', 'Faster sites for your clients, fewer support tickets for you.', 'zap'],
-                ['CloudLinux + Imunify360', 'Every account isolated and protected.', 'shield-check'],
-                ['NVMe SSD, Indian data center', 'Fast storage, close to Indian visitors.', 'hard-drive'],
-            ],
-            'compare' => [
-                ['White-label nameservers', [true, true, true]],
-                ['Free SSL on every account', [true, true, true]],
-                ['Imunify360', [true, true, true]],
-                ['Daily backups', [false, true, true]],
-                ['Dedicated IP', [false, false, true]],
-                ['Account manager', [false, false, true]],
-            ],
-            'faq' => [
-                ['Will my clients see AmbitionHost?', 'No. Nameservers, control panel branding and emails can all carry your own brand.'],
-                ['Can I bill my clients myself?', 'Yes. You set your own prices and invoice your clients directly.'],
-                ['What happens if I outgrow my plan?', 'Upgrade to the next reseller plan from the client area. Your client accounts move with you, with no downtime.'],
-                ['Do you support my clients directly?', 'No. Your clients contact you, and you can escalate anything technical to our partner support team.'],
             ],
         ],
         'email' => [

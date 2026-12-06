@@ -31,9 +31,6 @@ Route::view('/hosting/cloud', 'hosting.cloud')->name('hosting.cloud');
 Route::view('/hosting/wordpress', 'hosting.wordpress')->name('hosting.wordpress');
 Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // 39 self-managed VPS plans (#plans) + managed tab (#managed)
 Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.managed-vps');
-Route::view('/hosting/optimised-vps', 'hosting.optimised-vps')->name('hosting.optimised-vps');
-Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency');
-Route::view('/hosting/reseller', 'hosting.reseller')->name('hosting.reseller');
 Route::view('/ai-hosting', 'pages.ai-hosting')->name('hosting.ai');
 Route::view('/email', 'products.email')->name('email');
 Route::view('/email/google-workspace', 'products.workspace')->name('email.workspace');

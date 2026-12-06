@@ -23,6 +23,11 @@ class PricingSeeder extends Seeder
         'shared-business', 'cloud-startup', 'cloud-pro', 'cloud-enterprise', 'email-business',
         'vps-1', 'vps-2', 'vps-3', 'vps-4', 'vps-5', 'vps-6', 'vps-7', 'vps-8', 'vps-9', 'vps-10', 'vps-11',
         'managed-2', 'managed-4', 'managed-4x', 'managed-8', 'managed-16', 'managed-32',
+        'vps-eu-essential', 'vps-eu-advance', 'vps-eu-growth', 'vps-eu-elevate', 'vps-eu-pinnacle', 'vps-eu-zenith',
+        'vps-eu-pulse', 'vps-eu-accelerate', 'vps-eu-turbo', 'vps-eu-velocity', 'vps-eu-apex', 'vps-eu-infinity',
+        // Agency, WHM reseller and Optimised VPS are no longer sold (2026-12): their pages 301 to Cloud Hosting / VPS.
+        'optimised-nano', 'optimised-micro', 'optimised-quantum', 'optimised-fusion', 'optimised-hyper', 'optimised-omega',
+        'agency-starter', 'agency-growth', 'agency-power', 'agency-enterprise', 'reseller-starter', 'reseller-pro', 'reseller-agency',
     ];
 
     public function run(CatalogCompiler $compiler): void

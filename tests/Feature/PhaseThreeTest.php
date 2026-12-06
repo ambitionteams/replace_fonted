@@ -24,8 +24,7 @@ class PhaseThreeTest extends TestCase
     {
         $this->get('/hosting/shared')->assertOk()->assertSee('Built on the stack serious hosts use')->assertSee('Free migration in three steps');
         $this->get('/hosting/wordpress')->assertOk()->assertSee('LiteSpeed Cache, preconfigured')->assertSee('Staging with one-click push');
-        $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('VPS specifications')->assertSee('data-server-filter', false)->assertSee('Fully Managed VPS')->assertSee('Titan (India)');
-        $this->get('/hosting/reseller')->assertOk()->assertSee('data-reseller-calc', false)->assertSee('White-label everything');
+        $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('VPS specifications')->assertSee('data-vps-series', false)->assertSee('Titan');
         $this->get('/email')->assertOk()->assertSee('data-mail-calc', false)->assertSee('_dmarc');
         $this->get('/ssl')->assertOk()->assertSee('Which certificate do you need?')->assertSee('Extended Validation SSL');
     }

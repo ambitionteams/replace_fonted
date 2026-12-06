@@ -4,32 +4,29 @@
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $vpsPlans = collect($pricing->plans('vps'));
     $planData = $vpsPlans->map(fn ($p) => ['slug' => $p['slug'], 'name' => $p['name'], 'cpu' => $p['specs']['cpu'] ?? '', 'ram' => $p['specs']['ram'] ?? '', 'disk' => $p['specs']['storage'] ?? '']);
-    // The hero picker shows four sizes across the range; the full list of plans lives in the filterable list below.
+    // The hero picker shows four sizes across the range; every plan is in the sections below.
     $sizes = $planData->unique(fn ($p) => $p['cpu'].$p['ram'])->sortBy(fn ($p) => (int) $p['ram'])->values();
     $pickerPlans = $sizes->count() > 4
         ? collect([0, (int) floor($sizes->count() / 4), (int) floor($sizes->count() * 0.6), $sizes->count() - 1])->map(fn ($i) => $sizes[$i])
         : $sizes;
     $osData = collect($copy['os'])->map(fn ($o) => ['id' => $o[0], 'name' => $o[1], 'version' => $o[2], 'pkg' => $o[3]])->values();
     $defaultPlan = $pickerPlans->first();
-    $filterOptions = fn (string $key) => $vpsPlans->map(fn ($p) => (int) ($p['specs'][$key] ?? 0) * (str_contains($p['specs'][$key] ?? '', 'TB') ? 1000 : 1))->filter()->unique()->sort()->values();
     $locations = $vpsPlans->pluck('specs.location')->filter()->unique()->values();
-    $filters = [
-        'cpu' => ['Minimum vCPU', $filterOptions('cpu'), fn ($v) => "{$v} vCPU+"],
-        'ram' => ['Minimum memory', $filterOptions('ram'), fn ($v) => "{$v} GB+"],
-        'disk' => ['Minimum storage', $filterOptions('storage'), fn ($v) => ($v >= 1000 ? ($v / 1000).' TB' : "{$v} GB").'+'],
-    ];
-    $tabs = [
-        'unmanaged' => ['vps', $pricing->group('vps')['name'] ?? 'Self-Managed VPS', 'terminal', count($vpsPlans).' Linux plans in '.$locations->join(', ', ' and ').'. Full root access.'],
-        'managed' => ['vps-managed', $pricing->group('vps-managed')['name'] ?? 'Fully Managed VPS', 'server-cog', 'Add our server team to any VPS: setup, control panel, LiteSpeed and support.'],
-    ];
+    $series = collect($copy['series'])->map(function ($sec) use ($vpsPlans, $pricing) {
+        $sec['tracks'] = collect($sec['options'])->map(fn ($label, $prefix) => ['label' => $label, 'plans' => $vpsPlans->filter(fn ($p) => str_starts_with($p['slug'], $prefix))->values()->all()])->filter(fn ($t) => $t['plans'])->all();
+        $all = collect($sec['tracks'])->flatMap(fn ($t) => $t['plans']);
+        $sec['cheapest'] = $all->sortBy(fn ($p) => $pricing->quote($p['slug'], 'monthly')['per_unit'] ?? INF)->first()['slug'] ?? null;
+
+        return $sec;
+    })->filter(fn ($sec) => $sec['tracks'])->all();
 @endphp
 @extends('layouts.app', ['title' => $copy['seo_title'], 'description' => $copy['intro']])
 
 @section('content')
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">
     <div class="mt-8 flex flex-wrap items-center gap-3">
-        <a href="#plans" class="btn-primary" data-open-tab="unmanaged">Find your VPS</a>
-        <a href="#managed" class="btn-outline" data-open-tab="managed">Fully managed VPS</a>
+        <a href="#plans" class="btn-primary">Find your VPS</a>
+        <a href="#business" class="btn-outline">Explore Business VPS</a>
     </div>
     <x-slot:aside>
         {{-- Signature interaction: pick an OS and size, see the server you get. --}}
@@ -65,68 +62,88 @@
     </x-slot:aside>
 </x-page-hero>
 
-<section id="plans" class="scroll-mt-20 border-y border-line-sky bg-cloud py-20" aria-labelledby="servers-title">
-    <span id="managed" class="block scroll-mt-20" aria-hidden="true"></span>
-    <div class="mx-auto max-w-7xl px-4" data-tabs data-server-filter>
-        <div class="max-w-2xl">
-            <h2 id="servers-title" class="text-4xl font-bold">Choose your server</h2>
-            <p class="mt-3 text-lg">{{ count($vpsPlans) }} Linux VPS plans in {{ $locations->join(', ', ' and ') }}. Filter by location and the minimum resources you need. Prices are per month; yearly is 12 months at the same rate.</p>
-        </div>
-
-        <div class="mt-8 grid gap-3 sm:grid-cols-2" role="tablist" aria-label="Server type">
-            @foreach ($tabs as $key => [$group, $label, $icon, $note])
-                <button type="button" role="tab" id="vps-tab-{{ $key }}" aria-controls="vps-panel-{{ $key }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" @unless ($loop->first) tabindex="-1" @endunless data-tab="{{ $key }}"
-                    class="flex items-start gap-3.5 rounded-[var(--radius-panel)] border border-line-sky bg-paper p-5 text-left transition hover:border-cobalt aria-selected:border-cobalt aria-selected:ring-2 aria-selected:ring-cobalt focus-visible:outline-2 focus-visible:outline-cobalt">
-                    <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
-                    <span class="min-w-0">
-                        <span class="block font-display text-xl font-bold text-ink">{{ $label }}</span>
-                        <span class="mt-0.5 block text-sm">{{ $note }}</span>
-                        <span class="mt-1.5 block text-sm">From <x-price :plan="$pricing->cheapestPlan($group)" class="font-bold text-ink" />/mo</span>
-                    </span>
-                </button>
-            @endforeach
-        </div>
-
-        <div role="tabpanel" id="vps-panel-unmanaged" aria-labelledby="vps-tab-unmanaged" data-tab-panel="unmanaged" tabindex="0" class="mt-6">
-            <form class="grid gap-4 rounded-[var(--radius-panel)] border border-line-sky bg-paper p-5 sm:grid-cols-2 lg:grid-cols-[repeat(4,minmax(0,1fr))_auto] lg:items-end" aria-label="Filter servers" data-server-filter-form onsubmit="return false">
-                <label class="block text-sm">
-                    <span class="font-semibold text-ink">Location</span>
-                    <select name="location" class="mt-1.5 w-full rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-ink focus:border-cobalt focus:outline-2 focus:outline-cobalt">
-                        <option value="">All locations</option>
-                        @foreach ($locations as $loc)<option value="{{ $loc }}">{{ $loc }}</option>@endforeach
-                    </select>
-                </label>
-                @foreach ($filters as $key => [$label, $options, $format])
-                    <label class="block text-sm">
-                        <span class="font-semibold text-ink">{{ $label }}</span>
-                        <select name="{{ $key }}" class="mt-1.5 w-full rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-ink focus:border-cobalt focus:outline-2 focus:outline-cobalt">
-                            <option value="0">Any</option>
-                            @foreach ($options as $value)
-                                <option value="{{ $value }}">{{ $format($value) }}</option>
-                            @endforeach
-                        </select>
-                    </label>
-                @endforeach
-                <button type="reset" class="btn-soft">Clear filters</button>
-            </form>
-            <x-product.server-list group="vps" id="vps-unmanaged" class="mt-8" />
-        </div>
-
-        <div role="tabpanel" id="vps-panel-managed" aria-labelledby="vps-tab-managed" data-tab-panel="managed" tabindex="0" class="mt-6" hidden data-cycle-scope data-cycle="monthly">
-            <div class="flex flex-wrap items-end justify-between gap-4">
-                <p class="max-w-2xl">{{ $managedCopy['intro'] }}</p>
-                <x-cycle-toggle :cycles="$pricing->cycles($pricing->cheapestPlan('vps-managed'))" selected="monthly" name="vps-managed-cycle" class="bg-paper" />
-            </div>
-            <div class="mt-8 grid gap-6 lg:grid-cols-3">
-                @foreach ($pricing->plans('vps-managed') as $plan)
-                    <x-plan-card :plan="$plan" cycle="monthly" />
-                @endforeach
-            </div>
-            <p class="mt-6 text-sm">Management is added to a VPS you choose on the first tab. <a href="{{ route('hosting.managed-vps') }}" class="font-semibold text-cobalt hover:underline">More about managed VPS</a></p>
-        </div>
-    </div>
+{{-- Quick links to the four plan sections (as on the live site). --}}
+<section class="border-b border-line-sky bg-paper" aria-label="VPS plan ranges">
+    <ul class="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 py-6 lg:grid-cols-4" role="list">
+        @foreach ($series as $key => $sec)
+            <li>
+                <a href="#{{ $key }}" class="group flex items-center gap-3 rounded-[var(--radius-control)] border border-line-sky bg-paper p-4 hover:border-cobalt">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$sec['icon']" class="size-5" /></span>
+                    <span class="min-w-0"><span class="block font-semibold text-ink group-hover:text-cobalt">{{ preg_replace('/ VPS$/', '', $sec['title']) }}</span>
+                        <span class="block text-sm">From <x-price :plan="$sec['cheapest']" class="font-semibold text-ink" />/mo</span></span>
+                </a>
+            </li>
+        @endforeach
+    </ul>
 </section>
 
+<div id="plans" class="scroll-mt-20" data-cycle-scope data-cycle="monthly">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-4 pt-16">
+        <div class="max-w-2xl">
+            <h2 class="text-4xl font-bold">One platform. Four ways to cloud.</h2>
+            <p class="mt-3 text-lg">{{ count($vpsPlans) }} Linux VPS plans in {{ $locations->join(', ', ' and ') }}. Compare clear specifications, switch the location where available, and pick your plan.</p>
+        </div>
+        <x-cycle-toggle :cycles="['monthly', 'annually']" selected="monthly" name="vps-cycle" class="bg-paper" />
+    </div>
+
+    @foreach ($series as $key => $sec)
+        <section id="{{ $key }}" @class(['scroll-mt-20 py-14', 'bg-cloud border-y border-line-sky' => $loop->odd, 'bg-paper' => $loop->even]) aria-labelledby="{{ $key }}-title" data-vps-series>
+            <div class="mx-auto max-w-7xl px-4">
+                <div class="flex flex-wrap items-end justify-between gap-6">
+                    <div class="max-w-2xl">
+                        <h3 id="{{ $key }}-title" class="text-3xl font-bold">{{ $sec['title'] }}</h3>
+                        <p class="mt-2 text-lg">{{ $sec['intro'] }}</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        @if (count($sec['tracks']) > 1)
+                            <div class="segmented bg-paper" role="group" aria-label="{{ $key === 'europe' ? 'Tier' : 'Location' }}">
+                                @foreach ($sec['tracks'] as $prefix => $track)
+                                    <button type="button" data-vps-option="{{ $prefix }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}"
+                                            class="rounded-full px-4 py-1.5 text-sm font-semibold aria-pressed:bg-cobalt aria-pressed:text-paper">{{ $track['label'] }}</button>
+                                @endforeach
+                            </div>
+                        @endif
+                        <div class="flex gap-2">
+                            <button type="button" data-vps-scroll="-1" class="grid size-10 place-items-center rounded-full border border-line-strong bg-paper text-ink hover:border-cobalt disabled:opacity-40" aria-label="Previous {{ $sec['title'] }} plans"><x-lucide name="arrow-left" class="size-4" /></button>
+                            <button type="button" data-vps-scroll="1" class="grid size-10 place-items-center rounded-full border border-line-strong bg-paper text-ink hover:border-cobalt disabled:opacity-40" aria-label="Next {{ $sec['title'] }} plans"><x-lucide name="arrow-right" class="size-4" /></button>
+                        </div>
+                    </div>
+                </div>
+                @foreach ($sec['tracks'] as $prefix => $track)
+                    <div data-vps-track="{{ $prefix }}" @unless ($loop->first) hidden @endunless>
+                        <p class="mt-6 text-sm font-semibold text-ink">{{ count($track['plans']) }} Linux plans · {{ $key === 'europe' ? $track['label'].' tier, Europe' : $track['label'].' location' }}</p>
+                        <div class="mt-4 flex snap-x snap-mandatory gap-5 overflow-x-auto pb-4 [scrollbar-width:thin]" data-vps-cards tabindex="0" aria-label="{{ $sec['title'] }}, {{ $track['label'] }}">
+                            @foreach ($track['plans'] as $plan)
+                                <x-product.vps-card :plan="$plan" :region="$key === 'europe' ? 'Europe · '.$track['label'] : $track['label']" />
+                            @endforeach
+                        </div>
+                    </div>
+                @endforeach
+                @if ($sec['note'])<p class="mt-2 text-sm">{{ $sec['note'] }}</p>@endif
+            </div>
+        </section>
+    @endforeach
+</div>
+
+{{-- Management add-on: cPanel & WHM + our server team on any VPS. --}}
+<section id="panel" class="scroll-mt-20 border-y border-line-sky bg-cloud py-20" aria-labelledby="panel-title" data-cycle-scope data-cycle="monthly">
+    <span id="managed" class="block scroll-mt-20" aria-hidden="true"></span>
+    <div class="mx-auto max-w-7xl px-4">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="max-w-3xl">
+                <h2 id="panel-title" class="text-4xl font-bold">{{ $copy['panel_addon']['title'] }}</h2>
+                <p class="mt-3 text-lg">{{ $copy['panel_addon']['intro'] }}</p>
+            </div>
+            <x-cycle-toggle :cycles="['monthly', 'annually']" selected="monthly" name="vps-managed-cycle" class="bg-paper" />
+        </div>
+        <div class="mt-10 grid gap-6 lg:grid-cols-3">
+            @foreach ($pricing->plans('vps-managed') as $plan)
+                <x-plan-card :plan="$plan" cycle="monthly" />
+            @endforeach
+        </div>
+        <p class="mt-6 text-sm">Add the VPS and the management plan to the same cart, or add management later to a VPS you already have. <a href="{{ route('hosting.managed-vps') }}" class="font-semibold text-cobalt hover:underline">How managed VPS works</a></p>
+    </div>
+</section>
 <section class="relative overflow-hidden bg-paper py-24">
     <div class="relative mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.5fr] lg:items-center">
         <div>
@@ -151,7 +168,7 @@
         <x-art.iops-chart />
         <div>
             <h2 id="nvme-title" class="text-3xl font-bold md:text-4xl">Pick NVMe for heavy workloads</h2>
-            <p class="mt-4 text-lg">Databases, build caches and queues live or die on random reads. Business NVMe, Optimised and most Europe plans run on NVMe; each plan lists its storage type.</p>
+            <p class="mt-4 text-lg">Databases, build caches and queues live or die on random reads. Business NVMe and most Europe plans run on NVMe; each plan lists its storage type.</p>
             <ul class="mt-8 space-y-5">
                 @foreach ([
                     ['database-zap', 'Faster databases', 'MySQL, PostgreSQL and Redis spend less time waiting on disk.'],
@@ -169,14 +186,14 @@
 </section>
 
 <section class="mx-auto max-w-7xl px-4 py-20">
-    <h2 class="text-3xl font-bold md:text-4xl">Self-managed or fully managed?</h2>
+    <h2 class="text-3xl font-bold md:text-4xl">Self-managed, or add management?</h2>
     <div class="relative mt-8 overflow-x-auto rounded-[var(--radius-panel)] border border-line shadow-[var(--shadow-card)]">
         <table class="w-full min-w-[640px] text-left">
             <thead class="bg-ice">
                 <tr>
                     <th scope="col" class="px-5 py-4 text-sm font-semibold text-ink-soft"><span class="sr-only">Feature</span></th>
-                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#plans" class="hover:text-cobalt" data-open-tab="unmanaged">Self-managed VPS</a></th>
-                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#managed" class="hover:text-cobalt" data-open-tab="managed">Fully managed VPS</a></th>
+                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#plans" class="hover:text-cobalt">Self-managed VPS</a></th>
+                    <th scope="col" class="px-5 py-4 font-display text-lg font-semibold text-ink"><a href="#panel" class="hover:text-cobalt">VPS + management plan</a></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-line">
@@ -220,34 +237,28 @@ Done. Your server is yours.`;
             render();
         }
 
-        // Server finder: tabs follow #managed / #plans links; filters hide rows below the chosen minimums.
-        const finder = document.querySelector('[data-server-filter]');
-        if (!finder) return;
-        const form = finder.querySelector('[data-server-filter-form]');
-        const openTab = (key) => finder.querySelector(`[data-tab="${key}"]`)?.click();
-        const fromHash = () => { if (location.hash === '#managed') openTab('managed'); };
-        document.addEventListener('DOMContentLoaded', fromHash);
-        window.addEventListener('hashchange', fromHash);
-        document.querySelectorAll('[data-open-tab]').forEach((a) => a.addEventListener('click', () => openTab(a.dataset.openTab)));
-
-        const apply = () => {
-            const min = Object.fromEntries(['cpu', 'ram', 'disk'].map((k) => [k, Number(form.elements[k].value)]));
-            const location = form.elements.location.value;
-            finder.querySelectorAll('[data-tab-panel]').forEach((panel) => {
-                let shown = 0;
-                panel.querySelectorAll('[data-server-row]').forEach((row) => {
-                    const ok = (!location || row.dataset.location === location) && ['cpu', 'ram', 'disk'].every((k) => Number(row.dataset[k]) >= min[k]);
-                    row.hidden = !ok;
-                    shown += ok ? 1 : 0;
-                });
-                const empty = panel.querySelector('[data-server-empty]');
-                if (empty) empty.hidden = shown > 0;
-                const count = panel.querySelector('[data-server-count]');
-                if (count) count.textContent = `${shown} ${shown === 1 ? 'server' : 'servers'}`;
-            });
-        };
-        form.addEventListener('change', apply);
-        form.addEventListener('reset', () => setTimeout(apply));
+        // Plan sections: location / tier toggle shows one track; arrows scroll the visible cards.
+        document.querySelectorAll('[data-vps-series]').forEach((sec) => {
+            const visible = () => sec.querySelector('[data-vps-track]:not([hidden]) [data-vps-cards]');
+            const arrows = () => {
+                const el = visible(); if (!el) return;
+                const max = el.scrollWidth - el.clientWidth;
+                sec.querySelectorAll('[data-vps-scroll]').forEach((b) => { b.disabled = Number(b.dataset.vpsScroll) < 0 ? el.scrollLeft < 8 : el.scrollLeft >= max - 8; });
+            };
+            sec.querySelectorAll('[data-vps-option]').forEach((btn) => btn.addEventListener('click', () => {
+                sec.querySelectorAll('[data-vps-option]').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+                sec.querySelectorAll('[data-vps-track]').forEach((t) => { t.hidden = t.dataset.vpsTrack !== btn.dataset.vpsOption; });
+                visible().scrollLeft = 0;
+                arrows();
+            }));
+            sec.querySelectorAll('[data-vps-scroll]').forEach((b) => b.addEventListener('click', () => {
+                const el = visible(); const card = el.querySelector('article');
+                el.scrollBy({ left: Number(b.dataset.vpsScroll) * ((card?.offsetWidth ?? 300) + 20) * 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+            }));
+            sec.querySelectorAll('[data-vps-cards]').forEach((el) => el.addEventListener('scroll', arrows, { passive: true }));
+            window.addEventListener('resize', arrows);
+            arrows();
+        });
     })();
 </script>
 @endsection

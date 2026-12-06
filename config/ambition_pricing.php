@@ -66,10 +66,10 @@ $vpsSeries = [
     'ca' => ['vps-ca', 'Canada Cloud VPS', 'Canada', ['Maple', 'Aurora', 'Summit'], [
         [2, 4, 40, 'SSD', 599], [4, 6, 80, 'SSD', 1049], [4, 8, 120, 'SSD', 1499],
     ]],
-    'eu-std' => ['vps-eu', 'Europe Cloud VPS, Standard', 'Europe', ['Essential', 'Advance', 'Growth', 'Elevate', 'Pinnacle', 'Zenith'], [
+    'eu-std' => ['vps-eu-std', 'Europe Cloud VPS, Standard', 'Europe', ['Essential', 'Advance', 'Growth', 'Elevate', 'Pinnacle', 'Zenith'], [
         [4, 8, 100, 'SSD', 841], [6, 12, 100, 'NVMe', 1260], [8, 24, 150, 'NVMe', 2274], [12, 48, 200, 'NVMe', 4050], [16, 64, 250, 'NVMe', 5993], [18, 96, 300, 'NVMe', 7858],
     ]],
-    'eu-pro' => ['vps-eu', 'Europe Cloud VPS, Pro', 'Europe', ['Pulse', 'Accelerate', 'Turbo', 'Velocity', 'Apex', 'Infinity'], [
+    'eu-pro' => ['vps-eu-pro', 'Europe Cloud VPS, Pro', 'Europe', ['Pulse', 'Accelerate', 'Turbo', 'Velocity', 'Apex', 'Infinity'], [
         [4, 8, 150, 'NVMe', 1999], [6, 12, 300, 'NVMe', 2828], [8, 24, 450, 'NVMe', 5008], [12, 48, 600, 'NVMe', 8409], [16, 64, 750, 'NVMe', 11299], [18, 96, 900, 'NVMe', 14139],
     ]],
 ];
@@ -157,10 +157,7 @@ return [
         'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.cloud', 'legacy_path' => '/cloud-hosting'],
         'vps' => ['name' => 'Self-Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'anchor' => 'plans', 'legacy_path' => '/vps-hosting'],
         'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.managed-vps', 'legacy_path' => '/managed-vps'],
-        'vps-optimised' => ['name' => 'Optimised VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.optimised-vps'],
-        'agency' => ['name' => 'Agency Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agency'],
         'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
-        'reseller' => ['name' => 'WHM Reseller Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.reseller', 'legacy_path' => '/reseller-hosting'],
         'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/business-email'],
         'workspace' => ['name' => 'Business Gmail', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'email.workspace'],
         'ssl' => ['name' => 'SSL Certificates', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'ssl', 'legacy_path' => '/ssl-certificates'],
@@ -323,58 +320,25 @@ return [
                 'slug' => 'managed-basic', 'name' => 'Basic Managed', 'featured' => false,
                 'tagline' => 'Setup and support by our server team, on any VPS.',
                 'specs' => [],
-                'features' => ['Control panel', 'LiteSpeed', 'Server team support', 'Complete setup', 'Valid on all VPS'],
+                'features' => ['Control panel (cPanel & WHM)', 'LiteSpeed', 'Server team support', 'Complete setup', 'Valid on all VPS'],
                 'rates' => $live(1500, 17988),
             ],
             [
                 'slug' => 'managed-standard', 'name' => 'Standard Managed', 'featured' => true,
                 'tagline' => 'Adds Imunify360 security and Softaculous installers.',
                 'specs' => [],
-                'features' => ['Control panel', 'LiteSpeed', 'Imunify360', 'Softaculous', 'Server team support', 'Complete setup', 'Valid on all VPS'],
+                'features' => ['Control panel (cPanel & WHM)', 'LiteSpeed', 'Imunify360', 'Softaculous', 'Server team support', 'Complete setup', 'Valid on all VPS'],
                 'rates' => $live(2000, 25188),
             ],
             [
                 'slug' => 'managed-advanced', 'name' => 'Advanced Managed', 'featured' => false,
                 'tagline' => 'CloudLinux, weekly reports and 50 GB of free backup.',
                 'specs' => [],
-                'features' => ['Control panel', 'LiteSpeed', 'Imunify360', 'Softaculous', 'CloudLinux OS', 'Weekly report', 'Complete setup', 'Server team support', '50 GB free backup', 'Valid on all VPS'],
+                'features' => ['Control panel (cPanel & WHM)', 'LiteSpeed', 'Imunify360', 'Softaculous', 'CloudLinux OS', 'Weekly report', 'Complete setup', 'Server team support', '50 GB free backup', 'Valid on all VPS'],
                 'rates' => $live(3000, 35988),
             ],
         ],
 
-        // Live: https://www.ambitionhost.in/optimised-vps.php (self-managed, no backups included).
-        'vps-optimised' => array_map(fn ($p) => [
-            'slug' => $p[0], 'name' => $p[1], 'featured' => $p[7],
-            'tagline' => 'High-performance self-managed VPS with full root access.',
-            'specs' => ['cpu' => "{$p[2]} vCPU", 'ram' => "{$p[3]} GB", 'storage' => "{$p[4]} GB NVMe", 'bandwidth' => $p[5]],
-            'features' => ['Full root access', 'Multiple OS choice', 'Multiple location choice'],
-            'resources' => ['cpu' => "{$p[2]} vCores", 'ram' => "{$p[3]} GB RAM", 'storage' => "{$p[4]} GB NVMe SSD", 'network' => $p[5], 'virt' => 'Self-managed, full root'],
-            'rates' => $live($p[6]),
-        ], [
-            // slug, name, vCPU, RAM GB, NVMe GB, bandwidth, monthly INR, featured
-            ['optimised-nano', 'NanoVPS', 4, 8, 75, '500 Mbps', 599, false],
-            ['optimised-micro', 'MicroVPS', 6, 12, 100, '1 Gbps', 899, false],
-            ['optimised-quantum', 'QuantumVPS', 8, 24, 200, '1.5 Gbps', 1699, true],
-            ['optimised-fusion', 'FusionVPS', 12, 48, 300, '2 Gbps', 2899, false],
-            ['optimised-hyper', 'HyperVPS', 16, 64, 350, '2.5 Gbps', 4499, false],
-            ['optimised-omega', 'OmegaVPS', 24, 96, 400, '3 Gbps', 5999, false],
-        ]),
-
-        // Live: https://www.ambitionhost.in/agency.php (monthly).
-        'agency' => array_map(fn ($p) => [
-            'slug' => $p[0], 'name' => $p[1], 'featured' => $p[7],
-            'tagline' => "{$p[5]} cPanel users with guaranteed CPU and memory.",
-            'specs' => ['ram' => "{$p[2]} GB DDR5", 'cpu' => "{$p[3]} cores @ 5 GHz+", 'storage' => "{$p[4]} GB NVMe", 'bandwidth' => 'Unmetered', 'accounts' => "{$p[5]} cPanel users"],
-            'features' => ['Free SSL certificate', 'Daily automated backups', '24/7 priority support', 'White-label control'],
-            'resources' => ['cpu' => "{$p[3]} cores @ 5 GHz+", 'ram' => "{$p[2]} GB DDR5", 'storage' => "{$p[4]} GB NVMe", 'backups' => 'Daily automated'],
-            'rates' => ['monthly' => ['INR' => [$p[6], $p[6]]]],
-        ], [
-            // slug, name, RAM GB, CPU cores, NVMe GB, cPanel users, monthly INR, featured
-            ['agency-starter', 'Starter', 4, 2, 250, 10, 2000, false],
-            ['agency-growth', 'Growth', 8, 4, 500, 20, 3899, false],
-            ['agency-power', 'Power', 16, 6, 1000, 40, 7699, true],
-            ['agency-enterprise', 'Enterprise', 32, 8, 2000, 80, 15299, false],
-        ]),
         'ai' => [
             [
                 'slug' => 'ai-starter', 'name' => 'AI Starter', 'featured' => false,
@@ -410,45 +374,6 @@ return [
                 'rates' => [
                     'monthly' => ['INR' => [5499, 6299], 'USD' => [109.99, 125.99]],
                     'annually' => ['INR' => [4499, 5799], 'USD' => [89.99, 115.99]],
-                ],
-            ],
-        ],
-
-        'reseller' => [
-            [
-                'slug' => 'reseller-starter', 'name' => 'Reseller 25', 'featured' => false,
-                'tagline' => 'Start your own hosting brand with 25 cPanel accounts.',
-                'specs' => ['accounts' => '25 cPanel', 'storage' => '100 GB NVMe', 'bandwidth' => 'Unmetered', 'whm' => 'Yes'],
-                'features' => ['White-label nameservers', 'WHM access', 'Free SSL on every account', 'Imunify360'],
-                'resources' => ['cpu' => '1 core per account', 'ram' => '1 GB DDR5 per account', 'storage' => '100 GB NVMe Gen4 (shared pool)', 'io' => '50 MB/s per account', 'ep' => '20 per account', 'inodes' => '250,000 per account', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup weekly, 4 restore points', 'security' => 'Imunify360 on every account'],
-                'list' => ['INR' => 1499, 'USD' => 29.99],
-                'rates' => [
-                    'monthly' => ['INR' => [999, 1299], 'USD' => [19.99, 25.99]],
-                    'annually' => ['INR' => [799, 1099], 'USD' => [15.99, 21.99]],
-                ],
-            ],
-            [
-                'slug' => 'reseller-pro', 'name' => 'Reseller 50', 'featured' => true,
-                'tagline' => 'Room for a growing client list.',
-                'specs' => ['accounts' => '50 cPanel', 'storage' => '200 GB NVMe', 'bandwidth' => 'Unmetered', 'whm' => 'Yes'],
-                'features' => ['Everything in Reseller 25', 'Daily backups', 'Priority support'],
-                'resources' => ['cpu' => '1.5 cores per account', 'ram' => '1.5 GB DDR5 per account', 'storage' => '200 GB NVMe Gen4 (shared pool)', 'io' => '75 MB/s per account', 'ep' => '30 per account', 'inodes' => '400,000 per account', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 on every account'],
-                'list' => ['INR' => 2499, 'USD' => 49.99],
-                'rates' => [
-                    'monthly' => ['INR' => [1699, 2199], 'USD' => [33.99, 43.99]],
-                    'annually' => ['INR' => [1399, 1899], 'USD' => [27.99, 37.99]],
-                ],
-            ],
-            [
-                'slug' => 'reseller-agency', 'name' => 'Reseller 100', 'featured' => false,
-                'tagline' => 'Agency scale with dedicated IP.',
-                'specs' => ['accounts' => '100 cPanel', 'storage' => '400 GB NVMe', 'bandwidth' => 'Unmetered', 'whm' => 'Yes'],
-                'features' => ['Everything in Reseller 50', 'Dedicated IP', 'Account manager'],
-                'resources' => ['cpu' => '2 cores per account', 'ram' => '2 GB DDR5 per account', 'storage' => '400 GB NVMe Gen4 (shared pool)', 'io' => '100 MB/s per account', 'ep' => '40 per account', 'inodes' => '600,000 per account', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 30 restore points', 'security' => 'Imunify360 on every account'],
-                'list' => ['INR' => 3999, 'USD' => 79.99],
-                'rates' => [
-                    'monthly' => ['INR' => [2799, 3499], 'USD' => [55.99, 69.99]],
-                    'annually' => ['INR' => [2299, 2999], 'USD' => [45.99, 59.99]],
                 ],
             ],
         ],

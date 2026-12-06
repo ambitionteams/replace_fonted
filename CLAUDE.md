@@ -209,13 +209,13 @@ resources/views/components/*      price, tld-price, currency-switcher, cycle-tog
                                   page-hero (optional aside), payment-badges, status-indicator, logo, icon/*, lucide,
                                   tld-ticker, rating-badge, reviews
 resources/views/components/art/*  light SVG/HTML illustrations: server-rack, network-topology, iops-chart, speed-visualizer,
-                                  panel-showcase (tabs), lscache-panel, whm-panel, inbox, datacenter
+                                  panel-showcase (tabs), lscache-panel, inbox, datacenter
 tests/Feature/LightThemeTest.php  guards the light theme (no retired dark tokens, no near-black SVG colours)
 app/Support/Icons.php + resources/icons/lucide.php   vendored Lucide icons (`npm run icons`, scripts/build-icons.mjs)
 resources/views/layouts/app.blade.php       master layout: glass mega-menu header + enterprise footer
 resources/views/layouts/document.blade.php  long-form text pages (legal, about)
 resources/views/home.blade.php    homepage
-resources/views/hosting/{shared,wordpress,vps,reseller}.blade.php   dedicated product pages (vps page also hosts managed cloud at #cloud)
+resources/views/hosting/{shared,wordpress,vps}.blade.php   dedicated product pages
 resources/views/products/{email,ssl}.blade.php  email + SSL product pages; resources/views/pages/ai-hosting.blade.php AI hosting
 resources/views/components/product/*        hero-cta, plans, compare, architecture, steps, faq-section, schema (product page building blocks)
 resources/views/pages/{domains,domain-transfer,contact,about,status}.blade.php
@@ -270,12 +270,14 @@ tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
 
 # Phase 7: live catalogue, VPS finder, cart + coupons
 config/ambition_pricing.php `$live()`      live monthly + yearly prices (ambitionhost.in); `$vpsSeries` = the 39 live VPS plans;
-                                  groups unlimited, shared (Premium), cloud, vps, vps-managed, vps-optimised, agency, email, workspace;
+                                  groups unlimited, shared (Premium), wordpress, cloud, vps, vps-managed, ai, email, workspace, ssl
+                                  (agency, reseller, optimised VPS are retired: seeder deactivates them, URLs 301 to cloud / vps);
                                   managed_addons + domain_offers (sold via sales, shown on pages)
 config/ambition.php live_redirects         live-site *.php paths → route (+anchor), 301 (routes/web.php legacy.live.*)
 config/ambition.php server_location, group_icons, cart_trust   cart badge, item icons, trust strip
-resources/views/hosting/{unlimited,cloud,managed-vps,optimised-vps,agency}.blade.php, products/workspace, pages/{offers,sales}
-resources/views/hosting/vps.blade.php (tabs #plans/#managed, location/vCPU/RAM/storage filter) + components/product/server-list
+resources/views/hosting/{unlimited,cloud,managed-vps}.blade.php, products/workspace, pages/{offers,sales}
+resources/views/hosting/vps.blade.php (live layout: 4 series from ambition.products.vps.series, USA/India or Standard/Pro
+                                  toggles, card carousels of components/product/vps-card; #panel = cPanel & WHM management add-on)
 app/Models/PromoCode.php + app/Services/Cart/Promotions.php   coupon rules; Cart::summary() = lines, savings, discount, total
 app/Http/Controllers/CartController.php    cart.cycle, cart.promo, cart.promo.remove; Admin\CouponController (/admin/coupons, staff:billing)
 resources/views/cart/index.blade.php + components/art/empty-cart   two-column cart; discount = negative `discount` invoice item
