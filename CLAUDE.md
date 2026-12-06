@@ -15,7 +15,7 @@ nullable `legacy_whmcs_*` column used by that importer.
 
 ## 2. Stack
 
-- Laravel 11 on **PHP 8.2+** (composer `config.platform.php` is pinned to 8.2.0 so the lock installs on 8.2; CI runs 8.2, 8.3, 8.4).
+- Laravel 12 on **PHP 8.2+** (composer `config.platform.php` is pinned to 8.2.0 so the lock installs on 8.2; CI runs 8.2, 8.3, 8.4).
   Blade templates + anonymous Blade components. Never put `<?xml` in a Blade file (breaks with `short_open_tag`): print it from PHP.
 - Tailwind CSS v4 via Vite (`@theme` tokens in `resources/css/app.css`), vanilla JS modules (Alpine.js allowed if needed).
 - Fonts self-hosted via `@fontsource/*` npm packages. No third-party font CDN.
