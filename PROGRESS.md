@@ -23,6 +23,10 @@ validated ZIP installer; bundled themes `default` (the approved light UI) and `c
 **115 tests pass** (PHP 8.2.12, Windows), including `LightThemeTest`, `RouteAuditTest`, `ThemeTest` (every public page
 renders under `cloud-pro`) and `VpsControlTest`. Playwright: no overflow at 360 / 1280 px on `cloud-pro` home, shared, VPS.
 
+Fix (after Phase 6): the live VPS status was cached as a `VpsStatus` object, which Laravel 12 cannot unserialize
+(`cache.serializable_classes = false`), so `/dashboard/vps` returned 500 with a file/database cache. It is now cached as an
+array, and the test suite serializes the array cache like production so this class of bug fails in CI.
+
 **Phase 5: WHMCS replacement backend: complete.** The app now runs the business end to end without WHMCS:
 white-label brand + theme engine, geo-IP default currency, 2FA and legacy WHMCS passwords, automated provisioning
 (cPanel/WHM, DirectAdmin) and registrars (Namecheap, ConnectReseller, Cosmotown), DNS / registrar lock / EPP, SSO into the

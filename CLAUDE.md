@@ -103,6 +103,13 @@ nullable `legacy_whmcs_*` column used by that importer.
   record instead of throwing at the client. A plan is automated only when `server_module` + `server_package` are set.
 - **Crons** (`routes/console.php`, record a heartbeat in `cron_runs`): `billing:generate-renewals`, `billing:process-overdue`,
   `domains:sync`, plus `queue:work --stop-when-empty` every minute. Production needs `* * * * * php artisan schedule:run`.
+- **Pay all:** `BillingService::massPay()` raises an `invoices.type = mass_pay` invoice of `invoice_payment` items (no GST, never
+  an FY number); paying it runs `markPaid` on each original. Revenue, overdue and invoice lists use `Invoice::billable()` (type `tax`).
+- **VPS control:** only through `VpsManager` (audits every action, returns `[ok, client message]`, technical errors go to the
+  audit log). New root/VNC passwords are shown only in the POST response: never stored, flashed or logged. The `simulator` driver
+  is refused in production. Features a panel lacks are hidden via `supports()`.
+- **Cache arrays, not objects:** `cache.serializable_classes = false`, so an object read back from the cache is
+  `__PHP_Incomplete_Class`. Tests serialize the array store too (`tests/TestCase.php`) so this fails in CI, not in production.
 - **WHMCS import** is the only code that reads WHMCS: `WhmcsImporter` on the `whmcs` connection, matched on `legacy_whmcs_*`
   (idempotent), chunked, `--dry-run` rolls back. Never call it from the site at runtime.
 

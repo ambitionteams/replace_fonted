@@ -52,15 +52,18 @@ class VpsManager
             Cache::forget($key);
         }
 
-        return Cache::remember($key, (int) config('virtualization.status_cache_seconds'), function () use ($service) {
+        // Cached as a plain array: the cache never unserializes objects (cache.serializable_classes = false).
+        $fields = Cache::remember($key, (int) config('virtualization.status_cache_seconds'), function () use ($service) {
             try {
-                return $this->for($service)->status((string) $service->vm_id);
+                return get_object_vars($this->for($service)->status((string) $service->vm_id));
             } catch (VirtualizationException $e) {
                 report($e);
 
-                return VpsStatus::unknown();
+                return get_object_vars(VpsStatus::unknown());
             }
         });
+
+        return is_array($fields) ? new VpsStatus(...$fields) : VpsStatus::unknown();
     }
 
     /** @return array{0: bool, 1: string} */
