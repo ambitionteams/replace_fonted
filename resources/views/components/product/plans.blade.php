@@ -1,5 +1,5 @@
 {{-- Plan cards for one pricing group, with billing-cycle toggle. Everything priced through PricingService. --}}
-@props(['group', 'id' => 'plans', 'title' => null, 'intro' => null, 'specs' => true, 'surface' => 'bg-ice'])
+@props(['group', 'id' => 'plans', 'title' => null, 'intro' => null, 'specs' => true, 'surface' => 'bg-cloud'])
 @php
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $plans = $pricing->plans($group);

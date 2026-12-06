@@ -1,7 +1,7 @@
 @extends('layouts.app', ['title' => 'Client login', 'noindex' => true])
 
 @section('content')
-<section class="bg-ice px-4 py-20">
+<section class="bg-cloud px-4 py-20">
     <div class="card mx-auto max-w-md p-8">
         <h1 class="text-3xl font-bold">Log in to your client area</h1>
         <p class="mt-2">Manage your services, domains, invoices and support tickets.</p>

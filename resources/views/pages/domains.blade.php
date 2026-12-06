@@ -10,10 +10,10 @@
 
 @section('content')
 <x-page-hero title="Find the domain your business deserves." intro="Search .in, .com, .co.in and 20+ more extensions. Renewal prices are shown up front, so there are no surprises in year two.">
-    <x-domain-search id="domains-page" on-dark :value="request('domain', '')" :autorun="filled(request('domain'))" class="mt-9 max-w-2xl" />
+    <x-domain-search id="domains-page" :value="request('domain', '')" :autorun="filled(request('domain'))" class="mt-9 max-w-2xl" />
     <x-slot:aside>
         {{-- Example of what a search returns: live status pills, register and renewal price from PricingService. --}}
-        <figure class="rounded-[calc(var(--radius-panel)+6px)] border border-line-dark bg-navy/80 p-2 shadow-2xl shadow-black/50 backdrop-blur" aria-label="Example search results">
+        <figure class="rounded-[calc(var(--radius-panel)+6px)] border border-line-sky bg-paper/60 p-2 shadow-[var(--shadow-mock)] backdrop-blur" aria-label="Example search results">
             <div class="overflow-hidden rounded-[var(--radius-panel)] bg-paper">
                 <div class="flex items-center gap-2 border-b border-line bg-ice px-4 py-3 text-sm text-ink-soft"><x-lucide name="search" class="size-4 text-cobalt" />Results for <span class="font-semibold text-ink">mybrand</span></div>
                 <ul class="divide-y divide-line">

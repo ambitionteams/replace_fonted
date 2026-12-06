@@ -64,7 +64,7 @@
     @if ($resources)
         {{-- Full server specs: native <details>, works without JS and with the keyboard. --}}
         <details class="group/specs mt-auto pt-6" data-specs-sync>
-            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line bg-ice px-4 py-3 text-[15px] font-semibold text-ink transition-colors hover:border-cobalt hover:text-cobalt [&::-webkit-details-marker]:hidden" aria-controls="{{ $drawerId }}">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-control)] border border-line-sky bg-cloud px-4 py-3 text-[15px] font-semibold text-ink transition-colors hover:border-cobalt hover:text-cobalt [&::-webkit-details-marker]:hidden" aria-controls="{{ $drawerId }}">
                 <span class="flex items-center gap-2.5"><x-lucide name="server-cog" class="size-[18px] text-cobalt" />See full server specs</span>
                 <x-lucide name="chevron-down" class="size-[18px] transition-transform group-open/specs:rotate-180" />
             </summary>

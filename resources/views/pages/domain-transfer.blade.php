@@ -12,7 +12,7 @@
 @section('content')
 <x-page-hero title="Transfer your domain. Keep your site online." intro="Move .in, .com, .co.in and 20+ extensions to AmbitionHost. The transfer adds a year to your registration, and your website and email keep working throughout.">
     <x-slot:aside>
-        <form method="POST" action="{{ route('cart.add') }}" class="rounded-[var(--radius-panel)] bg-paper p-6 shadow-2xl shadow-black/50 sm:p-8" data-transfer-form novalidate>
+        <form method="POST" action="{{ route('cart.add') }}" class="mock p-6 sm:p-8" data-transfer-form novalidate>
             @csrf
             <input type="hidden" name="type" value="domain">
             <input type="hidden" name="action" value="transfer">
@@ -44,7 +44,7 @@
 
 <x-product.steps :steps="$copy['steps']" title="How a zero-downtime transfer works" />
 
-<section id="transfer-pricing" class="scroll-mt-20 border-y border-line bg-ice py-20">
+<section id="transfer-pricing" class="scroll-mt-20 border-y border-line-sky bg-cloud py-20">
     <div class="mx-auto max-w-7xl px-4">
         <h2 class="text-3xl font-bold md:text-4xl">Transfer pricing</h2>
         <p class="mt-3 text-lg">Each transfer includes a one-year renewal. Prices per year. <x-tax-note /></p>

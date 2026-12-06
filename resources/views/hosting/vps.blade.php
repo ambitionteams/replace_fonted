@@ -13,37 +13,37 @@
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">
     <div class="mt-8 flex flex-wrap items-center gap-3">
         <a href="#plans" class="btn-primary">See VPS plans</a>
-        <a href="#cloud" class="btn-ghost-light">Managed cloud plans</a>
+        <a href="#cloud" class="btn-outline">Managed cloud plans</a>
     </div>
     <x-slot:aside>
         {{-- Signature interaction: pick an OS and size, see the server you get. --}}
-        <div class="rounded-[calc(var(--radius-panel)+6px)] border border-line-dark bg-navy/80 p-2 shadow-2xl shadow-black/50 backdrop-blur" data-vps-picker>
-            <div class="rounded-[var(--radius-panel)] border border-line-dark bg-midnight p-5">
+        <div class="rounded-[calc(var(--radius-panel)+6px)] border border-line-sky bg-paper/60 p-2 shadow-[var(--shadow-mock)] backdrop-blur" data-vps-picker>
+            <div class="rounded-[var(--radius-panel)] border border-line-sky bg-paper p-5">
                 <fieldset>
-                    <legend class="text-sm font-semibold text-paper">Operating system</legend>
+                    <legend class="text-sm font-semibold text-ink">Operating system</legend>
                     <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         @foreach ($osData as $i => $os)
-                            <label class="cursor-pointer rounded-lg border border-line-dark px-3 py-2 text-sm has-[:checked]:border-cobalt-bright has-[:checked]:bg-cobalt/15 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cobalt-bright">
+                            <label class="cursor-pointer rounded-lg border border-line-sky px-3 py-2 text-sm has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cobalt">
                                 <input type="radio" name="vps-os" value="{{ $os['id'] }}" class="sr-only" @checked($i === 0)>
-                                <span class="block font-semibold text-paper">{{ $os['name'] }}</span>
+                                <span class="block font-semibold text-ink">{{ $os['name'] }}</span>
                                 <span class="text-xs">{{ $os['version'] }}</span>
                             </label>
                         @endforeach
                     </div>
                 </fieldset>
                 <fieldset class="mt-4">
-                    <legend class="text-sm font-semibold text-paper">Server size</legend>
+                    <legend class="text-sm font-semibold text-ink">Server size</legend>
                     <div class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                         @foreach ($planData as $plan)
-                            <label class="cursor-pointer rounded-lg border border-line-dark px-3 py-2 text-sm has-[:checked]:border-cobalt-bright has-[:checked]:bg-cobalt/15 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cobalt-bright">
+                            <label class="cursor-pointer rounded-lg border border-line-sky px-3 py-2 text-sm has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-cobalt">
                                 <input type="radio" name="vps-plan" value="{{ $plan['slug'] }}" class="sr-only" @checked($plan['slug'] === $defaultPlan['slug'])>
-                                <span class="block font-semibold text-paper">{{ $plan['name'] }}</span>
+                                <span class="block font-semibold text-ink">{{ $plan['name'] }}</span>
                                 <span class="text-xs"><x-price :plan="$plan['slug']" />/mo</span>
                             </label>
                         @endforeach
                     </div>
                 </fieldset>
-                <pre class="mt-5 min-h-[11.5rem] overflow-x-auto rounded-lg border border-line-dark bg-[#05080f] p-4 font-mono text-[12.5px] leading-relaxed text-paper" aria-live="polite" data-vps-terminal></pre>
+                <pre class="mt-5 min-h-[11.5rem] overflow-x-auto rounded-lg border border-line-sky bg-cloud p-4 font-mono text-[12.5px] leading-relaxed text-ink-strong" aria-live="polite" data-vps-terminal></pre>
             </div>
         </div>
     </x-slot:aside>
@@ -51,20 +51,20 @@
 
 <x-product.plans group="vps" title="Self-managed KVM VPS" intro="Full root access, your choice of Linux, NVMe storage and DDoS protection. Ready in about 5 minutes." />
 
-<section class="on-dark relative overflow-hidden bg-midnight py-24">
-    <div aria-hidden="true" class="pointer-events-none absolute -left-40 top-1/4 size-[30rem] rounded-full bg-cobalt/15 blur-[120px]"></div>
+<section class="relative overflow-hidden bg-paper py-24">
+    <div aria-hidden="true" class="pointer-events-none absolute -left-40 top-1/4 size-[30rem] rounded-full bg-indigo/10 blur-[120px]"></div>
     <div class="relative mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.5fr] lg:items-center">
         <div>
             <h2 class="text-4xl font-bold">KVM specifications</h2>
-            <p class="mt-4 max-w-md text-lg">Real hardware virtualisation: your own kernel, your own resources, no oversold containers.</p>
+            <p class="mt-4 max-w-md text-lg text-ink-soft">Real hardware virtualisation: your own kernel, your own resources, no oversold containers.</p>
             <x-art.server-rack class="mt-10 hidden w-56 lg:block" />
         </div>
-        <dl class="divide-y divide-line-dark overflow-hidden rounded-[var(--radius-panel)] border border-line-dark">
+        <dl class="divide-y divide-line-sky overflow-hidden rounded-[var(--radius-panel)] border border-line-sky bg-paper shadow-[var(--shadow-card)]">
             @foreach ($copy['kvm_specs'] as $row)
                 @php [$k, $v] = $row; @endphp
-                <div class="grid items-center gap-x-4 gap-y-1 bg-navy/40 px-5 py-4 sm:grid-cols-[13rem_1fr]">
-                    <dt class="flex items-center gap-3 font-medium"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt/15 text-cobalt-bright"><x-lucide :name="$row[2] ?? 'check'" class="size-[18px]" /></span>{{ $k }}</dt>
-                    <dd class="font-semibold text-paper">{{ $v }}</dd>
+                <div class="grid items-center gap-x-4 gap-y-1 bg-paper px-5 py-4 sm:grid-cols-[13rem_1fr]">
+                    <dt class="flex items-center gap-3 font-medium"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$row[2] ?? 'check'" class="size-[18px]" /></span>{{ $k }}</dt>
+                    <dd class="font-semibold text-ink">{{ $v }}</dd>
                 </div>
             @endforeach
         </dl>
@@ -73,7 +73,7 @@
 
 <x-product.compare group="vps" title="Compare VPS plans" />
 
-<section class="border-y border-line bg-ice py-20" aria-labelledby="nvme-title">
+<section class="border-y border-line-sky bg-cloud py-20" aria-labelledby="nvme-title">
     <div class="mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <x-art.iops-chart />
         <div>

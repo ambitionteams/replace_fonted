@@ -16,7 +16,7 @@
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">
     <div class="mt-8 flex flex-wrap items-center gap-3">
         <a href="#calculator" class="btn-primary">Calculate your profit</a>
-        <a href="#plans" class="btn-ghost-light">See reseller plans</a>
+        <a href="#plans" class="btn-outline">See reseller plans</a>
     </div>
     <x-slot:aside>
         <x-art.whm-panel />
@@ -58,14 +58,14 @@
             <p class="mt-3 text-sm font-medium text-danger" data-calc-warning hidden></p>
         </div>
 
-        <div class="on-dark rounded-[var(--radius-panel)] bg-midnight p-8 shadow-[var(--shadow-lift)]" aria-live="polite">
+        <div class="rounded-[var(--radius-panel)] border border-line-sky bg-linear-to-b from-paper to-cloud-deep p-8 shadow-[var(--shadow-lift)]" aria-live="polite">
             <p class="text-sm">Estimated monthly profit</p>
-            <p class="price mt-1 font-display text-6xl font-bold text-emerald-bright" data-calc-profit></p>
-            <p class="mt-2"><span data-calc-margin class="font-semibold text-paper"></span> margin</p>
-            <dl class="mt-8 divide-y divide-line-dark border-y border-line-dark">
-                <div class="flex justify-between py-3"><dt>Your revenue</dt><dd class="price font-semibold text-paper" data-calc-revenue></dd></div>
-                <div class="flex justify-between py-3"><dt>Your AmbitionHost cost</dt><dd class="price font-semibold text-paper" data-calc-cost></dd></div>
-                <div class="flex justify-between py-3"><dt>Yearly profit</dt><dd class="price font-semibold text-paper" data-calc-yearly></dd></div>
+            <p class="price mt-1 font-display text-6xl font-bold text-emerald-strong" data-calc-profit></p>
+            <p class="mt-2"><span data-calc-margin class="font-semibold text-ink"></span> margin</p>
+            <dl class="mt-8 divide-y divide-line-sky border-y border-line-sky">
+                <div class="flex justify-between py-3"><dt>Your revenue</dt><dd class="price font-semibold text-ink" data-calc-revenue></dd></div>
+                <div class="flex justify-between py-3"><dt>Your AmbitionHost cost</dt><dd class="price font-semibold text-ink" data-calc-cost></dd></div>
+                <div class="flex justify-between py-3"><dt>Yearly profit</dt><dd class="price font-semibold text-ink" data-calc-yearly></dd></div>
             </dl>
             <a href="#plans" class="btn-primary mt-8 w-full">Choose this plan</a>
             <p class="mt-4 text-xs">Estimate before taxes and your own costs. Prices exclude GST.</p>
@@ -73,7 +73,7 @@
     </div>
 </section>
 
-<section class="border-y border-line bg-ice py-20">
+<section class="border-y border-line-sky bg-cloud py-20">
     <div class="mx-auto max-w-7xl px-4">
         <h2 class="max-w-2xl text-3xl font-bold md:text-4xl">Everything an agency needs to sell hosting</h2>
         <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -130,8 +130,8 @@
         $('[data-calc-profit]').textContent = money(profit);
         $('[data-calc-yearly]').textContent = money(profit * 12);
         $('[data-calc-margin]').textContent = revenue > 0 ? `${Math.round((profit / revenue) * 100)}%` : '0%';
-        $('[data-calc-profit]').classList.toggle('text-emerald-bright', profit >= 0);
-        $('[data-calc-profit]').classList.toggle('text-red-300', profit < 0);
+        $('[data-calc-profit]').classList.toggle('text-emerald-strong', profit >= 0);
+        $('[data-calc-profit]').classList.toggle('text-danger', profit < 0);
     }
 
     charge.addEventListener('input', () => { chargeEdited = true; });

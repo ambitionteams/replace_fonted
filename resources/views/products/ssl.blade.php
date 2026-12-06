@@ -9,7 +9,7 @@
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">
     <x-product.hero-cta group="ssl" label="Compare certificates" />
     <x-slot:aside>
-        <figure class="overflow-hidden rounded-[var(--radius-panel)] border border-line-dark bg-paper shadow-2xl shadow-black/50" aria-label="Example: how a secured site appears in the browser">
+        <figure class="mock" aria-label="Example: how a secured site appears in the browser">
             <div class="flex items-center gap-2 border-b border-line bg-ice px-4 py-3">
                 <span class="size-3 rounded-full bg-line"></span><span class="size-3 rounded-full bg-line"></span><span class="size-3 rounded-full bg-line"></span>
                 <div class="ml-3 flex flex-1 items-center gap-2 rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink">

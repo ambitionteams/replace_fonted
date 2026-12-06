@@ -15,12 +15,12 @@
 @section('content')
 
 {{-- HERO: the product itself, a private model answering on your own server. --}}
-<section class="on-dark relative overflow-hidden bg-midnight">
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_30%_0%,black_25%,transparent_70%)] opacity-60"></div>
-    <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-40 size-[36rem] rounded-full bg-cobalt/20 blur-[120px]"></div>
+<section class="hero-light relative overflow-hidden border-b border-line-sky">
+    <div aria-hidden="true" class="hero-grid pointer-events-none absolute inset-0"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-40 size-[36rem] rounded-full bg-violet/10 blur-[120px]"></div>
     <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 md:py-24 lg:grid-cols-[1.05fr_1fr]">
         <div>
-            <p class="inline-flex items-center gap-2 rounded-full border border-line-dark bg-paper/5 px-3 py-1 text-sm font-medium text-paper">
+            <p class="inline-flex items-center gap-2 rounded-full border border-line-sky bg-paper px-3 py-1 text-sm font-medium text-ink shadow-[var(--shadow-card)]">
                 <span class="status-dot" aria-hidden="true"></span> New: AI Hosting
             </p>
             <h1 class="mt-6 text-[2.75rem] font-bold leading-[1.02] md:text-[4.25rem]">Your own AI, running on servers in India.</h1>
@@ -29,20 +29,20 @@
             </p>
             <div class="mt-8 flex flex-wrap items-center gap-3">
                 <a href="#plans" class="btn-primary">See AI plans</a>
-                <a href="{{ route('contact') }}" class="btn-ghost-light">Talk to an engineer</a>
+                <a href="{{ route('contact') }}" class="btn-outline">Talk to an engineer</a>
             </div>
             @if ($entry)
-                <p class="mt-6">From <x-price :plan="$entry" class="font-display text-2xl font-bold text-paper" />/mo, billed {{ strtolower(\App\Enums\BillingCycle::from($pricing->defaultCycle($entry))->label()) }}. <x-tax-note class="text-sm" /></p>
+                <p class="mt-6">From <x-price :plan="$entry" class="font-display text-2xl font-bold text-ink" />/mo, billed {{ strtolower(\App\Enums\BillingCycle::from($pricing->defaultCycle($entry))->label()) }}. <x-tax-note class="text-sm" /></p>
             @endif
         </div>
 
-        <figure class="rounded-[var(--radius-panel)] border border-line-dark bg-navy shadow-2xl shadow-black/50" aria-label="Example: a private model answering on an AmbitionHost AI server">
-            <div class="flex items-center gap-2 border-b border-line-dark px-4 py-3">
-                <span class="size-3 rounded-full bg-line-dark"></span><span class="size-3 rounded-full bg-line-dark"></span><span class="size-3 rounded-full bg-line-dark"></span>
-                <span class="ml-3 font-mono text-xs text-mute">root@ai-builder:~</span>
+        <figure class="mock" aria-label="Example: a private model answering on an AmbitionHost AI server">
+            <div class="flex items-center gap-2 border-b border-line-sky bg-cloud px-4 py-3">
+                <span class="size-3 rounded-full bg-danger/60"></span><span class="size-3 rounded-full bg-amber"></span><span class="size-3 rounded-full bg-emerald-bright"></span>
+                <span class="ml-3 font-mono text-xs text-ink-soft">root@ai-builder:~</span>
             </div>
-            <pre class="min-h-[19rem] overflow-x-auto whitespace-pre-wrap px-5 py-5 font-mono text-[13.5px] leading-relaxed text-paper"><span class="text-emerald-bright">$</span> ollama run qwen2.5:14b
-<span class="text-mute">&gt;&gt;&gt;</span> Summarise this customer email for our support team in 3 points.
+            <pre class="min-h-[19rem] overflow-x-auto whitespace-pre-wrap px-5 py-5 font-mono text-[13.5px] leading-relaxed text-ink"><span class="text-emerald-strong">$</span> ollama run qwen2.5:14b
+<span class="text-ink-soft">&gt;&gt;&gt;</span> Summarise this customer email for our support team in 3 points.
 
 <span id="ai-demo-output" data-text="1. Customer was charged twice for invoice #4821 on 2 Dec.
 2. They want the duplicate refunded to their UPI ID.
@@ -82,7 +82,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 </section>
 
 {{-- PLANS --}}
-<section id="plans" class="scroll-mt-20 bg-ice py-20" data-cycle-scope data-cycle="{{ $defaultCycle }}">
+<section id="plans" class="scroll-mt-20 bg-cloud py-20" data-cycle-scope data-cycle="{{ $defaultCycle }}">
     <div class="mx-auto max-w-7xl px-4">
         <div class="flex flex-wrap items-end justify-between gap-6">
             <div>
@@ -180,7 +180,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 </section>
 
 <style>
-    .ai-caret { animation: ai-blink 1s steps(1) infinite; color: var(--color-cobalt-bright); }
+    .ai-caret { animation: ai-blink 1s steps(1) infinite; color: var(--color-cobalt); }
     @keyframes ai-blink { 50% { opacity: 0; } }
 </style>
 <script>

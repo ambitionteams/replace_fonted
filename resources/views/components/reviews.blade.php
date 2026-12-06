@@ -6,7 +6,7 @@
     <div class="mx-auto max-w-7xl px-4">
         <div class="flex flex-wrap items-end justify-between gap-6">
             <h2 class="max-w-2xl text-4xl font-bold md:text-5xl">{{ $title }}</h2>
-            <x-rating-badge :on-dark="false" />
+            <x-rating-badge />
         </div>
         <div class="mt-12 grid gap-6 md:grid-cols-3">
             @foreach ($items as $t)

@@ -9,9 +9,9 @@
     <x-product.hero-cta group="shared" label="See shared plans" />
     <x-slot:aside>
         {{-- Signature visual: a request's journey, India-local, cached at the edge of LiteSpeed. --}}
-        <figure class="rounded-[calc(var(--radius-panel)+6px)] border border-line-dark bg-navy/80 p-2 shadow-2xl shadow-black/50 backdrop-blur" aria-label="How a page request is served on shared hosting">
-            <div class="rounded-[var(--radius-panel)] border border-line-dark bg-midnight p-6">
-                <p class="text-sm">A visitor in Delhi opens <span class="font-semibold text-paper">mybrand.in</span></p>
+        <figure class="rounded-[calc(var(--radius-panel)+6px)] border border-line-sky bg-paper/60 p-2 shadow-[var(--shadow-mock)] backdrop-blur" aria-label="How a page request is served on shared hosting">
+            <div class="rounded-[var(--radius-panel)] border border-line-sky bg-paper p-6">
+                <p class="text-sm">A visitor in Delhi opens <span class="font-semibold text-ink">mybrand.in</span></p>
                 <ol class="mt-5 text-sm">
                     @foreach ([
                         ['building-2', 'Request reaches our Indian data center', 'No undersea cable round trip', '~8 ms'],
@@ -20,14 +20,14 @@
                         ['circle-check', 'Page arrives in the browser', 'Fast first byte, even on mobile data', 'Done'],
                     ] as $i => [$icon, $what, $why, $time])
                         <li class="relative flex gap-3.5 pb-5 last:pb-0">
-                            @unless ($loop->last)<span class="absolute left-[17px] top-9 h-[calc(100%-2.25rem)] w-px bg-gradient-to-b from-cobalt-bright/60 to-line-dark" aria-hidden="true"></span>@endunless
-                            <span @class(['grid size-9 shrink-0 place-items-center rounded-lg', 'bg-emerald-bright/15 text-emerald-bright' => $loop->last, 'bg-cobalt/20 text-cobalt-bright' => ! $loop->last])><x-lucide :name="$icon" class="size-[18px]" /></span>
-                            <span class="min-w-0 flex-1 pt-0.5"><span class="block font-semibold text-paper">{{ $what }}</span>{{ $why }}</span>
-                            <span @class(['price mt-1 h-fit shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold', 'bg-emerald-bright/15 text-emerald-bright' => $loop->last, 'bg-paper/5 text-paper' => ! $loop->last])>{{ $time }}</span>
+                            @unless ($loop->last)<span class="absolute left-[17px] top-9 h-[calc(100%-2.25rem)] w-px bg-gradient-to-b from-cobalt/50 to-line-sky" aria-hidden="true"></span>@endunless
+                            <span @class(['grid size-9 shrink-0 place-items-center rounded-lg', 'bg-emerald-tint text-emerald-strong' => $loop->last, 'bg-cobalt-tint text-cobalt' => ! $loop->last])><x-lucide :name="$icon" class="size-[18px]" /></span>
+                            <span class="min-w-0 flex-1 pt-0.5"><span class="block font-semibold text-ink">{{ $what }}</span>{{ $why }}</span>
+                            <span @class(['price mt-1 h-fit shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold', 'bg-emerald-tint text-emerald-strong' => $loop->last, 'bg-cloud text-ink' => ! $loop->last])>{{ $time }}</span>
                         </li>
                     @endforeach
                 </ol>
-                <p class="mt-5 border-t border-line-dark pt-3 text-xs">Illustrative timings for a cached page served inside India.</p>
+                <p class="mt-5 border-t border-line-sky pt-3 text-xs">Illustrative timings for a cached page served inside India.</p>
             </div>
         </figure>
     </x-slot:aside>

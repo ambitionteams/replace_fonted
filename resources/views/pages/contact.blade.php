@@ -91,41 +91,41 @@
 
         {{-- Channels + office --}}
         <div class="space-y-6">
-            <div class="on-dark rounded-[var(--radius-panel)] bg-midnight p-7">
+            <div class="rounded-[var(--radius-panel)] border border-line-sky bg-cloud p-7">
                 <h2 class="text-xl font-bold">Need help right now?</h2>
                 <ul class="mt-5 space-y-4">
                     <li>
                         <a href="mailto:{{ $c['support_email'] }}?subject=Support%20ticket" class="group flex items-start gap-3">
-                            <x-lucide name="ticket" class="mt-0.5 text-emerald-bright" />
-                            <span><span class="block font-semibold text-paper group-hover:underline">Open a 24/7 support ticket</span>Email {{ $c['support_email'] }}. Every email becomes a tracked ticket, answered in {{ $c['languages'] }}.</span>
+                            <x-lucide name="ticket" class="mt-0.5 text-emerald" />
+                            <span><span class="block font-semibold text-ink group-hover:underline">Open a 24/7 support ticket</span>Email {{ $c['support_email'] }}. Every email becomes a tracked ticket, answered in {{ $c['languages'] }}.</span>
                         </a>
                     </li>
                     @if ($c['whatsapp'])
                         <li>
                             <a href="https://wa.me/{{ preg_replace('/\D+/', '', $c['whatsapp']) }}" rel="noopener" class="group flex items-start gap-3">
-                                <svg class="mt-0.5 size-5 shrink-0 text-emerald-bright" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.2-.7-2.7-1.1-4.4-3.9-4.6-4.1-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3.1.2.1.6-.1 1.1Z"/></svg>
-                                <span><span class="block font-semibold text-paper group-hover:underline">Chat on WhatsApp</span>{{ $c['whatsapp'] }}</span>
+                                <svg class="mt-0.5 size-5 shrink-0 text-emerald" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.2-.7-2.7-1.1-4.4-3.9-4.6-4.1-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3.1.2.1.6-.1 1.1Z"/></svg>
+                                <span><span class="block font-semibold text-ink group-hover:underline">Chat on WhatsApp</span>{{ $c['whatsapp'] }}</span>
                             </a>
                         </li>
                     @endif
                     @if ($c['phone'])
                         <li>
                             <a href="tel:{{ preg_replace('/[^\d+]/', '', $c['phone']) }}" class="group flex items-start gap-3">
-                                <x-lucide name="phone" class="mt-0.5 text-cobalt-bright" />
-                                <span><span class="block font-semibold text-paper group-hover:underline">Call {{ $c['phone'] }}</span>9 am to 9 pm IST, Monday to Saturday</span>
+                                <x-lucide name="phone" class="mt-0.5 text-cobalt" />
+                                <span><span class="block font-semibold text-ink group-hover:underline">Call {{ $c['phone'] }}</span>9 am to 9 pm IST, Monday to Saturday</span>
                             </a>
                         </li>
                     @endif
                     <li>
                         <a href="{{ route('status') }}" class="group flex items-start gap-3">
-                            <x-lucide name="activity" class="mt-0.5 text-cobalt-bright" />
-                            <span><span class="block font-semibold text-paper group-hover:underline">Check service status</span>See if there's a known issue first.</span>
+                            <x-lucide name="activity" class="mt-0.5 text-cobalt" />
+                            <span><span class="block font-semibold text-ink group-hover:underline">Check service status</span>See if there's a known issue first.</span>
                         </a>
                     </li>
                     <li>
                         <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="group flex items-start gap-3">
-                            <x-lucide name="circle-user" class="mt-0.5 text-cobalt-bright" />
-                            <span><span class="block font-semibold text-paper group-hover:underline">Client area</span>Services, invoices and tickets.</span>
+                            <x-lucide name="circle-user" class="mt-0.5 text-cobalt" />
+                            <span><span class="block font-semibold text-ink group-hover:underline">Client area</span>Services, invoices and tickets.</span>
                         </a>
                     </li>
                 </ul>

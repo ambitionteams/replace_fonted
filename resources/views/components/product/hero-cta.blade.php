@@ -8,6 +8,6 @@
 <div {{ $attributes->class('mt-8 flex flex-wrap items-center gap-x-6 gap-y-3') }}>
     <a href="{{ $target }}" class="btn-primary">{{ $label ?? 'See plans' }}</a>
     @if ($entry)
-        <p>From <x-price :plan="$entry" class="font-display text-2xl font-bold text-paper" />{{ $unit }} <x-tax-note class="text-sm" /></p>
+        <p>From <x-price :plan="$entry" class="font-display text-2xl font-bold text-ink" />{{ $unit }} <x-tax-note class="text-sm" /></p>
     @endif
 </div>

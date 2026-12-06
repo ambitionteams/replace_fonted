@@ -18,39 +18,39 @@
 @section('content')
 
 {{-- ============================== HERO ============================== --}}
-<section class="on-dark relative overflow-hidden bg-midnight">
-    <div aria-hidden="true" class="pointer-events-none absolute inset-0 [background-image:linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_30%_0%,black_25%,transparent_70%)] opacity-60"></div>
-    <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-40 size-[40rem] rounded-full bg-cobalt/25 blur-[130px]"></div>
-    <div aria-hidden="true" class="pointer-events-none absolute -bottom-48 left-1/4 size-[28rem] rounded-full bg-emerald/10 blur-[120px]"></div>
+<section class="hero-light relative overflow-hidden">
+    <div aria-hidden="true" class="hero-grid pointer-events-none absolute inset-0"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -right-40 -top-40 size-[40rem] rounded-full bg-cobalt/10 blur-[130px]"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -bottom-48 left-1/4 size-[28rem] rounded-full bg-violet/[.07] blur-[120px]"></div>
 
     <div class="relative mx-auto grid max-w-7xl gap-14 px-4 pb-16 pt-12 md:pt-16 lg:grid-cols-[1.1fr_1fr] lg:items-center [&>*]:min-w-0">
         <div>
             <div class="flex flex-wrap items-center gap-3">
                 @if ($cheapest)
-                    <a href="#plans" class="group inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-emerald-bright/30 bg-emerald-bright/10 py-1.5 pl-1.5 pr-4 text-sm text-paper hover:border-emerald-bright/60">
+                    <a href="#plans" class="group inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-emerald/25 bg-paper/80 py-1.5 pl-1.5 pr-4 text-sm text-ink shadow-[var(--shadow-card)] backdrop-blur hover:border-emerald/60">
                         <span class="inline-flex items-center gap-1 rounded-full bg-emerald-strong px-2.5 py-0.5 text-xs font-bold text-paper"><x-lucide name="tag" class="size-3.5" />Offer</span>
-                        <span>Starting at <x-price :plan="$cheapest" class="font-bold text-paper" />/mo</span>
+                        <span>Starting at <x-price :plan="$cheapest" class="font-bold text-ink" />/mo</span>
                         @if ($freeDomainPlan)
-                            <span class="text-mute">+ free {{ $pricing->plan($freeDomainPlan)['free_domain'] }} domain on {{ $pricing->plan($freeDomainPlan)['name'] }}</span>
+                            <span class="text-emerald-strong">+ free {{ $pricing->plan($freeDomainPlan)['free_domain'] }} domain on {{ $pricing->plan($freeDomainPlan)['name'] }}</span>
                         @endif
-                        <x-lucide name="arrow-right" class="size-4 text-emerald-bright transition-transform group-hover:translate-x-0.5" />
+                        <x-lucide name="arrow-right" class="size-4 text-emerald transition-transform group-hover:translate-x-0.5" />
                     </a>
                 @endif
                 <x-rating-badge />
             </div>
 
             <h1 class="mt-7 text-[2.6rem] font-bold leading-[1.02] sm:text-6xl lg:text-[4.2rem]">Hosting built for speed in India.</h1>
-            <p class="mt-6 max-w-xl text-lg leading-relaxed">
+            <p class="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">
                 LiteSpeed Enterprise on NVMe Gen4 storage, in an {{ $trust['datacenter'] }}. Free SSL, Imunify360 security and free migration on every plan. Pay by UPI and get a GST invoice.
             </p>
 
-            <x-domain-search id="hero-domain" on-dark class="mt-9 max-w-xl" />
+            <x-domain-search id="hero-domain" class="mt-9 max-w-xl" />
 
-            <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm">
-                <li><a href="{{ route('status') }}" class="inline-flex items-center gap-2 hover:text-paper"><span class="status-dot" aria-hidden="true"></span><span class="font-semibold text-paper">{{ config('ambition.status.uptime_30d') }}</span> uptime, last 30 days</a></li>
-                <li class="inline-flex items-center gap-2"><x-lucide name="truck" class="size-4 text-cobalt-bright" />Free migration</li>
-                <li class="inline-flex items-center gap-2"><x-lucide name="badge-indian-rupee" class="size-4 text-cobalt-bright" />UPI & GST invoices</li>
-                <li class="inline-flex items-center gap-2"><x-lucide name="rotate-ccw" class="size-4 text-cobalt-bright" />30-day money-back</li>
+            <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-ink-soft">
+                <li><a href="{{ route('status') }}" class="inline-flex items-center gap-2 hover:text-cobalt"><span class="status-dot" aria-hidden="true"></span><span class="font-semibold text-ink">{{ config('ambition.status.uptime_30d') }}</span> uptime, last 30 days</a></li>
+                <li class="inline-flex items-center gap-2"><x-lucide name="truck" class="size-4 text-cobalt" />Free migration</li>
+                <li class="inline-flex items-center gap-2"><x-lucide name="badge-indian-rupee" class="size-4 text-cobalt" />UPI & GST invoices</li>
+                <li class="inline-flex items-center gap-2"><x-lucide name="rotate-ccw" class="size-4 text-cobalt" />30-day money-back</li>
             </ul>
         </div>
 
@@ -87,7 +87,7 @@
 <x-product.plans group="shared" title="Choose your hosting plan"
     intro="Every plan includes free SSL, free migration and a 30-day money-back guarantee. Longer terms cost less per month. Open any plan's full server specs to compare CPU, RAM, I/O and backups." />
 
-<section class="-mt-8 bg-ice pb-20" aria-labelledby="more-title">
+<section class="-mt-8 bg-cloud pb-20" aria-labelledby="more-title">
     <div class="mx-auto max-w-7xl px-4">
         <h2 id="more-title" class="text-xl font-bold">Need something else?</h2>
         <ul class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -158,7 +158,7 @@
 </section>
 
 {{-- ============================== COMPARISON MATRIX ============================== --}}
-<div class="border-y border-line bg-ice">
+<div class="border-y border-line-sky bg-cloud">
     <x-product.compare group="shared" :rows="config('ambition.products.shared.compare')" title="Compare shared hosting plans"
         intro="Every limit, row by row. The header stays in view as you scroll." />
 </div>
@@ -178,7 +178,7 @@
 </section>
 
 {{-- ============================== CTA ============================== --}}
-<section class="relative overflow-hidden bg-cobalt">
+<section class="relative overflow-hidden bg-linear-to-r from-cobalt to-indigo">
     <div aria-hidden="true" class="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-paper/10 blur-3xl"></div>
     <div class="relative mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-4 py-16 md:flex-row md:items-center">
         <div>

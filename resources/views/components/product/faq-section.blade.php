@@ -1,6 +1,6 @@
 @props(['items', 'title'])
 @if ($items)
-<section {{ $attributes->class('border-t border-line bg-ice py-20') }}>
+<section {{ $attributes->class('border-t border-line-sky bg-cloud py-20') }}>
     <div class="mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.6fr]">
         <div>
             <h2 class="text-3xl font-bold md:text-4xl">{{ $title }}</h2>

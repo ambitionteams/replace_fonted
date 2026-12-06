@@ -4,7 +4,12 @@
 
 ## Current status
 
-**Visual overhaul + PHP 8.2 compatibility: complete.** The app now runs on Laravel 11 / PHP 8.2+, and every
+**Bright light theme: complete.** The whole site (heroes, infrastructure bands, illustrations, mock-ups, terminals,
+footer) moved from the dark "Midnight & Cobalt" palette to the bright "Daylight & Cobalt" palette (CLAUDE.md §6).
+35 tests pass on PHP 8.2.36 and 8.3, including the zero-broken-links crawl and the new `LightThemeTest`.
+Automated WCAG AA contrast scan passes on 13 pages; no horizontal overflow at 360 / 375 / 640 / 768 / 1024 / 1280 / 1440 px.
+
+Before that: **Visual overhaul + PHP 8.2 compatibility: complete.** The app now runs on Laravel 11 / PHP 8.2+, and every
 public page has rich illustrations, interactive mockups, Lucide icons and full per-plan server specs.
 31 tests pass on **PHP 8.2.36 (Docker `php:8.2-cli`) and PHP 8.3**, including the zero-broken-links crawl.
 No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages; no console errors.
@@ -95,6 +100,23 @@ No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages
       (`ambition.reviews.items`, `AMBITION_RATING_*`). Illustrative figures are labelled on each card.
 - [x] Tests: 31 passing (new `OverhaulTest`).
 
+### Bright "Daylight & Cobalt" theme ✅
+- [x] **Tokens (`resources/css/app.css`):** removed `midnight`, `navy`, `line-dark`, `mute`, `cobalt-bright`; added `cloud`
+      (#F4F7FE), `cloud-deep` (#EEF4FF), `line-sky` (#DBEAFE), `line-strong`, `ink-strong`, `indigo` (#4F46E5), `violet`,
+      `amber*`, `danger-tint`; `ink-soft` is now #475569. Card shadow `0 20px 40px -15px rgb(37 99 235 / .12)`.
+- [x] **Utilities:** `.hero-light` + `.hero-grid` (white → ice-blue radial light with `#E2E8F0` grid), `.mock` / `.mock-bar` /
+      `.mock-tile`, `.pill-good|warn|info|bad|muted` + `.pill-dot`, `btn-primary` cobalt→indigo gradient, `btn-soft`;
+      segmented toggle, switches and active tabs use the cobalt/indigo accent. `.on-dark`, `.segmented-on-dark`, `btn-ghost-light` deleted.
+- [x] **Converted:** home hero + ticker, `x-page-hero` (every inner page), mega-menu aside, cart button, footer (`bg-ice`,
+      `ink-strong` links), architecture band, data-center band, VPS KVM band and terminal, email inbox band, reseller
+      calculator, AI hero + terminal, contact help panel, status colours; `onDark` props removed from logo, payment badges,
+      domain search, cycle toggle, currency switcher, rating badge, IOPS chart.
+- [x] **Illustrations:** speed visualizer, network topology, server rack, IOPS chart, WHM panel, data center, LSCache panel,
+      panel showcase, inbox: white/sky glass with cobalt, indigo, violet and emerald accents.
+- [x] **Fixes found while verifying:** email inbox grid overflowed at 360 px; WHM table clipped at 1024 px.
+- [x] **Guard:** `tests/Feature/LightThemeTest.php` fails on any retired dark token in views/JS, any dark token in the
+      theme, or any SVG/hex colour darker than cobalt in a view (proved by planting a violation).
+
 ### Phase 4: Native cart, checkout, client dashboard ⏳
 - [x] Client login (`/login`, `POST /login`, `POST /logout`) + guarded `/dashboard` shell
 - [ ] Registration + password reset (migrated WHMCS clients will need a "set your password" email)
@@ -120,6 +142,10 @@ No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages
 - **Progressive enhancement (`resources/js/ui.js`):** `[data-specs-sync]`, `[data-tabs]` (ARIA tabs + arrow keys), `[data-speed-model]`,
   `[data-ticker]`, `[data-purge]`, `[data-play]`. Every widget renders a correct static state without JS.
 - **Icons:** `scripts/build-icons.mjs` scans quoted lowercase names in `resources/views` + `config`; unknown icon throws outside production.
+- **Theme:** light only. Section rhythm alternates `bg-paper` / `bg-cloud`; product plans default to `surface="bg-cloud"`.
+  Mock-ups use `.mock`; status uses `.pill-*`. See CLAUDE.md §6 for the token table and contrast rules.
+- **Visual QA scripts (cloud session scratchpad, not committed):** Playwright contrast scan (text colour vs effective
+  background incl. gradients, AA thresholds) and per-element overflow scan at 7 widths. Re-create if needed before big UI changes.
 - **Mobile layout traps (fixed, keep in mind):** grid children need `min-w-0` / `grid-cols-1`; `fieldset` min-width is reset in
   `app.css`; wrap `sr-only` tables in a `div.sr-only` (tables ignore overflow).
 - **Product URLs:** each pricing group in `config/ambition_pricing.php` has `route` (+ optional `anchor`, e.g. cloud → `hosting.vps#cloud`) and `legacy_path`.
@@ -173,6 +199,8 @@ No horizontal overflow at 375 / 768 / 1024 / 1440 px on any of the 11 main pages
 - `APP_ENV=production` is what opens `robots.txt` to crawlers; set `APP_URL` to `https://ambitionhost.in` so canonical/sitemap URLs are right.
 
 ## Changelog
+- **Light theme:** dark palette retired for the bright "Daylight & Cobalt" theme across every page, illustration and the footer;
+  `LightThemeTest` guard; AA contrast and overflow verified; 35 tests on PHP 8.2 + 8.3.
 - **Overhaul:** Laravel 11 / PHP 8.2+; plan resources + free domain in the DB; spec drawers, savings badges, sticky matrix; Lucide icons;
   SVG/interactive art on every product page; new home hero with TLD ticker and speed visualizer; real-only reviews/rating; 31 tests on PHP 8.2 + 8.3.
 - **Phase 3:** dedicated Shared/WordPress/VPS+Cloud/Reseller/Email/SSL pages with comparison tables, architecture specs, calculators and FAQs; 301s from old URLs; `/domains/transfer` with encrypted EPP; working `/contact` with DB storage + mail; sitemap, robots, OG/Twitter, Organization/Product/FAQPage JSON-LD; 25 tests passing.

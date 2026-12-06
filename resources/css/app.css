@@ -12,48 +12,60 @@
 @source '../../storage/framework/views/*.php';
 
 /*
-| AmbitionHost design tokens: "Midnight & Cobalt" enterprise palette. See CLAUDE.md > Design system.
-| Contrast contract (WCAG AA, zero dark-on-dark):
-|   on midnight / navy  -> headings paper (#FFF), body mute (#94A3B8, 7.9:1 on #090D16), accents cobalt-bright / emerald-bright
-|   on paper / ice      -> headings ink (#0F172A), body ink-soft (#334155), small emerald text uses emerald-strong
+| AmbitionHost design tokens: "Daylight & Cobalt", a bright, airy light palette. See CLAUDE.md > Design system.
+| There are no dark surfaces. Contrast contract (WCAG AA):
+|   headings ink #0F172A (17.9:1 on white), body ink-soft #475569 (7.6:1 on white, 6.9:1 on cloud-deep)
+|   cobalt links 5.2:1 on white; white text on cobalt 5.2:1 / on indigo 6.3:1
+|   small status text uses the *-strong shade on its tint (emerald 5.2:1, amber 4.9:1); bright shades are dots/icons only
 */
 @theme {
     --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Familjen Grotesk', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
-    /* Dark surfaces */
-    --color-midnight: #090d16;        /* hero & infrastructure bands */
-    --color-navy: #0f172a;            /* raised dark surface, footer */
-    --color-line-dark: #1e293b;       /* hairlines on dark */
-    --color-mute: #94a3b8;            /* body copy on dark */
+    /* Canvas */
+    --color-paper: #ffffff;           /* page canvas, cards */
+    --color-cloud: #f4f7fe;           /* soft sky-tinted section */
+    --color-cloud-deep: #eef4ff;      /* hero gradient end, tinted panels */
+    --color-ice: #f8fafc;             /* neutral light slate: footer, hovers, table heads */
 
-    /* Light surfaces */
-    --color-paper: #ffffff;
-    --color-ice: #f8fafc;             /* alternate light section */
-    --color-line: #e2e8f0;            /* hairlines on light */
-    --color-ink: #0f172a;             /* headings on light (17.9:1) */
-    --color-ink-soft: #334155;        /* body on light (10.4:1) */
+    /* Lines */
+    --color-line: #e2e8f0;            /* neutral hairline, hero grid */
+    --color-line-sky: #dbeafe;        /* card & mockup borders */
+    --color-line-strong: #cbd5e1;     /* control outlines, idle switches */
+
+    /* Text */
+    --color-ink: #0f172a;             /* headings */
+    --color-ink-strong: #1e293b;      /* footer links, emphasised body */
+    --color-ink-soft: #475569;        /* body */
 
     /* Brand & CTA */
-    --color-cobalt: #2563eb;          /* buttons, links, active toggles (5.2:1 with white) */
+    --color-cobalt: #2563eb;          /* primary buttons, links, active toggles */
     --color-cobalt-hover: #1d4ed8;
-    --color-cobalt-bright: #60a5fa;   /* links/accents on dark only */
     --color-cobalt-tint: #eff6ff;
+    --color-indigo: #4f46e5;          /* gradient partner for CTAs, active tabs, search bar */
+    --color-indigo-hover: #4338ca;
+    --color-indigo-tint: #eef2ff;
+    --color-violet: #7c3aed;          /* illustration accent */
+    --color-violet-tint: #f5f3ff;
 
-    /* Trust & savings (badges, uptime dots, "Most popular") */
-    --color-emerald: #059669;         /* borders, icons, large text */
-    --color-emerald-strong: #047857;  /* small text on light, solid badge bg with white text (5.5:1) */
-    --color-emerald-bright: #10b981;  /* status dots, emerald text on dark */
+    /* Status & savings */
+    --color-emerald: #059669;         /* icons, borders, "Most popular" border */
+    --color-emerald-strong: #047857;  /* small text on light, solid badge with white text (5.5:1) */
+    --color-emerald-bright: #10b981;  /* status dots, chart fills */
     --color-emerald-tint: #ecfdf5;
-
+    --color-amber: #f59e0b;           /* warning dots */
+    --color-amber-strong: #b45309;    /* warning text */
+    --color-amber-tint: #fffbeb;
     --color-danger: #b91c1c;
+    --color-danger-tint: #fef2f2;
 
     --radius-control: 0.625rem;
     --radius-panel: 1rem;
 
-    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
-    --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.05), 0 24px 48px -20px rgb(37 99 235 / 0.28);
+    --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 20px 40px -15px rgb(37 99 235 / 0.12);
+    --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.04), 0 28px 56px -18px rgb(37 99 235 / 0.24);
+    --shadow-mock: 0 1px 2px rgb(15 23 42 / 0.05), 0 32px 64px -28px rgb(37 99 235 / 0.30);
 }
 
 @layer base {
@@ -75,10 +87,6 @@
         outline-offset: 2px;
         border-radius: 4px;
     }
-    /* Dark bands flip heading/body colours and the focus ring. */
-    .on-dark { @apply text-mute; }
-    .on-dark h1, .on-dark h2, .on-dark h3, .on-dark h4 { @apply text-paper; }
-    .on-dark :focus-visible { outline-color: var(--color-cobalt-bright); }
 
     @media (prefers-reduced-motion: reduce) {
         html { scroll-behavior: auto; }
@@ -90,13 +98,26 @@
 @utility btn {
     @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-3 font-semibold transition-colors;
 }
-@utility btn-primary { @apply btn bg-cobalt text-paper hover:bg-cobalt-hover; }
-@utility btn-outline { @apply btn border border-line bg-paper text-ink hover:border-cobalt hover:text-cobalt; }
-@utility btn-ghost-light { @apply btn border border-line-dark bg-paper/5 text-paper hover:bg-paper/10; }
+@utility btn-primary {
+    @apply btn bg-linear-to-r from-cobalt to-indigo text-paper shadow-[0_10px_24px_-12px_rgb(37_99_235/0.65)] hover:from-cobalt-hover hover:to-indigo-hover;
+}
+@utility btn-outline { @apply btn border border-line-strong bg-paper text-ink hover:border-cobalt hover:text-cobalt; }
+@utility pill { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold; }
+@utility btn-soft { @apply btn bg-cobalt-tint text-cobalt hover:bg-line-sky; }
 
 @layer components {
     /* Every price on the site renders through .price (tabular, never wraps). */
     .price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* Status pills: tint background, *-strong text, bright dot. */
+    .pill-good { @apply pill bg-emerald-tint text-emerald-strong; }
+    .pill-warn { @apply pill bg-amber-tint text-amber-strong; }
+    .pill-info { @apply pill bg-cobalt-tint text-cobalt; }
+    .pill-bad { @apply pill bg-danger-tint text-danger; }
+    .pill-muted { @apply pill bg-ice text-ink-soft; }
+    .pill-dot { @apply size-1.5 rounded-full bg-current; }
+    .pill-good .pill-dot { @apply bg-emerald-bright; }
+    .pill-warn .pill-dot { @apply bg-amber; }
 
     .badge-save { @apply inline-flex items-center rounded-md bg-emerald-tint px-2 py-0.5 text-sm font-bold text-emerald-strong; }
     .status-dot { @apply relative inline-flex size-2.5 rounded-full bg-emerald-bright; }
@@ -106,14 +127,34 @@
     }
     @keyframes status-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
 
-    .card { @apply rounded-[var(--radius-panel)] border border-line bg-paper; box-shadow: var(--shadow-card); }
+    .card { @apply rounded-[var(--radius-panel)] border border-line-sky bg-paper; box-shadow: var(--shadow-card); }
+    /* Illustration / dashboard mock-up shell: crisp white glass with a sky border and a diffused blue shadow. */
+    .mock { @apply overflow-hidden rounded-[var(--radius-panel)] border border-line-sky bg-paper/90 backdrop-blur; box-shadow: var(--shadow-mock); }
+    .mock-bar { @apply flex items-center justify-between gap-3 border-b border-line-sky bg-cloud px-5 py-3.5; }
+    .mock-tile { @apply rounded-lg border border-line-sky bg-cloud; }
+
+    /* Hero canvas: white to ice-blue radial light with a faint geometric grid. */
+    .hero-light {
+        background:
+            radial-gradient(ellipse 70% 80% at 85% 0%, rgb(239 246 255 / 1) 0%, rgb(239 246 255 / 0) 70%),
+            radial-gradient(ellipse 55% 60% at 0% 100%, rgb(238 242 255 / 0.9) 0%, rgb(238 242 255 / 0) 70%),
+            linear-gradient(180deg, var(--color-paper) 0%, var(--color-cloud-deep) 100%);
+    }
+    .hero-grid {
+        background-image:
+            linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+            linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+        background-size: 56px 56px;
+        mask-image: radial-gradient(ellipse at 30% 0%, black 20%, transparent 72%);
+        opacity: 0.7;
+    }
     .glass { @apply border-b border-line/80 bg-paper/80 backdrop-blur-xl backdrop-saturate-150; }
 
     /* Segmented control (currency switcher, billing-cycle toggle). */
     .segmented {
         @apply relative inline-flex rounded-full p-1 text-sm font-semibold;
-        background: var(--seg-bg, var(--color-ice));
-        border: 1px solid var(--seg-border, var(--color-line));
+        background: var(--seg-bg, var(--color-paper));
+        border: 1px solid var(--seg-border, var(--color-line-sky));
     }
     .segmented > a,
     .segmented > button,
@@ -123,27 +164,22 @@
     }
     .segmented > [aria-checked='true'],
     .segmented > label:has(input:checked) {
-        background: var(--seg-active-bg, var(--color-cobalt));
+        background: var(--seg-active-bg, linear-gradient(90deg, var(--color-cobalt), var(--color-indigo)));
         color: var(--seg-active-fg, var(--color-paper));
+        box-shadow: 0 6px 14px -8px rgb(37 99 235 / 0.7);
     }
     .segmented input { @apply sr-only; }
     /* Discount badge inside a cycle option: emerald on the idle option, white-on-emerald when selected. */
     .seg-badge { @apply ml-1.5 rounded-full bg-emerald-tint px-1.5 py-0.5 text-[11px] font-bold leading-none text-emerald-strong; }
     .segmented > label:has(input:checked) .seg-badge { @apply bg-emerald-strong text-paper; }
-    .segmented-on-dark .seg-badge { @apply bg-emerald-bright/15 text-emerald-bright; }
     @media (max-width: 40rem) { .segmented > label:not(:has(input:checked)) .seg-badge { display: none; } }
-    .segmented-on-dark {
-        --seg-bg: rgb(255 255 255 / 0.05);
-        --seg-border: var(--color-line-dark);
-        --seg-fg: var(--color-mute);
-    }
 
     /* Comparison matrix (x-product.compare). Header sticks below the glass site header on desktop. */
-    .compare-head { @apply border-b border-line bg-ice/95 backdrop-blur; }
+    .compare-head { @apply border-b border-line-sky bg-cloud/95 backdrop-blur; }
     @media (min-width: 64rem) { .compare-head { position: sticky; top: var(--header-h); z-index: 20; } }
-    .compare-group { @apply border-y border-line bg-cobalt-tint/60 px-5 py-2.5 text-sm font-semibold text-ink; }
+    .compare-group { @apply border-y border-line-sky bg-cobalt-tint/70 px-5 py-2.5 text-sm font-semibold text-ink; }
     .compare-row > * { @apply border-b border-line; }
-    .compare-row:hover > * { @apply bg-ice; }
+    .compare-row:hover > * { @apply bg-cloud; }
 
     /* Illustrations (components/art). Ambient motion only; the global reduced-motion rule stops it. */
     .art-led { animation: art-blink 2.8s steps(1, end) infinite; }
@@ -161,17 +197,16 @@
     .bar-fill { width: var(--w, 0%); transition: width 600ms cubic-bezier(.2, .8, .2, 1); }
 
     /* Speed grade pill */
-    [data-speed-grade][data-grade='good'] { @apply bg-emerald-bright/15 text-emerald-bright; }
-    [data-speed-grade][data-grade='warn'] { @apply bg-amber-400/15 text-amber-300; }
-    [data-speed-grade][data-grade='bad'] { @apply bg-red-400/15 text-red-300; }
+    [data-speed-grade][data-grade='good'] { @apply bg-emerald-tint text-emerald-strong; }
+    [data-speed-grade][data-grade='warn'] { @apply bg-amber-tint text-amber-strong; }
+    [data-speed-grade][data-grade='bad'] { @apply bg-danger-tint text-danger; }
 
     /* Toggle switch (checkbox) */
-    .switch { @apply relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-line-dark transition-colors; }
-    .switch::after { content: ''; @apply absolute left-0.5 size-5 rounded-full bg-paper shadow transition-transform; }
-    input:checked + .switch { @apply bg-cobalt; }
+    .switch { @apply relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full bg-line-strong transition-colors; }
+    .switch::after { content: ''; @apply absolute left-0.5 size-5 rounded-full bg-paper shadow-sm shadow-ink/20 transition-transform; }
+    input:checked + .switch { @apply bg-linear-to-r from-cobalt to-indigo; }
     input:checked + .switch::after { transform: translateX(1.25rem); }
-    input:focus-visible + .switch { outline: 3px solid var(--color-cobalt-bright); outline-offset: 2px; }
-    .switch-light { @apply bg-line; }
+    input:focus-visible + .switch { outline: 3px solid var(--color-cobalt); outline-offset: 2px; }
 
     /* TLD ticker */
     .ticker-track { animation: ticker 60s linear infinite; }
@@ -180,7 +215,7 @@
     @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } [data-ticker] { overflow-x: auto; } }
 
     /* Tabs (mockup showcase) */
-    [role='tab'][aria-selected='true'] { @apply border-cobalt bg-paper text-ink shadow-[var(--shadow-card)]; }
+    [role='tab'][aria-selected='true'] { @apply border-indigo bg-paper text-ink shadow-[var(--shadow-card)] ring-1 ring-indigo; }
 
     /* Mega-menu panels */
     [data-menu-panel] { @apply invisible absolute inset-x-4 top-full mx-auto max-w-5xl translate-y-1 pt-2 opacity-0 transition duration-150; }

@@ -4,9 +4,9 @@
     $status = config('ambition.status');
     $labels = [
         'operational' => ['Operational', 'bg-emerald-tint text-emerald-strong', 'bg-emerald-bright'],
-        'degraded' => ['Degraded performance', 'bg-amber-50 text-amber-800', 'bg-amber-400'],
+        'degraded' => ['Degraded performance', 'bg-amber-tint text-amber-strong', 'bg-amber'],
         'maintenance' => ['Scheduled maintenance', 'bg-cobalt-tint text-cobalt-hover', 'bg-cobalt'],
-        'outage' => ['Outage', 'bg-red-50 text-danger', 'bg-danger'],
+        'outage' => ['Outage', 'bg-danger-tint text-danger', 'bg-danger'],
     ];
     $allUp = collect($status['services'])->every(fn ($s) => $s === 'operational');
 @endphp

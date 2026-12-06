@@ -11,7 +11,7 @@
     <x-product.hero-cta group="email" label="See email plans" />
     <x-slot:aside>
         {{-- Signature interaction: mailbox cost calculator. --}}
-        <div class="rounded-[var(--radius-panel)] border border-line-dark bg-paper p-6 shadow-2xl shadow-black/50" data-mail-calc>
+        <div class="mock p-6" data-mail-calc>
             <p class="font-display text-lg font-semibold text-ink">Cost for your team</p>
             <label class="mt-4 block text-sm font-semibold text-ink" for="mail-plan">Plan</label>
             <select id="mail-plan" name="mail-plan" class="mt-1.5 w-full rounded-[var(--radius-control)] border border-line bg-paper px-3 py-2.5 text-ink focus:border-cobalt focus:outline-none">
@@ -38,9 +38,9 @@
 
 <x-product.plans group="email" title="Business email plans" intro="Priced per mailbox, per month. Mix and match mailbox counts at checkout." />
 
-<section class="on-dark relative overflow-hidden bg-midnight py-24" aria-labelledby="inbox-title">
-    <div aria-hidden="true" class="pointer-events-none absolute -right-32 top-0 size-[30rem] rounded-full bg-cobalt/20 blur-[120px]"></div>
-    <div class="relative mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+<section class="relative overflow-hidden border-b border-line-sky bg-paper py-24" aria-labelledby="inbox-title">
+    <div aria-hidden="true" class="pointer-events-none absolute -right-32 top-0 size-[30rem] rounded-full bg-indigo/10 blur-[120px]"></div>
+    <div class="relative mx-auto grid max-w-7xl grid-cols-1 gap-12 px-4 lg:grid-cols-[1.1fr_1fr] lg:items-center [&>*]:min-w-0">
         <x-art.inbox />
         <div>
             <h2 id="inbox-title" class="text-4xl font-bold">An inbox that looks like a business</h2>
@@ -53,8 +53,8 @@
                     ['inbox', 'Free import', 'We bring over mail from Gmail, Microsoft 365 or any IMAP host.'],
                 ] as [$icon, $t, $d])
                     <li class="flex gap-3.5">
-                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt/15 text-cobalt-bright"><x-lucide :name="$icon" /></span>
-                        <span><span class="block font-semibold text-paper">{{ $t }}</span><span class="block text-sm">{{ $d }}</span></span>
+                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
+                        <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block text-sm">{{ $d }}</span></span>
                     </li>
                 @endforeach
             </ul>

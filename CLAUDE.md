@@ -71,41 +71,55 @@ nullable `legacy_whmcs_*` column used by that importer.
 - JSON-LD is printed with `{!! json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}`, never multi-line `@json()`.
 - `/sitemap.xml` and `/robots.txt` are dynamic routes; there is no static `public/robots.txt`. Outside production robots disallows everything.
 
-## 6. Design system: "Midnight & Cobalt" (enterprise cloud palette)
+## 6. Design system: "Daylight & Cobalt" (bright, airy light UI)
 
-Benchmark: beat Hostinger, Cloudways and Namecheap on clarity and trust. Tokens live in `resources/css/app.css` (`@theme`);
-use the token utilities (`bg-midnight`, `text-ink-soft`, `bg-cobalt`, …), never raw hex in Blade.
-Exception: inside inline `<svg>` illustrations (`components/art/*`) palette hex values are allowed as SVG `fill`/`stroke`.
+Benchmark: Hostinger / Namecheap / SiteGround clarity, but crisper. **There are no dark surfaces anywhere**: no black or
+navy full-width bands, no dark cards, no dark mock-ups or terminals. Tokens live in `resources/css/app.css` (`@theme`);
+use the token utilities (`bg-cloud`, `text-ink-soft`, `border-line-sky`, …), never raw hex in Blade.
+Exception: inside inline `<svg>` illustrations (`components/art/*`) palette hex values are allowed as SVG `fill`/`stroke`,
+and none may be darker than cobalt (relative luminance < 0.08 fails `LightThemeTest`).
 
 | Token | Hex | Use |
 |---|---|---|
-| `midnight` | `#090D16` | Hero, infrastructure and footer bands |
-| `navy` | `#0F172A` | Raised surfaces on dark (cards, table heads, menu aside) |
-| `line-dark` | `#1E293B` | Hairline borders on dark |
-| `mute` | `#94A3B8` | Body text on dark (7.6:1 on midnight) |
-| `paper` | `#FFFFFF` | Light background; headings on dark |
-| `ice` | `#F8FAFC` | Alternate light section (pricing, FAQ) |
-| `line` | `#E2E8F0` | Hairline borders on light |
-| `ink` | `#0F172A` | Headings on light |
-| `ink-soft` | `#334155` | Body text on light (10.4:1) |
-| `cobalt` / `cobalt-hover` | `#2563EB` / `#1D4ED8` | Primary buttons, links, active toggles, focus ring |
-| `cobalt-bright` | `#60A5FA` | Links/accents on dark only |
+| `paper` | `#FFFFFF` | Page canvas, cards, mock-ups |
+| `cloud` | `#F4F7FE` | Soft sky-tinted section (plans, infrastructure, FAQ) |
+| `cloud-deep` | `#EEF4FF` | Hero gradient end, tinted panels |
+| `ice` | `#F8FAFC` | Neutral light slate: footer, table heads, hovers |
+| `line` | `#E2E8F0` | Neutral hairlines, hero grid lines |
+| `line-sky` | `#DBEAFE` | Card and mock-up borders |
+| `line-strong` | `#CBD5E1` | Control outlines, idle switches, neutral bars |
+| `ink` | `#0F172A` | Headings (17.9:1) |
+| `ink-strong` | `#1E293B` | Footer links, emphasised body |
+| `ink-soft` | `#475569` | Body text (7.6:1 on white, 6.9:1 on cloud-deep) |
+| `cobalt` / `cobalt-hover` / `cobalt-tint` | `#2563EB` / `#1D4ED8` / `#EFF6FF` | Primary CTA, links, active toggles, focus ring; tint for icon chips |
+| `indigo` / `indigo-hover` / `indigo-tint` | `#4F46E5` / `#4338CA` / `#EEF2FF` | Gradient partner on CTAs, active tabs, search-bar focus |
+| `violet` / `violet-tint` | `#7C3AED` / `#F5F3FF` | Illustration accent only |
 | `emerald` | `#059669` | Savings/trust icons and borders, "Most popular" card border |
-| `emerald-strong` | `#047857` | Small emerald text on light, solid "Most popular" badge with white text (5.5:1) |
-| `emerald-bright` | `#10B981` | Live/uptime status dots, emerald text on dark |
+| `emerald-strong` | `#047857` | Small emerald text, solid "Most popular"/offer badge with white text |
+| `emerald-bright` / `emerald-tint` | `#10B981` / `#ECFDF5` | Status dots, chart fills / success pill background |
+| `amber` / `amber-strong` / `amber-tint` | `#F59E0B` / `#B45309` / `#FFFBEB` | Warning dot / warning text / warning pill background |
+| `danger` / `danger-tint` | `#B91C1C` / `#FEF2F2` | Errors, outage |
 
-- **Contrast rule (WCAG AA, zero dark-on-dark):** wrap every dark band in `.on-dark` (sets h1–h4 to `paper`, body to `mute`,
-  focus ring to `cobalt-bright`). On light surfaces headings are `ink`, body `ink-soft`.
-  `#059669` is only 3.8:1 with white, so **small emerald text uses `emerald-strong`**; `emerald` is for icons, borders and large text.
-- **Emerald is reserved** for savings badges (`.badge-save`), status dots (`.status-dot`), "Most popular" and success states. Cobalt is the only CTA colour.
-- Surfaces: hairline borders + soft elevation (`.card`, `--shadow-card`, `--shadow-lift`). Header is `.glass` (white/80 + backdrop blur).
+- **Hero:** `<section class="hero-light …">` + `<div class="hero-grid …">` (white → ice-blue radial light, faint `line` grid).
+  Headings `ink`, body `ink-soft`. `x-page-hero` already does this.
+- **Section rhythm:** alternate `bg-paper` and `bg-cloud` (with `border-line-sky` hairlines). The only saturated band is the
+  final CTA (`bg-linear-to-r from-cobalt to-indigo`, white text). Footer is `bg-ice` with a `line` top border and `ink-strong` links.
+- **Cards & mock-ups:** `.card` (white, `line-sky` border, `--shadow-card` = `0 20px 40px -15px rgb(37 99 235 / .12)`),
+  `.mock` / `.mock-bar` / `.mock-tile` for dashboard previews (`--shadow-mock`). Glass bezel: `bg-paper/60 backdrop-blur border-line-sky`.
+- **Status pills:** `.pill-good`, `.pill-warn`, `.pill-info`, `.pill-bad`, `.pill-muted` (+ `.pill-dot`). Tint background,
+  `*-strong` text, bright dot. **Bright shades (`emerald-bright`, `amber`) are never used for text** (too light on white).
+- **Contrast rule (WCAG AA):** body ≥ 4.5:1, large text ≥ 3:1, on the actual background. White text only on `cobalt`,
+  `indigo`, `emerald-strong` or the CTA gradient. Checked by the Playwright contrast scan described in `PROGRESS.md`.
+- **Emerald is reserved** for savings badges (`.badge-save`), status dots (`.status-dot`), "Most popular" and success states.
+  Cobalt→indigo is the only CTA colour (`btn-primary` gradient; `btn-outline` and `btn-soft` for secondary actions).
+- Surfaces: hairline sky borders + soft blue elevation (`.card`, `--shadow-card`, `--shadow-lift`, `--shadow-mock`). Header is `.glass` (white/80 + backdrop blur).
 - Type: **Familjen Grotesk** (display, h1–h4) + **Hanken Grotesk** (body). Monospace only inside real terminal/code samples.
 - Icons: **Lucide** only, via `<x-lucide name="server" class="size-5" />`. Icons are vendored into `resources/icons/lucide.php`
   by `npm run icons` (scans quoted names in views + config). Run it after using a new icon name; outside production an unknown
   name throws, so `php artisan test` (RouteAuditTest) catches a missing icon.
-- Buttons: `btn-primary` (cobalt), `btn-outline` (light), `btn-ghost-light` (on dark).
+- Buttons: `btn-primary` (cobalt→indigo gradient, white text), `btn-outline` (white, `line-strong` border), `btn-soft` (cobalt tint).
 - Avoid generic-AI tells: no all-caps eyebrow labels, no fake "01/02/03" numbering, no fade-up on every section,
-  no gradient washes behind text. One orchestrated motion moment per page at most; respect `prefers-reduced-motion`.
+  no colourful gradient washes behind body text (the near-white `hero-light` canvas and the CTA band are the only gradients). One orchestrated motion moment per page at most; respect `prefers-reduced-motion`.
   Quiet ambient motion inside illustrations (`.art-led`, `.art-flow`, ticker) is allowed and stops under reduced motion.
 - Illustrative numbers (speed model, mock dashboards, example inboxes) are always labelled "Illustrative" / "Example" on the card.
 - Copy: plain, sentence case, user-centred, active verbs ("Get Business", "Add to cart"). Indian context: GST, UPI, RuPay, ₹ first.
@@ -136,8 +150,9 @@ resources/views/components/*      price, tld-price, currency-switcher, cycle-tog
                                   plan-card (with "See full server specs" drawer from plan `resources`), domain-search, faq,
                                   page-hero (optional aside), payment-badges, status-indicator, logo, icon/*, lucide,
                                   tld-ticker, rating-badge, reviews
-resources/views/components/art/*  SVG/HTML illustrations: server-rack, network-topology, iops-chart, speed-visualizer,
+resources/views/components/art/*  light SVG/HTML illustrations: server-rack, network-topology, iops-chart, speed-visualizer,
                                   panel-showcase (tabs), lscache-panel, whm-panel, inbox, datacenter
+tests/Feature/LightThemeTest.php  guards the light theme (no retired dark tokens, no near-black SVG colours)
 app/Support/Icons.php + resources/icons/lucide.php   vendored Lucide icons (`npm run icons`, scripts/build-icons.mjs)
 resources/views/layouts/app.blade.php       master layout: glass mega-menu header + enterprise footer
 resources/views/layouts/document.blade.php  long-form text pages (legal, about)

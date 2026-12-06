@@ -2,7 +2,7 @@
 @extends('layouts.app', ['title' => 'Client area', 'noindex' => true])
 
 @section('content')
-<section class="bg-ice px-4 py-16">
+<section class="bg-cloud px-4 py-16">
     <div class="mx-auto max-w-7xl">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div>

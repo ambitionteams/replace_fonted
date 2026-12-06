@@ -53,7 +53,7 @@
     <meta name="description" content="{{ $seoDescription }}">
     <link rel="canonical" href="{{ $canonical }}">
     @if (! empty($noindex))<meta name="robots" content="noindex">@endif
-    <meta name="theme-color" content="#090d16">
+    <meta name="theme-color" content="#ffffff">
     <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config('ambition.brand') }}">
@@ -130,12 +130,12 @@
                                             </li>
                                         @endforeach
                                     </ul>
-                                    <div class="on-dark flex flex-col justify-between gap-6 bg-navy p-6 text-sm font-normal">
+                                    <div class="flex flex-col justify-between gap-6 border-l border-line-sky bg-cloud p-6 text-sm font-normal">
                                         <div>
-                                            <p class="font-display text-base font-semibold text-paper">Not sure which plan fits?</p>
+                                            <p class="font-display text-base font-semibold text-ink">Not sure which plan fits?</p>
                                             <p class="mt-2">Tell us about your site and traffic. An engineer replies within one working day.</p>
                                         </div>
-                                        <a href="{{ route('contact') }}" class="btn-ghost-light py-2 text-sm">Talk to sales</a>
+                                        <a href="{{ route('contact') }}" class="btn-soft py-2 text-sm">Talk to sales</a>
                                     </div>
                                 </div>
                             </div>
@@ -187,10 +187,10 @@
                     <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
                     {{ auth()->check() ? 'Client area' : 'Client login' }}
                 </a>
-                <a href="{{ route('cart.index') }}" class="relative inline-flex items-center gap-2 rounded-[var(--radius-control)] bg-ink px-3 py-2 text-sm font-semibold text-paper hover:bg-navy" aria-label="Cart, {{ $cartCount }} items">
+                <a href="{{ route('cart.index') }}" class="relative inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-paper px-3 py-2 text-sm font-semibold text-ink hover:border-cobalt hover:text-cobalt" aria-label="Cart, {{ $cartCount }} items">
                     <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/></svg>
                     <span class="max-sm:sr-only">Cart</span>
-                    <span data-cart-count class="rounded-full bg-emerald-bright px-1.5 text-xs font-bold text-ink" @if (! $cartCount) hidden @endif>{{ $cartCount }}</span>
+                    <span data-cart-count class="rounded-full bg-cobalt px-1.5 text-xs font-bold text-paper" @if (! $cartCount) hidden @endif>{{ $cartCount }}</span>
                 </a>
                 <button type="button" data-drawer-toggle aria-expanded="false" aria-controls="mobile-drawer" class="rounded-md border border-line p-2 text-ink lg:hidden" aria-label="Open menu">
                     <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -227,61 +227,61 @@
     </main>
 
     {{-- ============================== FOOTER ============================== --}}
-    <footer class="on-dark mt-0 bg-midnight">
+    <footer class="mt-0 border-t border-line bg-ice text-ink-soft">
         <div class="mx-auto max-w-7xl px-4 pt-16">
             <div class="grid gap-12 lg:grid-cols-[1.4fr_2.6fr]">
                 <div class="max-w-sm">
-                    <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home"><x-logo on-dark /></a>
+                    <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home"><x-logo /></a>
                     <p class="mt-4">Web, cloud and AI hosting on LiteSpeed and NVMe servers in an {{ config('ambition.trust.datacenter') }}, with support from people who answer.</p>
                     <x-status-indicator class="mt-6" />
-                    <p class="mt-8 text-sm font-semibold text-paper">We accept</p>
-                    <x-payment-badges on-dark class="mt-3" />
+                    <p class="mt-8 text-sm font-semibold text-ink">We accept</p>
+                    <x-payment-badges class="mt-3" />
                 </div>
 
                 <div class="grid grid-cols-2 gap-10 sm:grid-cols-4">
                     <nav aria-label="Hosting">
-                        <p class="font-semibold text-paper">Hosting</p>
-                        <ul class="mt-4 space-y-3 text-[15px]">
+                        <p class="font-semibold text-ink">Hosting</p>
+                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
                             @foreach (['shared', 'wordpress', 'cloud', 'vps', 'reseller'] as $group)
-                                <li><a class="hover:text-paper" href="{{ $pricing->groupUrl($group) }}">{{ $pricing->group($group)['name'] }}</a></li>
+                                <li><a class="hover:text-cobalt hover:underline" href="{{ $pricing->groupUrl($group) }}">{{ $pricing->group($group)['name'] }}</a></li>
                             @endforeach
-                            <li><a class="hover:text-paper" href="{{ route('hosting.ai') }}">AI Hosting</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('hosting.ai') }}">AI Hosting</a></li>
                         </ul>
                     </nav>
                     <nav aria-label="Domains and security">
-                        <p class="font-semibold text-paper">Domains & Security</p>
-                        <ul class="mt-4 space-y-3 text-[15px]">
-                            <li><a class="hover:text-paper" href="{{ route('domains.index') }}">Domain search</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('domains.index') }}#pricing">Domain pricing</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('domains.transfer') }}">Domain transfer</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('email') }}">Business Email</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('ssl') }}">SSL Certificates</a></li>
+                        <p class="font-semibold text-ink">Domains & Security</p>
+                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.index') }}">Domain search</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.index') }}#pricing">Domain pricing</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('domains.transfer') }}">Domain transfer</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('email') }}">Business Email</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('ssl') }}">SSL Certificates</a></li>
                         </ul>
                     </nav>
                     <nav aria-label="Company">
-                        <p class="font-semibold text-paper">Company</p>
-                        <ul class="mt-4 space-y-3 text-[15px]">
-                            <li><a class="hover:text-paper" href="{{ route('about') }}">About us</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('contact') }}">Contact</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('status') }}">Service status</a></li>
-                            <li><a class="hover:text-paper" href="{{ $clientArea }}">Client login</a></li>
+                        <p class="font-semibold text-ink">Company</p>
+                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('about') }}">About us</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('contact') }}">Contact</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('status') }}">Service status</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ $clientArea }}">Client login</a></li>
                         </ul>
                     </nav>
                     <nav aria-label="Legal">
-                        <p class="font-semibold text-paper">Legal</p>
-                        <ul class="mt-4 space-y-3 text-[15px]">
-                            <li><a class="hover:text-paper" href="{{ route('legal.terms') }}">Terms of service</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('legal.privacy') }}">Privacy policy</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('legal.refund') }}">Refund policy</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('legal.aup') }}">Acceptable use</a></li>
+                        <p class="font-semibold text-ink">Legal</p>
+                        <ul class="mt-4 space-y-3 text-[15px] text-ink-strong">
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.terms') }}">Terms of service</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.privacy') }}">Privacy policy</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.refund') }}">Refund policy</a></li>
+                            <li><a class="hover:text-cobalt hover:underline" href="{{ route('legal.aup') }}">Acceptable use</a></li>
                         </ul>
                     </nav>
                 </div>
             </div>
 
-            <div class="mt-16 flex flex-col gap-3 border-t border-line-dark py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
+            <div class="mt-16 flex flex-col gap-3 border-t border-line py-6 text-sm sm:flex-row sm:items-center sm:justify-between">
                 <p>&copy; {{ date('Y') }} {{ config('ambition.legal_name') }}. @if (config('ambition.gstin'))GSTIN {{ config('ambition.gstin') }}.@endif</p>
-                <p>Prices in {{ implode(' or ', array_keys($pricing->currencies())) }}. <x-tax-note class="font-semibold text-paper" /></p>
+                <p>Prices in {{ implode(' or ', array_keys($pricing->currencies())) }}. <x-tax-note class="font-semibold text-ink" /></p>
             </div>
         </div>
     </footer>
