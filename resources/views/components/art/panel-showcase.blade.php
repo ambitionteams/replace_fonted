@@ -34,7 +34,7 @@
     </div>
 
     <div class="relative">
-        <div class="pointer-events-none absolute -inset-6 max-sm:inset-0 rounded-[2rem] bg-cobalt/10 blur-2xl"></div>
+        <div class="pointer-events-none absolute -inset-4 max-sm:inset-0 rounded-[2rem] bg-cobalt/10 blur-2xl"></div>
         <div class="relative overflow-hidden rounded-[calc(var(--radius-panel)+4px)] border border-line-sky bg-paper shadow-[var(--shadow-mock)]">
             {{-- window chrome --}}
             <div class="flex items-center gap-2 border-b border-line-sky bg-cloud px-4 py-3">
