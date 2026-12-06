@@ -8,6 +8,8 @@
 footer) moved from the dark "Midnight & Cobalt" palette to the bright "Daylight & Cobalt" palette (CLAUDE.md §6).
 35 tests pass on PHP 8.2.36 and 8.3, including the zero-broken-links crawl and the new `LightThemeTest`.
 Automated WCAG AA contrast scan passes on 13 pages; no horizontal overflow at 360 / 375 / 640 / 768 / 1024 / 1280 / 1440 px.
+**Approved by the owner (2026-12-06):** keep this light theme as is (reviewed on the reseller hero + WHM mock-up). Do not
+reintroduce dark bands; new pages follow CLAUDE.md §6.
 
 Before that: **Visual overhaul + PHP 8.2 compatibility: complete.** The app now runs on Laravel 11 / PHP 8.2+, and every
 public page has rich illustrations, interactive mockups, Lucide icons and full per-plan server specs.
