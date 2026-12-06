@@ -1,12 +1,12 @@
 @extends('layouts.document', [
-    'title' => 'About AmbitionHost',
+    'title' => 'About '.config('ambition.brand'),
     'intro' => 'We run fast, secure hosting from India for businesses that want a host they can actually talk to.',
-    'description' => 'AmbitionHost is an Indian web hosting company serving 5,000+ websites from an Indian data center.',
+    'description' => config('ambition.brand').' is an Indian web hosting company serving 5,000+ websites from an Indian data center.',
 ])
 
 @section('document')
 <h2>Why we started</h2>
-<p>Too many Indian businesses host their websites on servers on the other side of the world, pay in dollars, and wait days for support in a different time zone. We built AmbitionHost to fix that: servers in India, prices in rupees, GST invoices, and engineers who answer.</p>
+<p>Too many Indian businesses host their websites on servers on the other side of the world, pay in dollars, and wait days for support in a different time zone. We built {{ config('ambition.brand') }} to fix that: servers in India, prices in rupees, GST invoices, and engineers who answer.</p>
 
 <h2>What we believe</h2>
 <ul>
@@ -17,6 +17,6 @@
 </ul>
 
 <h2>Today</h2>
-<p>More than {{ config('ambition.trust.clients') }} clients run websites, stores, apps and AI workloads on AmbitionHost, from first-time bloggers to agencies managing hundreds of sites.</p>
+<p>More than {{ config('ambition.trust.clients') }} clients run websites, stores, apps and AI workloads on {{ config('ambition.brand') }}, from first-time bloggers to agencies managing hundreds of sites.</p>
 <p>Want to work with us or have a question? <a href="{{ route('contact') }}">Get in touch</a>.</p>
 @endsection

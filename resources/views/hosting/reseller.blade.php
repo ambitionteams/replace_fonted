@@ -64,7 +64,7 @@
             <p class="mt-2"><span data-calc-margin class="font-semibold text-ink"></span> margin</p>
             <dl class="mt-8 divide-y divide-line-sky border-y border-line-sky">
                 <div class="flex justify-between py-3"><dt>Your revenue</dt><dd class="price font-semibold text-ink" data-calc-revenue></dd></div>
-                <div class="flex justify-between py-3"><dt>Your AmbitionHost cost</dt><dd class="price font-semibold text-ink" data-calc-cost></dd></div>
+                <div class="flex justify-between py-3"><dt>Your {{ config('ambition.brand') }} cost</dt><dd class="price font-semibold text-ink" data-calc-cost></dd></div>
                 <div class="flex justify-between py-3"><dt>Yearly profit</dt><dd class="price font-semibold text-ink" data-calc-yearly></dd></div>
             </dl>
             <a href="#plans" class="btn-primary mt-8 w-full">Choose this plan</a>

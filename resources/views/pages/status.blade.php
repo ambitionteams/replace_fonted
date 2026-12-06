@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Service status', 'description' => 'Current status of AmbitionHost hosting, email, DNS and network services.'])
+@extends('layouts.app', ['title' => 'Service status', 'description' => 'Current status of '.config('ambition.brand').' hosting, email, DNS and network services.'])
 
 @php
     $status = config('ambition.status');

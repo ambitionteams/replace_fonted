@@ -163,7 +163,7 @@
         intro="Every limit, row by row. The header stays in view as you scroll." />
 </div>
 
-<x-reviews title="Businesses across India run on AmbitionHost" />
+<x-reviews :title="'Businesses across India run on '.config('ambition.brand')" />
 
 {{-- ============================== FAQ ============================== --}}
 <section class="bg-paper py-24">

@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Contact Sales & Support', 'description' => 'Talk to AmbitionHost sales, support and billing. 24/7 support tickets, WhatsApp and phone, GST invoices for Indian businesses.'])
+@extends('layouts.app', ['title' => 'Contact Sales & Support', 'description' => 'Talk to '.config('ambition.brand').' sales, support and billing. 24/7 support tickets, WhatsApp and phone, GST invoices for Indian businesses.'])
 
 @php
     $c = config('ambition.contact');

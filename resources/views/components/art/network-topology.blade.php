@@ -1,5 +1,5 @@
 {{--
-    Network topology: the AmbitionHost data center linked to Indian metros and upstream networks.
+    Network topology: the brand data center linked to Indian metros and upstream networks.
     Metro positions are a loose geographic arrangement, deliberately NOT a map outline.
     Packet flow is a CSS dash animation (stopped by prefers-reduced-motion).
 --}}
@@ -21,7 +21,7 @@
 @endphp
 <figure {{ $attributes->class('relative') }}>
     <svg class="art-net w-full" viewBox="0 0 580 460" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="net-title net-desc">
-        <title id="net-title">AmbitionHost network</title>
+        <title id="net-title">{{ config('ambition.brand') }} network</title>
         <desc id="net-desc">Our Indian data center connects to multiple upstream carriers and serves visitors across {{ implode(', ', array_column($nodes, 0)) }}.</desc>
         <defs>
             <radialGradient id="net-glow" cx="0.5" cy="0.5" r="0.5">
@@ -71,7 +71,7 @@
             <rect x="1" y="1" width="26" height="10" rx="2.5" /><rect x="1" y="17" width="26" height="10" rx="2.5" />
             <path d="M6 6h.01M6 22h.01" stroke-width="3" />
         </g>
-        <text x="{{ $dc[0] }}" y="{{ $dc[1] + 52 }}" text-anchor="middle" class="fill-ink text-[14px] font-bold" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" font-family="var(--font-display)">AmbitionHost data center</text>
+        <text x="{{ $dc[0] }}" y="{{ $dc[1] + 52 }}" text-anchor="middle" class="fill-ink text-[14px] font-bold" paint-order="stroke" stroke="#ffffff" stroke-width="6" stroke-linejoin="round" font-family="var(--font-display)">{{ config('ambition.brand') }} data center</text>
         <text x="{{ $dc[0] }}" y="{{ $dc[1] + 69 }}" text-anchor="middle" class="fill-ink-soft text-[12px]" paint-order="stroke" stroke="#ffffff" stroke-width="5" font-family="var(--font-sans)">India</text>
     </svg>
 </figure>

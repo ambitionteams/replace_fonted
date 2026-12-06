@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Services\Brand;
+
+use App\Models\SiteSetting;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
+
+/**
+ * White-label brand engine. Settings saved at /admin/settings (site_settings table) overlay the defaults in
+ * config/ambition.php at boot, so every view, email and GST invoice that reads config('ambition.*') follows them
+ * with no code change. Cached forever; SiteSetting saves flush the cache.
+ *
+ * Frontend views never query settings directly: they read config('ambition.*') (or BrandService::get()).
+ */
+class BrandService
+{
+    private const CACHE_KEY = 'site_settings.v1';
+
+    /** setting key => [config path it overrides, label, input type] */
+    public const FIELDS = [
+        'brand_name' => ['ambition.brand', 'Company / brand name', 'text'],
+        'tagline' => ['ambition.tagline', 'Tagline', 'text'],
+        'logo_url' => ['ambition.logo_url', 'Logo URL (SVG or PNG, leave empty for the built-in mark)', 'url'],
+        'legal_name' => ['ambition.legal_name', 'Legal name (on invoices)', 'text'],
+        'address' => ['ambition.address', 'Registered address (on invoices)', 'textarea'],
+        'gstin' => ['ambition.gstin', 'GSTIN', 'text'],
+        'support_email' => ['ambition.contact.support_email', 'Support email', 'email'],
+        'sales_email' => ['ambition.contact.sales_email', 'Sales email', 'email'],
+        'billing_email' => ['ambition.contact.billing_email', 'Billing email', 'email'],
+        'phone' => ['ambition.contact.phone', 'Phone', 'text'],
+        'whatsapp' => ['ambition.contact.whatsapp', 'WhatsApp number (digits with country code)', 'text'],
+        'theme' => ['ambition.theme', 'Active frontend theme', 'theme'],
+    ];
+
+    private ?array $settings = null;
+
+    private ?array $defaults = null;
+
+    /** config('ambition') as loaded, before any overlay (page copy that names the brand). */
+    private ?array $copy = null;
+
+    /** @return array<string, string> saved settings only (empty when the table is missing or empty) */
+    public function saved(): array
+    {
+        if ($this->settings !== null) {
+            return $this->settings;
+        }
+
+        try {
+            return $this->settings = Cache::rememberForever(self::CACHE_KEY, fn () => SiteSetting::pluck('value', 'key')
+                ->filter(fn ($v) => $v !== null && $v !== '')->all());
+        } catch (Throwable) {
+            return []; // before migrations, or the database is unreachable: config defaults still render the site
+        }
+    }
+
+    public function get(string $key): mixed
+    {
+        return config(self::FIELDS[$key][0] ?? $key);
+    }
+
+    /** Current value of every field (saved setting or config default), for the admin form. */
+    public function values(): array
+    {
+        return array_map(fn ($field) => config($field[0]), self::FIELDS);
+    }
+
+    /** Saves the given fields (empty string = back to the default) and applies them immediately. */
+    public function set(array $values): void
+    {
+        foreach (array_intersect_key($values, self::FIELDS) as $key => $value) {
+            SiteSetting::updateOrCreate(['key' => $key], ['value' => is_string($value) ? trim($value) : $value]);
+        }
+        $this->flush();
+        $this->apply();
+    }
+
+    /** Overlays saved settings on config. Called from AppServiceProvider::boot() and after every save. */
+    public function apply(): void
+    {
+        $defaults = $this->defaults();
+        $this->copy ??= (array) config('ambition');
+
+        // Page copy in config/ambition.php that names the default brand follows a renamed brand.
+        $brand = $this->saved()['brand_name'] ?? $defaults['brand_name'];
+        config(['ambition' => $brand !== $defaults['brand_name'] && $defaults['brand_name']
+            ? $this->rename($this->copy, (string) $defaults['brand_name'], (string) $brand)
+            : $this->copy]);
+
+        foreach (self::FIELDS as $key => [$path]) {
+            config([$path => $this->saved()[$key] ?? $defaults[$key]]);
+        }
+
+        // Things derived from the brand: outgoing mail sender name and our GST state (GSTIN prefix).
+        config(['mail.from.name' => config('ambition.brand')]);
+        $gstin = strtoupper((string) config('ambition.gstin'));
+        if (! env('AMBITION_GST_STATE') && preg_match('/^\d{2}/', $gstin)) {
+            config(['billing.seller_state' => substr($gstin, 0, 2)]);
+        }
+    }
+
+    private function rename(array $copy, string $from, string $to): array
+    {
+        array_walk_recursive($copy, function (&$value) use ($from, $to) {
+            if (is_string($value)) {
+                $value = str_replace($from, $to, $value);
+            }
+        });
+
+        return $copy;
+    }
+
+    public function flush(): void
+    {
+        $this->settings = null;
+        try {
+            Cache::forget(self::CACHE_KEY);
+        } catch (Throwable) {
+        }
+    }
+
+    /** Config values as loaded from files/env, captured once before any overlay. */
+    private function defaults(): array
+    {
+        return $this->defaults ??= array_map(fn ($field) => config($field[0]), self::FIELDS);
+    }
+}

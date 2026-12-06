@@ -5,7 +5,7 @@
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">
     <x-product.hero-cta group="wordpress" label="See WordPress plans" />
     <x-slot:aside>
-        <figure class="mock" aria-label="Example: WordPress site health on AmbitionHost">
+        <figure class="mock" aria-label="Example: WordPress site health on {{ config('ambition.brand') }}">
             <div class="flex items-center justify-between border-b border-line bg-ice px-5 py-3">
                 <p class="font-display font-semibold text-ink">mybrand.in <span class="font-sans text-sm font-normal text-ink-soft">WordPress Toolkit</span></p>
                 <span class="inline-flex items-center gap-2 rounded-full bg-emerald-tint px-2.5 py-1 text-xs font-bold text-emerald-strong"><span class="size-2 rounded-full bg-emerald" aria-hidden="true"></span>Healthy</span>

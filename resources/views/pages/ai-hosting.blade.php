@@ -36,7 +36,7 @@
             @endif
         </div>
 
-        <figure class="mock" aria-label="Example: a private model answering on an AmbitionHost AI server">
+        <figure class="mock" aria-label="Example: a private model answering on an {{ config('ambition.brand') }} AI server">
             <div class="flex items-center gap-2 border-b border-line-sky bg-cloud px-4 py-3">
                 <span class="size-3 rounded-full bg-danger/60"></span><span class="size-3 rounded-full bg-amber"></span><span class="size-3 rounded-full bg-emerald-bright"></span>
                 <span class="ml-3 font-mono text-xs text-ink-soft">root@ai-builder:~</span>

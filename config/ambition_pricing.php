@@ -37,6 +37,13 @@ return [
     // Cookie that persists the visitor's choice (left unencrypted so JS can write it).
     'currency_cookie' => 'ah_currency',
 
+    // First-visit default currency from the visitor's country (App\Services\Geo\CountryResolver), mapped through
+    // billing.currency_by_country (IN -> INR, everywhere else -> USD). The switcher always overrides it.
+    'geo' => [
+        'headers' => ['CF-IPCountry', 'CloudFront-Viewer-Country', 'X-AppEngine-Country', 'Fastly-Client-Country', 'X-Country-Code'],
+        'lookup_url' => env('GEOIP_LOOKUP_URL'),   // optional, e.g. https://ipapi.co/{ip}/country/ (plain text or JSON)
+    ],
+
     // Seconds the compiled catalogue is cached. Model saves flush it automatically.
     'cache_ttl' => 3600,
 
@@ -70,12 +77,12 @@ return [
     |   legacy_path  old URL, 301-redirected to the new page
     */
     'groups' => [
-        'shared' => ['name' => 'Shared Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.shared', 'legacy_path' => '/shared-hosting'],
+        'shared' => ['name' => 'Shared Linux Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.shared', 'legacy_path' => '/shared-hosting'],
         'wordpress' => ['name' => 'WordPress Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.wordpress', 'legacy_path' => '/wordpress-hosting'],
         'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.vps', 'anchor' => 'cloud', 'legacy_path' => '/cloud-hosting'],
-        'vps' => ['name' => 'VPS Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.vps', 'legacy_path' => '/vps-hosting'],
+        'vps' => ['name' => 'KVM Cloud VPS', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.vps', 'legacy_path' => '/vps-hosting'],
         'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
-        'reseller' => ['name' => 'Reseller Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.reseller', 'legacy_path' => '/reseller-hosting'],
+        'reseller' => ['name' => 'WHM Reseller Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.reseller', 'legacy_path' => '/reseller-hosting'],
         'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'email', 'legacy_path' => '/business-email'],
         'ssl' => ['name' => 'SSL Certificates', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'ssl', 'legacy_path' => '/ssl-certificates'],
     ],

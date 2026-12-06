@@ -32,7 +32,7 @@
 
             <div class="mt-4 space-y-2 text-xs text-ink-soft" aria-hidden="true">
                 <div>
-                    <div class="flex justify-between"><span class="font-semibold text-ink">AmbitionHost</span></div>
+                    <div class="flex justify-between"><span class="font-semibold text-ink">{{ config('ambition.brand') }}</span></div>
                     <div class="mt-1 h-2 rounded-full bg-cobalt-tint"><div class="bar-fill h-2 rounded-full bg-linear-to-r from-cobalt to-indigo" data-speed-bar style="--w: {{ max(3, $ms / $speed['baseline'] * 100) }}%"></div></div>
                 </div>
                 <div>

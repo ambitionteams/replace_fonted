@@ -6,7 +6,11 @@
 */
 
 return [
-    'brand' => 'AmbitionHost',
+    // White-label defaults. /admin/settings (site_settings table, BrandService) overrides every one of these at runtime.
+    'brand' => env('AMBITION_BRAND', 'AmbitionHost'),
+    'tagline' => env('AMBITION_TAGLINE', 'Web, cloud and AI hosting on LiteSpeed and NVMe servers in an Indian Data Center, with support from people who answer.'),
+    'logo_url' => env('AMBITION_LOGO_URL'),
+    'theme' => env('AMBITION_THEME', 'daylight'),   // resources/views, or resources/themes/{name}/views (ThemeManager)
     'domain' => 'ambitionhost.in',
     'legal_name' => env('AMBITION_LEGAL_NAME', 'AmbitionHost'),
     'address' => env('AMBITION_ADDRESS', 'India'),

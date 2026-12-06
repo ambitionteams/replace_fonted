@@ -5,12 +5,12 @@
     $transferMap = collect($tlds)->mapWithKeys(fn ($t) => [$t['tld'] => $pricing->tldAmounts($t['tld'], 'transfer')]);
 @endphp
 @extends('layouts.app', [
-    'title' => 'Transfer Your Domain to AmbitionHost',
+    'title' => 'Transfer Your Domain to '.config('ambition.brand'),
     'description' => 'Transfer .in, .com, .co.in and 20+ domains with zero downtime. One year added to your registration, renewal prices shown up front.',
 ])
 
 @section('content')
-<x-page-hero title="Transfer your domain. Keep your site online." intro="Move .in, .com, .co.in and 20+ extensions to AmbitionHost. The transfer adds a year to your registration, and your website and email keep working throughout.">
+<x-page-hero title="Transfer your domain. Keep your site online." intro="Move .in, .com, .co.in and 20+ extensions to {{ config('ambition.brand') }}. The transfer adds a year to your registration, and your website and email keep working throughout.">
     <x-slot:aside>
         <form method="POST" action="{{ route('cart.add') }}" class="mock p-6 sm:p-8" data-transfer-form novalidate>
             @csrf

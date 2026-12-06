@@ -75,7 +75,7 @@
         'name' => config('ambition.brand'),
         'legalName' => config('ambition.legal_name'),
         'url' => route('home'),
-        'logo' => asset('images/logo.png'),
+        'logo' => config('ambition.logo_url') ?: asset('images/logo.png'),
         'email' => config('ambition.contact.support_email'),
         'telephone' => config('ambition.contact.phone') ?: null,
         'taxID' => config('ambition.gstin') ?: null,
@@ -88,7 +88,7 @@
     ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
     @stack('schema')
     <x-pricing-boot />
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @vite(app(\App\Services\Brand\ThemeManager::class)->assets())
     @stack('head')
 </head>
 <body class="min-h-screen bg-paper font-sans text-ink-soft">
@@ -204,7 +204,7 @@
             <div class="grid gap-12 lg:grid-cols-[1.4fr_2.6fr]">
                 <div class="max-w-sm">
                     <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home"><x-logo /></a>
-                    <p class="mt-4">Web, cloud and AI hosting on LiteSpeed and NVMe servers in an {{ config('ambition.trust.datacenter') }}, with support from people who answer.</p>
+                    <p class="mt-4">{{ config('ambition.tagline') }}</p>
                     <x-status-indicator class="mt-6" />
                     <p class="mt-8 text-sm font-semibold text-ink">We accept</p>
                     <x-payment-badges class="mt-3" />

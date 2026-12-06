@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Reset your password', 'description' => 'Get a link to reset your AmbitionHost client area password.', 'noindex' => true])
+@extends('layouts.app', ['title' => 'Reset your password', 'description' => 'Get a link to reset your '.config('ambition.brand').' client area password.', 'noindex' => true])
 
 @section('content')
 <section class="hero-light relative overflow-hidden px-4 py-16 sm:py-20">

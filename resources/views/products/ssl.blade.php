@@ -35,7 +35,7 @@
         @foreach ([
             ['lock', '256-bit encryption', 'Logins, forms and payments encrypted between browser and server.'],
             ['badge-check', 'Trusted by every browser', 'No "Not secure" warning in Chrome, Safari, Firefox or Edge.'],
-            ['wrench', 'Installed for you', 'We install it on AmbitionHost servers, or guide you anywhere else.'],
+            ['wrench', 'Installed for you', 'We install it on '.config('ambition.brand').' servers, or guide you anywhere else.'],
             ['refresh-cw', 'Unlimited reissues', 'Changed server or lost the key? Reissue at no cost.'],
         ] as [$icon, $t, $d])
             <li class="flex gap-4">

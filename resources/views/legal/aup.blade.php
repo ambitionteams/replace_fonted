@@ -1,5 +1,5 @@
 {{-- DRAFT: have a lawyer review before launch. --}}
-@extends('layouts.document', ['title' => 'Acceptable use policy', 'updated' => '6 December 2026', 'intro' => 'What you may not use AmbitionHost services for. It keeps our network fast and safe for everyone.'])
+@extends('layouts.document', ['title' => 'Acceptable use policy', 'updated' => '6 December 2026', 'intro' => 'What you may not use '.config('ambition.brand').' services for. It keeps our network fast and safe for everyone.'])
 
 @section('document')
 <h2>Not allowed</h2>

@@ -3,7 +3,7 @@
 
 @section('document')
 <h2>1. Agreement</h2>
-<p>By ordering or using any AmbitionHost service you agree to these terms, our <a href="{{ route('legal.aup') }}">Acceptable use policy</a>, our <a href="{{ route('legal.privacy') }}">Privacy policy</a> and our <a href="{{ route('legal.refund') }}">Refund policy</a>. If you order on behalf of a business, you confirm you can bind that business.</p>
+<p>By ordering or using any {{ config('ambition.brand') }} service you agree to these terms, our <a href="{{ route('legal.aup') }}">Acceptable use policy</a>, our <a href="{{ route('legal.privacy') }}">Privacy policy</a> and our <a href="{{ route('legal.refund') }}">Refund policy</a>. If you order on behalf of a business, you confirm you can bind that business.</p>
 
 <h2>2. Your account</h2>
 <p>You must give accurate contact and billing details, including a valid GSTIN if you want to claim input tax credit. You are responsible for keeping your login details secure and for all activity under your account.</p>

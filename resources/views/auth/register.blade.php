@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Create your account', 'description' => 'Create an AmbitionHost account to order hosting and domains, pay by UPI or card and download GST invoices.', 'noindex' => true])
+@extends('layouts.app', ['title' => 'Create your account', 'description' => 'Create your '.config('ambition.brand').' account to order hosting and domains, pay by UPI or card and download GST invoices.', 'noindex' => true])
 
 @section('content')
 <section class="hero-light relative overflow-hidden px-4 py-14 sm:py-20">
