@@ -27,8 +27,12 @@ Logo · Domains · Hosting · Cloud & VPS · AI Hosting · Email & Security · [
 
 ### ▶ Exact next step to execute
 1. **Match the live catalogue (owner's rule: same pages, same prices as https://www.ambitionhost.in/).** The live site was
-   read on 2026-12-06 (see "Live site catalogue" below). Re-seed `config/ambition_pricing.php` with its plans and TLD prices,
-   then confirm the yearly/triennial prices in `/admin/pricing` (the live toggles only exposed monthly figures).
+   read on 2026-12-06 (see "Live site catalogue" below). **Done:** all 37 live TLD prices (INR register/renew/transfer) are
+   the seed now; USD converts from the exchange rate (an existing DB keeps its old USD TLD rows after
+   `php artisan db:seed --class=PricingSeeder`: clear or edit them in `/admin/pricing`). **To do, needs the owner:** the
+   hosting groups differ from the live site (Unlimited Seed/Grow/Connect/Apex, Premium Starter/Basic/Plus/Pro, Cloud
+   Power/Advanced/Ultra, 39 VPS plans, managed VPS, email Starter/Professional/Enterprise); get the yearly/3-year prices and
+   the VPS spec list, decide whether WordPress/reseller/SSL/AI pages stay, then rebuild the plan groups and their pages.
 **Go-live hardening with real credentials (needs the owner):**
 2. **Verify drivers against sandboxes** and fix endpoint names where they differ: ConnectReseller (`ConnectResellerDriver`
    endpoint names), Cosmotown (`CosmotownDriver::ENDPOINTS` + base URL), DirectAdmin login-as SSO URL. Namecheap gives no EPP code

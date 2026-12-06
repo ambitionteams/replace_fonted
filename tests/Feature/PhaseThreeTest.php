@@ -54,7 +54,7 @@ class PhaseThreeTest extends TestCase
         $this->assertNotSame('Ab3#xYz9!', $raw[$id]['epp']);                 // encrypted at rest
         $this->assertSame('Ab3#xYz9!', app(Cart::class)->eppCode($id));
 
-        $this->get(route('cart.index'))->assertSee('mybrand.in')->assertSee('Transfer, EPP code received')->assertSee('₹849')->assertDontSee('Ab3#xYz9!');
+        $this->get(route('cart.index'))->assertSee('mybrand.in')->assertSee('Transfer, EPP code received')->assertSee('₹679')->assertDontSee('Ab3#xYz9!');
     }
 
     public function test_contact_form_validates_stores_and_notifies(): void

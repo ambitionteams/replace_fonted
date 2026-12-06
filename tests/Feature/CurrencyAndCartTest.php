@@ -66,7 +66,7 @@ class CurrencyAndCartTest extends TestCase
         $this->postJson(route('cart.add'), ['type' => 'domain', 'domain' => 'https://www.MyBrand.co.in/', 'years' => 2])
             ->assertOk()->assertJson(['count' => 1]);
 
-        $this->get(route('cart.index'))->assertSee('mybrand.co.in')->assertSee('₹998'); // 349 + 649
+        $this->get(route('cart.index'))->assertSee('mybrand.co.in')->assertSee('₹1,248'); // 599 + 649 (live .co.in register + renew)
     }
 
     public function test_domain_check_uses_rdap(): void
