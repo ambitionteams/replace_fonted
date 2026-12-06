@@ -120,6 +120,12 @@ nullable `legacy_whmcs_*` column used by that importer.
   `domains:sync`, plus `queue:work --stop-when-empty` every minute. Production needs `* * * * * php artisan schedule:run`.
 - **Pay all:** `BillingService::massPay()` raises an `invoices.type = mass_pay` invoice of `invoice_payment` items (no GST, never
   an FY number); paying it runs `markPaid` on each original. Revenue, overdue and invoice lists use `Invoice::billable()` (type `tax`).
+- **DNS hosting:** only through `DnsManager` (`app/Services/Dns`). A zone lives at a `DnsProvider` (`cloudflare` API token +
+  account ID, or `powerdns` on our VPS: API URL + key + cluster nameservers); credentials are `encrypted`, write-only. Our `dns_records`
+  table is the source of truth: every add/edit/delete is validated by `RecordRules` and published with `push()` (Cloudflare per-record
+  reconcile with `remote_id`; PowerDNS RRset REPLACE/DELETE). Domains without a zone still push to the registrar DNS. Default
+  nameservers = `billing.nameservers`, edited at `/admin/dns/providers` (site_settings `nameservers`). Live NS checks go through
+  `NsLookup` (faked in tests). Zone editor UI = `components/dns/zone-editor` (+ `record-form`, `nameservers`) for admin and client.
 - **VPS control:** only through `VpsManager` (audits every action, returns `[ok, client message]`, technical errors go to the
   audit log). New root/VNC passwords are shown only in the POST response: never stored, flashed or logged. The `simulator` driver
   is refused in production. Features a panel lacks are hidden via `supports()`.
@@ -310,6 +316,13 @@ components/wallet-option.blade.php        "Wallet" payment radio on checkout and
 app/Http/Requests/RegisterRequest.php, Auth/EmailVerificationController, Services/Auth/EmailCode, Mail/EmailVerificationCode,
 Middleware/EnsureEmailVerified (`email.code`), views auth/{register,verify-email}
 tests/Feature/Billing/{WalletTest,AuthTest}.php
+
+# DNS manager
+app/Models/DnsProvider.php + migration 2026_12_14 (domains.dns_*, dns_records.proxied/remote_id), config/dns.php (default_ip, max_records)
+app/Services/Dns/{DnsDriver,DnsManager,RecordRules,NsLookup,DnsException}.php + Drivers/{Cloudflare,PowerDns}Driver.php
+app/Http/Controllers/Admin/{Dns,DnsProvider}Controller.php   /admin/dns (zones, staff:support,billing), /admin/dns/providers (staff:admin)
+Client\DomainController storeDns/updateDns/destroyDns/exportDns/enableDns; views admin/dns/*, components/dns/*
+tests/Feature/Dns/DnsManagerTest.php
 ```
 
 ## 8. Workflow & handoff rule

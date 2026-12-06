@@ -81,7 +81,7 @@ class SettingsController extends Controller
         }
         $before = $this->brand->values();
         $this->brand->set(array_map(fn ($v) => $v ?? '', $data));
-        Audit::log('settings.updated', null, ['changed' => array_keys(array_diff_assoc(array_map('strval', $data), array_map('strval', $before)))]);
+        Audit::log('settings.updated', null, ['changed' => array_keys(array_diff_assoc(array_map('strval', $data), array_map('strval', array_intersect_key($before, $data))))]);
 
         return redirect()->route('admin.settings')->with('status', 'Saved. The whole site, emails and new invoices now use these details.');
     }

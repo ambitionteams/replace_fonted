@@ -124,59 +124,32 @@
         @endif
     </section>
 
-    <section class="card min-w-0 p-6 xl:col-span-2" aria-labelledby="h-dns">
-        <h2 id="h-dns" class="text-xl font-bold">DNS records</h2>
-        <p class="mt-1 text-sm">These records are used while the domain points at our nameservers ({{ implode(', ', $defaultNameservers) }}).
-            @unless ($connected) Our team publishes changes, usually within an hour. @endunless</p>
-
-        @if ($records->isNotEmpty())
-            <div class="mt-4 overflow-x-auto">
-                <table class="data-table w-full min-w-[36rem]">
-                    <caption class="sr-only">DNS records for {{ $domain->name }}</caption>
-                    <thead><tr><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Value</th><th scope="col">TTL</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-                    <tbody>
-                        @foreach ($records as $record)
-                            <tr>
-                                <td class="font-semibold text-ink">{{ $record->type }}</td>
-                                <td class="break-all">{{ $record->name }}</td>
-                                <td class="max-w-xs break-all font-mono text-sm">@if ($record->priority !== null)<span class="text-ink-soft">{{ $record->priority }}</span> @endif{{ $record->content }}</td>
-                                <td>{{ $record->ttl }}</td>
-                                <td class="text-right">
-                                    <form method="POST" action="{{ route('dashboard.domains.dns.destroy', [$domain, $record]) }}" data-confirm="Delete this {{ $record->type }} record?">
-                                        @csrf @method('DELETE')
-                                        <button class="text-sm font-semibold text-danger hover:underline">Delete<span class="sr-only"> {{ $record->type }} {{ $record->name }}</span></button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
+    <section class="card min-w-0 scroll-mt-24 p-6 xl:col-span-2" aria-labelledby="h-dns">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h2 id="h-dns" class="text-xl font-bold">DNS zone editor</h2>
+                <p class="mt-1 text-sm">
+                    @if ($domain->hasDnsZone())
+                        Hosted on our DNS. Changes are published straight away and reach visitors as the old TTL expires.
+                    @else
+                        Used while the domain points at our nameservers ({{ implode(', ', $defaultNameservers) }}).
+                        @unless ($connected) Our team publishes changes, usually within an hour. @endunless
+                    @endif
+                </p>
             </div>
-        @else
-            <p class="mt-4 text-sm">No custom records yet.</p>
+            @if ($active && $dnsAvailable)
+                <form method="POST" action="{{ route('dashboard.domains.dns.enable', $domain) }}" data-confirm="Host the DNS for {{ $domain->name }} with us? We will point its nameservers to our DNS.">
+                    @csrf<button class="btn-soft px-3.5 py-2 text-sm"><x-lucide name="power" class="size-4" />Use our DNS hosting</button>
+                </form>
+            @endif
+        </div>
+
+        @if ($domain->hasDnsZone())
+            <x-dns.nameservers class="mt-5" :domain="$domain" :status="$nsStatus" :check-url="route('dashboard.domains.show', [$domain, 'check' => 1]).'#h-dns'" />
         @endif
 
-        @if ($active)
-            <form method="POST" action="{{ route('dashboard.domains.dns.store', $domain) }}" class="mt-6 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[7rem_minmax(0,1fr)_minmax(0,2fr)_6rem_7rem_auto]" novalidate>
-                @csrf
-                <div>
-                    <label for="dns-type" class="field-label">Type</label>
-                    <select id="dns-type" name="type" class="field py-2.5">
-                        @foreach (\App\Models\DnsRecord::TYPES as $type)<option @selected(old('type') === $type)>{{ $type }}</option>@endforeach
-                    </select>
-                </div>
-                <x-form.field name="name" id="dns-name" label="Name" :value="old('name', '@')" bag="dns" autocomplete="off" spellcheck="false" />
-                <x-form.field name="content" id="dns-content" label="Value" bag="dns" autocomplete="off" spellcheck="false" />
-                <x-form.field name="priority" id="dns-priority" label="Priority" type="number" min="0" max="65535" bag="dns" hint="MX/SRV" />
-                <div>
-                    <label for="dns-ttl" class="field-label">TTL</label>
-                    <select id="dns-ttl" name="ttl" class="field py-2.5">
-                        @foreach ([300 => '5 min', 600 => '10 min', 1800 => '30 min', 3600 => '1 hour', 14400 => '4 hours', 86400 => '1 day'] as $sec => $label)<option value="{{ $sec }}" @selected((int) old('ttl', 3600) === $sec)>{{ $label }}</option>@endforeach
-                    </select>
-                </div>
-                <button class="btn-primary"><x-lucide name="plus" class="size-4" />Add record</button>
-            </form>
-        @endif
+        <x-dns.zone-editor class="mt-5" :domain="$domain" :records="$records" routes="dashboard.domains.dns" :editable="$active"
+            :can-proxy="$domain->dnsProvider?->driver === 'cloudflare'" :export-url="route('dashboard.domains.dns.export', $domain)" />
     </section>
 </div>
 @endsection

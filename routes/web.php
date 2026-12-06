@@ -125,6 +125,9 @@ Route::middleware('auth')->group(function () {
         Route::put('/domains/{domain}/auto-renew', [Client\DomainController::class, 'autoRenew'])->name('domains.auto-renew');
         Route::put('/domains/{domain}/lock', [Client\DomainController::class, 'lock'])->middleware('throttle:10,1,domains.lock')->name('domains.lock');
         Route::post('/domains/{domain}/dns', [Client\DomainController::class, 'storeDns'])->middleware('throttle:30,1,domains.dns.store')->name('domains.dns.store');
+        Route::put('/domains/{domain}/dns/{record}', [Client\DomainController::class, 'updateDns'])->middleware('throttle:30,1,domains.dns.update')->name('domains.dns.update');
+        Route::get('/domains/{domain}/dns/export', [Client\DomainController::class, 'exportDns'])->name('domains.dns.export');
+        Route::post('/domains/{domain}/dns/enable', [Client\DomainController::class, 'enableDns'])->middleware('throttle:5,1,domains.dns.enable')->name('domains.dns.enable');
         Route::delete('/domains/{domain}/dns/{record}', [Client\DomainController::class, 'destroyDns'])->middleware('throttle:30,1,domains.dns.destroy')->name('domains.dns.destroy');
         Route::post('/domains/{domain}/epp', [Client\DomainController::class, 'epp'])->middleware('throttle:5,1,domains.epp')->name('domains.epp');
         Route::post('/domains/{domain}/renew', [Client\DomainController::class, 'renew'])->name('domains.renew');
@@ -209,6 +212,32 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/coupons/{coupon}/edit', [Admin\CouponController::class, 'edit'])->name('coupons.edit');
         Route::put('/coupons/{coupon}', [Admin\CouponController::class, 'update'])->name('coupons.update');
         Route::delete('/coupons/{coupon}', [Admin\CouponController::class, 'destroy'])->name('coupons.destroy');
+    });
+
+    // DNS manager: zones and the zone editor (support + billing), providers and default nameservers (admin).
+    Route::middleware('staff:support,billing')->prefix('dns')->name('dns')->group(function () {
+        Route::get('/', [Admin\DnsController::class, 'index'])->name('');
+        Route::get('/zones/{domain}', [Admin\DnsController::class, 'show'])->name('.show');
+        Route::post('/zones/{domain}/records', [Admin\DnsController::class, 'store'])->middleware('throttle:60,1,admin.dns.records.store')->name('.records.store');
+        Route::put('/zones/{domain}/records/{record}', [Admin\DnsController::class, 'update'])->middleware('throttle:60,1,admin.dns.records.update')->name('.records.update');
+        Route::delete('/zones/{domain}/records/{record}', [Admin\DnsController::class, 'destroy'])->middleware('throttle:60,1,admin.dns.records.destroy')->name('.records.destroy');
+        Route::post('/zones/{domain}/enable', [Admin\DnsController::class, 'enable'])->middleware('throttle:10,1,admin.dns.enable')->name('.enable');
+        Route::post('/zones/{domain}/disable', [Admin\DnsController::class, 'disable'])->middleware('throttle:10,1,admin.dns.disable')->name('.disable');
+        Route::post('/zones/{domain}/sync', [Admin\DnsController::class, 'sync'])->middleware('throttle:20,1,admin.dns.sync')->name('.sync');
+        Route::post('/zones/{domain}/import', [Admin\DnsController::class, 'import'])->middleware('throttle:10,1,admin.dns.import')->name('.import');
+        Route::post('/zones/{domain}/reset', [Admin\DnsController::class, 'reset'])->middleware('throttle:10,1,admin.dns.reset')->name('.reset');
+        Route::post('/zones/{domain}/point', [Admin\DnsController::class, 'point'])->middleware('throttle:10,1,admin.dns.point')->name('.point');
+        Route::get('/zones/{domain}/export', [Admin\DnsController::class, 'export'])->name('.export');
+    });
+    Route::middleware('staff:admin')->prefix('dns/providers')->name('dns.providers')->group(function () {
+        Route::get('/', [Admin\DnsProviderController::class, 'index'])->name('');
+        Route::get('/new', [Admin\DnsProviderController::class, 'create'])->name('.create');
+        Route::post('/', [Admin\DnsProviderController::class, 'store'])->name('.store');
+        Route::get('/{provider}/edit', [Admin\DnsProviderController::class, 'edit'])->name('.edit');
+        Route::put('/{provider}', [Admin\DnsProviderController::class, 'update'])->whereNumber('provider')->name('.update');
+        Route::delete('/{provider}', [Admin\DnsProviderController::class, 'destroy'])->name('.destroy');
+        Route::post('/{provider}/test', [Admin\DnsProviderController::class, 'test'])->middleware('throttle:10,1,admin.dns.providers.test')->name('.test');
+        Route::put('/nameservers', [Admin\DnsProviderController::class, 'nameservers'])->name('.nameservers');
     });
 
     Route::middleware('staff:support')->group(function () {

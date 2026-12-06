@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Models\DnsRecord;
 use App\Models\Domain;
+use App\Models\DnsProvider;
 use App\Services\Billing\BillingService;
+use App\Services\Dns\DnsManager;
+use App\Services\Dns\RecordRules;
 use App\Services\Registrars\DomainOperations;
 use App\Services\Support\TicketService;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
@@ -23,7 +26,7 @@ class DomainController extends Controller
 {
     use Concerns;
 
-    public function __construct(private readonly BillingService $billing, private readonly DomainOperations $ops) {}
+    public function __construct(private readonly BillingService $billing, private readonly DomainOperations $ops, private readonly DnsManager $dns) {}
 
     public function index(Request $request): View
     {
@@ -35,14 +38,17 @@ class DomainController extends Controller
     public function show(Domain $domain, ?string $epp = null): View
     {
         $this->own($domain);
+        $domain->loadMissing('dnsProvider');
 
         return view('dashboard.domains.show', [
             'domain' => $domain,
             'epp' => $epp,
             'openInvoice' => $domain->openInvoice(),
-            'defaultNameservers' => array_values(config('billing.nameservers')),
+            'defaultNameservers' => $domain->expectedNameservers(),
             'records' => $domain->dnsRecords()->get(),
             'connected' => $this->ops->registrarFor($domain) !== null,
+            'nsStatus' => $this->dns->nameserverStatus($domain, request()->boolean('check')),
+            'dnsAvailable' => ! $domain->hasDnsZone() && DnsProvider::default() !== null,
         ]);
     }
 
@@ -133,34 +139,54 @@ class DomainController extends Controller
     {
         $this->own($domain);
         abort_unless($domain->status === 'active', 404);
-        abort_if($domain->dnsRecords()->count() >= 100, 422, 'Too many records.');
+        abort_if($domain->dnsRecords()->count() >= config('dns.max_records'), 422, 'Too many records.');
 
-        $data = $request->validateWithBag('dns', [
-            'type' => ['required', Rule::in(DnsRecord::TYPES)],
-            'name' => ['nullable', 'string', 'max:253', 'regex:/^(@|\*|(\*\.)?[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?(\.[a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?)*)$/i'],
-            'content' => ['required', 'string', 'max:2048', $this->contentRule((string) $request->input('type'))],
-            'ttl' => ['required', 'integer', Rule::in([300, 600, 1800, 3600, 14400, 86400])],
-            'priority' => [Rule::requiredIf(in_array($request->input('type'), ['MX', 'SRV'], true)), 'nullable', 'integer', 'min:0', 'max:65535'],
-        ], [
-            'name.regex' => 'Use @ for the domain itself, or a label like www or mail.',
-        ]);
-
-        $domain->dnsRecords()->create([
-            'type' => $data['type'],
-            'name' => strtolower($data['name'] ?: '@'),
-            'content' => trim($data['content']),
-            'ttl' => $data['ttl'],
-            'priority' => in_array($data['type'], ['MX', 'SRV'], true) ? $data['priority'] : null,
-        ]);
+        $record = $domain->dnsRecords()->create(RecordRules::validate($request, $domain));
+        Audit::log('dns.record_added', $domain, $record->only(['type', 'name', 'content']));
 
         return $this->afterDnsChange($domain, 'Record added.');
     }
 
+    public function updateDns(Request $request, Domain $domain, DnsRecord $record): RedirectResponse
+    {
+        $this->own($domain);
+        abort_unless($domain->status === 'active' && $record->domain_id === $domain->id, 404);
+
+        $before = $record->only(['type', 'name', 'content']);
+        $record->update(RecordRules::validate($request, $domain, ignore: $record));
+        Audit::log('dns.record_updated', $domain, ['before' => $before, 'after' => $record->only(['type', 'name', 'content'])]);
+
+        return $this->afterDnsChange($domain, 'Record saved.');
+    }
+
+    public function exportDns(Domain $domain): Response
+    {
+        $this->own($domain);
+
+        return response($this->dns->zoneFile($domain), 200, [
+            'Content-Type' => 'text/plain; charset=utf-8',
+            'X-Robots-Tag' => 'noindex',
+            'Content-Disposition' => 'attachment; filename="'.$domain->name.'.zone"',
+        ]);
+    }
+
+    /** "Use our DNS": creates the zone at the default provider and points the nameservers at it. */
+    public function enableDns(Domain $domain): RedirectResponse
+    {
+        $this->own($domain);
+        abort_unless($domain->status === 'active' && ! $domain->hasDnsZone(), 404);
+
+        [$ok, $message] = $this->dns->enable($domain);
+
+        return redirect()->to(route('dashboard.domains.show', $domain).'#h-dns')
+            ->with($ok ? 'status' : 'error', $ok ? $message : 'We could not turn on DNS hosting right now. Our team has been alerted.');
+    }
     public function destroyDns(Domain $domain, DnsRecord $record): RedirectResponse
     {
         $this->own($domain);
         abort_unless($record->domain_id === $domain->id, 404);
         $record->delete();
+        Audit::log('dns.record_deleted', $domain, $record->only(['type', 'name', 'content']));
 
         return $this->afterDnsChange($domain, 'Record deleted.');
     }
@@ -177,30 +203,9 @@ class DomainController extends Controller
 
     private function afterDnsChange(Domain $domain, string $done): RedirectResponse
     {
-        [$ok, $message] = $this->ops->pushDns($domain);
+        [$ok, $message] = $this->dns->push($domain);
 
         return redirect()->to(route('dashboard.domains.show', $domain).'#h-dns')
             ->with($ok ? 'status' : 'error', $ok ? $done.' Changes can take up to an hour to show worldwide.' : $message);
-    }
-
-    private function contentRule(string $type): \Closure
-    {
-        return function (string $attribute, mixed $value, \Closure $fail) use ($type) {
-            $value = trim((string) $value);
-            $ok = match ($type) {
-                'A' => filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false,
-                'AAAA' => filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false,
-                'CNAME', 'MX' => (bool) preg_match('/^([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\.?$/i', $value),
-                default => ! preg_match('/[\r\n]/', $value),
-            };
-            if (! $ok) {
-                $fail(match ($type) {
-                    'A' => 'Enter an IPv4 address like 203.0.113.10.',
-                    'AAAA' => 'Enter an IPv6 address.',
-                    'CNAME', 'MX' => 'Enter a hostname like mail.example.com.',
-                    default => 'Enter the value on one line.',
-                });
-            }
-        };
     }
 }

@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\DnsProvider;
+use App\Services\Brand\BrandService;
+use App\Services\Dns\DnsException;
+use App\Services\Dns\DnsManager;
+use App\Support\Audit;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/** DNS providers (Cloudflare API, PowerDNS VPS) and the default nameservers. Secrets are write-only. */
+class DnsProviderController extends Controller
+{
+    private const HOST = '/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i';
+
+    public function index(): View
+    {
+        return view('admin.dns.providers', [
+            'providers' => DnsProvider::withCount('domains')->orderByDesc('is_default')->orderBy('name')->get(),
+            'nameservers' => array_values(config('billing.nameservers')),
+        ]);
+    }
+
+    public function create(Request $request): View
+    {
+        $driver = array_key_exists($request->query('driver'), DnsProvider::DRIVERS) ? $request->query('driver') : 'cloudflare';
+
+        return view('admin.dns.provider-form', ['provider' => new DnsProvider(['driver' => $driver, 'is_active' => true, 'account_id' => $driver === 'powerdns' ? 'localhost' : null])]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $provider = DnsProvider::create($this->validated($request, null));
+        $this->singleDefault($provider);
+        Audit::log('dns.provider_created', $provider, ['name' => $provider->name, 'driver' => $provider->driver]);
+
+        return redirect()->route('admin.dns.providers')->with('status', "{$provider->name} added. Use Test to check the connection.");
+    }
+
+    public function edit(DnsProvider $provider): View
+    {
+        return view('admin.dns.provider-form', ['provider' => $provider]);
+    }
+
+    public function update(Request $request, DnsProvider $provider): RedirectResponse
+    {
+        $data = $this->validated($request, $provider);
+        $provider->update($data);
+        $this->singleDefault($provider);
+        Audit::log('dns.provider_updated', $provider, ['credential_changed' => array_key_exists('credentials', $data)]);
+
+        return redirect()->route('admin.dns.providers')->with('status', "{$provider->name} saved.");
+    }
+
+    public function test(DnsProvider $provider, DnsManager $dns): RedirectResponse
+    {
+        try {
+            $result = $dns->driver($provider)->test();
+        } catch (DnsException $e) {
+            $result = ['ok' => false, 'message' => $e->getMessage()];
+        }
+        Audit::log('dns.provider_tested', $provider, ['ok' => $result['ok']]);
+
+        return back()->with($result['ok'] ? 'status' : 'error', "{$provider->name}: {$result['message']}");
+    }
+
+    public function destroy(DnsProvider $provider): RedirectResponse
+    {
+        if ($provider->domains()->exists()) {
+            return back()->with('error', 'Zones still use this provider. Delete or move those zones first.');
+        }
+        $provider->delete();
+        Audit::log('dns.provider_deleted', null, ['name' => $provider->name]);
+
+        return redirect()->route('admin.dns.providers')->with('status', 'Provider removed.');
+    }
+
+    /** Default nameservers: shown to clients and used for PowerDNS zones and new hosting accounts. */
+    public function nameservers(Request $request, BrandService $brand): RedirectResponse
+    {
+        $data = $request->validate([
+            'ns' => ['required', 'array', 'min:2', 'max:4'],
+            'ns.*' => ['nullable', 'string', 'max:253', 'regex:'.self::HOST],
+        ], ['ns.*.regex' => 'Enter a hostname like ns1.example.com.']);
+        $ns = array_values(array_unique(array_map('strtolower', array_filter($data['ns']))));
+        if (count($ns) < 2) {
+            return back()->withErrors(['ns' => 'Enter at least two different nameservers.'])->withInput();
+        }
+        $brand->set(['nameservers' => implode(',', $ns)]);
+        Audit::log('dns.default_nameservers', null, ['nameservers' => $ns]);
+
+        return back()->with('status', 'Default nameservers saved: '.implode(', ', $ns).'.');
+    }
+
+    private function validated(Request $request, ?DnsProvider $provider): array
+    {
+        $driver = (string) $request->input('driver');
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'driver' => ['required', Rule::in(array_keys(DnsProvider::DRIVERS))],
+            'api_url' => [Rule::requiredIf($driver === 'powerdns'), 'nullable', 'url:https,http', 'max:255'],
+            'account_id' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
+            'credentials' => [$provider ? 'nullable' : 'required', 'string', 'max:2000'],
+            'nameservers' => [Rule::requiredIf($driver === 'powerdns'), 'nullable', 'string', 'max:600'],
+        ], ['api_url.required' => 'PowerDNS needs the API URL, like https://dns1.example.net:8081.']);
+
+        $data['is_default'] = $request->boolean('is_default');
+        $data['is_active'] = $request->boolean('is_active');
+        $data['nameservers'] = array_values(array_filter(array_map(fn ($n) => strtolower(trim($n)), preg_split('/[\s,]+/', (string) ($data['nameservers'] ?? ''))))) ?: null;
+        foreach ($data['nameservers'] ?? [] as $ns) {
+            if (! preg_match(self::HOST, $ns)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['nameservers' => "{$ns} is not a valid hostname."]);
+            }
+        }
+        if ($driver === 'powerdns' && count($data['nameservers'] ?? []) < 2) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['nameservers' => 'Enter at least two nameservers for this DNS cluster.']);
+        }
+        if (blank($data['credentials'] ?? null)) {
+            unset($data['credentials']); // blank on edit = keep the stored secret
+        }
+
+        return $data;
+    }
+
+    private function singleDefault(DnsProvider $provider): void
+    {
+        if ($provider->is_default) {
+            DnsProvider::whereKeyNot($provider->id)->update(['is_default' => false]);
+        }
+    }
+}

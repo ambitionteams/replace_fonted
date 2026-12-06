@@ -12,7 +12,7 @@ class Domain extends Model
     protected $fillable = [
         'user_id', 'order_id', 'name', 'tld', 'status', 'currency', 'recurring_amount', 'auto_renew',
         'nameservers', 'epp_code', 'registered_at', 'expires_at', 'registrar_id', 'registrar_lock', 'sync_error',
-        'legacy_whmcs_domain_id',
+        'legacy_whmcs_domain_id', 'dns_provider_id', 'dns_zone_id', 'dns_nameservers', 'dns_synced_at', 'dns_error',
     ];
 
     protected $hidden = ['epp_code'];
@@ -25,6 +25,8 @@ class Domain extends Model
         'epp_code' => 'encrypted',
         'registered_at' => 'datetime',
         'expires_at' => 'datetime',
+        'dns_nameservers' => 'array',
+        'dns_synced_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -35,6 +37,23 @@ class Domain extends Model
     public function registrar(): BelongsTo
     {
         return $this->belongsTo(Registrar::class);
+    }
+
+    public function dnsProvider(): BelongsTo
+    {
+        return $this->belongsTo(DnsProvider::class);
+    }
+
+    /** Hosted on our DNS (a Cloudflare or PowerDNS zone exists). */
+    public function hasDnsZone(): bool
+    {
+        return $this->dns_provider_id !== null && $this->dns_zone_id !== null;
+    }
+
+    /** Nameservers the domain must use for our DNS to answer: the zone's, else the configured defaults. */
+    public function expectedNameservers(): array
+    {
+        return array_values($this->dns_nameservers ?: config('billing.nameservers'));
     }
 
     public function dnsRecords(): HasMany

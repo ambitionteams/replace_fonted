@@ -8,7 +8,7 @@
     @csrf @method('PUT')
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
         @foreach ($fields as $key => [$path, $label, $type])
-            @continue($type === 'admin_path')
+            @continue(in_array($type, ['admin_path', 'list'], true))
             @if ($type === 'textarea')
                 <div class="md:col-span-2">
                     <label for="s-{{ $key }}" class="field-label">{{ $label }}</label>

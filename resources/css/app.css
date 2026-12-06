@@ -282,6 +282,17 @@
     @keyframes toast-in { from { opacity: 0; transform: translateY(1rem) scale(.97); } }
     @keyframes toast-timer { to { transform: scaleX(0); } }
 
+    /* DNS zone editor */
+    .zone-chip { @apply inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-paper px-3 py-1.5 text-sm font-semibold text-ink-strong transition-colors hover:border-cobalt hover:text-cobalt aria-pressed:border-cobalt aria-pressed:bg-cobalt aria-pressed:text-paper; }
+    .zone-chip span { @apply rounded-full bg-ice px-1.5 text-xs text-ink-soft; }
+    .zone-chip[aria-pressed='true'] span { @apply bg-paper/25 text-paper; }
+    .zone-type { @apply inline-flex min-w-14 justify-center rounded-md px-2 py-0.5 font-mono text-xs font-bold; @apply bg-cobalt-tint text-cobalt; }
+    .zone-type-aaaa, .zone-type-cname { @apply bg-indigo-tint text-indigo; }
+    .zone-type-mx, .zone-type-srv { @apply bg-cloud-deep text-cobalt-hover ring-1 ring-line-sky; }
+    .zone-type-txt, .zone-type-caa { @apply bg-ice text-ink-strong ring-1 ring-line; }
+    .zone-type-ns { @apply bg-ice text-ink-soft; }
+    [data-copied] { @apply text-emerald-strong; }
+
     /* Admin KPI tile and revenue bars (dashboard) */
     .kpi { box-shadow: var(--shadow-card); @apply rounded-[var(--radius-panel)] border border-line-sky bg-paper relative block overflow-hidden p-5 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-cobalt/40; }
     .kpi:hover { box-shadow: var(--shadow-lift); }

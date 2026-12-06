@@ -53,6 +53,10 @@ class ClientAreaTest extends BillingTestCase
             if (! str_starts_with($path, '/dashboard') || $response->isRedirect()) {
                 continue; // public pages are covered by RouteAuditTest
             }
+            if (! str_contains((string) $response->headers->get('Content-Type'), 'text/html')) {
+                $this->assertSame('noindex', $response->headers->get('X-Robots-Tag'), "Download without noindex: {$path}");
+                continue; // a download (zone file, invoice PDF)
+            }
             $response->assertSee('noindex', false);
             preg_match_all('/<a\s[^>]*href="([^"]+)"/i', $response->getContent(), $m);
             foreach ($m[1] as $href) {

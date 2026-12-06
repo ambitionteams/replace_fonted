@@ -32,6 +32,7 @@ class BrandService
         'whatsapp' => ['ambition.contact.whatsapp', 'WhatsApp number (digits with country code)', 'text'],
         'theme' => ['ambition.theme', 'Active frontend theme', 'theme'],
         'admin_path' => ['admin.path', 'Admin URL path', 'admin_path'],
+        'nameservers' => ['billing.nameservers', 'Default nameservers', 'list'],
     ];
 
     private ?array $settings = null;
@@ -89,8 +90,12 @@ class BrandService
             ? $this->rename($this->copy, (string) $defaults['brand_name'], (string) $brand)
             : $this->copy]);
 
-        foreach (self::FIELDS as $key => [$path]) {
-            config([$path => $this->saved()[$key] ?? $defaults[$key]]);
+        foreach (self::FIELDS as $key => [$path, , $type]) {
+            $value = $this->saved()[$key] ?? $defaults[$key];
+            if ($type === 'list' && is_string($value)) {
+                $value = array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', $value))));
+            }
+            config([$path => $value]);
         }
 
         // Things derived from the brand: outgoing mail sender name and our GST state (GSTIN prefix).

@@ -234,6 +234,17 @@ Earlier next steps, kept for reference:
 - [x] Fixes found on the way: `npm run icons` broke on Windows (`C:\C:\` path), now uses `fileURLToPath` and scans
       `resources/themes`; `phpunit.xml` listed a missing `tests/Unit` suite (PHPUnit 11 refused to start on a fresh clone)
 
+### DNS manager (2026-12-06) ✅
+- Providers: Cloudflare (API token + account ID; Cloudflare assigns NS per zone, proxy toggle) and PowerDNS on our VPS (API URL + key,
+  cluster nameservers). Admin: `/admin/dns/providers` (add/edit/test/remove, default provider, **default nameservers**).
+- Zones: `/admin/dns` list (search, hosted / not hosted / errors, KPIs) and `/admin/dns/zones/{domain}`: nameserver panel with live
+  lookup + copy + "Point nameservers here", create / delete zone, publish all, import from provider, reset to defaults (A @, A mail,
+  MX, SPF, www CNAME on the client's hosting server IP or `DNS_DEFAULT_IP`), export BIND zone file.
+- Zone editor (admin + client): type chips + search, add/edit in modal dialogs with type-aware hints, MX/SRV priority, CAA, NS
+  delegation, TTL incl. Auto, Cloudflare proxy; validation (CNAME clashes, SRV names, CAA syntax, apex NS refused). Every change audited.
+- Client domain page: "Use our DNS hosting" (creates the zone at the default provider and sets NS), zone editor, NS status.
+- Next: run `php artisan migrate`; add a provider at /admin/dns/providers and set the default nameservers.
+
 ### SaaS admin shell (2026-12-06) ✅
 - `layouts/admin` is standalone (no marketing header): grouped role-filtered sidebar (drawer below lg, Esc/overlay close), top bar with breadcrumb, client search (`/` shortcut), bell (`App\Services\Admin\StaffNotifications`: tickets, overdue, provisioning/domain errors, stale crons, by role) and account menu (2FA state, profile, client area, sign out); session messages as toasts (auto-dismiss with timer bar).
 - Dashboard: greeting + quick actions, revenue per currency with change vs last month and a 6-month bar chart (hover tooltips, sr-only table), KPI tiles, automation health (`#automation`), oldest tickets, recent activity.

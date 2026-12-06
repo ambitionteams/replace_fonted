@@ -19,6 +19,7 @@
             ['admin.clients', 'Clients', 'users', 'admin.clients*', ['support', 'billing'], null],
             ['admin.services', 'Services', 'server', 'admin.services*', ['billing'], null],
             ['admin.domains', 'Domains', 'globe', 'admin.domains*', ['billing'], null],
+            ['admin.dns', 'DNS manager', 'network', 'admin.dns*', ['support', 'billing'], null],
             ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'admin.invoices*', ['billing'], 'overdue'],
             ['admin.wallet', 'Wallet', 'wallet', 'admin.wallet*', ['billing'], null],
             ['admin.coupons', 'Coupons', 'ticket-percent', 'admin.coupons*', ['billing'], null],

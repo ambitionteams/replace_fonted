@@ -14,6 +14,8 @@
  *  [data-confirm-click] on a button asks before that button submits its form (terminate)
  *  [data-autosubmit]                submits its form on change (auto-renew switch)
  *  [data-razorpay]                  opens Razorpay Checkout with the JSON options in the attribute
+ *  [data-zone-editor]               DNS zone editor: type chips + search filter rows, type-aware record forms,
+ *                                   [data-open-on-load] popovers reopen after a validation error
  */
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -196,10 +198,11 @@ function initCopy() {
             try {
                 await navigator.clipboard.writeText(btn.dataset.copy);
                 label.textContent = 'Copied';
+                btn.toggleAttribute('data-copied', true);
             } catch {
                 label.textContent = 'Press Ctrl+C';
             }
-            setTimeout(() => { label.textContent = idle; }, 1600);
+            setTimeout(() => { label.textContent = idle; btn.removeAttribute('data-copied'); }, 1600);
         });
     });
 }
@@ -250,7 +253,54 @@ function initVpsStatus() {
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 }
 
+/** DNS zone editor: filter chips, search, and type-aware hints in the add/edit record dialogs. */
+function initZoneEditor() {
+    document.querySelectorAll('[data-open-on-load]').forEach((p) => p.showPopover?.());
+    document.querySelectorAll('[data-zone-editor]').forEach((root) => {
+        const rows = [...root.querySelectorAll('[data-zone-row]')];
+        const chips = [...root.querySelectorAll('[data-zone-type]')];
+        const search = root.querySelector('[data-zone-search]');
+        const empty = root.querySelector('[data-zone-empty]');
+        let type = '';
+        const apply = () => {
+            const q = (search?.value ?? '').trim().toLowerCase();
+            let shown = 0;
+            rows.forEach((r) => {
+                const ok = (!type || r.dataset.type === type) && (!q || r.dataset.search.includes(q));
+                r.hidden = !ok;
+                shown += ok;
+            });
+            if (empty) empty.hidden = shown > 0 || rows.length === 0;
+        };
+        chips.forEach((c) => c.addEventListener('click', () => {
+            type = c.dataset.zoneType;
+            chips.forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+            apply();
+        }));
+        search?.addEventListener('input', apply);
+
+        const hints = JSON.parse(root.querySelector('[data-dns-hints]')?.textContent || '{}');
+        root.querySelectorAll('[data-dns-form]').forEach((form) => {
+            const select = form.querySelector('[data-dns-type]');
+            const sync = () => {
+                const t = select.value;
+                const [example, hint] = hints[t] ?? ['', ''];
+                const content = form.querySelector('[data-dns-content]');
+                if (content) content.placeholder = example;
+                const help = form.querySelector('[data-dns-hint]');
+                if (help) help.textContent = hint;
+                const prio = form.querySelector('[data-dns-priority]');
+                if (prio) prio.hidden = !['MX', 'SRV'].includes(t);
+                const proxy = form.querySelector('[data-dns-proxy]');
+                if (proxy) proxy.hidden = !['A', 'AAAA', 'CNAME'].includes(t);
+            };
+            select?.addEventListener('change', sync);
+        });
+    });
+}
+
 export function initUi() {
+    initZoneEditor();
     initCopy();
     initVpsStatus();
     initForms();
