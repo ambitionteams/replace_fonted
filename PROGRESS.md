@@ -248,7 +248,8 @@ Earlier next steps, kept for reference:
   `settings.admin_path_changed`; re-runs `route:cache` when routes are cached; redirects to the new `/{path}/settings`.
 - `LoginController::adminShow/adminStore` share `attempt()` with the client login (2FA challenge carries an `admin` flag); non-staff get the
   generic error + `admin.login.failed` audit; success audits `admin.login`. `bootstrap/app.php` `redirectGuestsTo` sends admin-area guests to the staff login.
-- View `admin/login.blade.php` (noindex, `SeoController::PRIVATE`); settings page has an "Admin URL" card. `ApplyTheme` + robots use the config path.
+- View `admin/login.blade.php`: standalone split page (no site header/footer; brand panel with the panel modules, form card with icons and show-password, links to client login and website), noindex, `SeoController::PRIVATE`. Local `.env` has `ADMIN_REQUIRE_2FA=false` until staff set up 2FA (production default stays on).
+- settings page has an "Admin URL" card. `ApplyTheme` + robots use the config path.
 - Tests: `tests/Feature/Admin/AdminLoginTest.php`. Local admin account created for the owner (password given in chat, not stored anywhere).
 
 ### Live catalogue sync (2026-12-06) ✅
