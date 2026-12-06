@@ -62,8 +62,9 @@ return [
     */
 
     'providers' => [
+        // Eloquent + one-time verification of imported WHMCS password hashes (App\Auth\LegacyAwareUserProvider).
         'users' => [
-            'driver' => 'eloquent',
+            'driver' => 'legacy-eloquent',
             'model' => env('AUTH_MODEL', User::class),
         ],
 

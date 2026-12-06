@@ -20,14 +20,46 @@ class User extends Authenticatable
         'address_line1', 'address_line2', 'city', 'state', 'postcode', 'country',
     ];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'legacy_password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
+
+    /** Staff roles and what they may open in /admin (App\Http\Middleware\EnsureStaff). Clients have role "client". */
+    public const ROLES = [
+        'client' => 'Client',
+        'support' => 'Support agent',
+        'billing' => 'Billing',
+        'admin' => 'Administrator',
+    ];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    public function hasTwoFactor(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
+    }
+
+    public function isStaff(): bool
+    {
+        return in_array($this->role, ['support', 'billing', 'admin'], true);
+    }
+
+    /** Admins pass every role check. */
+    public function hasRole(string ...$roles): bool
+    {
+        return $this->role === 'admin' || in_array($this->role, $roles, true);
+    }
+
+    public function isClosed(): bool
+    {
+        return $this->status === 'closed';
     }
 
     public function services(): HasMany

@@ -12,6 +12,7 @@
         ['dashboard.invoices', 'Invoices', 'receipt-indian-rupee', 'dashboard.invoices*'],
         ['dashboard.tickets', 'Support tickets', 'life-buoy', 'dashboard.tickets*'],
         ['dashboard.account', 'Account', 'user-round', 'dashboard.account*'],
+        ['dashboard.security', 'Security', 'shield-check', 'dashboard.security*'],
     ];
 @endphp
 

@@ -71,6 +71,8 @@ Route::delete('/cart/{id}', [CartController::class, 'remove'])->name('cart.remov
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1')->name('login.store');
+    Route::get('/login/two-factor', [LoginController::class, 'challenge'])->name('two-factor.challenge');
+    Route::post('/login/two-factor', [LoginController::class, 'verify'])->middleware('throttle:6,1')->name('two-factor.verify');
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1')->name('register.store');
     Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
@@ -114,6 +116,12 @@ Route::middleware('auth')->group(function () {
         Route::get('/account', [Client\AccountController::class, 'edit'])->name('account');
         Route::put('/account', [Client\AccountController::class, 'update'])->name('account.update');
         Route::put('/account/password', [Client\AccountController::class, 'password'])->name('account.password');
+
+        Route::get('/security', [Client\SecurityController::class, 'show'])->name('security');
+        Route::post('/security/two-factor', [Client\SecurityController::class, 'start'])->name('security.start');
+        Route::post('/security/two-factor/confirm', [Client\SecurityController::class, 'confirm'])->middleware('throttle:10,1')->name('security.confirm');
+        Route::post('/security/two-factor/recovery-codes', [Client\SecurityController::class, 'recovery'])->middleware('throttle:5,1')->name('security.recovery');
+        Route::delete('/security/two-factor', [Client\SecurityController::class, 'disable'])->middleware('throttle:5,1')->name('security.disable');
     });
     Route::get('/dashboard', Client\DashboardController::class)->name('dashboard');
 

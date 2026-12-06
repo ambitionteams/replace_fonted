@@ -22,6 +22,15 @@ final class Status
         'closed' => ['Closed', 'pill-muted'],
         'created' => ['Not completed', 'pill-muted'],
         'refund_due' => ['Refund due', 'pill-warn'],
+        'terminated' => ['Terminated', 'pill-muted'],
+        'inactive' => ['Inactive', 'pill-muted'],
+        'overdue' => ['Overdue', 'pill-bad'],
+        'running' => ['Running', 'pill-info'],
+        'ok' => ['OK', 'pill-good'],
+        'completed' => ['Completed', 'pill-good'],
+        'rolled_back' => ['Dry run (rolled back)', 'pill-info'],
+        'on' => ['On', 'pill-good'],
+        'off' => ['Off', 'pill-muted'],
     ];
 
     /** @return array{0: string, 1: string} [label, pill class] */
