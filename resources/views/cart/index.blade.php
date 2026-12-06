@@ -1,5 +1,5 @@
 {{-- Phase 1 cart. Phase 4 adds checkout (Razorpay / UPI / Stripe), accounts and orders. --}}
-@extends('layouts.app', ['title' => 'Your cart'])
+@extends('layouts.app', ['title' => 'Your cart', 'noindex' => true])
 
 @section('content')
 <section class="mx-auto max-w-3xl px-4 py-16 pb-24" data-reload-on-currency>

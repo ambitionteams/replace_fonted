@@ -10,14 +10,7 @@
     $featured = $pricing->plans('shared');
     $featuredCycles = $featured ? $pricing->cycles($featured[0]['slug']) : [];
     $featuredCycle = $featured ? $pricing->defaultCycle($featured[0]['slug']) : null;
-    $more = [
-        ['wordpress', route('products.wordpress')],
-        ['cloud', route('products.cloud')],
-        ['vps', route('products.vps')],
-        ['ai', route('hosting.ai')],
-        ['reseller', route('products.reseller')],
-        ['email', route('products.email')],
-    ];
+    $more = array_map(fn ($g) => [$g, $pricing->groupUrl($g)], ['wordpress', 'cloud', 'vps', 'ai', 'reseller', 'email']);
 @endphp
 
 @section('content')
@@ -153,7 +146,7 @@
             <p class="mt-4 text-lg">Most budget hosts save money on the parts you can't see. These are the parts we spend on.</p>
         </div>
 
-        <div class="mt-12 overflow-x-auto rounded-[var(--radius-panel)] border border-line-dark">
+        <div class="relative mt-12 overflow-x-auto rounded-[var(--radius-panel)] border border-line-dark">
             <table class="w-full min-w-[640px] text-left">
                 <caption class="sr-only">AmbitionHost infrastructure compared with a typical budget shared host</caption>
                 <thead class="bg-navy text-sm">

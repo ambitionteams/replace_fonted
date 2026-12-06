@@ -51,19 +51,11 @@ class RouteAuditTest extends TestCase
             }
         }
 
-        // Every public GET page must be reachable by links from the homepage (header/footer sitemap).
-        $public = collect(app('router')->getRoutes()->getRoutes())
-            ->filter(fn ($r) => in_array('GET', $r->methods())
-                && ! str_contains($r->uri(), '{')
-                && ! in_array('auth', $r->gatherMiddleware())
-                && ! in_array($r->getName(), ['domains.check', 'storage.local', 'storage.local.upload'], true)
-                && ! str_starts_with($r->uri(), '_') && $r->uri() !== 'up')
-            ->map(fn ($r) => '/'.ltrim($r->uri(), '/'))
-            ->values();
-
-        foreach ($public as $uri) {
-            $this->assertArrayHasKey($uri, $seen, "Page {$uri} is not linked from the site navigation");
+        // Every public page (same list the sitemap uses) must be reachable by links from the homepage.
+        foreach (\App\Http\Controllers\SeoController::publicRoutes() as $name) {
+            $uri = parse_url(route($name), PHP_URL_PATH) ?: '/';
+            $this->assertArrayHasKey($uri, $seen, "Page {$uri} ({$name}) is not linked from the site navigation");
         }
-        $this->assertGreaterThanOrEqual(18, count($seen));
+        $this->assertGreaterThanOrEqual(count(\App\Http\Controllers\SeoController::publicRoutes()), count($seen));
     }
 }

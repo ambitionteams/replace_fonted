@@ -9,7 +9,7 @@
     $cartCount = app(\App\Services\Cart\Cart::class)->count();
     $products = config('ambition.products');
 
-    // Mega-menu: panel => product groups (each must have a products.{group} route).
+    // Mega-menu: panel => product groups (URLs from PricingService::groupUrl(), config: ambition_pricing.groups.*.route).
     $menu = [
         'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'wordpress', 'reseller']],
         'cloud' => ['label' => 'Cloud & VPS', 'groups' => ['cloud', 'vps']],
@@ -18,12 +18,12 @@
     $productLink = function (string $group) use ($pricing, $products) {
         $slug = $pricing->cheapestPlan($group);
         return [
-            'url' => route("products.{$group}"),
+            'url' => $pricing->groupUrl($group),
             'name' => $pricing->group($group)['name'],
             'desc' => $products[$group]['menu'] ?? '',
             'slug' => $slug,
             'unit' => ($pricing->group($group)['per'] ?? 'month') === 'year' ? '/yr' : '/mo',
-            'active' => request()->routeIs("products.{$group}"),
+            'active' => request()->routeIs($pricing->group($group)['route'] ?? ''),
         ];
     };
     $icons = [
@@ -43,9 +43,50 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ isset($title) ? $title.' | ' : '' }}{{ config('ambition.brand') }}</title>
-    @isset($description)<meta name="description" content="{{ $description }}">@endisset
+    @php
+        $seoTitle = (isset($title) ? $title.' | ' : '').config('ambition.brand');
+        $seoDescription = $description ?? config('ambition.seo.description');
+        $seoImage = asset($ogImage ?? config('ambition.seo.og_image'));
+        $canonical = $canonical ?? url()->current();
+    @endphp
+    <title>{{ $seoTitle }}</title>
+    <meta name="description" content="{{ $seoDescription }}">
+    <link rel="canonical" href="{{ $canonical }}">
+    @if (! empty($noindex))<meta name="robots" content="noindex">@endif
     <meta name="theme-color" content="#090d16">
+    <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="{{ config('ambition.brand') }}">
+    <meta property="og:locale" content="en_IN">
+    <meta property="og:title" content="{{ $seoTitle }}">
+    <meta property="og:description" content="{{ $seoDescription }}">
+    <meta property="og:url" content="{{ $canonical }}">
+    <meta property="og:image" content="{{ $seoImage }}">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="{{ $seoTitle }}">
+    <meta name="twitter:description" content="{{ $seoDescription }}">
+    <meta name="twitter:image" content="{{ $seoImage }}">
+    @if (config('ambition.seo.twitter'))<meta name="twitter:site" content="{{ config('ambition.seo.twitter') }}">@endif
+    <script type="application/ld+json">{!! json_encode(array_filter([
+        '@context' => 'https://schema.org',
+        '@type' => 'Organization',
+        'name' => config('ambition.brand'),
+        'legalName' => config('ambition.legal_name'),
+        'url' => route('home'),
+        'logo' => asset('images/logo.png'),
+        'email' => config('ambition.contact.support_email'),
+        'telephone' => config('ambition.contact.phone') ?: null,
+        'taxID' => config('ambition.gstin') ?: null,
+        'address' => ['@type' => 'PostalAddress', 'addressCountry' => 'IN', 'streetAddress' => config('ambition.address')],
+        'contactPoint' => [
+            ['@type' => 'ContactPoint', 'contactType' => 'sales', 'email' => config('ambition.contact.sales_email'), 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi']],
+            ['@type' => 'ContactPoint', 'contactType' => 'technical support', 'email' => config('ambition.contact.support_email'), 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi'], 'hoursAvailable' => 'Mo-Su 00:00-23:59'],
+        ],
+        'sameAs' => config('ambition.seo.same_as') ?: null,
+    ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+    @stack('schema')
     <x-pricing-boot />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @stack('head')
@@ -117,6 +158,10 @@
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Search for a domain</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Check availability across .in, .com, .co.in and more.</span>
                                     </a></li>
+                                    <li><a href="{{ route('domains.transfer') }}" class="group block rounded-lg p-4 hover:bg-ice">
+                                        <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Transfer a domain</span>
+                                        <span class="mt-1 block text-sm font-normal text-ink-soft">Move it here with zero downtime. One year added.</span>
+                                    </a></li>
                                     <li><a href="{{ route('domains.index') }}#pricing" class="group block rounded-lg p-4 hover:bg-ice">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Domain pricing</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Registration, renewal and transfer prices for every extension.</span>
@@ -169,7 +214,8 @@
             @endforeach
             <ul class="mt-6 divide-y divide-line border-y border-line">
                 <li><a href="{{ route('hosting.ai') }}" class="flex items-center gap-2 py-3 font-semibold text-ink">AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[11px] font-bold text-emerald-strong">New</span></a></li>
-                <li><a href="{{ route('domains.index') }}" class="block py-3 font-semibold text-ink">Domains</a></li>
+                <li><a href="{{ route('domains.index') }}" class="block py-3 font-semibold text-ink">Domain search</a></li>
+                <li><a href="{{ route('domains.transfer') }}" class="block py-3 font-semibold text-ink">Domain transfer</a></li>
                 <li><a href="{{ route('contact') }}" class="block py-3 font-semibold text-ink">Contact sales</a></li>
             </ul>
             <a href="{{ $clientArea }}" class="btn-primary mt-6 w-full">{{ auth()->check() ? 'Client area' : 'Client login' }}</a>
@@ -197,7 +243,7 @@
                         <p class="font-semibold text-paper">Hosting</p>
                         <ul class="mt-4 space-y-3 text-[15px]">
                             @foreach (['shared', 'wordpress', 'cloud', 'vps', 'reseller'] as $group)
-                                <li><a class="hover:text-paper" href="{{ route("products.{$group}") }}">{{ $pricing->group($group)['name'] }}</a></li>
+                                <li><a class="hover:text-paper" href="{{ $pricing->groupUrl($group) }}">{{ $pricing->group($group)['name'] }}</a></li>
                             @endforeach
                             <li><a class="hover:text-paper" href="{{ route('hosting.ai') }}">AI Hosting</a></li>
                         </ul>
@@ -207,8 +253,9 @@
                         <ul class="mt-4 space-y-3 text-[15px]">
                             <li><a class="hover:text-paper" href="{{ route('domains.index') }}">Domain search</a></li>
                             <li><a class="hover:text-paper" href="{{ route('domains.index') }}#pricing">Domain pricing</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('products.email') }}">Business Email</a></li>
-                            <li><a class="hover:text-paper" href="{{ route('products.ssl') }}">SSL Certificates</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('domains.transfer') }}">Domain transfer</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('email') }}">Business Email</a></li>
+                            <li><a class="hover:text-paper" href="{{ route('ssl') }}">SSL Certificates</a></li>
                         </ul>
                     </nav>
                     <nav aria-label="Company">

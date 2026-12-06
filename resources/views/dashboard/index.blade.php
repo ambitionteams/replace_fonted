@@ -1,5 +1,5 @@
 {{-- Phase 1/2 client-area shell. Phase 4 fills services, domains, invoices and tickets. --}}
-@extends('layouts.app', ['title' => 'Client area'])
+@extends('layouts.app', ['title' => 'Client area', 'noindex' => true])
 
 @section('content')
 <section class="bg-ice px-4 py-16">

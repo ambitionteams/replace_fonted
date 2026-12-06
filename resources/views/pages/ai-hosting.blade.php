@@ -103,7 +103,7 @@ Processed on this server. Nothing left India."></span><span class="ai-caret" ari
 <section class="mx-auto max-w-7xl px-4 py-20">
     <h2 class="text-4xl font-bold">Which plan runs which model?</h2>
     <p class="mt-3 max-w-2xl text-lg text-ink-soft">Memory decides the largest model you can load. These figures are for 4-bit quantised models, the format Ollama uses by default.</p>
-    <div class="mt-8 overflow-x-auto rounded-[var(--radius-panel)] border border-line">
+    <div class="relative mt-8 overflow-x-auto rounded-[var(--radius-panel)] border border-line">
         <table class="w-full min-w-[640px] text-left">
             <thead class="bg-ice text-sm text-ink-soft">
                 <tr>

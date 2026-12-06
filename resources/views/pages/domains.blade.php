@@ -33,7 +33,7 @@
         @endforeach
     </div>
 
-    <div class="mt-6 overflow-x-auto rounded-[var(--radius-panel)] border border-line">
+    <div class="relative mt-6 overflow-x-auto rounded-[var(--radius-panel)] border border-line">
         <table class="w-full min-w-[640px] text-left">
             <thead class="bg-ice text-sm">
                 <tr>

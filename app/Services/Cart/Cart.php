@@ -4,6 +4,7 @@ namespace App\Services\Cart;
 
 use App\Services\Pricing\PricingService;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 /**
@@ -22,7 +23,8 @@ class Cart
         return $this->push(['type' => 'plan', 'slug' => $slug, 'cycle' => $cycle]);
     }
 
-    public function addDomain(string $domain, string $tld, string $action, int $years): string
+    /** $epp (transfers only) is stored encrypted; sessions live in the database. */
+    public function addDomain(string $domain, string $tld, string $action, int $years, ?string $epp = null): string
     {
         foreach ($this->raw() as $id => $item) {
             if ($item['type'] === 'domain' && $item['domain'] === $domain) {
@@ -30,7 +32,10 @@ class Cart
             }
         }
 
-        return $this->push(['type' => 'domain', 'domain' => $domain, 'tld' => $tld, 'action' => $action, 'years' => $years]);
+        return $this->push(array_filter([
+            'type' => 'domain', 'domain' => $domain, 'tld' => $tld, 'action' => $action, 'years' => $years,
+            'epp' => $epp !== null ? Crypt::encryptString($epp) : null,
+        ], fn ($v) => $v !== null));
     }
 
     public function remove(string $id): void
@@ -38,6 +43,14 @@ class Cart
         $items = $this->raw();
         unset($items[$id]);
         $this->session->put(self::KEY, $items);
+    }
+
+    /** Decrypted EPP code for a transfer line (checkout / registrar job only). */
+    public function eppCode(string $id): ?string
+    {
+        $epp = $this->raw()[$id]['epp'] ?? null;
+
+        return $epp ? Crypt::decryptString($epp) : null;
     }
 
     public function count(): int
@@ -74,7 +87,8 @@ class Cart
                 $lines[] = [
                     'id' => $id,
                     'title' => $item['domain'],
-                    'detail' => ucfirst($item['action']).' · '.$item['years'].' '.Str::plural('year', $item['years']),
+                    'detail' => ($item['action'] === 'transfer' ? 'Transfer, EPP code received, adds ' : 'Register for ')
+                        .$item['years'].' '.Str::plural('year', $item['years']),
                     'amount' => round($amount, 2),
                     'renewal' => $renew,
                 ];

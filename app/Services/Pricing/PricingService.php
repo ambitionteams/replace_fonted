@@ -92,6 +92,33 @@ class PricingService
         return array_values($plans);
     }
 
+    /** Public URL of a product group's page (route + optional #anchor from config). */
+    public function groupUrl(string $group): ?string
+    {
+        $meta = $this->group($group);
+        if (! $meta || empty($meta['route']) || ! \Illuminate\Support\Facades\Route::has($meta['route'])) {
+            return null;
+        }
+
+        return route($meta['route']).(empty($meta['anchor']) ? '' : '#'.$meta['anchor']);
+    }
+
+    /** Lowest and highest per-unit price in a group (current currency), for JSON-LD AggregateOffer. */
+    public function priceRange(string $group, ?string $currency = null): ?array
+    {
+        $values = [];
+        foreach ($this->plans($group) as $plan) {
+            foreach ($this->cycles($plan['slug']) as $cycle) {
+                $v = $this->quote($plan['slug'], $cycle, $currency)['per_unit'] ?? null;
+                if ($v !== null) {
+                    $values[] = $v;
+                }
+            }
+        }
+
+        return $values ? ['low' => min($values), 'high' => max($values)] : null;
+    }
+
     /** Slug of the plan with the lowest per-unit price (at its default cycle) in a group, for "from ₹X/mo". */
     public function cheapestPlan(string $group): ?string
     {

@@ -47,6 +47,9 @@ nullable `legacy_whmcs_*` column used by that importer.
 - All "Buy now" / "Order" buttons → `POST /cart/add` (`route('cart.add')`). Domain search → `GET /domains/check` (JSON, RDAP-based, concurrent).
 - Client login → `route('login')` (native Laravel auth); logged-in users → `route('dashboard')`.
 - No link may point to WHMCS (`my.ambitionhost.in`, `cart.php`, `clientarea.php`, …).
+- Link to a product group with `app(PricingService::class)->groupUrl('vps')` (route + anchor from the group's `route`/`anchor`
+  in `config/ambition_pricing.php`), never a literal path. Old URLs live in `legacy_path` and 301 to the new page.
+- Sensitive cart data (EPP/auth codes) is stored encrypted (`Crypt`) and never echoed back to the page.
 
 ## 5. Zero broken links rule
 
@@ -54,6 +57,15 @@ nullable `legacy_whmcs_*` column used by that importer.
   `routes/web.php` and renders a styled Blade view. Never link to a page "that will exist later": add it to the menu
   in the same commit that creates the route.
 - `tests/Feature/RouteAuditTest.php` crawls every internal link from `/`. It must pass before every commit (`php artisan test`).
+  It also requires every page in `SeoController::publicRoutes()` (the sitemap list) to be linked somewhere.
+
+## 5a. SEO rules
+
+- Every public page passes `title` and `description` to `@extends('layouts.app', [...])`; private pages pass `'noindex' => true`
+  and their route name goes in `SeoController::PRIVATE`. The layout renders canonical, Open Graph, Twitter and Organization JSON-LD.
+- Product pages add `<x-product.schema group="..." />` (Product/AggregateOffer priced by `PricingService`) and `<x-product.faq-section>` (FAQPage).
+- JSON-LD is printed with `{!! json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}`, never multi-line `@json()`.
+- `/sitemap.xml` and `/robots.txt` are dynamic routes; there is no static `public/robots.txt`. Outside production robots disallows everything.
 
 ## 6. Design system: "Midnight & Cobalt" (enterprise cloud palette)
 
@@ -104,15 +116,19 @@ app/Services/Domains/DomainAvailability.php  RDAP availability (registrar driver
 app/Services/Cart/Cart.php        session cart (stores choices, prices recalculated)
 app/Http/Middleware/ResolveCurrency.php
 resources/js/currency.js          currency + billing-cycle engine
-app/Http/Controllers/ProductController.php  data-driven product pages (one template for every pricing group)
+app/Http/Controllers/ContactController.php  /contact form → Inquiry model (+ InquiryReceived mail, honeypot, throttle)
+app/Http/Controllers/SeoController.php      sitemap.xml, robots.txt, publicRoutes() (also used by RouteAuditTest)
 app/Http/Controllers/Auth/LoginController.php  client-area login/logout
 resources/js/{currency,menu,domain-search}.js  currency+cycle engine, mega-menu/drawer, live RDAP search
 resources/views/components/*      price, tld-price, currency-switcher, cycle-toggle, add-to-cart, tax-note, pricing-boot,
-                                  plan-card, domain-search, faq, page-hero, payment-badges, status-indicator, logo, icon/*
+                                  plan-card, domain-search, faq, page-hero (optional aside), payment-badges, status-indicator, logo, icon/*
 resources/views/layouts/app.blade.php       master layout: glass mega-menu header + enterprise footer
 resources/views/layouts/document.blade.php  long-form text pages (legal, about)
 resources/views/home.blade.php    homepage
-resources/views/products/show.blade.php     all hosting product pages except AI
+resources/views/hosting/{shared,wordpress,vps,reseller}.blade.php   dedicated product pages (vps page also hosts managed cloud at #cloud)
+resources/views/products/{email,ssl}.blade.php  email + SSL product pages; resources/views/pages/ai-hosting.blade.php AI hosting
+resources/views/components/product/*        hero-cta, plans, compare, architecture, steps, faq-section, schema (product page building blocks)
+resources/views/pages/{domains,domain-transfer,contact,about,status}.blade.php
 ```
 
 ## 8. Workflow & handoff rule

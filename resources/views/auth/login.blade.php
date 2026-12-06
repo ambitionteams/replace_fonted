@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Client login'])
+@extends('layouts.app', ['title' => 'Client login', 'noindex' => true])
 
 @section('content')
 <section class="bg-ice px-4 py-20">

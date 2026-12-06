@@ -19,8 +19,9 @@ class PagesAndAuthTest extends TestCase
 
     public function test_every_product_group_page_renders_its_plans_with_live_prices(): void
     {
-        foreach (config('ambition_pricing.groups') as $group => $meta) {
-            $res = $this->get($meta['path'])->assertOk();
+        $pricing = app(\App\Services\Pricing\PricingService::class);
+        foreach (array_keys(config('ambition_pricing.groups')) as $group) {
+            $res = $this->get($pricing->groupUrl($group))->assertOk();
             foreach (config("ambition_pricing.plans.{$group}") as $plan) {
                 $res->assertSee($plan['name']);
             }

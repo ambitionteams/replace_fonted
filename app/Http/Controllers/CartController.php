@@ -55,6 +55,11 @@ class CartController extends Controller
                 'domain' => ['required', 'string', 'max:253'],
                 'action' => ['nullable', Rule::in(['register', 'transfer'])],
                 'years' => ['nullable', 'integer', 'min:1', 'max:10'],
+                'epp_code' => ['exclude_unless:action,transfer', 'required', 'string', 'min:6', 'max:64', 'regex:/^\S+$/'],
+            ], [
+                'epp_code.required' => 'Enter the EPP (authorisation) code from your current registrar.',
+                'epp_code.min' => 'That EPP code looks too short. Copy it exactly as your registrar sent it.',
+                'epp_code.regex' => 'EPP codes do not contain spaces. Copy it exactly as your registrar sent it.',
             ]);
             $domain = DomainAvailability::normalise($input['domain']);
             $split = $domain ? app(DomainAvailability::class)->split($domain) : null;
@@ -63,8 +68,12 @@ class CartController extends Controller
             }
             $tld = $this->pricing->tld($split[1]);
             $years = max($tld['min_years'], min($tld['max_years'], (int) ($input['years'] ?? $tld['min_years'])));
-            $this->cart->addDomain($domain, $split[1], $input['action'] ?? 'register', $years);
-            $message = $domain.' added to your cart.';
+            $action = $input['action'] ?? 'register';
+            if ($action === 'transfer') {
+                $years = 1; // a transfer always adds exactly one year
+            }
+            $this->cart->addDomain($domain, $split[1], $action, $years, $input['epp_code'] ?? null);
+            $message = $action === 'transfer' ? "Transfer of {$domain} added to your cart." : $domain.' added to your cart.';
         }
 
         if ($request->expectsJson()) {

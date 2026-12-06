@@ -12,6 +12,13 @@ return [
     'address' => env('AMBITION_ADDRESS', 'India'),
     'gstin' => env('AMBITION_GSTIN', ''),
 
+    'seo' => [
+        'description' => 'Fast LiteSpeed NVMe web, cloud and AI hosting from an Indian data center. Free SSL, Imunify360 security, UPI payments and GST invoices.',
+        'og_image' => 'images/og-default.png',   // 1200x630, relative to /public
+        'twitter' => env('AMBITION_TWITTER', ''), // e.g. @ambitionhost
+        'same_as' => array_values(array_filter(explode(',', (string) env('AMBITION_SOCIAL_URLS', '')))), // comma-separated profile URLs
+    ],
+
     'trust' => [
         'clients' => '5,000+',
         'websites' => '5,000+ active websites',
@@ -30,6 +37,10 @@ return [
         'phone' => env('AMBITION_PHONE', ''),
         'whatsapp' => env('AMBITION_WHATSAPP', ''),
         'hours' => 'Support tickets 24/7. Phone and chat 9 am to 9 pm IST, Monday to Saturday.',
+        'reply_time' => 'We reply to sales enquiries within 4 working hours.',
+        // Where new contact-form enquiries are emailed (they are always stored in the `inquiries` table).
+        'inquiry_recipient' => env('AMBITION_INQUIRY_EMAIL', env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.in')),
+        'departments' => ['sales' => 'Sales & plan advice', 'support' => 'Technical support', 'billing' => 'Billing & GST invoices', 'partnership' => 'Reseller & partnerships'],
     ],
 
     'domains' => [
@@ -71,80 +82,232 @@ return [
     ],
 
     /*
-    | Copy for the data-driven product pages (/shared-hosting, /vps-hosting, ...).
-    | Keys match config('ambition_pricing.groups'). AI Hosting has its own bespoke page.
+    | Copy for the product pages (/hosting/shared, /hosting/vps, /email, ...).
+    | Keys match config('ambition_pricing.groups'). Prices are NEVER here (PricingService).
+    | 'compare' rows: [label, [value per plan, in the plan order of the group]]; true/false render as check/cross.
     */
     'products' => [
         'shared' => [
             'menu' => 'Websites, blogs and small business sites',
-            'headline' => 'Fast shared hosting for Indian businesses.',
-            'intro' => 'LiteSpeed web servers, NVMe storage and Imunify360 security in an Indian data center. cPanel included, free SSL on every site.',
-            'included' => ['Free SSL on every domain', 'cPanel control panel', '1-click WordPress and 400+ apps', 'Imunify360 malware protection', 'LiteSpeed Cache', 'Free migration from your current host'],
+            'seo_title' => 'Shared Hosting in India: LiteSpeed NVMe, Free SSL',
+            'headline' => 'Shared hosting that is fast where your customers are.',
+            'intro' => 'LiteSpeed web servers on NVMe storage, in an Indian data center, protected by Imunify360. cPanel and free SSL on every site, and we move your existing site for free.',
+            'architecture' => [
+                ['Imunify360', 'Real-time malware scanning, web application firewall and proactive defence on every account.'],
+                ['LiteSpeed Enterprise + LSCache', 'Event-driven web server that serves cached pages without waking PHP. A drop-in replacement for Apache with .htaccess support.'],
+                ['PHP 8.1 to 8.3, MariaDB, Redis', 'Pick your PHP version per site from cPanel. Redis object cache on Business and Pro.'],
+                ['CloudLinux isolation', 'Each account gets its own guaranteed slice of CPU and memory, so a noisy neighbour cannot slow you down.'],
+                ['NVMe SSD in RAID-10', 'Up to 6x faster reads than SATA SSD, mirrored so a failed drive never takes your site down.'],
+                ['Indian data center', 'Tier III facility with redundant power and multiple upstream carriers. Lower latency for visitors in India.'],
+            ],
+            'compare' => [
+                ['Free SSL', [true, true, true]],
+                ['LiteSpeed Cache', [true, true, true]],
+                ['Imunify360 security', [true, true, true]],
+                ['Free domain for 1 year', [false, '.in', '.com']],
+                ['Redis object cache', [false, true, true]],
+                ['Daily backups', [false, true, true]],
+                ['Dedicated IP', [false, false, true]],
+                ['CPU & memory', ['1x', '1.5x', '2x']],
+                ['Priority support', [false, false, true]],
+            ],
+            'steps_title' => 'Free migration in three steps',
+            'steps' => [
+                ['Choose a plan', 'Pick any shared plan. Your account is ready in a minute.'],
+                ['Send us your old host login', 'Share it from the client area. We copy files, databases and email while your old site keeps running.'],
+                ['Point your domain', 'We check everything works on a preview link, then you update nameservers. No downtime.'],
+            ],
             'faq' => [
                 ['Can you move my site from another host?', 'Yes. Our team migrates websites, databases and email for free on every plan. Most moves finish within 24 hours.'],
                 ['Is there a setup fee?', 'No. You pay the plan price shown and nothing else. GST is added at checkout for Indian customers.'],
+                ['What does "unmetered bandwidth" mean?', 'We do not charge for traffic. Normal website use is covered; see our acceptable use policy for fair-use limits on CPU and memory.'],
                 ['Can I upgrade later?', 'Yes, upgrade from the client area at any time. You only pay the difference for the rest of your billing period.'],
             ],
         ],
         'wordpress' => [
             'menu' => 'Managed WordPress and WooCommerce',
-            'headline' => 'Managed WordPress that stays fast and patched.',
-            'intro' => 'We handle WordPress core updates, caching and malware cleanup, so you can work on your content and store.',
-            'included' => ['Automatic WordPress core updates', 'LSCache + QUIC.cloud CDN', 'Staging site with one-click push', 'Daily backups with 1-click restore', 'Malware scan and cleanup', 'Free SSL'],
+            'seo_title' => 'Managed WordPress Hosting in India: LiteSpeed Cache, Staging',
+            'headline' => 'Managed WordPress that stays fast, patched and backed up.',
+            'intro' => 'LiteSpeed Cache tuned for WordPress, one-click staging, and automatic updates that roll back if something breaks. You write and sell; we keep it running.',
+            'pillars' => [
+                ['LiteSpeed Cache, preconfigured', 'Full-page cache, image optimisation, CSS/JS minification and QUIC.cloud CDN are switched on and tuned when your site is created. Logged-in WooCommerce carts stay uncached and correct.'],
+                ['Staging with one-click push', 'Clone your live site to a private staging copy, test a theme or plugin update, then push files, database or both back to live.'],
+                ['Safe automatic updates', 'Core and plugin security releases install automatically. We take a snapshot first and roll back if the site returns errors afterwards.'],
+                ['Malware scan and cleanup', 'Imunify360 scans every upload. If something gets through, we clean it at no cost.'],
+            ],
+            'dashboard' => [
+                ['LiteSpeed Cache', 'Active, 94% cache hit rate'],
+                ['Staging site', 'staging.mybrand.in, in sync'],
+                ['Auto-updates', 'WordPress 6.x, 14 plugins up to date'],
+                ['Last backup', 'Today, 02:00 IST'],
+                ['Malware scan', 'Clean'],
+            ],
+            'compare' => [
+                ['Managed core updates', [true, true, true]],
+                ['LSCache + QUIC.cloud CDN', [true, true, true]],
+                ['Redis object cache', [false, true, true]],
+                ['WooCommerce optimised', [false, true, true]],
+                ['Free domain for 1 year', [false, '.in', '.in']],
+                ['On-demand backups', [false, false, true]],
+                ['White-label client reports', [false, false, true]],
+            ],
+            'steps_title' => 'Ship changes without breaking your live site',
+            'steps' => [
+                ['Create a staging copy', 'One click from the WordPress Toolkit. It is private and hidden from search engines.'],
+                ['Test your change', 'Update plugins, try a new theme or edit code on staging.'],
+                ['Push to live', 'Push files, database or both. A snapshot of the live site is taken first, so you can undo.'],
+            ],
             'faq' => [
                 ['Do I need to know WordPress to start?', 'No. WordPress is installed and ready when you log in, with a starter theme you can change in a click.'],
-                ['Is WooCommerce supported?', 'Yes. WP Business and WP Pro add Redis object caching, which keeps product and checkout pages fast.'],
+                ['Is WooCommerce supported?', 'Yes. WP Business and WP Pro add Redis object caching, which keeps product, cart and checkout pages fast.'],
+                ['Can I install any plugin?', 'Almost all of them. A small list of plugins that duplicate our caching or backups, or are known to be insecure, is blocked for your safety.'],
+                ['Will you migrate my WordPress site?', 'Yes, free, with zero downtime. We test it on a preview link before you switch DNS.'],
             ],
         ],
         'cloud' => [
             'menu' => 'Guaranteed resources, managed for you',
-            'headline' => 'Cloud hosting with resources that are yours alone.',
-            'intro' => 'Dedicated CPU and memory with a managed control panel. The power of a server without managing one.',
-            'included' => ['Guaranteed CPU and RAM', 'LiteSpeed Enterprise', 'Dedicated IPv4', 'Daily backups', 'Free SSL', 'Managed security updates'],
-            'faq' => [
-                ['How is cloud different from shared hosting?', 'Shared plans share CPU and memory with other sites. Cloud plans reserve them for you, so traffic spikes elsewhere never slow your site.'],
-                ['Do I need server skills?', 'No. Cloud plans are fully managed and come with a control panel. Choose VPS if you want root access.'],
-            ],
+            'headline' => 'Managed cloud',
+            'intro' => 'Dedicated CPU and memory with cPanel and our team managing the server. The power of a server without managing one.',
+            'faq' => [],
         ],
         'vps' => [
             'menu' => 'Full root access on KVM',
-            'headline' => 'KVM VPS with full root access, hosted in India.',
-            'intro' => 'NVMe-backed virtual servers for apps, APIs, databases and bots. Pick your Linux distribution and deploy in minutes.',
-            'included' => ['Full root access', 'KVM virtualisation', 'NVMe storage', 'Choice of Linux distribution', 'Snapshots', 'DDoS protection'],
+            'seo_title' => 'Cloud & VPS Hosting in India: KVM, NVMe, Full Root Access',
+            'headline' => 'KVM VPS and managed cloud, hosted in India.',
+            'intro' => 'NVMe-backed virtual servers with full root access for apps, APIs and databases. Or let us manage it: cloud plans add cPanel and our engineers.',
+            'os' => [
+                ['ubuntu', 'Ubuntu', '24.04 LTS', 'apt'],
+                ['debian', 'Debian', '12', 'apt'],
+                ['almalinux', 'AlmaLinux', '9', 'dnf'],
+                ['rocky', 'Rocky Linux', '9', 'dnf'],
+            ],
+            'kvm_specs' => [
+                ['Virtualisation', 'KVM, full hardware virtualisation with your own kernel'],
+                ['Processor', 'Dedicated vCPU threads on AMD EPYC'],
+                ['Storage', 'NVMe SSD in RAID-10'],
+                ['Network', '1 Gbps port, IPv4 + IPv6'],
+                ['Protection', 'Always-on network DDoS mitigation'],
+                ['Access', 'Full root, SSH keys, browser VNC console, rescue mode'],
+                ['Snapshots', 'Weekly on VPS 1–2, daily on VPS 4–8'],
+                ['Location', 'Indian data center'],
+            ],
+            'managed_compare' => [
+                ['Root access', 'Yes', 'No (cPanel access)'],
+                ['Control panel', 'Optional cPanel licence', 'cPanel included'],
+                ['OS & security updates', 'You', 'Our team'],
+                ['Web server tuning', 'You', 'LiteSpeed Enterprise, tuned by us'],
+                ['Backups', 'Snapshots', 'Daily backups + snapshots'],
+                ['Best for', 'Developers, custom stacks, bots, game servers', 'Businesses that want server power without sysadmin work'],
+            ],
             'faq' => [
-                ['Which operating systems can I install?', 'Ubuntu, Debian, AlmaLinux and Rocky Linux are available on deploy. Contact support for custom ISOs.'],
-                ['Is the VPS managed?', 'VPS plans are self-managed. Add a cPanel licence, or choose Cloud hosting if you want us to manage the server.'],
+                ['Which operating systems can I install?', 'Ubuntu, Debian, AlmaLinux and Rocky Linux are one-click on deploy, and you can reinstall any time. Contact support for a custom ISO.'],
+                ['What is the difference between VPS and Cloud?', 'VPS is self-managed with full root access. Cloud is managed by us with cPanel and LiteSpeed Enterprise. See the comparison above.'],
+                ['How fast is provisioning?', 'VPS servers are usually ready within 5 minutes of payment.'],
+                ['Can I upgrade without migrating?', 'Yes. Resize CPU, memory and storage from the client area; a reboot applies the change.'],
             ],
         ],
         'reseller' => [
             'menu' => 'Start your own hosting brand',
-            'headline' => 'Reseller hosting to run your own hosting brand.',
-            'intro' => 'WHM and cPanel accounts under your brand, with white-label nameservers and Indian infrastructure behind them.',
-            'included' => ['WHM + cPanel', 'White-label nameservers', 'Free SSL on every account', 'Imunify360 on every account', 'LiteSpeed web server', 'Free migrations'],
+            'seo_title' => 'White-label Reseller Hosting in India: WHM & cPanel',
+            'headline' => 'Run your own hosting brand. We run the servers.',
+            'intro' => 'WHM and cPanel accounts under your name, white-label nameservers, and LiteSpeed + Imunify360 behind every client site. You set the prices and keep the margin.',
+            // Starting values for the profit calculator, per currency (a business input, not our price).
+            'calculator' => ['clients' => 20, 'charge' => ['INR' => 299, 'USD' => 5]],
+            'agency' => [
+                ['White-label everything', 'Private nameservers (ns1.youragency.in), your logo in cPanel, and no AmbitionHost branding anywhere your clients look.'],
+                ['WHM account control', 'Create packages, set resource limits, suspend and unsuspend accounts, and reset passwords from WHM.'],
+                ['Free migrations for your clients', 'Bring every client over from your old host. We move them at no cost.'],
+                ['Security on every account', 'Imunify360 and free SSL on every cPanel account, so one hacked client site never spreads.'],
+                ['Billing is yours', 'Invoice your clients directly in your own currency and keep 100% of what you charge.'],
+                ['Partner support', 'Our engineers answer your technical tickets; you stay the face your clients know.'],
+            ],
+            'architecture' => [
+                ['WHM + cPanel', 'Industry-standard control panels your clients already know.'],
+                ['LiteSpeed Enterprise', 'Faster sites for your clients, fewer support tickets for you.'],
+                ['CloudLinux + Imunify360', 'Every account isolated and protected.'],
+                ['NVMe SSD, Indian data center', 'Fast storage, close to Indian visitors.'],
+            ],
+            'compare' => [
+                ['White-label nameservers', [true, true, true]],
+                ['Free SSL on every account', [true, true, true]],
+                ['Imunify360', [true, true, true]],
+                ['Daily backups', [false, true, true]],
+                ['Dedicated IP', [false, false, true]],
+                ['Account manager', [false, false, true]],
+            ],
             'faq' => [
-                ['Will my clients see AmbitionHost?', 'No. Nameservers, control panel and emails can all carry your own brand.'],
+                ['Will my clients see AmbitionHost?', 'No. Nameservers, control panel branding and emails can all carry your own brand.'],
                 ['Can I bill my clients myself?', 'Yes. You set your own prices and invoice your clients directly.'],
+                ['What happens if I outgrow my plan?', 'Upgrade to the next reseller plan from the client area. Your client accounts move with you, with no downtime.'],
+                ['Do you support my clients directly?', 'No. Your clients contact you, and you can escalate anything technical to our partner support team.'],
             ],
         ],
         'email' => [
             'menu' => 'Professional email on your domain',
-            'headline' => 'Business email that looks as professional as you are.',
-            'intro' => 'Mailboxes on your own domain, with spam filtering and sync to every phone and laptop. Priced per mailbox.',
-            'included' => ['Webmail, IMAP, POP and SMTP', 'Spam and virus filtering', 'Mobile and desktop sync', 'Aliases and forwarders', 'Hosted in India', '99.9% uptime'],
+            'seo_title' => 'Business Email Hosting in India: Your Domain, Per Mailbox',
+            'headline' => 'Email on your own domain, delivered to the inbox.',
+            'intro' => 'Professional mailboxes like you@yourbrand.in with spam filtering, SPF, DKIM and DMARC set up for you, and sync to every phone and laptop. Priced per mailbox.',
+            'dns' => [
+                ['MX', '@', 'mx1.ambitionhost.in', '10'],
+                ['MX', '@', 'mx2.ambitionhost.in', '20'],
+                ['TXT', '@', 'v=spf1 include:_spf.ambitionhost.in ~all', ''],
+                ['TXT', 'default._domainkey', 'v=DKIM1; k=rsa; p=MIIBIjANBg…', ''],
+                ['TXT', '_dmarc', 'v=DMARC1; p=quarantine; rua=mailto:dmarc@yourbrand.in', ''],
+            ],
+            'deliverability' => [
+                ['SPF, DKIM and DMARC', 'Signed and authenticated so Gmail and Outlook trust your mail.'],
+                ['Spam & virus filtering', 'Inbound mail is filtered before it reaches your inbox.'],
+                ['Works everywhere', 'Webmail, plus IMAP, POP and SMTP for Outlook, Apple Mail, Thunderbird, Android and iPhone.'],
+                ['Hosted in India', 'Your mail is stored on servers in India.'],
+            ],
+            'compare' => [
+                ['Webmail, IMAP, POP, SMTP', [true, true, true]],
+                ['Spam & virus filtering', [true, true, true]],
+                ['Calendar & contacts sync', [false, true, true]],
+                ['Email archiving', [false, true, true]],
+                ['Retention policies', [false, false, true]],
+            ],
             'faq' => [
-                ['Can I keep my website with another host?', 'Yes. Point only your MX records to us and your website keeps running where it is.'],
-                ['How is the price calculated?', 'Plans are priced per mailbox per month. Add as many mailboxes as you need at checkout.'],
+                ['Can I keep my website with another host?', 'Yes. Point only your MX and TXT records to us and your website keeps running where it is.'],
+                ['How is the price calculated?', 'Plans are priced per mailbox per month. Use the calculator above, then choose the number of mailboxes at checkout.'],
+                ['Can you move my existing email?', 'Yes. We import mail from Gmail, Google Workspace, Microsoft 365 or any IMAP server for free.'],
             ],
         ],
         'ssl' => [
             'menu' => 'DV, wildcard, OV and EV certificates',
+            'seo_title' => 'SSL Certificates in India: DV, Wildcard, OV, EV',
             'headline' => 'SSL certificates for every level of trust.',
-            'intro' => 'Every hosting plan already includes free SSL. Upgrade for wildcard coverage, organisation validation or the highest assurance for payments.',
-            'included' => ['256-bit encryption', 'Trusted by all major browsers', 'Site seal', 'Installation help from our team', 'Reissue at no cost', 'Warranty included'],
+            'intro' => 'Every hosting plan already includes free SSL. Upgrade for wildcard coverage, verified business identity, or the highest assurance for payments.',
+            'validation' => [
+                ['What we check', 'You control the domain', 'You control the domain', 'Your business is registered and reachable', 'Full legal, physical and operational checks'],
+                ['Issued in', 'Minutes', 'Minutes', '1–3 working days', '3–5 working days'],
+                ['Shown in certificate', 'Domain name', 'Domain and all subdomains', 'Domain + company name', 'Domain + verified company name'],
+                ['Best for', 'Blogs, portfolios, small sites', 'Sites with many subdomains', 'Business and lead-gen sites', 'Banks, fintech, large stores'],
+            ],
             'faq' => [
                 ['Do I need a paid SSL if hosting includes free SSL?', 'For most blogs and business sites, no. Paid certificates add wildcard coverage, business identity checks and warranty, which payment and finance sites often need.'],
-                ['How long does issuance take?', 'Domain validated certificates are issued in minutes. OV and EV take 1 to 5 working days for identity checks.'],
+                ['Will you install it for me?', 'Yes. If your site is hosted with us we install it automatically. Elsewhere, our team will help you install it.'],
+                ['Can I reissue the certificate?', 'Yes, as many times as you like during its validity, for example after moving servers.'],
             ],
+        ],
+    ],
+
+    /*
+    | Domain transfers (/domains/transfer).
+    */
+    'transfer' => [
+        'steps' => [
+            ['Unlock your domain', 'At your current registrar, turn off the transfer lock (sometimes called "registrar lock").'],
+            ['Get the EPP code', 'Request the authorisation (EPP) code from your current registrar. It usually arrives by email.'],
+            ['Start the transfer here', 'Enter your domain and EPP code in the form on this page and pay the transfer fee, which adds one year to your registration.'],
+            ['Approve the request', 'Approve the confirmation email sent to the domain\'s admin contact. Some registries skip this step.'],
+            ['Done in 5 to 7 days', 'The transfer completes automatically. Your nameservers and DNS do not change, so your website and email stay online throughout.'],
+        ],
+        'faq' => [
+            ['Will my website go down during the transfer?', 'No. A transfer changes who manages the registration, not your nameservers or DNS records, so your site and email keep working.'],
+            ['Do I lose the time left on my registration?', 'No. The remaining time carries over and the transfer adds one more year.'],
+            ['Why was my transfer refused?', 'Usually because the domain is still locked, the EPP code is wrong, or it was registered or transferred in the last 60 days. We will email you the reason and how to fix it.'],
+            ['Can I transfer a .in domain?', 'Yes. .in, .co.in and other .in domains are transferred through NIXI-accredited registrars, usually within 5 days.'],
         ],
     ],
 

@@ -64,17 +64,20 @@ return [
     ],
 
     /*
-    | Product groups. 'path' is the public URL the Phase 3 page will live at.
+    | Product groups.
+    |   route        named route of the group's public page (PricingService::groupUrl())
+    |   anchor       optional #fragment when several groups share one page (cloud lives on /hosting/vps)
+    |   legacy_path  old URL, 301-redirected to the new page
     */
     'groups' => [
-        'shared' => ['name' => 'Shared Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'path' => '/shared-hosting'],
-        'wordpress' => ['name' => 'WordPress Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'path' => '/wordpress-hosting'],
-        'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'path' => '/cloud-hosting'],
-        'vps' => ['name' => 'VPS Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'path' => '/vps-hosting'],
-        'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'path' => '/ai-hosting'],
-        'reseller' => ['name' => 'Reseller Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'path' => '/reseller-hosting'],
-        'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'annually', 'path' => '/business-email'],
-        'ssl' => ['name' => 'SSL Certificates', 'per' => 'year', 'default_cycle' => 'annually', 'path' => '/ssl-certificates'],
+        'shared' => ['name' => 'Shared Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.shared', 'legacy_path' => '/shared-hosting'],
+        'wordpress' => ['name' => 'WordPress Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.wordpress', 'legacy_path' => '/wordpress-hosting'],
+        'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.vps', 'anchor' => 'cloud', 'legacy_path' => '/cloud-hosting'],
+        'vps' => ['name' => 'VPS Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.vps', 'legacy_path' => '/vps-hosting'],
+        'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
+        'reseller' => ['name' => 'Reseller Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.reseller', 'legacy_path' => '/reseller-hosting'],
+        'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'email', 'legacy_path' => '/business-email'],
+        'ssl' => ['name' => 'SSL Certificates', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'ssl', 'legacy_path' => '/ssl-certificates'],
     ],
 
     'plans' => [

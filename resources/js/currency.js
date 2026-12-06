@@ -95,6 +95,9 @@ export function initCurrency() {
 
     document.documentElement.dataset.currency = cfg.current;
 
+    // Page scripts (calculators, pickers) format money the same way as the components.
+    Object.assign(window.AH, { formatMoney, currentCurrency });
+
     // A stored choice wins over the server default (e.g. the cookie was cleared but localStorage wasn't).
     let stored = null;
     try { stored = localStorage.getItem(STORAGE_KEY); } catch { /* ignore */ }
