@@ -69,7 +69,7 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   (`Service::SERVER_GROUPS`, `VPS_GROUPS`). Run `php artisan db:seed --class=PricingSeeder` on existing DBs.
 - **Staff roles like WHMCS** (`config/permissions.php`, `StaffRole`, `Permissions`, `/admin/staff`, `/admin/staff/roles`; system roles
   Administrator, Billing, Support, Sales, Domain team, Managed team + custom roles). Migration `000005`.
-- **Tests: 232 pass** (full suite, 2026-12-09) incl. new `JsonLdTest` (Blade `@context` directive bug fixed via `AppSupportJsonLd`).
+- **Tests: 232 pass** (full suite, 2026-12-09) incl. new `JsonLdTest` (Blade `@context` directive bug fixed via `App\Support\JsonLd`).
 - **SRS:** `docs/SRS.md` + `docs/SRS.pdf` (rebuild: `node docs/build-srs-pdf.mjs docs/SRS.md docs/SRS.pdf` with playwright-core + marked).
 
 ### ▶ Exact next step to execute (owner, 2026-12-09)
