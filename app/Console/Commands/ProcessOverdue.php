@@ -75,7 +75,7 @@ class ProcessOverdue extends Command
                 }
             }
 
-            $lapsed = Domain::where('status', 'active')->whereNotNull('expires_at')->where('expires_at', '<', now());
+            $lapsed = Domain::where('status', 'active')->whereNotNull('expires_at')->where('expires_at', '<', now())->withoutPendingRenewal();
             $n['expired'] = $lapsed->count();
             $dry || $lapsed->update(['status' => 'expired']);
 

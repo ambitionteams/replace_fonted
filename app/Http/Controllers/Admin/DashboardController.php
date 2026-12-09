@@ -17,6 +17,7 @@ class DashboardController extends Controller
 {
     public function __invoke(): View
     {
+        $currencies = array_keys(app(\App\Services\Pricing\PricingService::class)->currencies());
         $paid = fn ($from, $to = null) => Invoice::billable()->where('status', 'paid')->where('paid_at', '>=', $from)
             ->when($to, fn ($q) => $q->where('paid_at', '<', $to))
             ->selectRaw('currency, sum(total) as total, sum(subtotal) as net, count(*) as invoices')
@@ -38,7 +39,7 @@ class DashboardController extends Controller
         foreach (range(5, 0) as $back) {
             $start = now()->subMonthsNoOverflow($back)->startOfMonth();
             $month = $paid($start, $start->copy()->addMonthNoOverflow());
-            foreach (['INR', 'USD'] as $code) {
+            foreach ($currencies as $code) {
                 $series[$code][] = ['label' => $start->format('M'), 'month' => $start->format('F Y'), 'total' => (float) ($month[$code]->total ?? 0), 'invoices' => (int) ($month[$code]->invoices ?? 0)];
             }
         }
@@ -60,9 +61,10 @@ class DashboardController extends Controller
             'provisioningErrors' => Service::whereNotNull('provisioning_error')->count(),
             'domainErrors' => Domain::whereNotNull('sync_error')->count(),
             'cron' => $cron,
-            'currencies' => ['INR', 'USD'],
+            'currencies' => $currencies,
             'recent' => AuditLog::with('user')->latest('id')->limit(8)->get(),
             'waitingTickets' => Ticket::with('user')->whereIn('status', ['open', 'customer_reply'])->orderBy('last_reply_at')->limit(6)->get(),
+            'awaiting' => app(\App\Services\Notify\OrderAlerts::class)->awaiting(6), // paid orders not active yet
         ]);
     }
 }

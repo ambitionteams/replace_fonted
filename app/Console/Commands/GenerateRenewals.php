@@ -39,7 +39,7 @@ class GenerateRenewals extends Command
             }
 
             $domains = Domain::with('user')->where('status', 'active')->where('auto_renew', true)
-                ->whereNotNull('expires_at')->where('expires_at', '<=', $horizon);
+                ->whereNotNull('expires_at')->where('expires_at', '<=', $horizon)->withoutPendingRenewal();
             foreach ($domains->lazyById(200) as $domain) {
                 if ($domain->openInvoice()) {
                     continue;

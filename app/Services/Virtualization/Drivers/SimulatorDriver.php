@@ -5,6 +5,8 @@ namespace App\Services\Virtualization\Drivers;
 use App\Models\VpsNode;
 use App\Services\Virtualization\VirtualizationException;
 use App\Services\Virtualization\VncConsole;
+use App\Services\Virtualization\VpsCreated;
+use App\Services\Virtualization\VpsSpec;
 use App\Services\Virtualization\VpsDriverInterface;
 use App\Services\Virtualization\VpsStatus;
 use Illuminate\Support\Facades\Cache;
@@ -27,6 +29,9 @@ class SimulatorDriver implements VpsDriverInterface
     public function status(string $vmId): VpsStatus
     {
         $vm = $this->vm($vmId);
+        if (! empty($vm['deleted'])) {
+            throw new VirtualizationException("The simulator has no VM {$vmId}.");
+        }
         $running = $vm['state'] === 'running';
         $n = crc32($vmId) % 1000;
         $wave = (sin(time() / 90 + $n) + 1) / 2;
@@ -35,11 +40,11 @@ class SimulatorDriver implements VpsDriverInterface
         return new VpsStatus(
             state: $vm['state'],
             hostname: $vm['hostname'],
-            ipv4: ['203.0.113.'.(10 + $n % 200)],
+            ipv4: [$this->ip($vmId)],
             ipv6: ['2001:db8:'.dechex(100 + $n).'::1'],
             os: config('virtualization.os')[$vm['os']] ?? $vm['os'],
             cpuPercent: $running ? round(6 + 38 * $wave, 1) : 0.0,
-            cpuCores: 4,
+            cpuCores: (int) ($vm['cores'] ?? 4),
             ramUsed: $running ? (int) ((2.1 + 2.4 * $wave) * $gb) : 0,
             ramTotal: 8 * $gb,
             diskUsed: (int) ((41 + $n % 30) * $gb),
@@ -89,6 +94,46 @@ class SimulatorDriver implements VpsDriverInterface
     public function console(string $vmId): VncConsole
     {
         return new VncConsole(null, $this->node->hostname, 5901 + crc32($vmId) % 50, substr(hash('sha256', $vmId.now()->format('YmdH')), 0, 8));
+    }
+
+    public function create(VpsSpec $spec): VpsCreated
+    {
+        if ($spec->package === '') {
+            throw new VirtualizationException('The simulator needs a plan id.');
+        }
+        $vmId = (string) (1000 + Cache::increment("vps-sim-seq:{$this->node->id}"));
+        $os = array_search($spec->template, $this->node->os_templates ?? [], true) ?: $spec->template;
+        Cache::forever($this->key($vmId), [
+            'state' => 'running', 'os' => $os, 'hostname' => $spec->hostname, 'package' => $spec->package,
+            'cores' => $spec->cores ?? 4, 'password' => hash('sha256', $spec->rootPassword), 'ssh_keys' => count($spec->sshKeys),
+        ]);
+
+        return new VpsCreated($vmId, $this->ip($vmId));
+    }
+
+    public function suspend(string $vmId): void
+    {
+        $this->put($vmId, ['state' => 'suspended']);
+    }
+
+    public function unsuspend(string $vmId): void
+    {
+        $this->put($vmId, ['state' => 'running']);
+    }
+
+    public function terminate(string $vmId): void
+    {
+        $this->put($vmId, ['state' => 'stopped', 'deleted' => true]);
+    }
+
+    public function resize(string $vmId, VpsSpec $spec): void
+    {
+        $this->put($vmId, ['package' => $spec->package, 'cores' => $spec->cores ?? 4]);
+    }
+
+    private function ip(string $vmId): string
+    {
+        return '203.0.113.'.(10 + crc32($vmId) % 1000 % 200);
     }
 
     /** @return array{state: string, os: string, hostname: string} */

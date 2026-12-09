@@ -16,7 +16,7 @@
                     <td>{{ $client->stateName() ?? $client->country }}</td>
                     <td>{{ $client->services_count }}</td>
                     <td>{{ $client->domains_count }}</td>
-                    <td><x-status :status="$client->status" />@if ($client->role !== 'client') <span class="pill-info ml-1"><span class="pill-dot" aria-hidden="true"></span>{{ \App\Models\User::ROLES[$client->role] }}</span>@endif</td>
+                    <td><x-status :status="$client->status" />@if ($client->role !== 'client') <span class="pill-info ml-1"><span class="pill-dot" aria-hidden="true"></span>{{ $client->staffRoleName() }}</span>@endif</td>
                 </tr>
             @empty
                 <tr><td colspan="6">No accounts match.</td></tr>

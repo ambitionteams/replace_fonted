@@ -49,7 +49,7 @@
                                 @foreach ($modules as $module => $info)<option value="{{ $module }}" @selected($plan->server_module === $module)>{{ $info['label'] }}</option>@endforeach
                             </select>
                         </div>
-                        <x-form.field :name="$p.'[server_package]'" :id="'pk-'.$plan->id" label="Server package" :value="$plan->server_package" placeholder="ah_business" />
+                        <x-form.field :name="$p.'[server_package]'" :id="'pk-'.$plan->id" label="Server package" :value="$plan->server_package" placeholder="ah_business" hint="Hosting: WHM or DirectAdmin package. VPS: panel plan id, or per panel: virtualizor=3; solusvm=KVM-2G; proxmox=9000" />
                     </div>
 
                     <div class="mt-4 flex flex-wrap gap-6 text-sm">

@@ -1,0 +1,161 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Currency;
+use App\Models\Invoice;
+use App\Models\User;
+use App\Services\Billing\TaxCalculator;
+use App\Services\Payments\GatewayManager;
+use App\Services\Pricing\PricingService;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Tests\Feature\Billing\BillingTestCase;
+
+/**
+ * INR / USD / EUR. Display: geo picks INR in India and USD everywhere else (never EUR); the switcher overrides.
+ * Billing: Indian address -> INR + GST always; abroad -> USD, or EUR when the client chose euros (0% export, Stripe).
+ */
+class CurrencyTest extends BillingTestCase
+{
+    public function test_the_catalogue_offers_inr_usd_and_eur_in_that_order(): void
+    {
+        $pricing = app(PricingService::class);
+
+        $this->assertSame(['INR', 'USD', 'EUR'], array_keys($pricing->currencies()));
+        $this->assertSame('INR', $pricing->defaultCurrency());
+        $this->assertSame('€1,234.50', $pricing->format(1234.5, 'EUR'));
+
+        $this->get('/')->assertOk()
+            ->assertSee('data-currency-option="EUR"', false)
+            ->assertSee('aria-label="Euro (EUR)"', false);
+    }
+
+    public function test_first_visit_currency_is_inr_in_india_and_usd_elsewhere_never_eur(): void
+    {
+        foreach (['IN' => 'INR', 'US' => 'USD', 'DE' => 'USD', 'FR' => 'USD', 'GB' => 'USD', 'XX' => 'INR'] as $country => $expected) {
+            $this->flushSession();
+            $this->withHeader('CF-IPCountry', $country)->get(route('hosting.ai'))
+                ->assertOk()->assertSee('data-currency="'.$expected.'"', false);
+            $this->assertSame($expected, session('currency'), "country {$country}");
+        }
+
+        // No country header at all: the default (INR).
+        $this->flushSession();
+        $this->get(route('hosting.ai'))->assertSee('data-currency="INR"', false);
+    }
+
+    public function test_eur_from_the_switcher_cookie_or_query_shows_euro_prices(): void
+    {
+        $pricing = app(PricingService::class);
+        $eur = $pricing->format($pricing->quote('ai-starter', 'annually', 'EUR')['per_unit'], 'EUR');
+        $this->assertStringStartsWith('€', $eur);
+
+        // The cookie beats geo (a German visitor who picked euros).
+        $this->withHeader('CF-IPCountry', 'DE')->withUnencryptedCookie('ah_currency', 'EUR')->get(route('hosting.ai'))
+            ->assertOk()->assertSee('data-currency="EUR"', false)->assertSee($eur);
+        $this->withUnencryptedCookie('ah_currency', 'EUR')->get(route('hosting.shared'))->assertOk()
+            ->assertSee('data-currency="EUR"', false)
+            ->assertSee('"priceCurrency":"INR"', false); // JSON-LD stays in the default currency: one stable price for crawlers
+
+        $this->flushSession();
+        $this->get(route('hosting.ai').'?currency=eur')->assertSee('data-currency="EUR"', false)->assertSee($eur);
+        $this->assertSame('EUR', session('currency'));
+
+        $this->get(route('currency.switch', 'eur'))->assertRedirect()->assertCookie('ah_currency', 'EUR', false);
+    }
+
+    public function test_cart_prices_follow_eur_without_gst(): void
+    {
+        $user = User::factory()->create();
+        $this->withUnencryptedCookie('ah_currency', 'EUR');
+        $this->withPlanInCart($user);
+        $quote = app(PricingService::class)->quote('shared-plus', 'annually', 'EUR');
+
+        $this->get(route('cart.index'))->assertOk()
+            ->assertSee(app(PricingService::class)->format($quote['price'], 'EUR', 2))
+            ->assertSee('data-currency="EUR"', false)->assertSee('GST (0%, export of services)');
+    }
+
+    public function test_eur_checkout_from_abroad_raises_a_zero_rated_eur_invoice_paid_with_stripe(): void
+    {
+        config(['services.stripe' => ['secret' => 'sk_test_x', 'webhook_secret' => 'whsec_x']]);
+        Http::fake(['api.stripe.com/*' => Http::response(['id' => 'cs_test_1', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1'])]);
+
+        $this->assertSame('stripe', array_key_first(app(GatewayManager::class)->forCurrency('EUR')));
+        $this->assertArrayNotHasKey('razorpay', app(GatewayManager::class)->forCurrency('EUR'));
+
+        $this->withUnencryptedCookie('ah_currency', 'EUR');
+        $this->withPlanInCart(User::factory()->billedAbroad('DE')->create());
+        $eur = app(PricingService::class)->quote('shared-plus', 'annually', 'EUR');
+
+        $this->get(route('checkout'))->assertOk()->assertSee('IGST 0% (export of services)')->assertSee('Stripe');
+        $this->post(route('checkout.store'), ['gateway' => 'stripe', 'terms' => '1'])
+            ->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_1');
+
+        $invoice = Invoice::sole();
+        $this->assertSame(['EUR', 'export'], [$invoice->currency, $invoice->tax_type]);
+        $this->assertEquals(0.0, (float) $invoice->igst + (float) $invoice->cgst);
+        $this->assertEquals($eur['price'], (float) $invoice->total);
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'checkout/sessions') && $r['line_items'][0]['price_data']['currency'] === 'eur');
+    }
+
+    public function test_abroad_without_a_euro_choice_is_billed_in_usd(): void
+    {
+        $this->withUnencryptedCookie('ah_currency', 'INR');
+        $this->withPlanInCart(User::factory()->billedAbroad('FR')->create());
+
+        $this->get(route('checkout'))->assertOk()->assertSee('Billed in USD');
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+
+        $this->assertSame(['USD', 'export'], [Invoice::sole()->currency, Invoice::sole()->tax_type]);
+    }
+
+    public function test_an_indian_address_is_always_billed_in_inr_with_gst(): void
+    {
+        $this->withUnencryptedCookie('ah_currency', 'EUR');
+        $this->withPlanInCart(User::factory()->billedIn('07')->create());
+
+        $this->get(route('checkout'))->assertOk()->assertSee('Billed in INR');
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+
+        $invoice = Invoice::sole();
+        $this->assertSame(['INR', 'inter'], [$invoice->currency, $invoice->tax_type]);
+        $this->assertGreaterThan(0, (float) $invoice->igst);
+        $this->assertArrayNotHasKey('stripe', app(GatewayManager::class)->forCurrency('INR'));
+    }
+
+    public function test_billing_currency_rule(): void
+    {
+        $tax = app(TaxCalculator::class);
+
+        $this->assertSame('INR', $tax->currencyFor('IN', 'EUR'));
+        $this->assertSame('INR', $tax->currencyFor(null, 'USD'));
+        $this->assertSame('USD', $tax->currencyFor('DE'));
+        $this->assertSame('USD', $tax->currencyFor('DE', 'INR'));
+        $this->assertSame('EUR', $tax->currencyFor('DE', 'eur'));
+        $this->assertSame('EUR', $tax->currencyFor('US', 'EUR'));
+        $this->assertSame(['USD', 'EUR'], $tax->foreignCurrencies());
+    }
+
+    public function test_the_migration_adds_eur_to_an_already_seeded_database_without_touching_prices(): void
+    {
+        $migration = require database_path('migrations/2026_12_15_000004_add_euro_currency.php');
+        Currency::where('code', 'EUR')->delete();
+        $prices = \App\Models\HostingPlanPrice::count();
+
+        $migration->up();
+        $migration->up(); // idempotent
+
+        $this->assertSame(1, Currency::where('code', 'EUR')->count());
+        $this->assertSame($prices, \App\Models\HostingPlanPrice::count());
+        $this->assertArrayHasKey('EUR', app(PricingService::class)->currencies());
+
+        // A fresh database (no currencies yet) is left to PricingSeeder.
+        \App\Models\HostingPlanPrice::query()->delete();
+        \App\Models\DomainTldPrice::query()->delete();
+        Currency::query()->delete();
+        $migration->up();
+        $this->assertSame(0, Currency::count());
+    }
+}

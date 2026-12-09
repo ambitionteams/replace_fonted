@@ -44,7 +44,41 @@ Logo · Domains · Hosting (Premium, Unlimited, WordPress, Cloud) · VPS (Self-m
 
 ✅ **Pushed to GitHub:** branch `claude/confident-goodall-a38udz` on `ambitionteams/replace_fonted` (Phases 1–5).
 
-### ▶ Exact next step to execute (agreed with the owner, 2026-12-06): WHMCS-style admin, part 2
+## 2026-12-09: owner's new rules (built with parallel agents, see `docs/SRS.md` for the full spec + status)
+New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requirements, status, open questions), then this file.
+- **Domains: buying is manual, NS/DNS automatic.** A paid register/transfer/renew is never sent to a registrar: the domain keeps
+  `pending_action` / `pending_years` / `pending_since` and appears first in `/admin/domains` ("Waiting for staff" banner, `?tasks=1`).
+  Staff press **Mark active** (choose the registrar account + expiry) or **Mark renewed** (`admin.domains.action`: `mark_active |
+  mark_renewed | task_done | expiry | sync`). Nameservers, DNS, lock, EPP and sync still go through the API (`DomainOperations`).
+  **BigRock** = `'manual' => true`: NS/DNS/lock are saved and a `manual_task` line is raised for staff (Done button). Migration `2026_12_15_000001`.
+- **Registrar modules live in `config/registrars.php`** (label, class, docs, fields, manual, experimental). Drivers: Namecheap,
+  ConnectReseller (now ManagesDns), Cosmotown, Spaceship, Name.com, GoDaddy, Cloudflare Registrar (beta), Wix (experimental),
+  Dynadot (api3), Porkbun, NameSilo, Epik (v2 Bearer), NameBright (OAuth), **Vebonix = LogicBoxes HTTP API**, **Sav.com** (the
+  Postman API; NS only), BigRock (manual). Shared helper `RecordParts`. All tested with `Http::fake`; none tried on a live account yet.
+- **Order alerts:** `OrderPlaced` (fired by `BillingService::placeOrder`) + `InvoicePaid` → `SendOrderAlerts` → `OrderAlerts`
+  (Telegram via `App\Services\Notify\Telegram`, `OrderReceived` mail to sales, + domain team when a domain is in the order).
+  `orders:remind-pending` (every 5 min) re-alerts paid orders not yet active every N minutes (default 30; unpaid orders: first alert only).
+  Settings card "Order alerts" in `/admin/settings` (`admin.settings.alerts`, `.test`); `config/notify.php`; migration `000002`.
+- **VPS automation:** `VpsDriverInterface` gained `create/suspend/unsuspend/terminate/resize` (Virtualizor, Proxmox, SolusVM, Simulator).
+  Plans with `server_module = vps` are built by `VpsManager::provision()` on payment (node by location + capacity); the root password
+  is never stored (client gets `VpsReady` mail, resets it in the panel). Shared `components/vps/panel` used by client and the new admin
+  service screen `admin.services.show` (+ `admin.services.vps.*`). A failed hosting/VPS create goes back to `pending` with the error. Migration `000003`.
+- **Currency INR / USD / EUR:** first visit India → INR, elsewhere → USD (EUR only by choice). Billing: India always INR + GST; abroad USD,
+  or EUR if the client chose EUR (0% export, Stripe). EUR rate 0.0102 (owner to confirm). Migration `000004` adds EUR to seeded DBs.
+- **AI Agent VPS** (`/agent-hosting`, group `agent`, 10 plans Maple ₹799 … Infinity ₹16,549, monthly; yearly = 12×). Treated as a VPS
+  (`Service::SERVER_GROUPS`, `VPS_GROUPS`). Run `php artisan db:seed --class=PricingSeeder` on existing DBs.
+- **Staff roles like WHMCS** (`config/permissions.php`, `StaffRole`, `Permissions`, `/admin/staff`, `/admin/staff/roles`; system roles
+  Administrator, Billing, Support, Sales, Domain team, Managed team + custom roles). Migration `000005`.
+- **Tests: 232 pass** (full suite, 2026-12-09) incl. new `JsonLdTest` (Blade `@context` directive bug fixed via `AppSupportJsonLd`).
+- **SRS:** `docs/SRS.md` + `docs/SRS.pdf` (rebuild: `node docs/build-srs-pdf.mjs docs/SRS.md docs/SRS.pdf` with playwright-core + marked).
+
+### ▶ Exact next step to execute (owner, 2026-12-09)
+1. **UI redesign of the whole project with the shadcn MCP** (`.mcp.json`): port shadcn/ui patterns (button, input, select, card, table,
+   tabs, dialog, dropdown, badge, sidebar, sheet) into Blade components on the Daylight & Cobalt tokens; order: admin shell + pages,
+   client area, then the public site. Keep every price from `PricingService`, keep `LightThemeTest` / `RouteAuditTest` / `ThemeTest` green.
+2. Then the older plan below (orders module, client activity log, per-TLD registrar), then the headless API + installer (SRS T4/T5).
+
+### Earlier next step (2026-12-06): WHMCS-style admin, part 2
 1. **Orders module** (`/admin/orders`, staff:billing): list with status filter (pending / active / fraud / cancelled), search, order
    detail (items, invoices, payments, client, IP, promo), actions Accept (run provisioning + domain registration via the InvoicePaid
    listener path), Cancel, Mark fraud, Delete (audited); **Add new order** for a client (plan or domain, cycle, promo, payment method,

@@ -179,7 +179,7 @@ class AdminTest extends BillingTestCase
 
         $this->actingAs($admin)->post(route('admin.tickets.reply', $ticket), ['body' => 'Fixed, please check.', 'status' => 'answered'])->assertRedirect();
         $this->assertSame('answered', $ticket->fresh()->status);
-        $this->assertTrue($ticket->messages()->latest('id')->first()->is_staff);
+        $this->assertTrue($ticket->messages()->reorder()->latest('id')->first()->is_staff);
         Mail::assertSent(TicketReplied::class, fn ($m) => $m->hasTo($client->email));
 
         $this->withPlanInCart($client);

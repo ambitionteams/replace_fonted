@@ -65,7 +65,7 @@
                 </form>
             @else
                 <p class="mt-1 text-sm">No DNS provider is connected, so records are pushed to the registrar's DNS.</p>
-                @if (auth()->user()->hasRole('admin'))<a href="{{ route('admin.dns.providers.create') }}" class="btn-soft mt-3 w-full text-sm">Add a provider</a>@endif
+                @if (auth()->user()->hasPermission('dns.providers'))<a href="{{ route('admin.dns.providers.create') }}" class="btn-soft mt-3 w-full text-sm">Add a provider</a>@endif
             @endif
         </section>
 

@@ -22,7 +22,7 @@ class CartController extends Controller
     {
         $currency = $this->pricing->currency();
         $summary = $this->cart->summary($currency, $request->user());
-        $gstRate = $currency === 'INR' ? (float) config('billing.gst_rate') : 0.0;
+        $gstRate = $currency === app(\App\Services\Billing\TaxCalculator::class)->domesticCurrency() ? (float) config('billing.gst_rate') : 0.0;
 
         // Per plan line: the billing periods it offers with their savings, so the cart can switch cycles in place.
         $cycles = [];
@@ -43,7 +43,7 @@ class CartController extends Controller
             'gst' => round(($summary['total']) * $gstRate / 100, 2),
             'needsDomain' => $hasPlan && ! $hasDomain,
             // A VPS without a management plan: offer cPanel & WHM + our server team as an add-on.
-            'offerManagement' => in_array('vps', array_column($summary['lines'], 'group'), true) && ! in_array('vps-managed', array_column($summary['lines'], 'group'), true)
+            'offerManagement' => array_intersect(\App\Models\Service::VPS_GROUPS, array_column($summary['lines'], 'group')) && ! in_array('vps-managed', array_column($summary['lines'], 'group'), true)
                 ? $this->pricing->plans('vps-managed') : [],
         ]);
     }

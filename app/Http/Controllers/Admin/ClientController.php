@@ -39,15 +39,22 @@ class ClientController extends Controller
         ]);
     }
 
-    /** Role and account status (admins only). */
+    /** Account status (clients.edit) and, with staff.manage, the role. */
     public function update(Request $request, User $user): RedirectResponse
     {
         $data = $request->validate([
             'role' => ['required', Rule::in(array_keys(User::ROLES))],
             'status' => ['required', Rule::in(['active', 'inactive', 'closed'])],
         ]);
-        if ($user->is($request->user()) && ($data['role'] !== 'admin' || $data['status'] !== 'active')) {
-            return back()->with('error', 'You cannot remove your own admin access.');
+        if ($data['role'] !== $user->role) {
+            // Giving or taking staff access is a Team permission (roles are assigned at /{admin}/staff).
+            abort_unless($request->user()->hasPermission('staff.manage'), 403, 'Your role cannot change staff access.');
+        }
+        if ($user->is($request->user()) && ($data['role'] !== $user->role || $data['status'] !== 'active')) {
+            return back()->with('error', 'You cannot change your own access here.');
+        }
+        if ($user->isAdministrator() && ($data['role'] !== 'admin' || $data['status'] !== 'active') && User::activeAdministrators()->count() <= 1) {
+            return back()->with('error', 'At least one active administrator must remain.');
         }
         $user->forceFill($data)->save();
         Audit::log('user.updated', $user, $data);

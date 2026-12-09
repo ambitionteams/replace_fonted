@@ -16,12 +16,30 @@ use SimpleXMLElement;
 use Throwable;
 
 /**
- * Namecheap XML API (https://www.namecheap.com/support/api/methods/). GET .../xml.response?ApiUser&ApiKey&UserName&ClientIp&Command.
- * The calling server's IP must be whitelisted in the Namecheap panel. Namecheap does not return EPP codes over the API:
- * it emails them to the registrant, so eppCode() asks the client to check that inbox.
+ * Namecheap XML API (https://www.namecheap.com/support/api/intro/).
+ * POST application/x-www-form-urlencoded to https://api.namecheap.com/xml.response (sandbox:
+ * https://api.sandbox.namecheap.com/xml.response) with ApiUser, ApiKey, UserName, ClientIp and Command, the way
+ * Namecheap's own SDK (github.com/namecheap/go-namecheap-sdk) sends every call. The calling server's IP must be
+ * whitelisted in Namecheap > Profile > Tools > API access (and the sandbox account separately).
+ *
+ * Verified against that SDK (namecheap.com blocks automated reads of its docs pages):
+ *  - domains.dns.setCustom: SLD, TLD, Nameservers (comma-separated, at least two) -> DomainDNSSetCustomResult[Updated]
+ *  - domains.dns.setHosts: SLD, TLD, EmailType, per record HostNameN / RecordTypeN / AddressN / TTLN (60..60000) /
+ *    MXPrefN (required for MX). Replaces the whole host list; MX records are kept only with EmailType=MX. Record types:
+ *    A, AAAA, ALIAS, CAA, CNAME, MX, MXE, NS, TXT, URL, URL301, FRAME. It only takes effect while the domain uses
+ *    Namecheap BasicDNS (domains.dns.setDefault).
+ *  - domains.getInfo: DomainName -> DomainGetInfoResult > DomainDetails > ExpiredDate (m/d/Y), DnsDetails > Nameserver
+ *  - domains.getRegistrarLock: DomainName -> DomainGetRegistrarLockResult[RegistrarLockStatus]
+ *  - domains.setRegistrarLock: DomainName, LockAction LOCK|UNLOCK -> DomainSetRegistrarLockResult[IsSuccess]
+ *  - domains.transfer.create: DomainName, Years, EPPCode
+ * Unverified: CAA records are sent as one Address ("0 issue \"letsencrypt.org\""); Namecheap also documents
+ * request-level Flag/Tag parameters. SRV is not in the setHosts record types, so SRV records are skipped.
+ * Namecheap has no API to read the EPP code: it emails it to the registrant, so eppCode() says so.
  */
 class NamecheapDriver implements ManagesDns, RegistrarDriver
 {
+    public const HOST_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'CAA', 'NS'];
+
     public function __construct(private readonly Registrar $registrar) {}
 
     public function testConnection(): array
@@ -59,13 +77,19 @@ class NamecheapDriver implements ManagesDns, RegistrarDriver
 
     public function setNameservers(Domain $domain, array $nameservers): void
     {
+        $nameservers = array_values(array_filter($nameservers));
+        if (count($nameservers) < 2) {
+            throw new RegistrarException('Namecheap needs at least two nameservers.');
+        }
         [$sld, $tld] = $domain->parts();
-        $this->call('namecheap.domains.dns.setCustom', ['SLD' => $sld, 'TLD' => $tld, 'Nameservers' => implode(',', $nameservers)]);
+        $xml = $this->call('namecheap.domains.dns.setCustom', ['SLD' => $sld, 'TLD' => $tld, 'Nameservers' => implode(',', $nameservers)]);
+        $this->assertTrue($xml->CommandResponse->DomainDNSSetCustomResult['Updated'] ?? null, 'setCustom');
     }
 
     public function setLock(Domain $domain, bool $locked): void
     {
-        $this->call('namecheap.domains.setRegistrarLock', ['DomainName' => $domain->name, 'LockAction' => $locked ? 'LOCK' : 'UNLOCK']);
+        $xml = $this->call('namecheap.domains.setRegistrarLock', ['DomainName' => $domain->name, 'LockAction' => $locked ? 'LOCK' : 'UNLOCK']);
+        $this->assertTrue($xml->CommandResponse->DomainSetRegistrarLockResult['IsSuccess'] ?? null, 'setRegistrarLock');
     }
 
     public function eppCode(Domain $domain): string
@@ -77,11 +101,14 @@ class NamecheapDriver implements ManagesDns, RegistrarDriver
     {
         $xml = $this->call('namecheap.domains.getInfo', ['DomainName' => $domain->name]);
         $result = $xml->CommandResponse->DomainGetInfoResult;
-        $expires = (string) ($result->DomainDetails->ExpiredDate ?? '');
+        $expires = trim((string) ($result->DomainDetails->ExpiredDate ?? ''));
+        $lock = $this->call('namecheap.domains.getRegistrarLock', ['DomainName' => $domain->name])
+            ->CommandResponse->DomainGetRegistrarLockResult['RegistrarLockStatus'] ?? null;
 
         return [
-            'expires_at' => $expires !== '' ? Carbon::createFromFormat('m/d/Y', $expires)->startOfDay() : null,
-            'nameservers' => array_map('strval', iterator_to_array($result->DnsDetails->Nameserver ?? [], false)) ?: null,
+            'expires_at' => $expires !== '' ? $this->date($expires) : null,
+            'locked' => $lock !== null ? strtolower((string) $lock) === 'true' : null,
+            'nameservers' => array_map(fn ($ns) => strtolower((string) $ns), iterator_to_array($result->DnsDetails->Nameserver ?? [], false)) ?: null,
         ];
     }
 
@@ -89,18 +116,40 @@ class NamecheapDriver implements ManagesDns, RegistrarDriver
     {
         [$sld, $tld] = $domain->parts();
         $params = ['SLD' => $sld, 'TLD' => $tld];
-        foreach ($records->values() as $i => $record) {
-            $n = $i + 1;
-            $params["HostName{$n}"] = $record->name;
+        $n = 0;
+        foreach ($records as $record) {
+            if (! in_array($record->type, self::HOST_TYPES, true)) {
+                continue; // SRV: not accepted by setHosts
+            }
+            $n++;
+            $params["HostName{$n}"] = $record->name === '' ? '@' : $record->name;
             $params["RecordType{$n}"] = $record->type;
             $params["Address{$n}"] = $record->content;
-            $params["TTL{$n}"] = $record->ttl;
+            $params["TTL{$n}"] = $record->ttl > 1 ? max(60, min(60000, (int) $record->ttl)) : 1800; // 1 = "Auto"
             if ($record->type === 'MX') {
                 $params["MXPref{$n}"] = $record->priority ?? 10;
-                $params['EmailType'] = 'MX';
+                $params['EmailType'] = 'MX'; // MX hosts are only kept with EmailType=MX
             }
         }
-        $this->call('namecheap.domains.dns.setHosts', $params, post: true);
+        $xml = $this->call('namecheap.domains.dns.setHosts', $params);
+        $this->assertTrue($xml->CommandResponse->DomainDNSSetHostsResult['IsSuccess'] ?? null, 'setHosts');
+    }
+
+    private function date(string $value): Carbon
+    {
+        try {
+            return Carbon::createFromFormat('!n/j/Y', $value);
+        } catch (Throwable) {
+            return Carbon::parse($value)->startOfDay();
+        }
+    }
+
+    /** Result attributes such as Updated / IsSuccess: an explicit "false" means Namecheap did not apply the change. */
+    private function assertTrue(mixed $flag, string $command): void
+    {
+        if ($flag !== null && strtolower((string) $flag) === 'false') {
+            throw new RegistrarException("Namecheap {$command} was not applied.");
+        }
     }
 
     private function contacts(User $user): array
@@ -120,7 +169,7 @@ class NamecheapDriver implements ManagesDns, RegistrarDriver
         return array_filter($out, fn ($v) => $v !== null && $v !== '');
     }
 
-    private function call(string $command, array $params = [], bool $post = false): SimpleXMLElement
+    private function call(string $command, array $params = []): SimpleXMLElement
     {
         $base = $this->registrar->sandbox ? 'https://api.sandbox.namecheap.com/xml.response' : 'https://api.namecheap.com/xml.response';
         $auth = [
@@ -131,8 +180,7 @@ class NamecheapDriver implements ManagesDns, RegistrarDriver
             'Command' => $command,
         ];
         try {
-            $http = Http::timeout(60)->connectTimeout(10);
-            $response = $post ? $http->asForm()->post($base, $auth + $params) : $http->get($base, $auth + $params);
+            $response = Http::timeout(60)->connectTimeout(10)->asForm()->post($base, $auth + $params);
         } catch (Throwable $e) {
             throw new RegistrarException('Could not reach Namecheap: '.$e->getMessage());
         }

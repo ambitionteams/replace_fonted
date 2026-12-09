@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 
 /**
- * What needs a staff member's attention, filtered by role (bell menu + sidebar badges in layouts/admin).
+ * What needs a staff member's attention, filtered by permission (staff roles) (bell menu + sidebar badges in layouts/admin).
  * Every alert links to a page that role can open.
  */
 class StaffNotifications
@@ -20,8 +20,8 @@ class StaffNotifications
     public function badges(User $staff): array
     {
         return [
-            'tickets' => $staff->hasRole('support') ? Ticket::whereIn('status', ['open', 'customer_reply'])->count() : 0,
-            'overdue' => $staff->hasRole('billing') ? Invoice::billable()->where('status', 'unpaid')->whereDate('due_at', '<', today())->count() : 0,
+            'tickets' => $staff->hasPermission('tickets.view') ? Ticket::whereIn('status', ['open', 'customer_reply'])->count() : 0,
+            'overdue' => $staff->hasPermission('invoices.view') ? Invoice::billable()->where('status', 'unpaid')->whereDate('due_at', '<', today())->count() : 0,
         ];
     }
 
@@ -35,14 +35,21 @@ class StaffNotifications
             $alerts->push(['icon' => 'life-buoy', 'tone' => 'info', 'url' => route('admin.tickets'),
                 'text' => $badges['tickets'].' '.str('ticket')->plural($badges['tickets']).' waiting for a reply']);
         }
-        if ($staff->hasRole('billing')) {
-            if ($badges['overdue']) {
-                $alerts->push(['icon' => 'alarm-clock', 'tone' => 'warn', 'url' => route('admin.invoices', ['status' => 'overdue']),
-                    'text' => $badges['overdue'].' overdue '.str('invoice')->plural($badges['overdue'])]);
-            }
+        if ($badges['overdue']) {
+            $alerts->push(['icon' => 'alarm-clock', 'tone' => 'warn', 'url' => route('admin.invoices', ['status' => 'overdue']),
+                'text' => $badges['overdue'].' overdue '.str('invoice')->plural($badges['overdue'])]);
+        }
+        if ($staff->hasPermission('services.manage')) {
             if ($n = Service::whereNotNull('provisioning_error')->count()) {
                 $alerts->push(['icon' => 'server-crash', 'tone' => 'bad', 'url' => route('admin.services', ['errors' => 1]),
                     'text' => $n.' '.str('service')->plural($n).' failed to provision or change']);
+            }
+        }
+        // Domain team (and billing): domains waiting to be activated or renewed by hand, registrar errors.
+        if ($staff->hasPermission('domains.manage')) {
+            if ($n = Domain::where(fn ($q) => $q->whereNotNull('pending_action')->orWhereNotNull('manual_task'))->count()) {
+                $alerts->push(['icon' => 'globe', 'tone' => 'warn', 'url' => route('admin.domains', ['tasks' => 1]),
+                    'text' => $n.' '.str('domain')->plural($n).' waiting for staff at the registrar']);
             }
             if ($n = Domain::whereNotNull('sync_error')->count()) {
                 $alerts->push(['icon' => 'globe-lock', 'tone' => 'bad', 'url' => route('admin.domains', ['errors' => 1]),

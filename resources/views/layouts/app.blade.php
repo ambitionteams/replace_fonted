@@ -12,7 +12,7 @@
     // Mega-menu: panel => product groups (URLs from PricingService::groupUrl(), config: ambition_pricing.groups.*.route).
     $menu = [
         'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'unlimited', 'wordpress', 'cloud']],
-        'cloud' => ['label' => 'VPS', 'groups' => ['vps', 'vps-managed']],
+        'cloud' => ['label' => 'VPS', 'groups' => ['vps', 'vps-managed', 'agent']],
         'security' => ['label' => 'Email', 'groups' => ['email', 'workspace']],
     ];
     $productLink = function (string $group) use ($pricing, $products) {
@@ -34,6 +34,7 @@
         'cloud' => 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7Z',
         'vps' => 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3',
         'vps-managed' => 'M4 5h16v14H4zM9 12l2 2 4-4',
+        'agent' => 'M12 8V4H8M6 8h12v12H6zM2 14h2M20 14h2M15 13v2M9 13v2',
         'agency' => 'M4 8h16v11H4zM9 8V5h6v3',
         'workspace' => 'M4 6h16v12H4zM4 7l8 6 8-6M15 17l2 2 3-4',
         'email' => 'M4 6h16v12H4zM4 7l8 6 8-6',
@@ -193,7 +194,7 @@
 
                 @php
                     $footerLinks = [
-                        ['Hosting', 'server', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'vps', 'vps-managed'])
+                        ['Hosting', 'server', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'vps', 'vps-managed', 'agent'])
                             ->map(fn ($g) => [$pricing->group($g)['name'], $pricing->groupUrl($g)])->push(['AI Hosting', route('hosting.ai')])->all()],
                         ['Domains & Email', 'globe', [
                             ['Domain search', route('domains.index')], ['Domain pricing', route('domains.index').'#pricing'],

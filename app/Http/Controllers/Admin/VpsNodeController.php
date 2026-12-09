@@ -111,7 +111,10 @@ class VpsNodeController extends Controller
             'credentials.*' => ['nullable', 'string', 'max:500'],
             'os_templates' => ['array'],
             'os_templates.*' => ['nullable', 'string', 'max:64'],
-        ], ['hostname.regex' => 'Enter the panel hostname or IP, like vz1.example.net.']);
+            'max_vms' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'create_options' => ['array'],
+            'create_options.*' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9 ._:\/=,@-]*$/'],
+        ],['hostname.regex' => 'Enter the panel hostname or IP, like vz1.example.net.']);
 
         // Only the selected driver's fields; blank fields keep what is stored (secrets are never shown again).
         $fields = array_keys($drivers[$data['driver']][2]);
@@ -128,6 +131,10 @@ class VpsNodeController extends Controller
         }
 
         $data['os_templates'] = array_filter(array_intersect_key($data['os_templates'] ?? [], config('virtualization.os')), 'filled') ?: null;
+        // Inputs are named create_options[{driver}_{option}]; only the selected driver's options are kept.
+        $options = array_keys(VpsNode::CREATE_OPTIONS[$data['driver']] ?? []);
+        $data['create_options'] = array_filter(array_combine($options, array_map(fn ($o) => $data['create_options'][$data['driver'].'_'.$o] ?? null, $options)) ?: [], 'filled') ?: null;
+        $data['max_vms'] = $data['max_vms'] ?? null;
         $data['verify_tls'] = $request->boolean('verify_tls');
         $data['is_active'] = $request->boolean('is_active');
 

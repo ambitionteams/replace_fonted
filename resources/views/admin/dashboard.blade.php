@@ -6,18 +6,20 @@
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
     $firstName = \Illuminate\Support\Str::before(trim($staff->name), ' ') ?: $staff->name;
     $actions = array_filter([
-        $staff->hasRole('support') ? ['admin.tickets', 'Open tickets', 'life-buoy', 'btn-outline'] : null,
-        $staff->hasRole('billing') ? ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'btn-outline'] : null,
-        $staff->hasRole('billing') ? ['admin.coupons', 'New coupon', 'plus', 'btn-primary'] : null,
+        $staff->hasPermission('tickets.view') ? ['admin.tickets', 'Open tickets', 'life-buoy', 'btn-outline'] : null,
+        $staff->hasPermission('invoices.view') ? ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'btn-outline'] : null,
+        $staff->hasPermission('coupons.manage') ? ['admin.coupons.create', 'New coupon', 'plus', 'btn-primary'] : null,
     ]);
     $kpis = [
-        ['Active clients', $counts['clients'], 'users', 'bg-cobalt-tint text-cobalt', route('admin.clients'), $newClients ? '+'.$newClients.' this month' : 'No new sign-ups this month'],
-        ['Active services', $counts['services'], 'server', 'bg-indigo-tint text-indigo', route('admin.services'), 'Hosting, VPS and email'],
-        ['Suspended', $counts['suspended'], 'pause-circle', 'bg-amber-tint text-amber-strong', route('admin.services', ['status' => 'suspended']), 'Waiting for payment or review'],
-        ['Active domains', $counts['domains'], 'globe', 'bg-cobalt-tint text-cobalt', route('admin.domains'), 'Registered and transferred'],
-        ['Tickets waiting', $counts['tickets'], 'life-buoy', 'bg-indigo-tint text-indigo', route('admin.tickets'), 'Open or customer replied'],
-        ['Overdue invoices', $overdue, 'alarm-clock', $overdue ? 'bg-danger-tint text-danger' : 'bg-emerald-tint text-emerald-strong', route('admin.invoices', ['status' => 'overdue']), $overdue ? 'Past their due date' : 'Nothing overdue'],
+        ['Active clients', $counts['clients'], 'users', 'bg-cobalt-tint text-cobalt', route('admin.clients'), $newClients ? '+'.$newClients.' this month' : 'No new sign-ups this month', 'clients.view'],
+        ['Active services', $counts['services'], 'server', 'bg-indigo-tint text-indigo', route('admin.services'), 'Hosting, VPS and email', 'services.view'],
+        ['Suspended', $counts['suspended'], 'pause-circle', 'bg-amber-tint text-amber-strong', route('admin.services', ['status' => 'suspended']), 'Waiting for payment or review', 'services.view'],
+        ['Active domains', $counts['domains'], 'globe', 'bg-cobalt-tint text-cobalt', route('admin.domains'), 'Registered and transferred', 'domains.view'],
+        ['Tickets waiting', $counts['tickets'], 'life-buoy', 'bg-indigo-tint text-indigo', route('admin.tickets'), 'Open or customer replied', 'tickets.view'],
+        ['Overdue invoices', $overdue, 'alarm-clock', $overdue ? 'bg-danger-tint text-danger' : 'bg-emerald-tint text-emerald-strong', route('admin.invoices', ['status' => 'overdue']), $overdue ? 'Past their due date' : 'Nothing overdue', 'invoices.view'],
     ];
+    // Each tile links to its list, so it shows only to staff whose role can open that list.
+    $kpis = array_filter($kpis, fn (array $kpi) => $staff->hasPermission($kpi[6]));
 @endphp
 
 @section('admin')
@@ -37,6 +39,7 @@
     @endif
 </div>
 
+@if ($staff->hasPermission('reports.view'))
 {{-- Revenue per currency (never summed across currencies), with the last six months --}}
 <section class="mt-8 grid grid-cols-1 gap-5 xl:grid-cols-2" aria-label="Revenue">
     @foreach ($currencies as $code)
@@ -92,6 +95,7 @@
         </article>
     @endforeach
 </section>
+@endif
 
 {{-- Workload --}}
 <section class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6" aria-label="Totals">
@@ -107,6 +111,10 @@
         </a>
     @endforeach
 </section>
+
+@if (($awaiting ?? collect())->isNotEmpty() && $staff->hasAnyPermission('orders.view', 'services.manage', 'domains.manage'))
+    @include('admin.partials.awaiting-activation', ['orders' => $awaiting])
+@endif
 
 <div class="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
     <section id="automation" class="card scroll-mt-24 p-6" aria-labelledby="h-health">
@@ -127,17 +135,22 @@
                     <x-status :status="$info['healthy'] ? 'ok' : ($info['last']?->status === 'failed' ? 'failed' : 'overdue')" />
                 </li>
             @endforeach
+            @if ($staff->hasPermission('services.view'))
             <li class="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span class="text-sm">Hosting accounts that failed to provision or change</span>
                 <a href="{{ route('admin.services', ['errors' => 1]) }}" class="{{ $provisioningErrors ? 'pill-bad' : 'pill-good' }}"><span class="pill-dot" aria-hidden="true"></span>{{ $provisioningErrors }}</a>
             </li>
+            @endif
+            @if ($staff->hasPermission('domains.view'))
             <li class="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span class="text-sm">Domains with a registrar error</span>
                 <a href="{{ route('admin.domains', ['errors' => 1]) }}" class="{{ $domainErrors ? 'pill-bad' : 'pill-good' }}"><span class="pill-dot" aria-hidden="true"></span>{{ $domainErrors }}</a>
             </li>
+            @endif
         </ul>
     </section>
 
+    @if ($staff->hasPermission('tickets.view'))
     <section class="card p-6" aria-labelledby="h-waiting">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
@@ -164,9 +177,10 @@
             @endforelse
         </div>
     </section>
+    @endif
 </div>
 
-@if ($staff->hasRole('admin'))
+@if ($staff->hasPermission('audit.view'))
     <section class="card mt-5 p-6" aria-labelledby="h-recent">
         <div class="flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">

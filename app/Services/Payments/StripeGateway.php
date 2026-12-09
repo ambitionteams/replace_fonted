@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Stripe Checkout (USD cards for international customers). begin() opens a hosted Checkout Session; the
+ * Stripe Checkout (USD / EUR cards for international customers: every active currency except INR, which is Razorpay's). begin() opens a hosted Checkout Session; the
  * return URL re-reads the session from Stripe (never trusting the query string) and the
  * checkout.session.completed webhook is the safety net.
  */
@@ -41,7 +41,7 @@ class StripeGateway implements PaymentGateway
 
     public function supports(string $currency): bool
     {
-        return $currency === 'USD';
+        return in_array(strtoupper($currency), app(\App\Services\Billing\TaxCalculator::class)->foreignCurrencies(), true);
     }
 
     public function begin(Invoice $invoice): Response

@@ -10,7 +10,7 @@ use App\Services\Pricing\PricingService;
  *
  *   India, same state as our GSTIN  -> intra:  CGST 9% + SGST 9%
  *   India, another state            -> inter:  IGST 18%
- *   Outside India                   -> export: zero-rated (IGST 0%), billed in USD
+ *   Outside India                   -> export: zero-rated (IGST 0%), billed in USD (or EUR when chosen)
  *
  * Money is rounded to 2 decimals per tax head, like a GST return. If our own state is not configured
  * (AMBITION_GSTIN / AMBITION_GST_STATE), Indian sales are treated as inter-state (IGST).
@@ -19,13 +19,38 @@ class TaxCalculator
 {
     public function __construct(private readonly PricingService $pricing) {}
 
-    /** Billing currency for a country: INR in India, USD elsewhere (zero-rating needs foreign-currency payment). */
-    public function currencyFor(?string $country): string
+    /**
+     * Billing currency for a country.
+     *   India                -> INR, always (GST invoice), whatever the switcher shows.
+     *   Outside India        -> the visitor's chosen currency ($preferred, e.g. EUR from the switcher) when it is an
+     *                           active foreign currency, else billing.currency_by_country['*'] (USD).
+     * A foreign currency keeps the sale a zero-rated export (it needs payment in convertible foreign exchange).
+     */
+    public function currencyFor(?string $country, ?string $preferred = null): string
     {
         $map = config('billing.currency_by_country');
-        $code = $map[strtoupper((string) $country ?: 'IN')] ?? $map['*'];
+        $country = strtoupper((string) $country ?: 'IN');
+        $code = $map[$country] ?? $map['*'];
+
+        if (! isset($map[$country]) && $preferred !== null && in_array(strtoupper($preferred), $this->foreignCurrencies(), true)) {
+            $code = strtoupper($preferred);
+        }
 
         return $this->pricing->isCurrency($code) ? $code : $this->pricing->defaultCurrency();
+    }
+
+    /** The currency Indian customers are billed in (INR): the only one that carries GST. */
+    public function domesticCurrency(): string
+    {
+        return (string) (config('billing.currency_by_country')['IN'] ?? $this->pricing->defaultCurrency());
+    }
+
+    /** Active currencies a customer outside India may be billed in (USD, EUR, ...). */
+    public function foreignCurrencies(): array
+    {
+        $domestic = array_values(array_diff(config('billing.currency_by_country'), [config('billing.currency_by_country')['*'] ?? null]));
+
+        return array_values(array_diff(array_keys($this->pricing->currencies()), $domestic, [$this->domesticCurrency()]));
     }
 
     /** @return array{type: 'intra'|'inter'|'export', rate: float, place_of_supply: string} */

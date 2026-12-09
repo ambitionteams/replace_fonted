@@ -13,9 +13,12 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Cosmotown reseller API. Cosmotown issues API access and documentation to resellers on request, so the base URL
- * comes from the credentials and the paths below are kept in one ENDPOINTS map: align them with the documentation
- * you receive and test against your account before going live. JSON over HTTPS with a Bearer API key.
+ * Cosmotown reseller API. UNVERIFIED: https://www.cosmotown.com/reseller-api is a script-rendered page that refuses
+ * automated reads (HTTP 403), and Cosmotown hands its API reference to resellers on request; no public copy of it
+ * could be found (Dec 2026). So the base URL comes from the credentials and every path is kept in the ENDPOINTS
+ * map below: align ENDPOINTS, the Bearer auth and the field names with the documentation you receive, then test
+ * against your account before going live (the module is flagged experimental). No DNS host-record API is assumed,
+ * so it does not implement ManagesDns: DNS changes for a Cosmotown domain become a staff task (DomainOperations).
  */
 class CosmotownDriver implements RegistrarDriver
 {

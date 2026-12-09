@@ -35,7 +35,8 @@ class PricingController extends Controller
             'currencies' => $currencies,
             'cycles' => BillingCycle::cases(),
             'tlds' => DomainTld::with('prices')->orderBy('sort_order')->orderBy('tld')->get(),
-            'modules' => Server::MODULES,
+            // vps = a virtual machine on a VPS node (server_package = the panel plan id, see VpsManager::packageFor).
+            'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (Virtualizor / Proxmox / SolusVM)']],
         ]);
     }
 
@@ -51,7 +52,7 @@ class PricingController extends Controller
             'plans.*.name' => ['required', 'string', 'max:60'],
             'plans.*.tagline' => ['nullable', 'string', 'max:160'],
             'plans.*.free_domain' => ['nullable', 'string', 'max:24', 'regex:/^[a-z0-9.]+$/'],
-            'plans.*.server_module' => ['nullable', Rule::in(array_keys(Server::MODULES))],
+            'plans.*.server_module' => ['nullable', Rule::in([...array_keys(Server::MODULES), \App\Services\Provisioning\Provisioner::VPS_MODULE])],
             'plans.*.server_package' => ['nullable', 'string', 'max:64'],
             'plans.*.resources' => ['nullable', 'string', 'max:4000'],
             'plans.*.prices' => ['array'],

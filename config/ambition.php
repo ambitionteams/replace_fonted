@@ -39,7 +39,7 @@ return [
     // Lucide icon per product group (cart items, menus). Unknown groups fall back to "server".
     'group_icons' => [
         'unlimited' => 'infinity', 'shared' => 'zap', 'wordpress' => 'layout-template', 'cloud' => 'cloud',
-        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'workspace' => 'mail-check', 'ai' => 'brain',
+        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'workspace' => 'mail-check', 'ai' => 'brain', 'agent' => 'bot',
         'email' => 'mail', 'ssl' => 'lock', 'domains' => 'globe',
     ],
 
@@ -451,6 +451,59 @@ return [
                 ['Are Windows VPS plans available?', 'Yes. Contact our sales team for Windows VPS plans and larger configurations.'],
                 ['How fast is provisioning?', 'VPS servers are usually ready within 5 minutes of payment.'],
                 ['Can I upgrade without migrating?', 'Yes. Resize CPU, memory and storage from the client area; a reboot applies the change.'],
+            ],
+        ],
+        // /agent-hosting (live: ambitionhost.in/agent-hosting). Self-managed VPS sized for AI agent and workflow tools.
+        // The tools are independent open-source projects: their names show compatible use, not a partnership.
+        'agent' => [
+            'menu' => 'Your own VPS for n8n, Hermes Agent and OpenClaw',
+            'seo_title' => 'AI Agent VPS Hosting: Run n8n, Hermes Agent and OpenClaw',
+            'eyebrow' => 'Infrastructure for your next idea',
+            'headline' => 'Your agents. Your workflows. Your own VPS.',
+            'intro' => 'Self-managed Linux VPS plans with full root access, sized for AI agents and automation tools like n8n, Hermes Agent and OpenClaw. Pick the CPU, memory and storage you need and install the stack you choose.',
+            'plans_intro' => 'Ten self-managed plans, from 2 vCPU and 4 GB to 20 vCPU and 96 GB. Prices are per month.',
+            'tools_title' => 'Bring the tools you love',
+            'tools_intro' => 'These open-source projects run well on a VPS like ours. Each is a separate project with its own documentation and license; we provide the server.',
+            // [lucide icon, name, what it does, documentation URL]
+            'tools' => [
+                ['workflow', 'n8n', 'Workflow automation that connects AI models to your apps, sheets, inboxes and APIs.', 'https://docs.n8n.io/hosting/'],
+                ['bot', 'Hermes Agent', 'An open-source AI agent you can run and extend on your own server.', 'https://hermes-agent.nousresearch.com/docs'],
+                ['messages-square', 'OpenClaw', 'A self-hosted AI assistant you can reach from the chat apps you already use.', 'https://docs.openclaw.ai'],
+            ],
+            'bundle' => [
+                'title' => 'AI Bundle: Hermes Agent + n8n',
+                'text' => 'Running an agent and your workflows side by side? The Prime plan and above give both room to work on one server.',
+                'from' => 'agent-prime',
+            ],
+            'choices_title' => 'Built around your choices',
+            'choices' => [
+                ['terminal', 'Full root access', 'Install any tool, runtime or database. The server is yours to configure.'],
+                ['layers', 'Your own stack', 'Docker, Node.js, Python or plain systemd services: run them the way you like.'],
+                ['key-round', 'Your AI providers', 'Connect the model APIs you prefer with your own keys. Usage is billed by the provider.'],
+                ['trending-up', 'Room to grow', 'Start small and move to a larger plan as your agents and workflows grow.'],
+            ],
+            'use_cases_title' => 'From idea to workflow',
+            'use_cases' => [
+                ['mail', 'Inbox and support helpers', 'Sort, summarise and draft replies to customer messages around the clock.'],
+                ['workflow', 'Business automations', 'Move data between your CRM, sheets and apps with n8n workflows.'],
+                ['bot', 'Personal agents', 'Run an assistant that works through tasks and remembers your context.'],
+                ['code', 'Prototypes and APIs', 'Test agent ideas, webhooks and small services on a server you control.'],
+            ],
+            'steps_title' => 'Choose. Configure. Connect.',
+            'steps_intro' => 'The path from an empty server to a running workflow.',
+            'steps' => [
+                ['Choose a plan', 'Pick the CPU, memory and storage your tools need and add it to your cart.', 'mouse-pointer-click'],
+                ['Get your server', 'Pay with UPI, card or net banking. Your Linux VPS is set up with full root access.', 'server'],
+                ['Install your tools', 'Follow each project\'s documentation to install n8n, Hermes Agent, OpenClaw or your own stack.', 'download'],
+                ['Connect your apps', 'Add your AI provider keys and link the apps your workflows use.', 'plug'],
+            ],
+            'faq' => [
+                ['Am I buying an AI agent or a VPS?', 'A VPS. You get the server infrastructure; n8n, Hermes Agent and OpenClaw are separate open-source projects. Their names show compatible use cases, not a partnership.'],
+                ['Are installation and AI model usage included?', 'No. You install and run the tools yourself. If your workflows call an external AI API, its usage is billed by that provider.'],
+                ['Which plan should I choose?', 'Start from what your tools need. A single workflow tool runs on the smaller plans; running an agent and n8n together, or many workflows at once, is more comfortable on Prime or above. You can move to a larger plan later.'],
+                ['Can these plans run local AI models?', 'They have no GPU. Small models can run on the CPU, but local inference may be slow. Most agents call a hosted model API instead.'],
+                ['Is every tool open source and free?', 'Each tool has its own license, so check it before you use it commercially. For example, self-hosted n8n uses the Sustainable Use License.'],
+                ['Are prices monthly and is GST included?', 'Prices are per month and shown without tax. GST is added at checkout for billing addresses in India, and you get a GST invoice.'],
             ],
         ],
         'email' => [

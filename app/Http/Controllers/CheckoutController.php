@@ -21,7 +21,7 @@ use Throwable;
 
 /**
  * Cart -> billing address -> review with GST -> order + invoice -> payment gateway.
- * The billing address decides the currency (INR in India, USD elsewhere) and the tax (CGST+SGST, IGST or 0% export).
+ * The billing address decides the currency (INR in India; USD elsewhere, or EUR when the client chose it) and the tax (CGST+SGST, IGST or 0% export).
  */
 class CheckoutController extends Controller
 {
@@ -48,7 +48,7 @@ class CheckoutController extends Controller
             return view('checkout.address', ['user' => $user]);
         }
 
-        $currency = $this->billing->currencyFor($user);
+        $currency = $this->billing->currencyFor($user, $this->pricing->currency());
         $summary = $this->cart->summary($currency, $user);
         $lines = $summary['lines'];
         $totals = $this->tax->compute($summary['total'], $this->tax->regimeFor($user));
@@ -84,7 +84,7 @@ class CheckoutController extends Controller
         if (! $user->hasBillingAddress()) {
             return redirect()->route('checkout');
         }
-        $currency = $this->billing->currencyFor($user);
+        $currency = $this->billing->currencyFor($user, $this->pricing->currency());
         $lines = $this->cart->lines($currency);
         if (! $lines || $this->cart->needsServer($lines, $user)) {
             return redirect()->route('cart.index');

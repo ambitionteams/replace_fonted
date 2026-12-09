@@ -19,6 +19,11 @@
         Transfers usually finish within 5 to 7 days. Your current registrar may email you to approve it; approving it speeds things up.
     </p>
 @endif
+@if ($domain->pending_action)
+    <p class="mt-4 rounded-[var(--radius-control)] border border-line-sky bg-cobalt-tint px-4 py-3 text-sm font-medium text-cobalt">
+        {{ \App\Services\Registrars\DomainOperations::PENDING_MESSAGES[$domain->pending_action] ?? 'Our domain team is working on this domain.' }}
+    </p>
+@endif
 
 <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
     <section class="card p-6" aria-labelledby="h-renewal">

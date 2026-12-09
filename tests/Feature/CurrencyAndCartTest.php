@@ -41,7 +41,7 @@ class CurrencyAndCartTest extends TestCase
             ->assertCookie('ah_currency', 'USD', false)
             ->assertSessionHas('currency', 'USD');
 
-        $this->get(route('currency.switch', 'EUR'))->assertNotFound();
+        $this->get(route('currency.switch', 'GBP'))->assertNotFound();
     }
 
     public function test_add_plan_to_cart_uses_server_price(): void

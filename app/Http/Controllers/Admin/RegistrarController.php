@@ -17,7 +17,7 @@ class RegistrarController extends Controller
     public function index(): View
     {
         $existing = Registrar::withCount('domains')->get()->keyBy('module');
-        $registrars = collect(Registrar::MODULES)->map(fn ($info, $module) => $existing[$module] ?? new Registrar([
+        $registrars = collect(Registrar::modules())->map(fn ($info, $module) => $existing[$module] ?? new Registrar([
             'module' => $module, 'name' => $info['label'], 'sandbox' => true, 'is_active' => false,
         ]));
 
@@ -26,8 +26,8 @@ class RegistrarController extends Controller
 
     public function update(Request $request, string $module): RedirectResponse
     {
-        abort_unless(isset(Registrar::MODULES[$module]), 404);
-        $fields = Registrar::MODULES[$module]['fields'];
+        abort_unless(isset(Registrar::modules()[$module]), 404);
+        $fields = Registrar::modules()[$module]['fields'];
 
         $rules = ['tlds' => ['nullable', 'string', 'max:1000']];
         foreach ($fields as $key => [$label]) {
@@ -35,7 +35,7 @@ class RegistrarController extends Controller
         }
         $data = $request->validate($rules);
 
-        $registrar = Registrar::firstOrNew(['module' => $module], ['name' => Registrar::MODULES[$module]['label']]);
+        $registrar = Registrar::firstOrNew(['module' => $module], ['name' => Registrar::modules()[$module]['label']]);
         $credentials = $registrar->credentials ?? [];
         foreach ($fields as $key => [$label, $secret]) {
             $value = trim((string) ($data['credentials'][$key] ?? ''));
@@ -64,6 +64,9 @@ class RegistrarController extends Controller
     public function test(string $module, DomainOperations $ops): RedirectResponse
     {
         $registrar = Registrar::where('module', $module)->firstOrFail();
+        if ($registrar->isManual()) {
+            return redirect()->to(route('admin.registrars').'#reg-'.$module)->with('error', $registrar->label().' has no API: there is no connection to test.');
+        }
         $result = $ops->driver($registrar)->testConnection();
         Audit::log('registrar.tested', $registrar, ['ok' => $result['ok']]);
 

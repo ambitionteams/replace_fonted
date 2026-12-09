@@ -4,6 +4,7 @@
 <h1 class="text-3xl font-bold">Brand</h1>
 <p class="mt-1 max-w-3xl">Your company details for the whole site, outgoing email and GST invoices. Saving applies them immediately; new invoices print the new legal name, address and GSTIN, issued invoices keep theirs.</p>
 
+@can('settings.brand')
 <form method="POST" action="{{ route('admin.settings.update') }}" class="card mt-8 p-6 sm:p-8" novalidate>
     @csrf @method('PUT')
     <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
@@ -31,7 +32,9 @@
     </div>
     <button class="btn-primary mt-8">Save settings</button>
 </form>
+@endcan
 
+@can('settings.admin_path')
 <form method="POST" action="{{ route('admin.settings.admin-path') }}" class="card mt-8 p-6 sm:p-8" novalidate>
     @csrf @method('PUT')
     <h2 class="text-xl font-bold">Admin URL</h2>
@@ -45,4 +48,9 @@
     @error('admin_path')<p id="s-admin-path-error" class="field-error">{{ $message }}</p>@else<p id="s-admin-path-hint" class="field-hint">3 to 40 lowercase letters, numbers and dashes. Staff login: {{ rtrim(url('/'), '/') }}/{{ $values['admin_path'] }}/login</p>@enderror
     <button class="btn-outline mt-6">Change admin URL</button>
 </form>
+@endcan
+
+@if (isset($alerts) && auth()->user()->can('settings.notifications'))
+    @include('admin.partials.order-alerts')
+@endif
 @endsection

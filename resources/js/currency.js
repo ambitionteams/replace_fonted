@@ -63,7 +63,9 @@ function render(root = document) {
     });
 
     root.querySelectorAll('[data-currency-option]').forEach((el) => {
-        el.setAttribute('aria-checked', String(el.dataset.currencyOption === code));
+        const on = el.dataset.currencyOption === code;
+        el.setAttribute('aria-checked', String(on));
+        el.tabIndex = on ? 0 : -1; // roving tabindex: Tab lands on the active option, arrows move
     });
 }
 

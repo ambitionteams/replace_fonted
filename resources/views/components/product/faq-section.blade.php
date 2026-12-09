@@ -11,10 +11,9 @@
     </div>
 </section>
 @push('schema')
-<script type="application/ld+json">{!! json_encode([
-    '@context' => 'https://schema.org',
+<script type="application/ld+json">{!! \App\Support\JsonLd::encode([
     '@type' => 'FAQPage',
     'mainEntity' => array_map(fn ($f) => ['@type' => 'Question', 'name' => $f[0], 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f[1]]], $items),
-], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+]) !!}</script>
 @endpush
 @endif

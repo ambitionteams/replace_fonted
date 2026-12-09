@@ -10,7 +10,12 @@
         $f = new \NumberFormatter($invoice->currency === 'INR' ? 'en_IN' : 'en_US', \NumberFormatter::SPELLOUT);
         $major = (int) floor((float) $invoice->total);
         $minor = (int) round(((float) $invoice->total - $major) * 100);
-        [$unit, $sub] = $invoice->currency === 'INR' ? ['rupees', 'paise'] : ['US dollars', 'cents'];
+        [$unit, $sub] = match ($invoice->currency) {
+            'INR' => ['rupees', 'paise'],
+            'USD' => ['US dollars', 'cents'],
+            'EUR' => ['euros', 'cents'],
+            default => [$invoice->currency, 'hundredths'],
+        };
         $words = ucfirst($f->format($major)).' '.$unit.($minor ? ' and '.$f->format($minor).' '.$sub : '').' only';
     }
 @endphp

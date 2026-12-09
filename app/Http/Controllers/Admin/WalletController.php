@@ -39,7 +39,7 @@ class WalletController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in(['topup', 'credit', 'debit'])],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
-            'currency' => ['required', Rule::in(['INR', 'USD'])],
+            'currency' => ['required', Rule::in(array_keys(app(\App\Services\Pricing\PricingService::class)->currencies()))],
             'method' => ['required_if:action,topup', 'nullable', Rule::in(array_keys(WalletTransaction::METHODS))],
             'reference' => ['required_if:action,topup', 'nullable', 'string', 'max:120'],
             'note' => ['required_unless:action,topup', 'nullable', 'string', 'max:255'],

@@ -14,7 +14,7 @@ class Service extends Model
     protected $fillable = [
         'user_id', 'order_id', 'plan_slug', 'group', 'cycle', 'domain', 'status', 'currency',
         'recurring_amount', 'activated_at', 'next_due_at', 'server_id', 'username', 'password', 'pending_plan_slug',
-        'suspended_at', 'suspension_reason', 'terminated_at', 'provisioning_error', 'legacy_whmcs_service_id', 'vps_node_id', 'vm_id',
+        'suspended_at', 'suspension_reason', 'terminated_at', 'provisioning_error', 'legacy_whmcs_service_id', 'vps_node_id', 'vm_id', 'ip_address',
     ];
 
     protected $hidden = ['password'];
@@ -40,7 +40,10 @@ class Service extends Model
     }
 
     /** Groups listed under "VPS & Cloud Servers" in the client area. */
-    public const SERVER_GROUPS = ['vps', 'cloud'];
+    public const SERVER_GROUPS = ['vps', 'agent', 'cloud'];
+
+    /** Groups whose plans are a VPS (a management plan, group vps-managed, can run on any of them). */
+    public const VPS_GROUPS = ['vps', 'agent'];
 
     public function vpsNode(): BelongsTo
     {

@@ -104,6 +104,40 @@ foreach ($vpsSeries as $key => [$prefix, $series, $location, $names, $tiers]) {
         ];
     }
 }
+
+/*
+| AI Agent VPS: the 10 plans of https://www.ambitionhost.in/agent-hosting (read 2026-12-09), live names, taglines, specs and
+| INR prices. The live page does not state the billing period; treated as monthly (confirm with the owner).
+| [name, tagline, vCPU, RAM GB, disk (GB or "1 TB"), disk type, monthly INR]
+*/
+$agentPlans = [];
+foreach ([
+    ['Maple', 'A compact starting point', 2, 4, 40, 'SSD', 799],
+    ['Aurora', 'More room to explore', 4, 6, 80, 'SSD', 1299],
+    ['Edge', 'An 8 GB foundation', 4, 8, 100, 'NVMe', 1549],
+    ['Rise', 'Space for your next workflow', 6, 12, 200, 'NVMe', 2549],
+    ['Boost', 'A step up in resources', 8, 16, 250, 'NVMe', 3449],
+    ['Prime', 'Room for a growing stack', 10, 24, 300, 'NVMe', 4599],
+    ['Power', 'More memory for your tools', 12, 32, 400, 'NVMe', 5799],
+    ['Ultra', 'Expand your possibilities', 16, 48, 500, 'NVMe', 7849],
+    ['Titan', 'The largest storage option', 20, 64, '1 TB', 'NVMe', 10999],
+    ['Infinity', 'The highest memory option', 18, 96, 900, 'NVMe', 16549],
+] as [$name, $tagline, $cpu, $ram, $disk, $type, $price]) {
+    $storage = is_numeric($disk) ? "{$disk} GB {$type}" : "{$disk} {$type}";
+    $agentPlans[] = [
+        'slug' => 'agent-'.strtolower($name),
+        'name' => $name,
+        'featured' => false,
+        'tagline' => $tagline.'.',
+        'specs' => ['cpu' => "{$cpu} vCPU", 'ram' => "{$ram} GB", 'storage' => $storage],
+        'features' => array_values(array_filter([
+            'Full root access', 'Linux OS of your choice', "{$type} storage", 'Runs n8n, Hermes Agent or OpenClaw',
+            $name === 'Prime' ? 'AI Bundle ready: Hermes Agent + n8n' : null,
+        ])),
+        'resources' => ['cpu' => "{$cpu} vCPU", 'ram' => "{$ram} GB RAM", 'storage' => $storage, 'virt' => 'Self-managed, full root'],
+        'rates' => $live($price),
+    ];
+}
 return [
 
     'default_currency' => env('AMBITION_DEFAULT_CURRENCY', 'INR'),
@@ -142,6 +176,16 @@ return [
             'tax_label' => null,
             'sort_order' => 2,
         ],
+        'EUR' => [
+            'name' => 'Euro',
+            'symbol' => '€',
+            'locale' => 'en_IE',          // €12.34 (Irish English: symbol first, dot decimals)
+            'decimals' => 2,
+            'exchange_rate' => 0.0102,     // 1 INR = 0.0102 EUR (only used for auto-conversion; staff can edit it at /admin/pricing)
+            'is_default' => false,
+            'tax_label' => null,
+            'sort_order' => 3,
+        ],
     ],
 
     /*
@@ -158,6 +202,7 @@ return [
         'vps' => ['name' => 'Self-Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'anchor' => 'plans', 'legacy_path' => '/vps-hosting'],
         'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.managed-vps', 'legacy_path' => '/managed-vps'],
         'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
+        'agent' => ['name' => 'AI Agent VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agent'],
         'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/business-email'],
         'workspace' => ['name' => 'Business Gmail', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'email.workspace'],
     ],
@@ -376,6 +421,9 @@ return [
                 ],
             ],
         ],
+
+        // Live: https://www.ambitionhost.in/agent-hosting (10 self-managed VPS plans for AI agents; see $agentPlans above).
+        'agent' => $agentPlans,
 
         // Live: https://www.ambitionhost.in/business-email.php. Per mailbox; yearly is 40% off the first year, then 12 x monthly.
         'email' => [

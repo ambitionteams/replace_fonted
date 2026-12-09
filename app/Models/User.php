@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use App\Support\Permissions;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -30,7 +32,11 @@ class User extends Authenticatable
         'support' => 'Support agent',
         'billing' => 'Billing',
         'admin' => 'Administrator',
+        'staff' => 'Staff (custom role)',
     ];
+
+    /** users.role values that mean "staff" (the staff role itself, with its permissions, is users.staff_role_id). */
+    public const STAFF_ROLES = ['support', 'billing', 'admin', 'staff'];
 
     protected function casts(): array
     {
@@ -43,6 +49,7 @@ class User extends Authenticatable
             'wallet_balance' => 'decimal:2',
             'email_code_expires_at' => 'datetime',
             'email_code_sent_at' => 'datetime',
+            'staff_disabled_at' => 'datetime',
         ];
     }
 
@@ -51,15 +58,99 @@ class User extends Authenticatable
         return $this->two_factor_confirmed_at !== null && filled($this->two_factor_secret);
     }
 
-    public function isStaff(): bool
+    /** Keeps staff_role_id in step when users.role is set directly (admin:user, older code): admin => Administrator, … */
+    protected static function booted(): void
     {
-        return in_array($this->role, ['support', 'billing', 'admin'], true);
+        static::saving(function (User $user) {
+            if (! $user->isDirty('role') || $user->isDirty('staff_role_id')) {
+                return;
+            }
+            if (! in_array($user->role, self::STAFF_ROLES, true)) {
+                $user->staff_role_id = null;
+            } elseif ($user->role !== 'staff') {
+                $user->staff_role_id = StaffRole::forLegacy($user->role)?->id;
+            }
+            $user->unsetRelation('staffRole');
+        });
     }
 
-    /** Admins pass every role check. */
+    /** A staff member with access to /admin (a disabled staff account is treated like a client). */
+    public function isStaff(): bool
+    {
+        return in_array($this->role, self::STAFF_ROLES, true) && $this->staff_disabled_at === null;
+    }
+
+    public function isAdministrator(): bool
+    {
+        return $this->isStaff() && $this->role === 'admin';
+    }
+
+    public function staffRole(): BelongsTo
+    {
+        return $this->belongsTo(StaffRole::class);
+    }
+
+    /** The staff role in force: the assigned one, else the system role matching an old users.role value. */
+    public function effectiveStaffRole(): ?StaffRole
+    {
+        if (! $this->isStaff()) {
+            return null;
+        }
+        if (! $this->relationLoaded('staffRole') || ($this->staffRole === null && $this->staff_role_id === null)) {
+            $this->setRelation('staffRole', $this->staff_role_id ? StaffRole::find($this->staff_role_id) : StaffRole::forLegacy($this->role));
+        }
+
+        return $this->staffRole;
+    }
+
+    public function staffRoleName(): string
+    {
+        return $this->effectiveStaffRole()?->name ?? (self::ROLES[$this->role] ?? 'Staff');
+    }
+
+    /** @return list<string> the permissions this user holds (Administrators: all; clients: none). */
+    public function permissions(): array
+    {
+        if ($this->isAdministrator()) {
+            return Permissions::all();
+        }
+
+        return $this->effectiveStaffRole()?->grants() ?? [];
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        return $this->isAdministrator() || in_array($permission, $this->permissions(), true);
+    }
+
+    public function hasAnyPermission(string ...$permissions): bool
+    {
+        foreach ($permissions as $permission) {
+            if ($this->hasPermission($permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Back-compat role check, now read through permissions: 'admin' = an Administrator, 'billing' / 'support' = the
+     * permission in config('permissions.legacy'), a dotted name = that permission. True when any one matches.
+     */
     public function hasRole(string ...$roles): bool
     {
-        return $this->role === 'admin' || in_array($this->role, $roles, true);
+        if (! $this->isStaff()) {
+            return in_array($this->role, $roles, true);
+        }
+        foreach ($roles as $role) {
+            $permission = str_contains($role, '.') ? $role : config('permissions.legacy.'.$role);
+            if ($role === 'admin' ? $this->isAdministrator() : ($permission ? $this->hasPermission($permission) : $this->role === $role)) {
+                return true;
+            }
+        }
+
+        return $this->isAdministrator();
     }
 
     public function isClosed(): bool
@@ -106,6 +197,12 @@ class User extends Authenticatable
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);
+    }
+
+    /** Active, enabled Administrators (at least one must always remain). */
+    public static function activeAdministrators(): \Illuminate\Database\Eloquent\Builder
+    {
+        return static::query()->where('role', 'admin')->where('status', 'active')->whereNull('staff_disabled_at');
     }
 
     public function isIndian(): bool

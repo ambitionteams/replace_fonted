@@ -4,12 +4,18 @@ namespace App\Services\Virtualization\Drivers;
 
 use App\Services\Virtualization\VirtualizationException;
 use App\Services\Virtualization\VncConsole;
+use App\Services\Virtualization\VpsCreated;
+use App\Services\Virtualization\VpsSpec;
+use Illuminate\Support\Str;
 use App\Services\Virtualization\VpsStatus;
 
 /**
  * SolusVM 1 Admin API: POST https://host:5656/api/admin/command.php with id, key, action, vserverid, rdtype=json.
  * Actions: vserver-boot, vserver-shutdown, vserver-reboot, vserver-status, vserver-infoall, vserver-info,
  * vserver-rebuild, vserver-rootpassword, vserver-vnc. SolusVM has no graceful shutdown: Stop powers off.
+ * Lifecycle: client-checkexists / client-create (one SolusVM client per account, ah{user id}), vserver-create (plan by
+ * name = hosting_plans.server_package, template, node or nodegroup), vserver-suspend, vserver-unsuspend,
+ * vserver-terminate (deleteclient=false), vserver-change (plan, changehdd=true).
  */
 class SolusVmDriver extends HttpDriver
 {
@@ -90,6 +96,66 @@ class SolusVmDriver extends HttpDriver
         }
 
         return new VncConsole(null, $vnc['vncip'] ?? $this->node->hostname, (int) $vnc['vncport'], $vnc['vncpassword'] ?? null);
+    }
+
+    public function create(VpsSpec $spec): VpsCreated
+    {
+        $username = $spec->clientRef ?: 'ah'.substr(md5($spec->email), 0, 10);
+        if (! $this->clientExists($username)) {
+            [$first, $last] = array_pad(explode(' ', trim($spec->clientName) ?: 'Client', 2), 2, '-');
+            $this->call('client-create', [
+                'username' => $username, 'password' => Str::password(20, symbols: false), 'email' => $spec->email,
+                'firstname' => $first, 'lastname' => $last,
+            ]);
+        }
+        $node = $this->node->option('node');
+        $data = $this->call('vserver-create', array_filter([
+            'type' => $this->node->option('type', 'kvm'),
+            'node' => $node,
+            'nodegroup' => $node === null ? $this->node->option('nodegroup') : null,
+            'hostname' => $spec->hostname,
+            'password' => $spec->rootPassword,
+            'username' => $username,
+            'plan' => $spec->package,
+            'template' => $spec->template,
+            'ips' => 1,
+        ], fn ($v) => $v !== null && $v !== ''));
+        if (empty($data['vserverid'])) {
+            throw new VirtualizationException('SolusVM did not return a vserverid.');
+        }
+
+        return new VpsCreated((string) $data['vserverid'], filter_var($data['mainipaddress'] ?? null, FILTER_VALIDATE_IP) ?: null);
+    }
+
+    public function suspend(string $vmId): void
+    {
+        $this->call('vserver-suspend', ['vserverid' => $vmId]);
+    }
+
+    public function unsuspend(string $vmId): void
+    {
+        $this->call('vserver-unsuspend', ['vserverid' => $vmId]);
+    }
+
+    public function terminate(string $vmId): void
+    {
+        $this->call('vserver-terminate', ['vserverid' => $vmId, 'deleteclient' => 'false']);
+    }
+
+    public function resize(string $vmId, VpsSpec $spec): void
+    {
+        $this->call('vserver-change', ['vserverid' => $vmId, 'plan' => $spec->package, 'changehdd' => 'true']);
+    }
+
+    private function clientExists(string $username): bool
+    {
+        try {
+            $this->call('client-checkexists', ['username' => $username]);
+
+            return true;
+        } catch (VirtualizationException) {
+            return false; // SolusVM answers status=error when the client does not exist
+        }
     }
 
     /** @return array<string, mixed> */

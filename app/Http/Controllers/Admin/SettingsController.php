@@ -24,6 +24,7 @@ class SettingsController extends Controller
             'values' => $this->brand->values(),
             'themes' => $this->themes->available(),
             'activeTheme' => $this->themes->active(),
+            'alerts' => app(\App\Services\Notify\NotifySettings::class)->form(), // order alerts (token never included)
         ]);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services\Cart;
 
 use App\Models\PromoCode;
+use App\Models\Service;
 use App\Models\User;
 use App\Services\Pricing\PricingService;
 use Illuminate\Contracts\Session\Session;
@@ -107,11 +108,11 @@ class Cart
     public function needsServer(array $lines, ?User $user = null): bool
     {
         $groups = array_column(array_filter($lines, fn ($l) => $l['type'] === 'plan'), 'group');
-        if (! in_array('vps-managed', $groups, true) || in_array('vps', $groups, true)) {
+        if (! in_array('vps-managed', $groups, true) || array_intersect(Service::VPS_GROUPS, $groups)) {
             return false;
         }
 
-        return ! ($user && $user->services()->where('group', 'vps')->whereNotIn('status', ['cancelled', 'terminated'])->exists());
+        return ! ($user && $user->services()->whereIn('group', Service::VPS_GROUPS)->whereNotIn('status', ['cancelled', 'terminated'])->exists());
     }
 
     public function remove(string $id): void

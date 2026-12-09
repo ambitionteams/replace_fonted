@@ -49,6 +49,28 @@
         </div>
     </fieldset>
 
+    <fieldset class="mt-8">
+        <legend class="font-display text-lg font-semibold text-ink">Automatic VPS creation</legend>
+        <p class="mt-1 text-sm">Paid orders for plans set to "VPS node" at Pricing are built on an active node in the plan's location
+            (the location above must contain it, e.g. "Mumbai, India" for India plans) that still has room.
+            The VM gets the {{ config('virtualization.os')[config('virtualization.default_os')] ?? config('virtualization.default_os') }} template above.</p>
+        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <x-form.field name="max_vms" label="Maximum VMs (optional)" type="number" :value="$node->max_vms" hint="Blank = no limit. Full nodes are skipped for new orders." />
+        </div>
+        @foreach (\App\Models\VpsNode::CREATE_OPTIONS as $key => $options)
+            @continue($options === [] || ! isset($drivers[$key]))
+            <div class="mt-4 rounded-[var(--radius-control)] border border-line-sky p-4">
+                <p class="text-sm font-semibold text-ink">{{ $drivers[$key][0] }}</p>
+                <div class="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    @foreach ($options as $option => [$optionLabel, $optionHint])
+                        <x-form.field :name="'create_options['.$key.'_'.$option.']'" :id="'co-'.$key.'-'.$option" :label="$optionLabel" :hint="$optionHint"
+                                      :value="$node->driver === $key ? (($node->create_options ?? [])[$option] ?? null) : null" autocomplete="off" />
+                    @endforeach
+                </div>
+            </div>
+        @endforeach
+    </fieldset>
+
     <div class="mt-6 flex flex-wrap gap-6 text-sm">
         <label class="flex items-center gap-2"><input type="checkbox" name="is_active" value="1" class="size-4 accent-cobalt" @checked(old('is_active', $node->is_active))> Active</label>
         <label class="flex items-center gap-2"><input type="checkbox" name="verify_tls" value="1" class="size-4 accent-cobalt" @checked(old('verify_tls', $node->verify_tls))> Verify the panel's TLS certificate</label>

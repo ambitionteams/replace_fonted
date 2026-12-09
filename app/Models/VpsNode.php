@@ -18,13 +18,38 @@ class VpsNode extends Model
     /** Local stand-in that keeps VM state in the cache: demos and tests only, refused in production. */
     public const SIMULATOR = ['simulator', 'Simulator (testing only)', null, []];
 
-    protected $fillable = ['name', 'driver', 'hostname', 'port', 'credentials', 'verify_tls', 'location', 'os_templates', 'is_active'];
+    /**
+     * driver => [option => [label, hint]]: settings for VMs created automatically on this node (vps_nodes.create_options).
+     * Blank = the panel default. The plan picks the size (hosting_plans.server_package), this picks where it lands.
+     */
+    public const CREATE_OPTIONS = [
+        'virtualizor' => [
+            'serid' => ['Server ID', 'Virtualizor server id to create on (0 = master). Blank = let Virtualizor pick (node_select).'],
+            'virt' => ['Virtualization type', 'kvm (default), xen, xcp, openvz, lxc...'],
+        ],
+        'proxmox' => [
+            'node' => ['Target node', 'Proxmox node the VM is created on. Blank = the node that holds the template.'],
+            'storage' => ['Storage', 'Storage for the full clone, e.g. local-lvm. Blank = same as the template.'],
+            'disk' => ['Disk to resize', 'Template disk that grows to the plan size (default scsi0).'],
+            'ipconfig' => ['Cloud-init ipconfig0', 'Default ip=dhcp. Proxmox has no IP pool: use DHCP or set the IP by hand.'],
+        ],
+        'solusvm' => [
+            'nodegroup' => ['Node group ID', 'SolusVM node group (used when Node is blank).'],
+            'node' => ['Node name', 'A single SolusVM node.'],
+            'type' => ['Type', 'kvm (default), xen, xenhvm, openvz.'],
+        ],
+        'simulator' => [],
+    ];
+
+    protected $fillable = ['name', 'driver', 'hostname', 'port', 'credentials', 'verify_tls', 'location', 'max_vms', 'os_templates', 'create_options', 'is_active'];
 
     protected $hidden = ['credentials'];
 
     protected $casts = [
         'credentials' => 'encrypted:array',
         'os_templates' => 'array',
+        'create_options' => 'array',
+        'max_vms' => 'integer',
         'verify_tls' => 'boolean',
         'is_active' => 'boolean',
     ];
@@ -68,5 +93,22 @@ class VpsNode extends Model
         $id = ($this->os_templates ?? [])[$os] ?? null;
 
         return filled($id) ? (string) $id : null;
+    }
+    public function option(string $key, ?string $default = null): ?string
+    {
+        $value = ($this->create_options ?? [])[$key] ?? null;
+
+        return filled($value) ? (string) $value : $default;
+    }
+
+    /** Machines that count against max_vms (pending ones are being built). */
+    public function usedSlots(): int
+    {
+        return $this->services()->whereNotNull('vm_id')->whereIn('status', ['active', 'suspended', 'pending'])->count();
+    }
+
+    public function hasCapacity(): bool
+    {
+        return ! $this->max_vms || $this->usedSlots() < $this->max_vms;
     }
 }

@@ -1,7 +1,7 @@
 {{--
     Admin panel shell (standalone, no marketing header): grouped sidebar (drawer below lg), top bar with client search,
     notifications and the staff menu, toasts for session messages. Child views: @extends('layouts.admin', ['title' => '…'])
-    and @section('admin'). Items show only for roles that can open them (EnsureStaff guards the routes as well).
+    and @section('admin'). Items show only for staff whose role has the permission (item[4], any of; old role names still work) (EnsureStaff guards the routes as well).
     Dropdowns use the native `popover` attribute, so they work without JS; JS adds the mobile drawer and toast dismissal.
 --}}
 @php
@@ -16,35 +16,39 @@
             ['admin.dashboard', 'Overview', 'layout-dashboard', 'admin.dashboard', [], null],
         ],
         'Clients & billing' => [
-            ['admin.clients', 'Clients', 'users', 'admin.clients*', ['support', 'billing'], null],
-            ['admin.services', 'Services', 'server', 'admin.services*', ['billing'], null],
-            ['admin.domains', 'Domains', 'globe', 'admin.domains*', ['billing'], null],
-            ['admin.dns', 'DNS manager', 'network', 'admin.dns*', ['support', 'billing'], null],
-            ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'admin.invoices*', ['billing'], 'overdue'],
-            ['admin.wallet', 'Wallet', 'wallet', 'admin.wallet*', ['billing'], null],
-            ['admin.coupons', 'Coupons', 'ticket-percent', 'admin.coupons*', ['billing'], null],
+            ['admin.clients', 'Clients', 'users', 'admin.clients*', ['clients.view'], null],
+            ['admin.services', 'Services', 'server', 'admin.services*', ['services.view'], null],
+            ['admin.domains', 'Domains', 'globe', 'admin.domains*', ['domains.view'], null],
+            ['admin.dns', 'DNS manager', 'network', 'admin.dns*', ['dns.view'], null],
+            ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'admin.invoices*', ['invoices.view'], 'overdue'],
+            ['admin.wallet', 'Wallet', 'wallet', 'admin.wallet*', ['wallet.view'], null],
+            ['admin.coupons', 'Coupons', 'ticket-percent', 'admin.coupons*', ['coupons.view'], null],
         ],
         'Support' => [
-            ['admin.tickets', 'Tickets', 'life-buoy', 'admin.tickets*', ['support'], 'tickets'],
+            ['admin.tickets', 'Tickets', 'life-buoy', 'admin.tickets*', ['tickets.view'], 'tickets'],
         ],
         'Catalogue & servers' => [
-            ['admin.pricing', 'Pricing & TLDs', 'tags', 'admin.pricing*', ['admin'], null],
-            ['admin.servers', 'Servers', 'hard-drive', 'admin.servers*', ['admin'], null],
-            ['admin.registrars', 'Registrars', 'globe-lock', 'admin.registrars*', ['admin'], null],
-            ['admin.vps-nodes', 'VPS nodes', 'cpu', 'admin.vps-nodes*', ['admin'], null],
+            ['admin.pricing', 'Pricing & TLDs', 'tags', 'admin.pricing*', ['pricing.view'], null],
+            ['admin.servers', 'Servers', 'hard-drive', 'admin.servers*', ['servers.view'], null],
+            ['admin.registrars', 'Registrars', 'globe-lock', 'admin.registrars*', ['registrars.view'], null],
+            ['admin.vps-nodes', 'VPS nodes', 'cpu', 'admin.vps-nodes*', ['vps_nodes.view'], null],
         ],
         'Settings' => [
-            ['admin.settings', 'Brand & admin URL', 'palette', 'admin.settings*', ['admin'], null],
-            ['admin.themes', 'Themes', 'layout-template', 'admin.themes*', ['admin'], null],
-            ['admin.migrate', 'WHMCS import', 'database', 'admin.migrate*', ['admin'], null],
-            ['admin.audit', 'Audit log', 'scroll-text', 'admin.audit*', ['admin'], null],
+            ['admin.settings', 'Brand & admin URL', 'palette', 'admin.settings*', ['settings.brand', 'settings.admin_path', 'settings.notifications'], null],
+            ['admin.themes', 'Themes', 'layout-template', 'admin.themes*', ['themes.manage'], null],
+            ['admin.migrate', 'WHMCS import', 'database', 'admin.migrate*', ['import.whmcs'], null],
+            ['admin.audit', 'Audit log', 'scroll-text', 'admin.audit*', ['audit.view'], null],
+        ],
+        'Team' => [
+            ['admin.staff', 'Staff', 'user-cog', 'admin.staff', ['staff.manage'], null],
+            ['admin.staff.roles', 'Roles & permissions', 'shield-check', 'admin.staff.roles*', ['staff.manage'], null],
         ],
     ];
     $visible = fn (array $item) => Router::has($item[0]) && (! $item[4] || $staff->hasRole(...$item[4]));
     $groups = array_filter(array_map(fn ($items) => array_values(array_filter($items, $visible)), $groups));
     $initials = collect(preg_split('/\s+/', trim($staff->name)))->filter()->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->implode('');
-    $roleLabel = \App\Models\User::ROLES[$staff->role] ?? 'Staff';
-    $canSearch = $staff->hasRole('support', 'billing');
+    $roleLabel = $staff->staffRoleName();
+    $canSearch = $staff->hasPermission('clients.view');
 @endphp
 <!DOCTYPE html>
 <html lang="en-IN">

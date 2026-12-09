@@ -12,7 +12,7 @@ return [
     'cron_stale_hours' => 26,
 
     // Commands whose heartbeat the dashboard shows.
-    'monitored_commands' => ['billing:generate-renewals', 'billing:process-overdue', 'domains:sync'],
+    'monitored_commands' => ['billing:generate-renewals', 'billing:process-overdue', 'domains:sync', 'orders:remind-pending'],
 
     // Where /admin/themes installs uploaded ZIP themes (keep it on persistent storage that deploys do not replace).
     'themes_path' => env('ADMIN_THEMES_PATH') ?: storage_path('app/themes'),

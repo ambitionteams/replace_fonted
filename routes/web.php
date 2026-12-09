@@ -33,6 +33,7 @@ Route::view('/hosting/wordpress', 'hosting.wordpress')->name('hosting.wordpress'
 Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // 39 self-managed VPS plans (#plans) + managed tab (#managed)
 Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.managed-vps');
 Route::view('/ai-hosting', 'pages.ai-hosting')->name('hosting.ai');
+Route::view('/agent-hosting', 'hosting.agent-vps')->name('hosting.agent');   // AI Agent VPS (live URL kept: ambitionhost.in/agent-hosting)
 Route::view('/email', 'products.email')->name('email');
 Route::view('/email/google-workspace', 'products.workspace')->name('email.workspace');
 Route::view('/offers', 'pages.offers')->name('offers');
@@ -214,6 +215,17 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::delete('/coupons/{coupon}', [Admin\CouponController::class, 'destroy'])->name('coupons.destroy');
     });
 
+    // One service: details, lifecycle and the live VPS control panel (VpsManager audits every action). Support and
+    // billing open it and run power / password / console; OS reinstall needs billing (lifecycle: services.action).
+    Route::middleware('staff:support,billing')->prefix('services/{service}')->whereNumber('service')->name('services.')->group(function () {
+        Route::get('/', [Admin\ServiceController::class, 'show'])->name('show');
+        Route::get('/vps/status', [Admin\VpsController::class, 'status'])->middleware('throttle:60,1,admin.services.vps.status')->name('vps.status');
+        Route::post('/vps/power', [Admin\VpsController::class, 'power'])->middleware('throttle:20,1,admin.services.vps.power')->name('vps.power');
+        Route::post('/vps/password', [Admin\VpsController::class, 'password'])->middleware('throttle:5,10,admin.services.vps.password')->name('vps.password');
+        Route::post('/vps/console', [Admin\VpsController::class, 'console'])->middleware('throttle:10,1,admin.services.vps.console')->name('vps.console');
+        Route::post('/vps/reinstall', [Admin\VpsController::class, 'reinstall'])->middleware(['staff:billing', 'throttle:5,10,admin.services.vps.reinstall'])->name('vps.reinstall');
+    });
+
     // DNS manager: zones and the zone editor (support + billing), providers and default nameservers (admin).
     Route::middleware('staff:support,billing')->prefix('dns')->name('dns')->group(function () {
         Route::get('/', [Admin\DnsController::class, 'index'])->name('');
@@ -264,6 +276,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('settings');
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
+        Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
+        Route::post('/settings/order-alerts/test', [Admin\NotificationSettingsController::class, 'test'])->middleware('throttle:5,1,admin.settings.alerts.test')->name('settings.alerts.test');
 
         Route::get('/servers', [Admin\ServerController::class, 'index'])->name('servers');
         Route::get('/servers/new', [Admin\ServerController::class, 'create'])->name('servers.create');
@@ -287,6 +301,21 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/vps-nodes/services/{service}', [Admin\VpsNodeController::class, 'link'])->name('vps-nodes.link');
 
         Route::get('/audit', Admin\AuditController::class)->name('audit');
+
+        // Team: staff members and WHMCS-style roles (permission checklists, config/permissions.php: staff.manage).
+        Route::prefix('staff')->name('staff')->group(function () {
+            Route::get('/', [Admin\StaffController::class, 'index'])->name('');
+            Route::post('/', [Admin\StaffController::class, 'store'])->middleware('throttle:20,1,admin.staff.store')->name('.store');
+            Route::put('/{user}', [Admin\StaffController::class, 'update'])->whereNumber('user')->name('.update');
+            Route::post('/{user}/toggle', [Admin\StaffController::class, 'toggle'])->whereNumber('user')->name('.toggle');
+            Route::delete('/{user}', [Admin\StaffController::class, 'destroy'])->whereNumber('user')->name('.destroy');
+            Route::get('/roles', [Admin\StaffRoleController::class, 'index'])->name('.roles');
+            Route::get('/roles/new', [Admin\StaffRoleController::class, 'create'])->name('.roles.create');
+            Route::post('/roles', [Admin\StaffRoleController::class, 'store'])->name('.roles.store');
+            Route::get('/roles/{role}/edit', [Admin\StaffRoleController::class, 'edit'])->whereNumber('role')->name('.roles.edit');
+            Route::put('/roles/{role}', [Admin\StaffRoleController::class, 'update'])->whereNumber('role')->name('.roles.update');
+            Route::delete('/roles/{role}', [Admin\StaffRoleController::class, 'destroy'])->whereNumber('role')->name('.roles.destroy');
+        });
 
         Route::get('/migrate-whmcs', [Admin\MigrateController::class, 'index'])->name('migrate');
         Route::post('/migrate-whmcs', [Admin\MigrateController::class, 'store'])->middleware('throttle:6,1,admin.migrate')->name('migrate.store');

@@ -8,8 +8,7 @@
 @endphp
 @if ($range)
 @push('schema')
-<script type="application/ld+json">{!! json_encode([
-    '@context' => 'https://schema.org',
+<script type="application/ld+json">{!! \App\Support\JsonLd::encode([
     '@type' => 'Product',
     'name' => $pricing->group($group)['name'],
     'description' => $description,
@@ -23,6 +22,6 @@
         'offerCount' => count($plans),
         'availability' => 'https://schema.org/InStock',
     ],
-], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+]) !!}</script>
 @endpush
 @endif

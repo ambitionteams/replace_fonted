@@ -6,7 +6,7 @@
         <h1 class="text-3xl font-bold">DNS manager</h1>
         <p class="mt-1 max-w-3xl">Every client domain and its DNS zone. Zones live at a provider (Cloudflare or our PowerDNS server); records are edited here and published instantly.</p>
     </div>
-    @if (auth()->user()->hasRole('admin'))
+    @if (auth()->user()->hasPermission('dns.providers'))
         <a href="{{ route('admin.dns.providers') }}" class="btn-outline px-4 py-2.5 text-sm"><x-lucide name="settings-2" class="size-4" />Providers & nameservers</a>
     @endif
 </div>
@@ -30,7 +30,7 @@
     <div class="mt-5 flex flex-wrap items-center gap-4 rounded-[var(--radius-panel)] border border-amber/40 bg-amber-tint p-5">
         <x-lucide name="triangle-alert" class="size-6 text-amber-strong" />
         <p class="flex-1 text-ink-strong"><span class="font-semibold">No DNS provider yet.</span> Records are still pushed to each domain's registrar DNS. Connect Cloudflare or your PowerDNS VPS to host zones yourself.</p>
-        @if (auth()->user()->hasRole('admin'))<a href="{{ route('admin.dns.providers.create') }}" class="btn-primary px-4 py-2.5 text-sm"><x-lucide name="plus" class="size-4" />Add provider</a>@endif
+        @if (auth()->user()->hasPermission('dns.providers'))<a href="{{ route('admin.dns.providers.create') }}" class="btn-primary px-4 py-2.5 text-sm"><x-lucide name="plus" class="size-4" />Add provider</a>@endif
     </div>
 @endif
 

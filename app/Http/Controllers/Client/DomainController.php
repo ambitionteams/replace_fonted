@@ -46,7 +46,7 @@ class DomainController extends Controller
             'openInvoice' => $domain->openInvoice(),
             'defaultNameservers' => $domain->expectedNameservers(),
             'records' => $domain->dnsRecords()->get(),
-            'connected' => $this->ops->registrarFor($domain) !== null,
+            'connected' => $this->ops->hasApi($domain),
             'nsStatus' => $this->dns->nameserverStatus($domain, request()->boolean('check')),
             'dnsAvailable' => ! $domain->hasDnsZone() && DnsProvider::default() !== null,
         ]);
@@ -73,7 +73,7 @@ class DomainController extends Controller
         }
         $domain->update(['nameservers' => $ns]);
 
-        return back()->with('status', $this->ops->registrarFor($domain)
+        return back()->with('status', $this->ops->hasApi($domain)
             ? 'Nameservers updated at the registry. DNS can take up to 24 hours to update worldwide.'
             : 'Nameservers saved. They reach the registry within a few hours; DNS can take up to 24 hours to update worldwide.');
     }
@@ -111,7 +111,7 @@ class DomainController extends Controller
         $this->own($domain);
         abort_unless($domain->status === 'active', 404);
 
-        if ($this->ops->registrarFor($domain)) {
+        if ($this->ops->hasApi($domain)) {
             [$ok, $message, $code] = $this->ops->eppCode($domain);
             if ($ok && $code) {
                 Audit::log('domain.epp_viewed', $domain);

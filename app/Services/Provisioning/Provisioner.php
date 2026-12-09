@@ -7,12 +7,18 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Services\Provisioning\Drivers\CpanelDriver;
 use App\Services\Provisioning\Drivers\DirectAdminDriver;
+use App\Mail\VpsReady;
+use App\Services\Virtualization\VirtualizationException;
+use App\Services\Virtualization\VpsManager;
 use App\Support\Audit;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use Throwable;
 
 /**
  * Runs the hosting lifecycle against the right control panel. A plan is automated when hosting_plans.server_module
- * (cpanel / directadmin) and server_package are set at /admin/pricing; otherwise its services are handled by staff
+ * (cpanel / directadmin, or vps for a virtual machine through VpsManager) and server_package are set at /admin/pricing; otherwise its services are handled by staff
  * and only the local status changes. Failures are stored on services.provisioning_error and audited, never thrown
  * at the client.
  */
@@ -40,20 +46,30 @@ class Provisioner
             : null;
     }
 
-    /** Creates the control panel account for a newly paid service. Returns false when it failed (error recorded). */
+    /**
+     * Creates the control panel account (cPanel / DirectAdmin) or the virtual machine (server_module = vps) for a newly
+     * paid service. Returns false when it failed: the error is recorded and the service goes back to "pending" until
+     * staff retry from /admin/services ("Retry provisioning"). Success activates it.
+     */
     public function create(Service $service): bool
     {
         $auto = $this->automation($service);
-        if (! $auto || $service->server_id) {
+        if (! $auto || in_array($service->status, ['terminated', 'cancelled'], true)) {
+            return true;
+        }
+        if ($auto['module'] === self::VPS_MODULE) {
+            return $this->createVps($service, $auto['package']);
+        }
+        if ($service->server_id) {
             return true;
         }
         if (! $service->domain) {
-            return $this->fail($service, 'create', 'The order has no domain name for the hosting account.');
+            return $this->fail($service, 'create', 'The order has no domain name for the hosting account.', pending: true);
         }
 
         $server = $this->pickServer($auto['module']);
         if (! $server) {
-            return $this->fail($service, 'create', "No active {$auto['module']} server with free capacity.");
+            return $this->fail($service, 'create', "No active {$auto['module']} server with free capacity.", pending: true);
         }
 
         $username = $this->username($service->domain, $server);
@@ -62,13 +78,49 @@ class Provisioner
         try {
             $this->driver($server)->createAccount($service, $auto['package'], $username, $password, $service->user->email);
         } catch (ProvisioningException $e) {
-            return $this->fail($service, 'create', $e->getMessage());
+            return $this->fail($service, 'create', $e->getMessage(), pending: true);
         }
 
         $service->forceFill(['server_id' => $server->id, 'username' => $username, 'password' => $password, 'provisioning_error' => null])->save();
+        $this->activate($service);
         Audit::log('service.provisioned', $service, ['server' => $server->name, 'username' => $username]);
 
         return true;
+    }
+
+    /** hosting_plans.server_module for plans whose services are virtual machines on a VPS node (VpsManager). */
+    public const VPS_MODULE = 'vps';
+
+    /** Builds the VM; the client gets a "server ready" email that sends them to the panel to set the root password. */
+    private function createVps(Service $service, string $package): bool
+    {
+        if ($service->vps_node_id && filled($service->vm_id)) {
+            return true;
+        }
+        try {
+            app(VpsManager::class)->provision($service, $package);
+        } catch (VirtualizationException|InvalidArgumentException $e) {
+            return $this->fail($service, 'create', $e->getMessage(), pending: true);
+        }
+        $service->forceFill(['provisioning_error' => null])->save();
+        $this->activate($service);
+        Audit::log('service.provisioned', $service, ['vps_node_id' => $service->vps_node_id, 'vm_id' => $service->vm_id]);
+
+        try {
+            Mail::to($service->user->email)->send(new VpsReady($service));
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return true;
+    }
+
+    /** A paid service whose account now exists: active from today unless billing already dated it. */
+    private function activate(Service $service): void
+    {
+        if ($service->status === 'pending') {
+            $service->forceFill(['status' => 'active', 'activated_at' => $service->activated_at ?? now()])->save();
+        }
     }
 
     public function suspend(Service $service, string $reason): bool
@@ -76,7 +128,7 @@ class Provisioner
         if ($service->status !== 'active') {
             return true;
         }
-        if (! $this->run($service, 'suspend', fn (ServerDriver $d) => $d->suspend($service, $reason))) {
+        if (! $this->run($service, 'suspend', fn (ServerDriver $d) => $d->suspend($service, $reason), fn (VpsManager $v) => $v->lifecycle($service, 'suspend'))) {
             return false;
         }
         $service->forceFill(['status' => 'suspended', 'suspended_at' => now(), 'suspension_reason' => $reason])->save();
@@ -90,7 +142,7 @@ class Provisioner
         if ($service->status !== 'suspended') {
             return true;
         }
-        if (! $this->run($service, 'unsuspend', fn (ServerDriver $d) => $d->unsuspend($service))) {
+        if (! $this->run($service, 'unsuspend', fn (ServerDriver $d) => $d->unsuspend($service), fn (VpsManager $v) => $v->lifecycle($service, 'unsuspend'))) {
             return false;
         }
         $service->forceFill(['status' => 'active', 'suspended_at' => null, 'suspension_reason' => null])->save();
@@ -104,7 +156,7 @@ class Provisioner
         if (in_array($service->status, ['terminated', 'cancelled'], true)) {
             return true;
         }
-        if (! $this->run($service, 'terminate', fn (ServerDriver $d) => $d->terminate($service))) {
+        if (! $this->run($service, 'terminate', fn (ServerDriver $d) => $d->terminate($service), fn (VpsManager $v) => $v->lifecycle($service, 'terminate'))) {
             return false;
         }
         $service->forceFill(['status' => 'terminated', 'terminated_at' => now()])->save();
@@ -118,7 +170,8 @@ class Provisioner
     {
         $auto = $this->automation($service, $toSlug);
 
-        return ! $auto || $this->run($service, 'change_package', fn (ServerDriver $d) => $d->changePackage($service, $auto['package']));
+        return ! $auto || $this->run($service, 'change_package', fn (ServerDriver $d) => $d->changePackage($service, $auto['package']),
+            fn (VpsManager $v) => $auto['module'] === self::VPS_MODULE && $v->resize($service, $auto['package'], $toSlug));
     }
 
     public function ssoUrl(Service $service, string $target = 'panel'): string
@@ -130,8 +183,22 @@ class Provisioner
         return $this->driver($service->server)->ssoUrl($service, $target);
     }
 
-    private function run(Service $service, string $action, callable $call): bool
+    /** $call runs against the hosting account, $vm against the virtual machine when the service has one. */
+    private function run(Service $service, string $action, callable $call, ?callable $vm = null): bool
     {
+        $vps = app(VpsManager::class);
+        if ($vm && $vps->manages($service)) {
+            try {
+                $vm($vps);
+            } catch (VirtualizationException|InvalidArgumentException $e) {
+                return $this->fail($service, $action, $e->getMessage());
+            }
+            if ($service->provisioning_error) {
+                $service->forceFill(['provisioning_error' => null])->save();
+            }
+
+            return true;
+        }
         if (! $service->server_id || ! $service->username || ! $service->server) {
             return true; // handled by hand: only the local status changes
         }
@@ -147,9 +214,11 @@ class Provisioner
         return true;
     }
 
-    private function fail(Service $service, string $action, string $message): bool
+    /** Records the error for staff; $pending puts a paid service whose account could not be created back to pending. */
+    private function fail(Service $service, string $action, string $message, bool $pending = false): bool
     {
-        $service->forceFill(['provisioning_error' => now()->format('Y-m-d H:i')." {$action}: {$message}"])->save();
+        $service->forceFill(['provisioning_error' => now()->format('Y-m-d H:i')." {$action}: {$message}"]
+            + ($pending && $service->status === 'active' ? ['status' => 'pending'] : []))->save();
         Audit::log('service.provisioning_failed', $service, ['action' => $action, 'error' => $message]);
         report(new ProvisioningException("Service {$service->id} {$action}: {$message}"));
 

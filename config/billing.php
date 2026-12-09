@@ -6,8 +6,10 @@
 | GST rule (place of supply = the customer's billing address):
 |   India, same state as us  -> CGST 9% + SGST 9%
 |   India, another state     -> IGST 18%
-|   Outside India            -> export of services, zero-rated (0%), billed in USD
-| Invoices are billed in INR for Indian addresses and USD elsewhere (zero-rating needs foreign-currency payment).
+|   Outside India            -> export of services, zero-rated (0%), billed in USD (EUR when the client chose euros)
+| Invoices are billed in INR for Indian addresses, always. Elsewhere in USD by default, or in another active foreign
+| currency (EUR) when the client picked it in the switcher (zero-rating needs foreign-currency payment).
+| currency_by_country is also the first-visit display default: India -> INR, everywhere else -> USD (never EUR).
 */
 
 $gstin = strtoupper((string) env('AMBITION_GSTIN', ''));
@@ -38,7 +40,8 @@ return [
 
     'payments' => [
         // Gateway tried first for each currency; another configured gateway that supports the currency is the fallback.
-        'preferred' => ['INR' => 'razorpay', 'USD' => 'stripe'],
+        // '*' = every other active currency (USD, EUR, ...).
+        'preferred' => ['INR' => 'razorpay', '*' => 'stripe'],
 
         // Simulated gateway for local development and tests when no live keys are set.
         // It can NEVER run when APP_ENV=production, whatever this says.

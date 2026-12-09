@@ -1,0 +1,200 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Staff permissions (WHMCS-style administrator roles)
+|--------------------------------------------------------------------------
+| groups:  the permission catalogue shown as checkboxes at /{admin}/staff/roles. Keys are the permission names used by
+|          $user->hasPermission(), @can('…') and Gate::allows('…') (App\Providers\AppServiceProvider: Gate::before).
+| roles:   system roles seeded by migration 2026_12_15_000005 (is_system: cannot be deleted). The Administrator role
+|          always has every permission and cannot be edited. '*' = every permission.
+| routes:  admin route name (Str::is pattern, first match wins) => permission(s) needed (any of). [] = any staff.
+|          App\Http\Middleware\EnsureStaff checks this map first; an admin route that is not listed falls back to the
+|          old `staff:support|billing|admin` strings, read through `legacy` below. Add new admin routes here.
+| legacy:  old role names used as checks (`staff:billing`, $user->hasRole('billing')) => the permission they mean now.
+|          'admin' always means "is an Administrator".
+*/
+
+return [
+    'groups' => [
+        'Clients' => [
+            'clients.view' => 'View clients and their profile',
+            'clients.edit' => 'Edit client account status',
+        ],
+        'Orders' => [
+            'orders.view' => 'View orders',
+            'orders.manage' => 'Accept, activate and cancel orders',
+        ],
+        'Billing' => [
+            'invoices.view' => 'View invoices',
+            'invoices.manage' => 'Cancel and edit invoices',
+            'invoices.mark_paid' => 'Mark invoices paid',
+            'invoices.refund' => 'Refunds and credit notes',
+            'wallet.view' => 'View the wallet ledger',
+            'wallet.topup' => 'Add funds and adjust client wallets',
+            'coupons.view' => 'View coupons',
+            'coupons.manage' => 'Create, edit and delete coupons',
+            'reports.view' => 'See revenue on the dashboard',
+        ],
+        'Services' => [
+            'services.view' => 'View services',
+            'services.manage' => 'Provision, suspend, unsuspend and terminate services',
+            'vps.control' => 'VPS power, root password and console',
+            'vps.reinstall' => 'Reinstall a VPS operating system',
+        ],
+        'Domains' => [
+            'domains.view' => 'View domains',
+            'domains.manage' => 'Mark domains active or renewed, set expiry, registrar sync, finish tasks',
+            'dns.view' => 'View DNS zones',
+            'dns.manage' => 'Edit DNS records and zones',
+        ],
+        'Support' => [
+            'tickets.view' => 'View tickets and attachments',
+            'tickets.reply' => 'Reply to tickets',
+            'tickets.manage' => 'Assign, change status and close tickets',
+        ],
+        'Products & pricing' => [
+            'pricing.view' => 'View plans, prices and TLDs',
+            'pricing.manage' => 'Change plans, prices, TLDs and currencies',
+        ],
+        'Infrastructure' => [
+            'servers.view' => 'View hosting servers',
+            'servers.manage' => 'Add, edit, test and delete hosting servers',
+            'vps_nodes.view' => 'View VPS nodes',
+            'vps_nodes.manage' => 'Add, edit, test and delete VPS nodes, link services',
+            'registrars.view' => 'View registrars',
+            'registrars.manage' => 'Configure and test registrars',
+            'dns.providers' => 'DNS providers and default nameservers',
+        ],
+        'Settings' => [
+            'settings.brand' => 'Brand, company and contact details',
+            'settings.admin_path' => 'Change the admin URL',
+            'settings.notifications' => 'Order alerts and notifications',
+            'themes.manage' => 'Install, preview and activate themes',
+        ],
+        'System' => [
+            'staff.manage' => 'Manage staff and roles',
+            'audit.view' => 'View the audit log',
+            'import.whmcs' => 'Run the WHMCS import',
+        ],
+    ],
+
+    'roles' => [
+        'administrator' => [
+            'name' => 'Administrator',
+            'description' => 'Full access to everything, including staff, roles and settings.',
+            'permissions' => ['*'],
+        ],
+        'billing' => [
+            'name' => 'Billing',
+            'description' => 'Invoices, payments, wallet, coupons, services and domains.',
+            'permissions' => [
+                'clients.view', 'orders.view', 'orders.manage',
+                'invoices.view', 'invoices.manage', 'invoices.mark_paid', 'invoices.refund', 'wallet.view', 'wallet.topup',
+                'coupons.view', 'coupons.manage', 'reports.view',
+                'services.view', 'services.manage', 'vps.control', 'vps.reinstall',
+                'domains.view', 'domains.manage', 'dns.view', 'dns.manage',
+            ],
+        ],
+        'support' => [
+            'name' => 'Support',
+            'description' => 'Tickets, client lookup, VPS power and DNS help.',
+            'permissions' => [
+                'clients.view', 'services.view', 'vps.control', 'dns.view', 'dns.manage',
+                'tickets.view', 'tickets.reply', 'tickets.manage',
+            ],
+        ],
+        'sales' => [
+            'name' => 'Sales',
+            'description' => 'Orders, clients, invoices and prices (read only), coupons.',
+            'permissions' => [
+                'clients.view', 'orders.view', 'invoices.view', 'wallet.view', 'coupons.view',
+                'pricing.view', 'services.view', 'domains.view',
+            ],
+        ],
+        'domains' => [
+            'name' => 'Domain team',
+            'description' => 'Domains, DNS zones, registrar status and domain orders.',
+            'permissions' => [
+                'clients.view', 'orders.view', 'domains.view', 'domains.manage', 'dns.view', 'dns.manage', 'registrars.view',
+            ],
+        ],
+        'managed' => [
+            'name' => 'Managed services team',
+            'description' => 'Services, VPS control and reinstall, servers and VPS nodes (view), tickets.',
+            'permissions' => [
+                'clients.view', 'services.view', 'services.manage', 'vps.control', 'vps.reinstall',
+                'servers.view', 'vps_nodes.view', 'dns.view', 'tickets.view', 'tickets.reply',
+            ],
+        ],
+    ],
+
+    'routes' => [
+        'admin.dashboard' => [],
+        'admin.staff*' => 'staff.manage',
+
+        'admin.clients' => 'clients.view',
+        'admin.clients.show' => 'clients.view',
+        'admin.clients.update' => 'clients.edit',
+        'admin.clients.wallet' => 'wallet.topup',
+
+        'admin.orders' => 'orders.view',
+        'admin.orders.show' => 'orders.view',
+        'admin.orders.*' => 'orders.manage',
+
+        'admin.invoices' => 'invoices.view',
+        'admin.invoices.show' => 'invoices.view',
+        'admin.invoices.paid' => 'invoices.mark_paid',
+        'admin.invoices.refund*' => 'invoices.refund',
+        'admin.invoices.*' => 'invoices.manage',
+        'admin.wallet' => 'wallet.view',
+        'admin.coupons' => 'coupons.view',
+        'admin.coupons.*' => 'coupons.manage',
+
+        'admin.services' => 'services.view',
+        'admin.services.show' => 'services.view',
+        'admin.services.vps.reinstall' => 'vps.reinstall',
+        'admin.services.vps.*' => 'vps.control',
+        'admin.services.*' => 'services.manage',
+
+        'admin.domains' => 'domains.view',
+        'admin.domains.show' => 'domains.view',
+        'admin.domains.*' => 'domains.manage',
+
+        'admin.dns.providers*' => 'dns.providers',
+        'admin.dns' => 'dns.view',
+        'admin.dns.show' => 'dns.view',
+        'admin.dns.export' => 'dns.view',
+        'admin.dns.*' => 'dns.manage',
+
+        'admin.tickets' => 'tickets.view',
+        'admin.tickets.show' => 'tickets.view',
+        'admin.tickets.attachment' => 'tickets.view',
+        'admin.tickets.reply' => 'tickets.reply',
+        'admin.tickets.*' => 'tickets.manage',
+
+        'admin.pricing' => 'pricing.view',
+        'admin.pricing.*' => 'pricing.manage',
+
+        'admin.servers' => 'servers.view',
+        'admin.servers.*' => 'servers.manage',
+        'admin.vps-nodes' => 'vps_nodes.view',
+        'admin.vps-nodes.*' => 'vps_nodes.manage',
+        'admin.registrars' => 'registrars.view',
+        'admin.registrars.*' => 'registrars.manage',
+
+        'admin.settings' => ['settings.brand', 'settings.admin_path', 'settings.notifications'],
+        'admin.settings.update' => 'settings.brand',
+        'admin.settings.admin-path' => 'settings.admin_path',
+        'admin.settings.alerts*' => 'settings.notifications',
+        'admin.themes*' => 'themes.manage',
+
+        'admin.audit' => 'audit.view',
+        'admin.migrate*' => 'import.whmcs',
+    ],
+
+    'legacy' => [
+        'support' => 'tickets.view',
+        'billing' => 'invoices.view',
+    ],
+];

@@ -17,7 +17,8 @@ class GatewayManager
     public function forCurrency(string $currency): array
     {
         $usable = array_filter($this->gateways, fn (PaymentGateway $g) => $g->available() && $g->supports($currency));
-        $preferred = config('billing.payments.preferred')[$currency] ?? null;
+        $map = (array) config('billing.payments.preferred');
+        $preferred = $map[$currency] ?? $map['*'] ?? null;
 
         uksort($usable, fn ($a, $b) => [$a !== $preferred, $a === 'test'] <=> [$b !== $preferred, $b === 'test']);
 

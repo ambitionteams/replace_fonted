@@ -21,4 +21,16 @@ return [
     'poll_seconds' => 15,
 
     'max_ssh_keys' => 10,
+
+    /*
+    | Automatic creation (Provisioner::create for plans with server_module = vps). The VM is built with default_os
+    | (the node must map it in its OS templates, else the plan package is used as the template) and a random root
+    | password that is never stored or sent: the client sets their own with "Reset root password" in the panel.
+    | A VPS order without a hostname gets vps{service id}.{hostname_suffix}.
+    */
+    'default_os' => env('VPS_DEFAULT_OS', 'ubuntu-24.04'),
+    'hostname_suffix' => env('VPS_HOSTNAME_SUFFIX', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST) ?: 'localhost'),
+
+    // Seconds to wait for a Proxmox clone / delete task before giving up (the error is recorded for a retry).
+    'task_timeout' => (int) env('VPS_TASK_TIMEOUT', 180),
 ];

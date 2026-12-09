@@ -4,6 +4,7 @@ namespace App\Services\Billing;
 
 use App\Enums\BillingCycle;
 use App\Events\InvoicePaid;
+use App\Events\OrderPlaced;
 use Carbon\CarbonInterface;
 use App\Models\Domain;
 use App\Models\Invoice;
@@ -30,10 +31,13 @@ class BillingService
 {
     public function __construct(private readonly PricingService $pricing, private readonly TaxCalculator $tax) {}
 
-    /** Currency an account is billed in (INR for Indian addresses, USD elsewhere). */
-    public function currencyFor(User $user): string
+    /**
+     * Currency an account is billed in: INR for Indian addresses; elsewhere USD, or another foreign currency
+     * (EUR) when the client chose it in the switcher ($preferred). See TaxCalculator::currencyFor().
+     */
+    public function currencyFor(User $user, ?string $preferred = null): string
     {
-        return $this->tax->currencyFor($user->country);
+        return $this->tax->currencyFor($user->country, $preferred);
     }
 
     /** A domain someone already holds or has on order with us (cancelled and expired ones can be ordered again). */
@@ -129,6 +133,7 @@ class BillingService
 
             $invoice = $this->raise($user, $currency, $items, $order);
             $order->update(['total' => $invoice->total]);
+            OrderPlaced::dispatch($order); // team alerts (Telegram + email), sent after the commit
 
             return $invoice;
         });
@@ -413,11 +418,12 @@ class BillingService
                 'activated_at' => now(),
                 'next_due_at' => now()->addMonthsNoOverflow(BillingCycle::from($s->cycle)->months()),
             ]),
-            'new_domain' => ($d = Domain::find($item->domain_id)) && $d->status === 'pending' && $d->update(
-                ($meta['action'] ?? 'register') === 'transfer'
-                    ? ['status' => 'pending_transfer']
-                    : ['status' => 'active', 'registered_at' => now(), 'expires_at' => now()->addYears((int) ($meta['years'] ?? 1))],
-            ),
+            // Buying a domain is manual: it stays pending until staff place it at the registrar and press "Mark active".
+            'new_domain' => ($d = Domain::find($item->domain_id)) && $d->status === 'pending' && $d->update([
+                'pending_action' => ($meta['action'] ?? 'register') === 'transfer' ? 'transfer' : 'register',
+                'pending_years' => max(1, (int) ($meta['years'] ?? 1)),
+                'pending_since' => now(),
+            ]),
             // Suspended services are unsuspended by the InvoicePaid listener (control panel first, then status).
             'renew_service' => ($s = Service::find($item->service_id)) && $s->forceFill([
                 'next_due_at' => ($s->next_due_at ?? now())->copy()->addMonthsNoOverflow((int) ($meta['months'] ?? 1)),
@@ -426,9 +432,11 @@ class BillingService
                 'pending_plan_slug' => null,
                 'recurring_amount' => $item->amount,
             ] : []))->save(),
+            // Renewals are manual too: staff renew at the registrar, then "Mark renewed" extends expires_at by these years.
             'renew_domain' => ($d = Domain::find($item->domain_id)) && $d->update([
-                'status' => $d->status === 'expired' ? 'active' : $d->status,
-                'expires_at' => ($d->expires_at ?? now())->copy()->addYears((int) ($meta['years'] ?? 1)),
+                'pending_action' => 'renew',
+                'pending_years' => ($d->pending_action === 'renew' ? (int) $d->pending_years : 0) + max(1, (int) ($meta['years'] ?? 1)),
+                'pending_since' => $d->pending_since ?? now(),
             ]),
             'upgrade_service' => ($s = Service::find($item->service_id)) && $s->update([
                 'plan_slug' => $meta['to_plan'],

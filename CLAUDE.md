@@ -1,6 +1,6 @@
 # AmbitionHost.in — Permanent Project Rules
 
-> Read this file and `PROGRESS.md` before doing anything. They are the memory of this
+> Read this file, `docs/SRS.md` (requirements + status + open questions) and `PROGRESS.md` before doing anything. They are the memory of this
 > project across sessions and Claude accounts. Git history is the source of truth.
 
 ## 1. What we are building
@@ -45,7 +45,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 - Plan technical data also lives on `hosting_plans`: `resources` (JSON: cpu, ram, storage, io, iops, ep, nproc, php_workers,
   inodes, backups, security, …; labels/icons in `ambition.resource_labels`) and `free_domain` (e.g. `.in`). Offers and
   discount badges are derived, never typed: `PricingService::cycleSavings($group)`, `cheapestPlan()`, `cheapestPlanWithFreeDomain()`.
-- Currency switcher: INR ₹ (default) / USD $. Choice persists in `localStorage` + the unencrypted `ah_currency`
+- Currency switcher: INR ₹ (default) / USD $ / EUR €. First visit: India → INR, every other country → USD (EUR only by choice);
+  billing: India always INR + GST, abroad USD, or EUR when the client chose EUR (0% export, Stripe). Choice persists in `localStorage` + the unencrypted `ah_currency`
   cookie, which `ResolveCurrency` middleware reads (cookie > session > default) and mirrors into the session.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
 - Prices displayed with `.price` (tabular numerals). The cart always recalculates from `PricingService`; never trust a posted amount.
@@ -106,8 +107,13 @@ nullable `legacy_whmcs_*` column used by that importer.
   cached routes are rebuilt). Staff sign in at `route('admin.login')` (`/{path}/login`, clients get the generic error); guests of the
   admin area are sent there (`redirectGuestsTo`). Never hardcode `/admin` or `is('admin/*')`: use the route names / `config('admin.path')`.
   A custom path is never listed in robots.txt. First admin: `php artisan admin:user`.
-- **Roles:** `users.role` = client | support | billing | admin. `/admin` routes use `staff` / `staff:billing` / `staff:admin`
-  (`EnsureStaff`: clients get 404, admins pass every role, staff need 2FA when `ADMIN_REQUIRE_2FA`). First admin: `php artisan admin:user`.
+- **Roles (WHMCS Administrator Roles):** `users.role` = client | support | billing | admin | staff (custom role), plus
+  `users.staff_role_id` → `staff_roles` (permissions JSON). 32 permissions in `config/permissions.php`; system roles Administrator,
+  Billing, Support, Sales, Domain team, Managed services team; custom roles at `/admin/staff/roles`, staff at `/admin/staff`.
+  `EnsureStaff` checks the route name against `permissions.routes` (wildcards; **every new admin route needs an entry**), else
+  falls back to the old `staff:billing` / `staff:admin` strings. Check with `$user->hasPermission()` or `@can('domains.manage')`.
+  Clients and disabled staff get 404, missing permission 403, admins pass all; the last Administrator cannot be removed.
+  Staff need 2FA when `ADMIN_REQUIRE_2FA`. First admin: `php artisan admin:user`.
 - **Passwords:** the `legacy-eloquent` provider accepts WHMCS hashes in `users.legacy_password` once, then rehashes to bcrypt.
   2FA is TOTP (`Totp`, `TwoFactor`) with hashed recovery codes.
 - **Secrets:** server and registrar credentials are `encrypted` casts, write-only in forms (blank = keep), never echoed,
@@ -116,6 +122,14 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **Automation:** provisioning goes through `Provisioner` (server drivers implement `ServerDriver`), registrar work through
   `DomainOperations` (drivers implement `RegistrarDriver`, DNS via `ManagesDns`). Both return a result and record the error on the
   record instead of throwing at the client. A plan is automated only when `server_module` + `server_package` are set.
+  `server_module = vps` builds a VM through `VpsManager::provision()` (node by plan location + capacity).
+- **Domain policy (owner, 2026-12-09):** buying (register / transfer / renew) is **manual**: paid domains keep `pending_action`
+  until staff press Mark active / Mark renewed in the admin. `DomainOperations` never calls `register/transfer/renew` on a driver.
+  Nameservers, DNS, lock, EPP and sync are **automatic** through the registrar API. **BigRock** (`'manual' => true`) is the only
+  registrar where NS/DNS are also done by hand (a `manual_task` is raised). Registrar modules are listed in `config/registrars.php`
+  (`class`, `fields`, `docs`, `manual`, `experimental`); a new registrar = one driver class + one config entry + an `Http::fake` test.
+- **Order alerts:** every order → Telegram (team chat) + mail to sales (+ domain team when it has a domain) via `OrderAlerts`;
+  `orders:remind-pending` repeats on Telegram every N minutes (default 30) while a paid order is not active. Settings in `/admin/settings`.
 - **Crons** (`routes/console.php`, record a heartbeat in `cron_runs`): `billing:generate-renewals`, `billing:process-overdue`,
   `domains:sync`, plus `queue:work --stop-when-empty` every minute. Production needs `* * * * * php artisan schedule:run`.
 - **Pay all:** `BillingService::massPay()` raises an `invoices.type = mass_pay` invoice of `invoice_payment` items (no GST, never
@@ -147,7 +161,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 - Every public page passes `title` and `description` to `@extends('layouts.app', [...])`; private pages pass `'noindex' => true`
   and their route name goes in `SeoController::PRIVATE`. The layout renders canonical, Open Graph, Twitter and Organization JSON-LD.
 - Product pages add `<x-product.schema group="..." />` (Product/AggregateOffer priced by `PricingService`) and `<x-product.faq-section>` (FAQPage).
-- JSON-LD is printed with `{!! json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}`, never multi-line `@json()`.
+- JSON-LD is printed with `{!! \App\Support\JsonLd::encode($data) !!}` (it adds `@context`), never multi-line `@json()`.
+  Never type `'@context'` in a Blade file: Laravel 12.75+ compiles it as a directive even inside an echo (`JsonLdTest` guards this).
 - `/sitemap.xml` and `/robots.txt` are dynamic routes; there is no static `public/robots.txt`. Outside production robots disallows everything.
 
 ## 6. Design system: "Daylight & Cobalt" (bright, airy light UI)

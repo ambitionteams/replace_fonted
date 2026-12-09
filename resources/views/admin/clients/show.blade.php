@@ -16,7 +16,7 @@
                 <thead><tr><th scope="col">Service</th><th scope="col">Domain</th><th scope="col">Next due</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                     @forelse ($client->services as $service)
-                        <tr><td>{{ $service->name() }}</td><td class="break-all">{{ $service->domain }}</td><td>{{ $service->next_due_at?->format('j M Y') }}</td><td><x-status :status="$service->status" /></td></tr>
+                        <tr><td><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a></td><td class="break-all">{{ $service->domain }}</td><td>{{ $service->next_due_at?->format('j M Y') }}</td><td><x-status :status="$service->status" /></td></tr>
                     @empty <tr><td colspan="4">No services.</td></tr> @endforelse
                 </tbody>
             </table>
@@ -84,7 +84,7 @@
                 </ul>
                 <a href="{{ route('admin.wallet', ['q' => $client->email]) }}" class="mt-2 inline-block text-sm font-semibold text-cobalt hover:underline">All wallet activity</a>
             @endif
-            @if (auth()->user()->hasRole('billing'))
+            @if (auth()->user()->hasPermission('wallet.topup'))
                 <form method="POST" action="{{ route('admin.clients.wallet', $client) }}" class="mt-5 border-t border-line-sky pt-5" novalidate>
                     @csrf
                     <fieldset>
@@ -98,7 +98,7 @@
                     @error('action')<p class="field-error">{{ $message }}</p>@enderror
                     <div class="mt-4 grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
                         <div><label for="w-amount" class="field-label">Amount</label><input id="w-amount" name="amount" type="number" step="0.01" min="0.01" inputmode="decimal" value="{{ old('amount') }}" class="field py-2.5" required></div>
-                        <div><label for="w-currency" class="field-label">Currency</label><select id="w-currency" name="currency" class="field py-2.5">@foreach (['INR', 'USD'] as $c)<option @selected(old('currency', $walletCurrency) === $c)>{{ $c }}</option>@endforeach</select></div>
+                        <div><label for="w-currency" class="field-label">Currency</label><select id="w-currency" name="currency" class="field py-2.5">@foreach (array_keys(app(\App\Services\Pricing\PricingService::class)->currencies()) as $c)<option @selected(old('currency', $walletCurrency) === $c)>{{ $c }}</option>@endforeach</select></div>
                     </div>
                     @error('amount')<p class="field-error">{{ $message }}</p>@enderror
                     <label for="w-method" class="field-label mt-4">Paid by</label>
@@ -115,7 +115,7 @@
                 </form>
             @endif
         </section>
-        @if (auth()->user()->hasRole('admin'))
+        @if (auth()->user()->hasPermission('clients.edit'))
             <form method="POST" action="{{ route('admin.clients.update', $client) }}" class="card p-6" novalidate>
                 @csrf @method('PUT')
                 <h2 class="text-xl font-bold">Access</h2>

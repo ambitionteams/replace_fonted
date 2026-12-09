@@ -28,8 +28,7 @@
     <meta name="twitter:description" content="{{ $seoDescription }}">
     <meta name="twitter:image" content="{{ $seoImage }}">
     @if (config('ambition.seo.twitter'))<meta name="twitter:site" content="{{ config('ambition.seo.twitter') }}">@endif
-    <script type="application/ld+json">{!! json_encode(array_filter([
-        '@context' => 'https://schema.org',
+    <script type="application/ld+json">{!! \App\Support\JsonLd::encode(array_filter([
         '@type' => 'Organization',
         'name' => config('ambition.brand'),
         'legalName' => config('ambition.legal_name'),
@@ -44,7 +43,7 @@
             ['@type' => 'ContactPoint', 'contactType' => 'technical support', 'email' => config('ambition.contact.support_email'), 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi'], 'hoursAvailable' => 'Mo-Su 00:00-23:59'],
         ],
         'sameAs' => config('ambition.seo.same_as') ?: null,
-    ]), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
+    ])) !!}</script>
     @stack('schema')
     <x-pricing-boot />
     @vite(app(\App\Services\Brand\ThemeManager::class)->assets())

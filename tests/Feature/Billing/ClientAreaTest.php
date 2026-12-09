@@ -149,6 +149,10 @@ class ClientAreaTest extends BillingTestCase
         $this->assertEquals(2 * app(PricingService::class)->tldPrice('in', 'renew', 'INR'), (float) $invoice->subtotal);
         $expires = $domain->fresh()->expires_at;
         $this->post(route('invoices.test.complete', $invoice), ['outcome' => 'success']);
+        // Renewals are manual: paid, waiting for staff, expiry moves only on "Mark renewed".
+        $this->assertTrue($domain->fresh()->expires_at->eq($expires));
+        $this->assertSame(['renew', 2], [$domain->fresh()->pending_action, $domain->fresh()->pending_years]);
+        app(\App\Services\Registrars\DomainOperations::class)->markRenewed($domain->fresh());
         $this->assertTrue($domain->fresh()->expires_at->eq($expires->copy()->addYears(2)));
     }
 

@@ -11,7 +11,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 
 /**
  * Runs the automation for a paid invoice, on the queue (php artisan queue:work), after the payment commits:
- * create hosting accounts, apply plan changes, unsuspend renewed services, register/transfer/renew domains.
+ * create hosting accounts, apply plan changes, unsuspend renewed services. Domains are bought by hand: register /
+ * transfer / renew only queue the domain for staff (DomainOperations::activate()/renew() never call a registrar).
  * Each step records its own failure (services.provisioning_error / domains.sync_error) for staff to retry.
  */
 class ProvisionPaidInvoice implements ShouldQueue

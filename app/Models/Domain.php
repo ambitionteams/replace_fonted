@@ -13,6 +13,7 @@ class Domain extends Model
         'user_id', 'order_id', 'name', 'tld', 'status', 'currency', 'recurring_amount', 'auto_renew',
         'nameservers', 'epp_code', 'registered_at', 'expires_at', 'registrar_id', 'registrar_lock', 'sync_error',
         'legacy_whmcs_domain_id', 'dns_provider_id', 'dns_zone_id', 'dns_nameservers', 'dns_synced_at', 'dns_error',
+        'pending_action', 'pending_years', 'pending_since', 'manual_task', 'manual_task_at',
     ];
 
     protected $hidden = ['epp_code'];
@@ -27,7 +28,22 @@ class Domain extends Model
         'expires_at' => 'datetime',
         'dns_nameservers' => 'array',
         'dns_synced_at' => 'datetime',
+        'pending_years' => 'integer',
+        'pending_since' => 'datetime',
+        'manual_task_at' => 'datetime',
     ];
+
+    /** A paid register / transfer / renew that staff still have to complete at the registrar. */
+    public function awaitsStaff(): bool
+    {
+        return $this->pending_action !== null;
+    }
+
+    /** Excludes domains whose renewal is paid and waiting for staff (no second invoice, never marked expired). */
+    public function scopeWithoutPendingRenewal($query)
+    {
+        return $query->where(fn ($q) => $q->whereNull('pending_action')->orWhere('pending_action', '!=', 'renew'));
+    }
 
     public function user(): BelongsTo
     {

@@ -61,7 +61,7 @@ class AutomationTest extends BillingTestCase
         ]);
     }
 
-    public function test_paid_order_creates_the_cpanel_account_and_registers_the_domain(): void
+    public function test_paid_order_creates_the_cpanel_account_and_queues_the_domain_for_staff(): void
     {
         $this->whm();
         $this->namecheap();
@@ -88,8 +88,10 @@ class AutomationTest extends BillingTestCase
 
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'createacct') && $r['plan'] === 'ah_business'
             && $r->header('Authorization')[0] === 'whm root:WHMTOKEN123');
-        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'namecheap.domains.create') && $r['DomainName'] === 'myshop.in');
-        $this->assertSame(Registrar::first()->id, Domain::first()->registrar_id);
+        // Buying a domain is manual: no registrar call, the domain waits for staff (RegistrarPolicyTest).
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'namecheap'));
+        $this->assertSame('pending', Domain::first()->status);
+        $this->assertSame('register', Domain::first()->pending_action);
         $this->assertTrue(AuditLog::where('action', 'service.provisioned')->exists());
     }
 
