@@ -1,7 +1,7 @@
 import { chromium } from 'playwright-core';
 import { marked } from 'marked';
 import fs from 'fs';
-const [src, out] = process.argv.slice(2);
+const [src, out, title = "SRS"] = process.argv.slice(2);
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>
 body{font-family:"Segoe UI",Arial,sans-serif;color:#0F172A;font-size:10.5pt;line-height:1.5;margin:0}
 h1{font-size:22pt;color:#1D4ED8;border-bottom:3px solid #2563EB;padding-bottom:6px}
@@ -16,5 +16,5 @@ const b = await chromium.launch({ executablePath: process.env.LOCALAPPDATA + '/m
 const p = await b.newPage(); await p.setContent(html);
 await p.pdf({ path: out, format: 'A4', margin: { top: '16mm', bottom: '16mm', left: '14mm', right: '14mm' },
   displayHeaderFooter: true, headerTemplate: '<span></span>',
-  footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#475569">AmbitionHost Platform SRS · page <span class="pageNumber"></span> of <span class="totalPages"></span></div>' });
+  footerTemplate: `<div style="font-size:8px;width:100%;text-align:center;color:#475569">AmbitionHost Platform ${title} · page <span class="pageNumber"></span> of <span class="totalPages"></span></div>` });
 await b.close();
