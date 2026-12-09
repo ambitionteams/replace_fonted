@@ -134,6 +134,7 @@ class RegistrarPolicyTest extends BillingTestCase
 
     public function test_nameserver_change_on_an_api_registrar_calls_the_api(): void
     {
+        config(['registrars.clients_can_change_nameservers' => true]); // owner rule 4: off by default
         $registrar = $this->namecheap();
         Http::fake(['api.sandbox.namecheap.com/*' => Http::response($this->xml('<DomainDNSSetCustomResult Domain="myshop.co.in" Updated="true"/>'))]);
         $user = User::factory()->billedIn()->create();
@@ -150,6 +151,7 @@ class RegistrarPolicyTest extends BillingTestCase
 
     public function test_bigrock_changes_are_saved_locally_and_raised_as_staff_tasks(): void
     {
+        config(['registrars.clients_can_change_nameservers' => true]); // owner rule 4: off by default
         $registrar = $this->bigrock();
         Http::fake();
         $user = User::factory()->billedIn()->create();
@@ -174,8 +176,9 @@ class RegistrarPolicyTest extends BillingTestCase
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', '', '']]);
         $this->assertSame(1, substr_count($domain->fresh()->manual_task, 'Set nameservers'));
 
-        // EPP code: no API, so a ticket goes to the team.
+        // EPP code (owner rule 2): a request + ticket for the domain team, the same as for API registrars.
         $this->post(route('dashboard.domains.epp', $domain))->assertRedirect();
+        $this->assertNotNull($domain->fresh()->epp_requested_at);
 
         // Never instantiates a driver for a manual module; sync is a no-op.
         $ops = app(DomainOperations::class);

@@ -10,7 +10,7 @@ use App\Services\Billing\BillingService;
 use App\Services\Dns\DnsManager;
 use App\Services\Dns\RecordRules;
 use App\Services\Registrars\DomainOperations;
-use App\Services\Support\TicketService;
+use App\Services\Registrars\EppRequests;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,9 +18,11 @@ use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * My domains: nameservers, registrar lock, DNS records, EPP (transfer-out) code, auto-renew and renewal.
+ * My domains: nameservers, registrar lock, DNS records, EPP (transfer-out) code request, auto-renew and renewal.
  * Changes go to the registrar through DomainOperations. With no registrar connected they are saved here and
  * applied by our team, which the page says plainly.
+ * Owner rules: the EPP code is never shown from the API; after the 60-day lock the client asks and the domain team
+ * emails it (EppRequests). Nameservers stay on ours unless an admin allows changes (clientsCanChangeNameservers()).
  */
 class DomainController extends Controller
 {
@@ -35,14 +37,14 @@ class DomainController extends Controller
         ]);
     }
 
-    public function show(Domain $domain, ?string $epp = null): View
+    public function show(Domain $domain): View
     {
         $this->own($domain);
         $domain->loadMissing('dnsProvider');
 
         return view('dashboard.domains.show', [
             'domain' => $domain,
-            'epp' => $epp,
+            'canChangeNameservers' => DomainOperations::clientsCanChangeNameservers(),
             'openInvoice' => $domain->openInvoice(),
             'defaultNameservers' => $domain->expectedNameservers(),
             'records' => $domain->dnsRecords()->get(),
@@ -56,6 +58,12 @@ class DomainController extends Controller
     {
         $this->own($domain);
         abort_unless($domain->status === 'active', 404);
+        if (! DomainOperations::clientsCanChangeNameservers()) {
+            Audit::log('domain.nameservers_refused', $domain);
+
+            return redirect()->to(route('dashboard.domains.show', $domain).'#h-ns')->with('error',
+                'Your domain stays on our nameservers. Manage your DNS records in the zone editor below, or open a ticket if you need other nameservers.');
+        }
 
         $data = $request->validate([
             'ns' => ['required', 'array', 'min:2', 'max:4'],
@@ -101,38 +109,27 @@ class DomainController extends Controller
         $domain->update(['auto_renew' => $request->boolean('auto_renew')]);
 
         return back()->with('status', $domain->auto_renew
-            ? 'Auto-renew is on. We raise a renewal invoice '.config('billing.renewal_notice_days').' days before expiry.'
+            ? 'Auto-renew is on. We raise a renewal invoice '.config('billing.renewal_invoice_days').' days before expiry.'
             : 'Auto-renew is off. Renew before the expiry date to keep this domain.');
     }
 
-    /** Shows the transfer-out code once, in this response only (never stored in the session or the page by default). */
-    public function epp(Domain $domain, TicketService $tickets): View|RedirectResponse
+    /**
+     * Owner rule 2: never calls the registrar and never shows a code. Refused before the EPP lock ends; after that it
+     * records one open request with one support ticket, alerts the domain team, and sends the client to that ticket,
+     * where the team replies with the code. A second click goes to the same ticket.
+     */
+    public function epp(Domain $domain, EppRequests $requests): RedirectResponse
     {
         $this->own($domain);
         abort_unless($domain->status === 'active', 404);
 
-        if ($this->ops->hasApi($domain)) {
-            [$ok, $message, $code] = $this->ops->eppCode($domain);
-            if ($ok && $code) {
-                Audit::log('domain.epp_viewed', $domain);
-
-                return $this->show($domain, $code);
-            }
-
-            return redirect()->route('dashboard.domains.show', $domain)->with('error', $message ?? 'The registry did not return a code.');
+        [$outcome, $message, $ticket] = $requests->request($domain);
+        if ($ticket) {
+            return redirect()->route('dashboard.tickets.show', $ticket)->with('status', $message);
         }
 
-        if ($domain->epp_code) {
-            Audit::log('domain.epp_viewed', $domain);
-
-            return $this->show($domain, $domain->epp_code);
-        }
-
-        $ticket = $tickets->open($domain->user, 'support', "EPP code request for {$domain->name}",
-            "Please send me the EPP (transfer) code for {$domain->name}.", null, 'high');
-
-        return redirect()->route('dashboard.tickets.show', $ticket)
-            ->with('status', 'We have asked the registry for your EPP code. It will appear in this ticket, usually within one working hour.');
+        return redirect()->to(route('dashboard.domains.show', $domain).'#h-epp')
+            ->with($outcome === 'locked' ? 'error' : 'status', $message);
     }
 
     public function storeDns(Request $request, Domain $domain): RedirectResponse

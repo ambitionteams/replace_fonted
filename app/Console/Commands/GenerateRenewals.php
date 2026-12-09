@@ -3,17 +3,17 @@
 namespace App\Console\Commands;
 
 use App\Console\Commands\Concerns\RecordsHeartbeat;
-use App\Mail\InvoiceRaised;
 use App\Models\Domain;
 use App\Models\Service;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\RenewalReminders;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Raises renewal invoices billing.renewal_notice_days before a service's next due date or an auto-renewing domain's
- * expiry, one invoice per item, never twice (an open renewal invoice is reused), and emails the client.
+ * Raises renewal invoices (proforma: no tax invoice number until paid) billing.renewal_invoice_days (10) before a
+ * service's next due date or an auto-renewing domain's expiry, due ON that date, one invoice per item, never twice (an
+ * open renewal invoice is reused), and emails the client: that email is the first reminder (RenewalReminders).
  */
 class GenerateRenewals extends Command
 {
@@ -23,10 +23,15 @@ class GenerateRenewals extends Command
 
     protected $description = 'Raise renewal invoices for services and domains coming due';
 
-    public function handle(BillingService $billing): int
+    private RenewalReminders $reminders;
+
+    public function handle(BillingService $billing, RenewalReminders $reminders): int
     {
+        $this->reminders = $reminders;
+
         return $this->withHeartbeat(function () use ($billing) {
-            $horizon = now()->addDays((int) config('billing.renewal_notice_days'));
+            // Whole days: anything due on or before that date (whatever the time of day).
+            $horizon = today()->addDays((int) config('billing.renewal_invoice_days'))->endOfDay();
             $count = ['services' => 0, 'domains' => 0, 'failed' => 0];
 
             $services = Service::with('user')->whereIn('status', ['active', 'suspended'])
@@ -63,7 +68,7 @@ class GenerateRenewals extends Command
         try {
             $invoice = $create();
             $count[$bucket]++;
-            Mail::to($invoice->user->email)->send(new InvoiceRaised($invoice->load('items', 'user')));
+            $this->reminders->sendRaised($invoice->load('items', 'user'));
         } catch (Throwable $e) {
             $count['failed']++;
             report($e);

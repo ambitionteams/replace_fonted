@@ -23,6 +23,9 @@ interface ServerDriver
 
     public function changePackage(Service $service, string $package): void;
 
+    /** @return list<string> hosting package names on the panel (WHM listpkgs, DirectAdmin CMD_API_PACKAGES_USER), sorted. */
+    public function listPackages(): array;
+
     public const SSO_TARGETS = ['panel', 'webmail'];
 
     /** One-time URL that logs the client straight into their control panel ("panel") or webmail ("webmail"). */

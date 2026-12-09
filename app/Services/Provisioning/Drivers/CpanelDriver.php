@@ -13,6 +13,8 @@ use Throwable;
 /**
  * cPanel & WHM through WHM API 1 (https://api.docs.cpanel.net/whm/introduction):
  *   GET https://host:2087/json-api/<function>?api.version=1   Authorization: whm <user>:<API token>
+ * or, when the server is set to root password sign-in (servers.auth_type = password), HTTP Basic root:<password>
+ * (WHM accepts Basic auth for root and resellers; an API token is safer: it can be limited and revoked).
  * A call succeeded when metadata.result is 1; metadata.reason carries the error.
  */
 class CpanelDriver implements ServerDriver
@@ -61,6 +63,14 @@ class CpanelDriver implements ServerDriver
         $this->call('changepackage', ['user' => $service->username, 'pkg' => $package]);
     }
 
+    public function listPackages(): array
+    {
+        $names = array_filter(array_map(fn ($pkg) => is_array($pkg) ? (string) ($pkg['name'] ?? '') : '', (array) ($this->call('listpkgs')['pkg'] ?? [])));
+        sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return array_values(array_unique($names));
+    }
+
     public function ssoUrl(Service $service, string $target = 'panel'): string
     {
         // cpaneld = cPanel, webmaild = Webmail (Roundcube) for the account's main mailbox.
@@ -93,9 +103,12 @@ class CpanelDriver implements ServerDriver
 
     private function http(): PendingRequest
     {
-        return Http::baseUrl($this->server->baseUrl())
-            ->withHeaders(['Authorization' => 'whm '.$this->server->username.':'.$this->server->credentials])
-            ->withOptions(['verify' => $this->server->verify_tls])
+        $http = Http::baseUrl($this->server->baseUrl());
+        $http = $this->server->usesPassword()
+            ? $http->withBasicAuth($this->server->username, (string) $this->server->credentials)
+            : $http->withHeaders(['Authorization' => 'whm '.$this->server->username.':'.$this->server->credentials]);
+
+        return $http->withOptions(['verify' => $this->server->verify_tls])
             ->acceptJson()->timeout(60)->connectTimeout(10);
     }
 }

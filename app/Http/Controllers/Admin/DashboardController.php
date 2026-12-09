@@ -10,12 +10,14 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Services\Reports\SalesReport;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /** Revenue per currency (never summed across currencies), workload and automation health. */
 class DashboardController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(Request $request): View
     {
         $currencies = array_keys(app(\App\Services\Pricing\PricingService::class)->currencies());
         $paid = fn ($from, $to = null) => Invoice::billable()->where('status', 'paid')->where('paid_at', '>=', $from)
@@ -44,7 +46,14 @@ class DashboardController extends Controller
             }
         }
 
+        // Plan-wise sales + status report (blueprint §6), only for roles that see sales figures.
+        $period = SalesReport::period($request->query('period'));
+        $report = $request->user()->hasPermission('reports.view') ? app(SalesReport::class) : null;
+
         return view('admin.dashboard', [
+            'period' => $period,
+            'sales' => $report?->sales($period) ?? [],
+            'salesStatus' => $report?->status() ?? [],
             'series' => $series,
             'newClients' => User::where('role', 'client')->where('created_at', '>=', now()->startOfMonth())->count(),
             'thisMonth' => $paid(now()->startOfMonth()),

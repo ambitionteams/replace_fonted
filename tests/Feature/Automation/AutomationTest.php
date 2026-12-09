@@ -136,6 +136,7 @@ class AutomationTest extends BillingTestCase
         $this->assertFalse($domain->fresh()->registrar_lock);
         Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.setRegistrarLock' && $r['LockAction'] === 'UNLOCK');
 
+        config(['registrars.clients_can_change_nameservers' => true]); // owner rule 4: off by default
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', '', '']])->assertSessionHas('status');
         Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.dns.setCustom' && $r['SLD'] === 'myshop' && $r['TLD'] === 'co.in');
 
@@ -150,8 +151,9 @@ class AutomationTest extends BillingTestCase
         $this->delete(route('dashboard.domains.dns.destroy', [$domain, $record]))->assertSessionHas('status');
         $this->assertSame(1, $domain->dnsRecords()->count());
 
-        // Namecheap does not hand out EPP codes over the API: the client is told where it goes.
-        $this->post(route('dashboard.domains.epp', $domain))->assertSessionHas('error', fn ($m) => str_contains($m, 'emails the EPP code'));
+        // Owner rule 2: clients never get the EPP code from the API; within 60 days of purchase the request is refused.
+        $this->post(route('dashboard.domains.epp', $domain))->assertSessionHas('error', fn ($m) => str_contains($m, 'available from'));
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains((string) ($r['Command'] ?? ''), 'epp'));
 
         // Another client's domain is a 404.
         $this->actingAs(User::factory()->create())->put(route('dashboard.domains.lock', $domain), ['registrar_lock' => '1'])->assertNotFound();
@@ -222,7 +224,7 @@ class AutomationTest extends BillingTestCase
         Http::fake(['*' => Http::response(['metadata' => ['result' => 1], 'data' => []])]);
         Mail::fake();
         $user = User::factory()->billedIn()->create();
-        $service = $this->service($user, ['server_id' => $server->id, 'username' => 'myshop', 'next_due_at' => now()->addDays(12)]);
+        $service = $this->service($user, ['server_id' => $server->id, 'username' => 'myshop', 'next_due_at' => now()->addDays(10)]); // invoiced 10 days ahead (billing.renewal_invoice_days)
         $later = $this->service($user, ['domain' => 'later.in', 'next_due_at' => now()->addMonths(3)]);
         $domain = Domain::create(['user_id' => $user->id, 'name' => 'myshop.in', 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 699, 'auto_renew' => true, 'expires_at' => now()->addDays(7)]);
 
@@ -232,9 +234,9 @@ class AutomationTest extends BillingTestCase
         $this->assertNull($later->openInvoice());
         $invoice = $service->openInvoice('renew_service');
         $this->assertSame($service->next_due_at->toDateString(), $invoice->due_at->toDateString());
-        Mail::assertSent(\App\Mail\InvoiceRaised::class, 2);
+        Mail::assertQueued(\App\Mail\InvoiceReminder::class, 2);
 
-        // Four days past due: suspended on the server.
+        // Past the due date (suspended on the due date itself, billing.automation.suspend_after_days = 0): suspended on the server.
         $this->travelTo($invoice->due_at->copy()->addDays(4));
         $this->artisan('billing:process-overdue')->assertSuccessful();
         $this->assertSame('suspended', $service->fresh()->status);

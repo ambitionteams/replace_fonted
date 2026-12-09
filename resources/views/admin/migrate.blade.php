@@ -53,21 +53,46 @@
     </section>
 </div>
 
+@if ($products)
+    <section class="mt-8" aria-labelledby="h-products">
+        <h2 id="h-products" class="text-xl font-bold">Product mapping</h2>
+        <p class="mt-1 max-w-3xl text-sm">Every WHMCS product with services needs a plan here. Map it in <code class="font-mono text-sm">.env</code> as
+            <code class="break-all font-mono text-sm">WHMCS_PRODUCT_MAP="pid:plan-slug,pid:plan-slug"</code> (or set the plan's WHMCS product ID), then run the services step again.
+            Guide: <code class="font-mono text-sm">docs/WHMCS-MIGRATION.md</code>.</p>
+        <div class="card mt-4 overflow-x-auto p-2">
+            <table class="data-table w-full min-w-[36rem]">
+                <caption class="sr-only">WHMCS products</caption>
+                <thead><tr><th scope="col">WHMCS pid</th><th scope="col">Product</th><th scope="col">Services</th><th scope="col">Plan here</th></tr></thead>
+                <tbody>
+                    @foreach ($products as $p)
+                        <tr>
+                            <td class="price font-semibold text-ink">{{ $p['pid'] }}</td>
+                            <td>{{ $p['name'] }}@if ($p['group'])<span class="block text-sm">{{ $p['group'] }}</span>@endif</td>
+                            <td class="price">{{ number_format($p['services']) }}</td>
+                            <td>@if ($p['plan'])<span class="font-mono text-sm text-ink">{{ $p['plan'] }}</span>@elseif ($p['services'] > 0)<span class="pill-warn"><span class="pill-dot" aria-hidden="true"></span>Not mapped</span>@else<span class="text-sm">Not mapped (no services)</span>@endif</td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+@endif
+
 <section class="mt-8" aria-labelledby="h-runs">
     <h2 id="h-runs" class="text-xl font-bold">Runs</h2>
     <div class="card mt-4 overflow-x-auto p-2">
         <table class="data-table w-full min-w-[44rem]">
             <caption class="sr-only">Import runs</caption>
-            <thead><tr><th scope="col">Run</th><th scope="col">Started</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Created / updated / skipped</th><th scope="col"><span class="sr-only">Log</span></th></tr></thead>
+            <thead><tr><th scope="col">Run</th><th scope="col">Started</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Created / updated / skipped / errors</th><th scope="col"><span class="sr-only">Log</span></th></tr></thead>
             <tbody>
                 @forelse ($runs as $run)
-                    @php $totals = collect($run->counts ?? [])->reduce(fn ($t, $c) => [$t[0] + ($c['created'] ?? 0), $t[1] + ($c['updated'] ?? 0), $t[2] + ($c['skipped'] ?? 0)], [0, 0, 0]); @endphp
+                    @php $totals = array_values($run->totals()); @endphp
                     <tr>
                         <td class="font-semibold text-ink">#{{ $run->id }}</td>
                         <td>{{ $run->started_at->format('j M Y, H:i') }}</td>
                         <td>{{ $run->user?->name ?? 'Command line' }}</td>
                         <td><x-status :status="$run->status" /></td>
-                        <td class="price">{{ number_format($totals[0]) }} / {{ number_format($totals[1]) }} / {{ number_format($totals[2]) }}</td>
+                        <td class="price">{{ number_format($totals[0]) }} / {{ number_format($totals[1]) }} / {{ number_format($totals[2]) }} / <span @class(['font-semibold text-danger' => $totals[3] > 0])>{{ number_format($totals[3]) }}</span></td>
                         <td class="text-right"><a href="{{ route('admin.migrate.show', $run) }}" class="font-semibold text-cobalt hover:underline">Details<span class="sr-only"> of run {{ $run->id }}</span></a></td>
                     </tr>
                 @empty

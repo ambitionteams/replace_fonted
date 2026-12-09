@@ -12,7 +12,7 @@ use Throwable;
 final class Audit
 {
     /** Keys whose values are replaced before anything is stored. */
-    private const SECRET = '/pass|secret|token|key|epp|auth_?code|credential/i';
+    private const SECRET = '/pass|secret|token|key|epp|auth_?code|credential|(^|_)pin$/i';
 
     public static function log(string $action, ?Model $subject = null, array $meta = [], ?int $userId = null): void
     {

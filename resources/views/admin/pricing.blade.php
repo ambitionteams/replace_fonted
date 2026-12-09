@@ -49,7 +49,26 @@
                                 @foreach ($modules as $module => $info)<option value="{{ $module }}" @selected($plan->server_module === $module)>{{ $info['label'] }}</option>@endforeach
                             </select>
                         </div>
-                        <x-form.field :name="$p.'[server_package]'" :id="'pk-'.$plan->id" label="Server package" :value="$plan->server_package" placeholder="ah_business" hint="Hosting: WHM or DirectAdmin package. VPS: panel plan id, or per panel: virtualizor=3; solusvm=KVM-2G; proxmox=9000" />
+                        @php $known = $serverPackages[$plan->server_module] ?? []; @endphp
+                        @if ($known)
+                            {{-- Packages loaded from this panel's servers (Servers > Load packages). Change the panel above, save, then pick. --}}
+                            @php $current = old("plans.{$plan->id}.server_package", $plan->server_package); $listed = in_array($current, array_merge(...array_values($known)), true); @endphp
+                            <div>
+                                <label for="pk-{{ $plan->id }}" class="field-label">Server package</label>
+                                <select id="pk-{{ $plan->id }}" name="{{ $p }}[server_package]" class="field py-2.5" aria-describedby="pk-{{ $plan->id }}-hint">
+                                    <option value="">Choose a package</option>
+                                    @if (filled($current) && ! $listed)<option value="{{ $current }}" selected>{{ $current }} (not on a server)</option>@endif
+                                    @foreach ($known as $serverName => $names)
+                                        <optgroup label="{{ $serverName }}">
+                                            @foreach ($names as $name)<option value="{{ $name }}" @selected($current === $name)>{{ $name }}</option>@endforeach
+                                        </optgroup>
+                                    @endforeach
+                                </select>
+                                <p id="pk-{{ $plan->id }}-hint" class="field-hint">{{ $modules[$plan->server_module]['label'] ?? $plan->server_module }} package this plan creates.</p>
+                            </div>
+                        @else
+                            <x-form.field :name="$p.'[server_package]'" :id="'pk-'.$plan->id" label="Server package" :value="$plan->server_package" placeholder="ah_business" hint="Hosting: WHM or DirectAdmin package (Servers > Load packages turns this into a list). VPS: panel plan id, or per panel: virtualizor=3; solusvm=KVM-2G; proxmox=9000" />
+                        @endif
                     </div>
 
                     <div class="mt-4 flex flex-wrap gap-6 text-sm">
@@ -107,12 +126,13 @@
         <button class="btn-primary">Save domain prices</button>
     </div>
     <p class="mt-1 text-sm">Per year, before tax. Transfer includes one year. Empty renew or transfer copies the register price.</p>
+    <p class="mt-1 text-sm"><strong>Auto-purchase:</strong> when on, a paid registration or renewal of that extension is placed straight away through the registrar API (charged to your registrar account) and goes live without staff. Transfers always wait for staff. If the registrar refuses, the order waits in Domains for staff as usual.</p>
     <div class="mt-4 overflow-x-auto">
         <table class="data-table w-full min-w-[56rem]">
             <caption class="sr-only">Domain prices</caption>
             <thead>
                 <tr>
-                    <th scope="col">TLD</th><th scope="col">Active</th><th scope="col">Featured</th>
+                    <th scope="col">TLD</th><th scope="col">Active</th><th scope="col">Featured</th><th scope="col"><abbr title="Register and renew through the registrar API as soon as it is paid" class="no-underline">Auto-purchase</abbr></th>
                     @foreach ($currencies as $currency)<th scope="col">{{ $currency->code }} register / renew / transfer</th>@endforeach
                 </tr>
             </thead>
@@ -122,6 +142,7 @@
                         <th scope="row" class="font-semibold text-ink">.{{ $tld->tld }}</th>
                         <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_active]" value="1" class="size-4 accent-cobalt" @checked($tld->is_active) aria-label=".{{ $tld->tld }} active"></td>
                         <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_featured]" value="1" class="size-4 accent-cobalt" @checked($tld->is_featured) aria-label=".{{ $tld->tld }} featured"></td>
+                        <td><input type="checkbox" name="tlds[{{ $tld->id }}][auto_purchase]" value="1" class="size-4 accent-cobalt" @checked($tld->auto_purchase) aria-label=".{{ $tld->tld }} auto-purchase through the registrar API"></td>
                         @foreach ($currencies as $currency)
                             @php $row = $tld->prices->firstWhere('currency_code', $currency->code); $n = "tlds[{$tld->id}][prices][{$currency->code}]"; @endphp
                             <td>

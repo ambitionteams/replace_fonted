@@ -60,6 +60,14 @@ class DirectAdminDriver implements ServerDriver
         $this->post('CMD_API_MODIFY_USER', ['action' => 'package', 'user' => $service->username, 'package' => $package]);
     }
 
+    public function listPackages(): array
+    {
+        $names = array_filter(array_map('strval', (array) ($this->post('CMD_API_PACKAGES_USER')['list'] ?? [])));
+        sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+
+        return array_values(array_unique($names));
+    }
+
     public function ssoUrl(Service $service, string $target = 'panel'): string
     {
         try {

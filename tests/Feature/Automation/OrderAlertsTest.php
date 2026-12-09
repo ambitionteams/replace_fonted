@@ -77,7 +77,7 @@ class OrderAlertsTest extends BillingTestCase
         $this->assertStringContainsString('New order: '.$order->number, $messages[0]);
         $this->assertStringContainsString('Unpaid', $messages[0]);
         $this->assertStringContainsString('Asha &lt;Rao&gt;', $messages[0]); // escaped for parse_mode HTML
-        $this->assertStringContainsString(route('admin.invoices.show', Invoice::first()), html_entity_decode($messages[0]));
+        $this->assertStringContainsString(route('admin.orders.show', $order), html_entity_decode($messages[0])); // Orders module: the alert opens the order
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'api.telegram.org/bot'.self::TOKEN.'/sendMessage')
             && $r['chat_id'] === '-1001234567890' && $r['parse_mode'] === 'HTML');
 

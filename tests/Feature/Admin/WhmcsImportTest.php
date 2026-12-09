@@ -11,6 +11,8 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\WalletTransaction;
+use App\Services\Whmcs\WhmcsCrypt;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -20,6 +22,8 @@ use Tests\Feature\Billing\BillingTestCase;
 /** whmcs:import against a small WHMCS schema on an in-memory SQLite "whmcs" connection. */
 class WhmcsImportTest extends BillingTestCase
 {
+    private const CC_HASH = 'test-cc-encryption-hash-0123456789';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -141,6 +145,120 @@ class WhmcsImportTest extends BillingTestCase
         $this->get(route('admin.migrate'))->assertOk()->assertSee('Not connected');
     }
 
+    public function test_client_ids_pins_amounts_wallet_credit_and_invoice_numbers_carry_over(): void
+    {
+        config(['whmcs.cc_encryption_hash' => self::CC_HASH]);
+        // An account made here before the import already holds number 1: it moves above every WHMCS id.
+        $early = User::factory()->create(['email' => 'early@example.in']);
+        $this->assertSame(1, $early->client_number);
+
+        $this->artisan('whmcs:import')->assertSuccessful();
+
+        $priya = User::where('legacy_whmcs_client_id', 1)->firstOrFail();
+        $john = User::where('legacy_whmcs_client_id', 2)->firstOrFail();
+        $this->assertSame([1, 2], [$priya->client_number, $john->client_number]);
+        $this->assertSame(3, $early->fresh()->client_number);
+        foreach ([$priya, $john] as $client) {
+            $this->assertMatchesRegularExpression('/^[1-9]\d{5}$/', $client->support_pin);
+        }
+        $this->assertNotSame($priya->support_pin, $john->support_pin);
+        $this->assertSame('business', $priya->account_type);         // has a GSTIN
+        $this->assertSame('NOT-A-GSTIN', $john->tax_id);               // foreign tax ID kept as tax ID
+
+        // WHMCS amounts: first payment and recurring, one-time services never renew.
+        $service = Service::where('legacy_whmcs_service_id', 10)->firstOrFail();
+        $this->assertSame(['1200.00', '1000.00'], [(string) $service->first_payment_amount, (string) $service->recurring_amount]);
+        $this->assertSame('S3cret!pass-for-cPanel', $service->password);  // decrypted with cc_encryption_hash, stored encrypted
+        $this->assertNotSame('S3cret!pass-for-cPanel', DB::table('services')->where('id', $service->id)->value('password'));
+        $oneTime = Service::where('legacy_whmcs_service_id', 12)->firstOrFail();
+        $this->assertSame(['onetime', null, '0.00', '499.00', 'One time'], [$oneTime->cycle, $oneTime->next_due_at, (string) $oneTime->recurring_amount, (string) $oneTime->first_payment_amount, $oneTime->cycleLabel()]);
+        $this->assertFalse($oneTime->isRecurring());
+        $domain = Domain::where('legacy_whmcs_domain_id', 20)->firstOrFail();
+        $this->assertSame(['799.00', '699.00'], [(string) $domain->first_payment_amount, (string) $domain->recurring_amount]);
+
+        // WHMCS credit balance -> wallet, through the ledger.
+        $this->assertSame(['250.50', 'INR'], [(string) $priya->wallet_balance, $priya->wallet_currency]);
+        $line = WalletTransaction::where('user_id', $priya->id)->sole();
+        $this->assertSame(['credit', 'imported', 'WHMCS-CREDIT-1', '250.50'], [$line->type, $line->source, $line->reference, (string) $line->balance_after]);
+        $this->assertSame(0, WalletTransaction::where('user_id', $john->id)->count());
+
+        // Invoice numbers: paid keeps the WHMCS number, unpaid stays a proforma, drafts are not imported.
+        $this->assertSame('AH/24-25/0007', Invoice::where('legacy_whmcs_invoice_id', 30)->value('number'));
+        $this->assertNull(Invoice::where('legacy_whmcs_invoice_id', 31)->value('number'));
+        $this->assertNull(Invoice::where('legacy_whmcs_invoice_id', 32)->first());
+
+        // Second run: nothing duplicates or renumbers; a changed WHMCS credit writes only the difference.
+        $pins = User::orderBy('id')->pluck('support_pin', 'id')->all();
+        DB::connection('whmcs')->table('tblclients')->where('id', 1)->update(['credit' => 300]);
+        $this->artisan('whmcs:import')->assertSuccessful();
+
+        $this->assertSame($pins, User::orderBy('id')->pluck('support_pin', 'id')->all());
+        $this->assertSame([1, 2, 3], [$priya->fresh()->client_number, $john->fresh()->client_number, $early->fresh()->client_number]);
+        $this->assertSame('AH/24-25/0007', Invoice::where('legacy_whmcs_invoice_id', 30)->value('number'));
+        $this->assertSame(1, Invoice::where('legacy_whmcs_invoice_id', 30)->count());
+        $this->assertSame('300.00', (string) $priya->fresh()->wallet_balance);
+        $this->assertSame(['250.50', '49.50'], WalletTransaction::where('user_id', $priya->id)->orderBy('id')->pluck('amount')->map(fn ($a) => (string) $a)->all());
+
+        $run = ImportRun::latest('id')->first();
+        $this->assertSame(['updated' => 2], $run->counts['clients']);
+        $this->assertSame(1, $run->counts['wallet']['updated']);
+        $this->assertSame(0, $run->totals()['errors']);
+
+        // A third run with no change writes no wallet line.
+        $this->artisan('whmcs:import')->assertSuccessful();
+        $this->assertSame(2, WalletTransaction::where('user_id', $priya->id)->count());
+    }
+
+    public function test_without_the_encryption_key_passwords_are_left_out_and_explained(): void
+    {
+        $this->artisan('whmcs:import', ['--only' => 'clients,services'])->assertSuccessful();
+
+        $this->assertNull(Service::where('legacy_whmcs_service_id', 10)->value('password'));
+        $this->assertStringContainsString('WHMCS_CC_ENCRYPTION_HASH', ImportRun::sole()->log);
+
+        config(['whmcs.cc_encryption_hash' => 'the-wrong-key']);
+        $this->artisan('whmcs:import', ['--only' => 'services'])->assertSuccessful();
+        $this->assertNull(Service::where('legacy_whmcs_service_id', 10)->value('password'));
+        $this->assertStringContainsString('could not be decrypted', ImportRun::latest('id')->first()->log);
+    }
+
+    public function test_a_failing_row_is_counted_as_an_error_and_the_run_goes_on(): void
+    {
+        Service::saving(function (Service $service) {
+            if ($service->legacy_whmcs_service_id === 12) {
+                throw new \RuntimeException('Disk full');
+            }
+        });
+
+        $this->artisan('whmcs:import')->assertSuccessful();
+
+        $run = ImportRun::sole();
+        $this->assertSame('completed', $run->status);
+        $this->assertSame(1, $run->counts['services']['errors']);
+        $this->assertSame(1, $run->totals()['errors']);
+        $this->assertSame(['Service 12: Disk full'], $run->logLines('error'));
+        $this->assertNotNull(Service::where('legacy_whmcs_service_id', 10)->first());
+        $this->assertNull(Service::where('legacy_whmcs_service_id', 12)->first());
+        $this->assertSame(2, Invoice::count());                      // later steps still ran
+
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.migrate.show', $run))
+            ->assertOk()->assertSee('Errors (row not imported')->assertSee('Service 12: Disk full');
+    }
+
+    public function test_products_option_lists_the_mapping(): void
+    {
+        $this->artisan('whmcs:import', ['--products' => true])
+            ->expectsOutputToContain('NOT MAPPED')
+            ->expectsOutputToContain('shared-plus')
+            ->assertSuccessful();
+        $this->assertSame(0, ImportRun::count());
+
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.migrate'))
+            ->assertOk()->assertSee('Product mapping')->assertSee('Legacy Gold')->assertSee('Not mapped');
+    }
+
     private function buildWhmcs(): void
     {
         $schema = Schema::connection('whmcs');
@@ -153,6 +271,7 @@ class WhmcsImportTest extends BillingTestCase
                 $t->string($c)->default('');
             }
             $t->integer('currency')->default(1);
+            $t->decimal('credit', 10, 2)->default(0);
             $t->string('datecreated')->default('0000-00-00');
         });
         $schema->create('tblservers', function (Blueprint $t) {
@@ -166,9 +285,10 @@ class WhmcsImportTest extends BillingTestCase
         $schema->create('tblhosting', function (Blueprint $t) {
             $t->id();
             $t->integer('userid'); $t->integer('packageid'); $t->integer('server')->default(0);
-            foreach (['domain', 'billingcycle', 'domainstatus', 'username', 'suspendreason', 'regdate', 'nextduedate'] as $c) {
+            foreach (['domain', 'billingcycle', 'domainstatus', 'username', 'password', 'suspendreason', 'regdate', 'nextduedate'] as $c) {
                 $t->string($c)->default('');
             }
+            $t->decimal('firstpaymentamount', 10, 2)->default(0);
             $t->decimal('amount', 10, 2)->default(0);
         });
         $schema->create('tbldomains', function (Blueprint $t) {
@@ -177,6 +297,7 @@ class WhmcsImportTest extends BillingTestCase
             foreach (['domain', 'registrar', 'status', 'registrationdate', 'expirydate', 'nextduedate'] as $c) {
                 $t->string($c)->default('');
             }
+            $t->decimal('firstpaymentamount', 10, 2)->default(0);
             $t->decimal('recurringamount', 10, 2)->default(0);
         });
         $schema->create('tblinvoices', function (Blueprint $t) {
@@ -209,9 +330,9 @@ class WhmcsImportTest extends BillingTestCase
         $db->table('tblcurrencies')->insert([['id' => 1, 'code' => 'INR'], ['id' => 2, 'code' => 'USD']]);
         $db->table('tblclients')->insert([
             ['id' => 1, 'firstname' => 'Priya', 'lastname' => 'Shah', 'email' => 'Priya@Example.in', 'state' => 'Maharashtra', 'country' => 'IN',
-                'tax_id' => '27AAPFU0939F1ZV', 'password' => md5('old-whmcs-pass'), 'status' => 'Active', 'currency' => 1, 'datecreated' => '2021-04-02'],
+                'tax_id' => '27AAPFU0939F1ZV', 'password' => md5('old-whmcs-pass'), 'status' => 'Active', 'currency' => 1, 'credit' => 250.50, 'datecreated' => '2021-04-02'],
             ['id' => 2, 'firstname' => 'John', 'lastname' => 'Doe', 'email' => 'john@example.com', 'state' => 'CA', 'country' => 'US',
-                'tax_id' => 'NOT-A-GSTIN', 'password' => '', 'status' => 'Active', 'currency' => 2, 'datecreated' => '0000-00-00'],
+                'tax_id' => 'NOT-A-GSTIN', 'password' => '', 'status' => 'Active', 'currency' => 2, 'credit' => 0, 'datecreated' => '0000-00-00'],
         ]);
         $db->table('tblservers')->insert([
             ['id' => 5, 'name' => 'IN-1', 'hostname' => 'in1.example.net', 'ipaddress' => '203.0.113.10', 'username' => 'root', 'type' => 'cpanel'],
@@ -220,19 +341,24 @@ class WhmcsImportTest extends BillingTestCase
         $db->table('tblproducts')->insert([['id' => 1, 'name' => 'Business'], ['id' => 2, 'name' => 'Legacy Gold']]);
         $db->table('tblhosting')->insert([
             ['id' => 10, 'userid' => 1, 'packageid' => 1, 'server' => 5, 'domain' => 'priya.in', 'billingcycle' => 'Annually', 'domainstatus' => 'Active',
-                'username' => 'priya123', 'regdate' => '2023-03-01', 'nextduedate' => '2025-03-01', 'amount' => 1000],
+                'username' => 'priya123', 'password' => (new WhmcsCrypt(self::CC_HASH))->encrypt('S3cret!pass-for-cPanel'), 'regdate' => '2023-03-01', 'nextduedate' => '2025-03-01',
+                'firstpaymentamount' => 1200, 'amount' => 1000],
             ['id' => 11, 'userid' => 2, 'packageid' => 2, 'server' => 5, 'domain' => 'john.com', 'billingcycle' => 'Monthly', 'domainstatus' => 'Active',
-                'username' => 'john', 'regdate' => '2023-03-01', 'nextduedate' => '2025-03-01', 'amount' => 9],
+                'username' => 'john', 'password' => '', 'regdate' => '2023-03-01', 'nextduedate' => '2025-03-01', 'firstpaymentamount' => 9, 'amount' => 9],
+            ['id' => 12, 'userid' => 1, 'packageid' => 1, 'server' => 0, 'domain' => 'shop.priya.in', 'billingcycle' => 'One Time', 'domainstatus' => 'Active',
+                'username' => '', 'password' => '', 'regdate' => '2024-01-10', 'nextduedate' => '2024-01-10', 'firstpaymentamount' => 499, 'amount' => 499],
         ]);
         $db->table('tbldomains')->insert([
             ['id' => 20, 'userid' => 1, 'domain' => 'priya.in', 'registrar' => 'namecheap', 'status' => 'Active', 'donotrenew' => 1,
-                'registrationdate' => '2023-03-01', 'expirydate' => '2027-03-01', 'nextduedate' => '2027-03-01', 'recurringamount' => 1398, 'registrationperiod' => 2],
+                'registrationdate' => '2023-03-01', 'expirydate' => '2027-03-01', 'nextduedate' => '2027-03-01', 'firstpaymentamount' => 799, 'recurringamount' => 1398, 'registrationperiod' => 2],
         ]);
         $db->table('tblinvoices')->insert([
             ['id' => 30, 'userid' => 1, 'invoicenum' => 'AH/24-25/0007', 'status' => 'Paid', 'date' => '2024-03-01', 'duedate' => '2024-03-01',
                 'datepaid' => '2024-03-02 11:00:00', 'subtotal' => 1000, 'tax' => 90, 'tax2' => 90, 'total' => 1180, 'taxrate' => 9, 'taxrate2' => 9],
             ['id' => 31, 'userid' => 2, 'invoicenum' => '', 'status' => 'Unpaid', 'date' => '2024-05-01', 'duedate' => '2024-05-08',
                 'datepaid' => '0000-00-00 00:00:00', 'subtotal' => 9, 'tax' => 0, 'tax2' => 0, 'total' => 9, 'taxrate' => 0, 'taxrate2' => 0],
+            ['id' => 32, 'userid' => 1, 'invoicenum' => '', 'status' => 'Draft', 'date' => '2024-07-01', 'duedate' => '2024-07-08',
+                'datepaid' => '0000-00-00 00:00:00', 'subtotal' => 5, 'tax' => 0, 'tax2' => 0, 'total' => 5, 'taxrate' => 0, 'taxrate2' => 0],
         ]);
         $db->table('tblinvoiceitems')->insert([
             ['id' => 300, 'invoiceid' => 30, 'userid' => 1, 'type' => 'Hosting', 'relid' => 10, 'description' => 'Business - priya.in', 'amount' => 700],

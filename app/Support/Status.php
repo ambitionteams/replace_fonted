@@ -25,6 +25,7 @@ final class Status
         'terminated' => ['Terminated', 'pill-muted'],
         'inactive' => ['Inactive', 'pill-muted'],
         'overdue' => ['Overdue', 'pill-bad'],
+        'fraud' => ['Fraud', 'pill-bad'],
         'running' => ['Running', 'pill-info'],
         'ok' => ['OK', 'pill-good'],
         'completed' => ['Completed', 'pill-good'],

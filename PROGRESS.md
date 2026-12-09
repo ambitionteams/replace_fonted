@@ -72,6 +72,31 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - **Tests: 232 pass** (full suite, 2026-12-09) incl. new `JsonLdTest` (Blade `@context` directive bug fixed via `App\Support\JsonLd`).
 - **SRS:** `docs/SRS.md` + `docs/SRS.pdf` (rebuild: `node docs/build-srs-pdf.mjs docs/SRS.md docs/SRS.pdf` with playwright-core + marked).
 
+## 2026-12-09 (evening): owner's Master Blueprint (`docs/BLUEPRINT.md`, PDF `docs/AmbitionHost-Master-Blueprint.pdf`)
+- **EPP 60-day lock:** client button disabled (and POST refused) for `registrars.epp_lock_days` (60) from `registered_at`; after that a
+  click never shows a code: `EppRequests` records it, opens a high-priority ticket, bell + Telegram + domain-team mail (`DomainTeamAlerts`).
+  Admin `/admin/domains?epp=1`: "Get EPP code from registrar" (shown once, never stored) + "Mark sent" (closes the ticket). Transfers + renewals stay.
+- **TLD auto-purchase:** `domain_tlds.auto_purchase` switch in /admin/pricing; ON + API registrar → paid register/renew go through the API
+  at once; failure falls back to the manual Mark active flow. Transfers always manual. Migration `000006`.
+- **Fixed nameservers:** `clients_can_change_nameservers` (default off, /admin/dns/providers); clients use the zone editor; staff can set NS.
+- **Billing 10/5/3:** `billing:generate-renewals` raises the proforma renewal invoice 10 days before (due = service due date, reminder 1),
+  `billing:send-reminders` at 5 and 3 days, `billing:process-overdue` suspends on the due date + client mail + staff Telegram/mail/bell
+  (`RenewalReminders`, `OverdueAlerts`, `InvoiceReminder` mail). Config `renewal_invoice_days`, `reminder_days`, `suspend_after_days = 0`.
+  Daily crons now run 06:10–07:20 IST so the UTC app date equals the Indian date. Migration `000007` (+ unique wallet `topup_key`).
+- **Renewals bill the service's own recurring amount** (WHMCS rule; imported / staff-edited prices kept); downgrade → catalogue price.
+  Domains: `recurring_amount` is per year.
+- **Sales report** `/admin/reports/sales` (+ CSV, dashboard card): plan / TLD-wise units and revenue for 7d / 30d / 1y per currency,
+  status report (active, renewing in 10/30 days, suspended). `SalesReport`. Sales role: reports + wallet top-up; Domain team: + tickets.
+- **WHM:** API token or root password auth, "Load packages" (`listpkgs`), plan → package select in /admin/pricing. Migration `000008`.
+- **Orders module (WHMCS):** `/admin/orders` list / detail / accept / cancel / fraud / pending / delete, **Add new order** for a client
+  (plans, domain register / transfer / renew, promo, staff price override audited, invoice / wallet / mark paid), order IP, staff-placed
+  alerts. `OrderManager`, `BillingSummary` + `components/billing-summary` (first payment, recurring, cycle, dates) on admin + client. Migrations `000009`, `000010`.
+- **Client # and support PIN:** `users.client_number` (WHMCS id kept on import, new = max+1), `users.support_pin` (unique 6 digits,
+  client can regenerate), `User::search()` (name, email, company, GSTIN, phone, domain, client #, PIN), admin "Verify a caller by PIN". Migration `000011`.
+- **WHMCS import completed:** first / recurring amounts, one-time / free cycles, credit → wallet, invoice numbers kept, per-row errors,
+  `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
+- Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
+
 ### ▶ Exact next step to execute (owner, 2026-12-09)
 1. **UI redesign of the whole project with the shadcn MCP** (`.mcp.json`): port shadcn/ui patterns (button, input, select, card, table,
    tabs, dialog, dropdown, badge, sidebar, sheet) into Blade components on the Daylight & Cobalt tokens; order: admin shell + pages,

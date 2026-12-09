@@ -5,6 +5,7 @@ namespace App\Services\Admin;
 use App\Models\CronRun;
 use App\Models\Domain;
 use App\Models\Invoice;
+use App\Models\Order;
 use App\Models\Service;
 use App\Models\Ticket;
 use App\Models\User;
@@ -16,12 +17,13 @@ use Illuminate\Support\Collection;
  */
 class StaffNotifications
 {
-    /** @return array{tickets:int, overdue:int} sidebar counters */
+    /** @return array{tickets:int, overdue:int, orders:int} sidebar counters (orders: pending orders, WHMCS-style) */
     public function badges(User $staff): array
     {
         return [
             'tickets' => $staff->hasPermission('tickets.view') ? Ticket::whereIn('status', ['open', 'customer_reply'])->count() : 0,
             'overdue' => $staff->hasPermission('invoices.view') ? Invoice::billable()->where('status', 'unpaid')->whereDate('due_at', '<', today())->count() : 0,
+            'orders' => $staff->hasPermission('orders.view') ? Order::pendingReview()->count() : 0,
         ];
     }
 
@@ -35,9 +37,21 @@ class StaffNotifications
             $alerts->push(['icon' => 'life-buoy', 'tone' => 'info', 'url' => route('admin.tickets'),
                 'text' => $badges['tickets'].' '.str('ticket')->plural($badges['tickets']).' waiting for a reply']);
         }
+        // Paid orders nobody has accepted yet (Orders module: Accept runs the automation).
+        if ($badges['orders'] && ($n = Order::where('status', 'paid')->count())) {
+            $alerts->push(['icon' => 'shopping-cart', 'tone' => 'info', 'url' => route('admin.orders', ['status' => 'pending']),
+                'text' => $n.' paid '.str('order')->plural($n).' waiting to be accepted']);
+        }
         if ($badges['overdue']) {
             $alerts->push(['icon' => 'alarm-clock', 'tone' => 'warn', 'url' => route('admin.invoices', ['status' => 'overdue']),
                 'text' => $badges['overdue'].' overdue '.str('invoice')->plural($badges['overdue'])]);
+        }
+        // Renewals that reached the due date unpaid (billing:process-overdue suspends the service and alerts staff).
+        if ($staff->hasPermission('invoices.view')) {
+            if ($n = Invoice::billable()->where('status', 'unpaid')->whereNotNull('overdue_alerted_at')->count()) {
+                $alerts->push(['icon' => 'circle-alert', 'tone' => 'bad', 'url' => route('admin.services', ['status' => 'suspended']),
+                    'text' => $n.' unpaid '.str('renewal')->plural($n).' reached the due date: services suspended, follow up with the clients']);
+            }
         }
         if ($staff->hasPermission('services.manage')) {
             if ($n = Service::whereNotNull('provisioning_error')->count()) {
@@ -50,6 +64,11 @@ class StaffNotifications
             if ($n = Domain::where(fn ($q) => $q->whereNotNull('pending_action')->orWhereNotNull('manual_task'))->count()) {
                 $alerts->push(['icon' => 'globe', 'tone' => 'warn', 'url' => route('admin.domains', ['tasks' => 1]),
                     'text' => $n.' '.str('domain')->plural($n).' waiting for staff at the registrar']);
+            }
+            // Owner rule 2: clients asking for the transfer (EPP) code.
+            if ($n = Domain::whereNotNull('epp_requested_at')->count()) {
+                $alerts->push(['icon' => 'key-round', 'tone' => 'info', 'url' => route('admin.domains', ['epp' => 1]),
+                    'text' => $n.' '.str('client')->plural($n).' waiting for an EPP code']);
             }
             if ($n = Domain::whereNotNull('sync_error')->count()) {
                 $alerts->push(['icon' => 'globe-lock', 'tone' => 'bad', 'url' => route('admin.domains', ['errors' => 1]),

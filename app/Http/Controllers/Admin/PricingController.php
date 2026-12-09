@@ -36,6 +36,8 @@ class PricingController extends Controller
             'cycles' => BillingCycle::cases(),
             'tlds' => DomainTld::with('prices')->orderBy('sort_order')->orderBy('tld')->get(),
             // vps = a virtual machine on a VPS node (server_package = the panel plan id, see VpsManager::packageFor).
+            // Package names loaded from each panel ("Load packages" at /{admin}/servers): the plan's package becomes a select.
+            'serverPackages' => Server::packagesByModule(),
             'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (Virtualizor / Proxmox / SolusVM)']],
         ]);
     }
@@ -125,7 +127,12 @@ class PricingController extends Controller
                 if (! $tld) {
                     continue;
                 }
-                $tld->update(['is_active' => $request->boolean("tlds.{$id}.is_active"), 'is_featured' => $request->boolean("tlds.{$id}.is_featured")]);
+                $auto = $request->boolean("tlds.{$id}.auto_purchase");
+                if ($auto !== (bool) $tld->auto_purchase) {
+                    // Owner rule 3: paid registrations / renewals of this TLD go straight to the registrar API.
+                    Audit::log('pricing.tld_auto_purchase', null, ['tld' => $tld->tld, 'auto_purchase' => $auto]);
+                }
+                $tld->update(['is_active' => $request->boolean("tlds.{$id}.is_active"), 'is_featured' => $request->boolean("tlds.{$id}.is_featured"), 'auto_purchase' => $auto]);
                 foreach ($input['prices'] ?? [] as $code => $p) {
                     if (! in_array($code, $codes, true)) {
                         continue;

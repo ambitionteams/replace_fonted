@@ -52,10 +52,17 @@ class BillingService
      *
      * @param  array<string,string>  $eppCodes  cart line id => EPP code, for transfers
      * @param  array<string,string>  $planDomains  cart line id => primary domain for a hosting plan
+     * @param  array{ip?: ?string, placed_by?: ?int}  $options  where the order came from; placed_by = the staff member who
+     *                                                          placed it for the client (Admin\OrderController, App\Services\Orders\StaffOrders)
+     *
+     * Lines may also be type "renew" (staff orders only: renew an existing domain, ['domain_id', 'domain', 'years', 'amount']).
+     * Each new service / domain records first_payment_amount (its line after promo, before tax) next to recurring_amount (renewal price).
      */
-    public function placeOrder(User $user, array $lines, string $currency, array $eppCodes = [], array $planDomains = [], ?PromoCode $promo = null): Invoice
+    public function placeOrder(User $user, array $lines, string $currency, array $eppCodes = [], array $planDomains = [], ?PromoCode $promo = null, array $options = []): Invoice
     {
-        return DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains, $promo) {
+        $lines = array_values($lines);
+
+        return DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains, $promo, $options) {
             // The promo is re-checked under a row lock, so max_uses holds even when two orders land together.
             $discount = null;
             if ($promo) {
@@ -74,11 +81,21 @@ class BillingService
                 'promo_code_id' => $promo?->id,
                 'status' => 'pending',
                 'total' => 0,
+                'ip_address' => $options['ip'] ?? null,
+                'placed_by_id' => $options['placed_by'] ?? null,
             ]);
+            $shares = $this->discountShares($lines, $promo, (float) ($discount ?? 0));
 
             $items = [];
-            foreach ($lines as $line) {
-                if ($line['type'] === 'plan') {
+            foreach ($lines as $i => $line) {
+                $first = round($line['amount'] - ($shares[$i] ?? 0), 2);
+                if ($line['type'] === 'renew') {
+                    $items[] = [
+                        'kind' => 'renew_domain', 'domain_id' => $line['domain_id'], 'amount' => $line['amount'],
+                        'description' => 'Domain renewal: '.$line['domain'].' ('.$line['years'].' '.Str::plural('year', $line['years']).')',
+                        'meta' => ['years' => $line['years']],
+                    ];
+                } elseif ($line['type'] === 'plan') {
                     $service = Service::create([
                         'user_id' => $user->id,
                         'order_id' => $order->id,
@@ -89,6 +106,7 @@ class BillingService
                         'status' => 'pending',
                         'currency' => $currency,
                         'recurring_amount' => $line['renewal'],
+                        'first_payment_amount' => $first,
                     ]);
                     $items[] = [
                         'kind' => 'new_service', 'service_id' => $service->id, 'amount' => $line['price'],
@@ -108,6 +126,7 @@ class BillingService
                         'status' => 'pending',
                         'currency' => $currency,
                         'recurring_amount' => $line['renewal'],
+                        'first_payment_amount' => $first,
                         'auto_renew' => true,
                         'nameservers' => array_values(config('billing.nameservers')),
                         'epp_code' => $line['action'] === 'transfer' ? ($eppCodes[$line['id']] ?? null) : null,
@@ -148,8 +167,11 @@ class BillingService
         // A scheduled downgrade takes effect with this renewal, at the smaller plan's price.
         $downgrade = $service->pending_plan_slug && $this->pricing->plan($service->pending_plan_slug) ? $service->pending_plan_slug : null;
         $slug = $downgrade ?? $service->plan_slug;
-        $amount = $this->pricing->quote($slug, $service->cycle, $service->currency)['renewal']
-            ?? (float) $service->recurring_amount;
+        // WHMCS rule: a renewal bills the service's own recurring amount (set at order time, kept from WHMCS on import,
+        // or edited by staff), so existing clients keep their price. A downgrade moves to the smaller plan's catalogue price.
+        $amount = ! $downgrade && (float) $service->recurring_amount > 0
+            ? (float) $service->recurring_amount
+            : ($this->pricing->quote($slug, $service->cycle, $service->currency)['renewal'] ?? (float) $service->recurring_amount);
         $months = BillingCycle::from($service->cycle)->months();
         $from = $service->next_due_at ?? now();
         $name = $downgrade
@@ -209,7 +231,11 @@ class BillingService
             return $open;
         }
         $years = max(1, min(10, $years));
-        $amount = ($this->pricing->tldPrice($domain->tld, 'renew', $domain->currency) ?? (float) $domain->recurring_amount) * $years;
+        // WHMCS rule: the domain's own recurring amount (per year) wins; the TLD price is the fallback.
+        $perYear = (float) $domain->recurring_amount > 0
+            ? (float) $domain->recurring_amount
+            : ($this->pricing->tldPrice($domain->tld, 'renew', $domain->currency) ?? 0.0);
+        $amount = $perYear * $years;
 
         return $this->raise($domain->user, $domain->currency, [[
             'kind' => 'renew_domain', 'domain_id' => $domain->id, 'amount' => round($amount, 2),
@@ -304,7 +330,9 @@ class BillingService
             $record('captured');
             // A combined payment is not a supply: it never takes a tax invoice number. Its invoices get theirs below.
             $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $invoice->isMassPay() ? null : $this->nextInvoiceNumber()]);
-            $invoice->order?->update(['status' => 'paid']);
+            if ($invoice->order?->status === 'pending') { // an order staff already accepted stays "active"
+                $invoice->order->update(['status' => 'paid']);
+            }
 
             foreach ($invoice->items as $item) {
                 $this->apply($item, $gateway, $paymentId);
@@ -365,6 +393,35 @@ class BillingService
         });
     }
 
+    /**
+     * Splits a promo discount over the lines it applies to (same rule as Promotions::evaluate), in proportion to their
+     * amounts; the last line takes the rounding. Line index => share.
+     *
+     * @return array<int, float>
+     */
+    private function discountShares(array $lines, ?PromoCode $promo, float $discount): array
+    {
+        if (! $promo || $discount <= 0) {
+            return [];
+        }
+        $groups = $promo->applies_to ?: null;
+        $eligible = array_filter($lines, fn ($l) => $groups === null
+            || in_array($l['type'] === 'plan' ? $l['group'] : Promotions::DOMAINS, $groups, true));
+        $base = array_sum(array_column($eligible, 'amount'));
+        if ($base <= 0) {
+            return [];
+        }
+        $shares = [];
+        $left = $discount;
+        $last = array_key_last($eligible);
+        foreach ($eligible as $i => $line) {
+            $shares[$i] = $i === $last ? round($left, 2) : round($discount * $line['amount'] / $base, 2);
+            $left -= $shares[$i];
+        }
+
+        return $shares;
+    }
+
     /** An invoice paid on its own leaves any open combined payment that includes it out of date: cancel those. */
     private function cancelMassPaysIncluding(Invoice $invoice): void
     {
@@ -376,8 +433,10 @@ class BillingService
     /** Raises an unpaid invoice with GST worked out from the customer's current billing address. */
     private function raise(User $user, string $currency, array $items, ?Order $order = null, ?CarbonInterface $dueAt = null): Invoice
     {
-        $minimum = now()->addDays((int) config('billing.due_days'));
-        $t = $this->tax->compute(array_sum(array_column($items, 'amount')), $this->tax->regimeFor($user));
+        // A renewal falls due on the renewal date itself (owner's rule: suspended that day if unpaid), or today when that
+        // date has already passed. Everything else (new orders, upgrades) gets the usual payment window.
+        $due = $dueAt ? Carbon::parse($dueAt)->startOfDay()->max(today()) : today()->addDays((int) config('billing.due_days'));
+        $t =$this->tax->compute(array_sum(array_column($items, 'amount')), $this->tax->regimeFor($user));
 
         $invoice = Invoice::create([
             'user_id' => $user->id,
@@ -393,8 +452,7 @@ class BillingService
             'total' => $t['total'],
             'place_of_supply' => $t['place_of_supply'],
             'billing' => $user->billingSnapshot(),
-            // Renewals fall due on the renewal date itself (never sooner than the usual payment window).
-            'due_at' => $dueAt && $dueAt->greaterThan($minimum) ? $dueAt : $minimum,
+            'due_at' => $due,
         ]);
 
         foreach ($items as $item) {

@@ -3,18 +3,26 @@
 namespace App\Services\Registrars;
 
 use App\Models\Domain;
+use App\Models\DomainTld;
 use App\Models\Registrar;
+use App\Services\Brand\BrandService;
+use App\Services\Notify\DomainTeamAlerts;
 use App\Support\Audit;
 use Carbon\CarbonInterface;
+use Throwable;
 
 /**
  * Domain lifecycle against the registrar chosen for each domain: the one it is already on, else an active registrar
  * whose TLD list includes it, else the default registrar. Every method returns [bool ok, ?string message for the client].
  *
  * Policy (config/registrars.php):
- *  - Buying is MANUAL. A paid register / transfer / renew is never sent to a registrar API: the domain is flagged
- *    (pending_action + pending_years) and staff complete it at the registrar, then press "Mark active" / "Mark renewed"
- *    in /admin/domains (markActive() / markRenewed()).
+ *  - Buying is MANUAL by default. A paid register / transfer / renew is not sent to a registrar API: the domain is
+ *    flagged (pending_action + pending_years) and staff complete it at the registrar, then press "Mark active" /
+ *    "Mark renewed" in /admin/domains (markActive() / markRenewed()).
+ *  - Exception (owner rule 3): a TLD with domain_tlds.auto_purchase on is registered / renewed straight away through
+ *    the registrar API (registration with our default nameservers). Transfers always stay manual. If the API call
+ *    fails the domain falls back to the manual flow above (pending_action kept, staff task + sync_error, domain team
+ *    alerted), so a paid order is never lost.
  *  - Nameservers, lock, DNS records, EPP code and the daily sync go through the registrar API automatically.
  *  - A manual module (BigRock) has no API: those changes are saved locally (our DB is the source of truth) and a staff
  *    task is raised on the domain (manual_task), listed at the top of /admin/domains with a "Done" button.
@@ -49,6 +57,17 @@ class DomainOperations
             ?? $active->firstWhere('is_default', true);
     }
 
+    /**
+     * Owner rule 4: clients keep our default nameservers unless an admin allows changes (site setting
+     * clients_can_change_nameservers at /{admin}/dns/providers, fallback config registrars.clients_can_change_nameservers).
+     */
+    public static function clientsCanChangeNameservers(): bool
+    {
+        $saved = app(BrandService::class)->saved()['clients_can_change_nameservers'] ?? null;
+
+        return $saved !== null ? filter_var($saved, FILTER_VALIDATE_BOOLEAN) : (bool) config('registrars.clients_can_change_nameservers', false);
+    }
+
     /** True when changes to this domain reach a registrar API (an active registrar that is not a manual module). */
     public function hasApi(Domain $domain): bool
     {
@@ -57,7 +76,10 @@ class DomainOperations
         return $registrar !== null && ! $registrar->isManual();
     }
 
-    /** Called once a new domain order is paid: never calls the registrar, only queues the domain for staff. */
+    /**
+     * Called once a new domain order is paid: queues the domain for staff, or registers it through the API when its
+     * TLD has auto-purchase on (transfers always wait for staff).
+     */
     public function activate(Domain $domain, string $action, int $years): array
     {
         $action = $action === 'transfer' ? 'transfer' : 'register';
@@ -72,10 +94,14 @@ class DomainOperations
         ])->save();
         Audit::log("domain.awaiting_{$action}", $domain, ['years' => $domain->pending_years]);
 
+        if ($domain->pending_action === 'register' && ($registrar = $this->autoPurchaseRegistrar($domain, false))) {
+            return $this->autoRegister($domain, $registrar);
+        }
+
         return [true, self::PENDING_MESSAGES[$action]];
     }
 
-    /** Called once a renewal is paid: never calls the registrar, only queues the renewal for staff. */
+    /** Called once a renewal is paid: queues the renewal for staff, or renews through the API (TLD auto-purchase on). */
     public function renew(Domain $domain, int $years): array
     {
         if ($domain->pending_action !== 'renew') {
@@ -83,7 +109,102 @@ class DomainOperations
         }
         Audit::log('domain.awaiting_renewal', $domain, ['years' => $domain->pending_years]);
 
+        if ($registrar = $this->autoPurchaseRegistrar($domain, true)) {
+            return $this->autoRenew($domain, $registrar);
+        }
+
         return [true, self::PENDING_MESSAGES['renew']];
+    }
+
+    /** True when the domain's TLD has the auto-purchase switch on (/admin/pricing, Domain extensions). */
+    public function autoPurchaseOn(Domain $domain): bool
+    {
+        return (bool) DomainTld::where('tld', $domain->tld ?: $domain->parts()[1])->value('auto_purchase');
+    }
+
+    /**
+     * The API registrar an automatic purchase goes to, or null for the manual flow. A renewal only goes to the registrar
+     * the domain is already on (registrar_id), never to a guess.
+     */
+    private function autoPurchaseRegistrar(Domain $domain, bool $renewal): ?Registrar
+    {
+        if (! $this->autoPurchaseOn($domain) || ($renewal && ! $domain->registrar_id)) {
+            return null;
+        }
+        $registrar = $this->registrarFor($domain);
+        if (! $registrar || $registrar->isManual()) {
+            return null;
+        }
+
+        return $registrar;
+    }
+
+    private function autoRegister(Domain $domain, Registrar $registrar): array
+    {
+        $years = max(1, (int) ($domain->pending_years ?: 1));
+        $nameservers = $domain->expectedNameservers();
+        try {
+            if (! $domain->user) {
+                throw new RegistrarException('The domain has no client account to use as the registrant contact.');
+            }
+            $this->driver($registrar)->register($domain, $years, $nameservers, $domain->user);
+        } catch (Throwable $e) {
+            return $this->autoPurchaseFailed($domain, $registrar, 'registration', $e);
+        }
+
+        $domain->forceFill([
+            'status' => 'active',
+            'registrar_id' => $registrar->id,
+            'registered_at' => $domain->registered_at ?? now(),
+            'expires_at' => now()->addYears($years)->startOfDay(),
+            'nameservers' => $nameservers,
+            'pending_action' => null,
+            'pending_years' => null,
+            'pending_since' => null,
+            'sync_error' => null,
+        ])->save();
+        Audit::log('domain.auto_purchased', $domain, ['registrar' => $registrar->module, 'years' => $years, 'nameservers' => $nameservers]);
+
+        return [true, 'Your domain is registered and active.'];
+    }
+
+    private function autoRenew(Domain $domain, Registrar $registrar): array
+    {
+        $years = max(1, (int) ($domain->pending_years ?: 1));
+        try {
+            $this->driver($registrar)->renew($domain, $years);
+        } catch (Throwable $e) {
+            return $this->autoPurchaseFailed($domain, $registrar, 'renewal', $e);
+        }
+
+        $from = $domain->expires_at;
+        $new = ($from ?? now())->copy()->addYears($years);
+        $domain->forceFill([
+            'status' => in_array($domain->status, ['expired', 'pending'], true) ? 'active' : $domain->status,
+            'expires_at' => $new,
+            'pending_action' => null,
+            'pending_years' => null,
+            'pending_since' => null,
+            'sync_error' => null,
+        ])->save();
+        Audit::log('domain.auto_renewed', $domain, [
+            'registrar' => $registrar->module, 'years' => $years, 'from' => $from?->toDateString(), 'expires_at' => $new->toDateString(),
+        ]);
+
+        return [true, 'Renewal done. The new expiry date is '.$new->format('j M Y').'.'];
+    }
+
+    /** API refused: keep the paid order in the manual flow and tell the domain team. */
+    private function autoPurchaseFailed(Domain $domain, Registrar $registrar, string $what, Throwable $e): array
+    {
+        $error = mb_substr($e->getMessage(), 0, 500);
+        $domain->forceFill(['sync_error' => now()->format('Y-m-d H:i')." auto {$what}: {$error}"])->save();
+        $this->raiseManualTask($domain, "Automatic {$what} at {$registrar->label()} failed: complete it by hand");
+        Audit::log('domain.auto_purchase_failed', $domain, ['action' => $what, 'registrar' => $registrar->module, 'error' => $error]);
+        report($e);
+        app(DomainTeamAlerts::class)->autoPurchaseFailed($domain, $what, $error);
+
+        return [true, self::PENDING_MESSAGES[$what === 'renewal' ? 'renew' : 'register']];
     }
 
     /** Staff placed the registration / transfer at $registrar by hand. */
@@ -151,7 +272,12 @@ class DomainOperations
             manualTask: 'Turn the registrar lock '.($locked ? 'on' : 'off'));
     }
 
-    /** @return array{0: bool, 1: ?string, 2: ?string} [ok, message, code] */
+    /**
+     * Staff only (admin "Get EPP code from registrar"): clients never get the code from the API (owner rule 2, see
+     * EppRequests).
+     *
+     * @return array{0: bool, 1: ?string, 2: ?string} [ok, message, code]
+     */
     public function eppCode(Domain $domain): array
     {
         if (! $this->hasApi($domain)) {

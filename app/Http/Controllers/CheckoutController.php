@@ -127,7 +127,7 @@ class CheckoutController extends Controller
             }
         }
 
-        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo);
+        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo, ['ip' => $request->ip()]);
         $this->cart->clear();
 
         if ($data['gateway'] === 'wallet') {

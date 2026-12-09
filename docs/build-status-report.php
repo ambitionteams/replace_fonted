@@ -10,6 +10,16 @@
  */
 
 $root = dirname(__DIR__);
+
+// Config files are read without booting Laravel: a minimal env() keeps them loadable.
+if (! function_exists('env')) {
+    function env(string $key, mixed $default = null): mixed
+    {
+        $value = getenv($key);
+
+        return $value === false ? $default : $value;
+    }
+}
 $routes = json_decode((string) @file_get_contents($argv[1] ?? "{$root}/storage/app/routes.json"), true) ?: [];
 
 function rel(string $path): string

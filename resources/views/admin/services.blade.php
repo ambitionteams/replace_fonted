@@ -4,6 +4,7 @@
 <h1 class="text-3xl font-bold">Services</h1>
 @include('admin.partials.search', ['placeholder' => 'Domain, username or client email', 'filters' => [
     'status' => ['Status', ['' => 'All', 'active' => 'Active', 'pending' => 'Pending', 'suspended' => 'Suspended', 'terminated' => 'Terminated', 'cancelled' => 'Cancelled']],
+    'renewing' => ['Renewing', ['' => 'Any time', '10' => 'In the next 10 days', '30' => 'In the next 30 days']],
     'errors' => ['Problems', ['' => 'Any', '1' => 'Provisioning errors']],
 ]])
 

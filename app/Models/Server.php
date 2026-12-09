@@ -5,7 +5,12 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** A cPanel/WHM or DirectAdmin server that hosting accounts are created on. The API credential is encrypted at rest. */
+/**
+ * A cPanel/WHM or DirectAdmin server that hosting accounts are created on. The API credential (WHM API token, WHM root
+ * password, DirectAdmin login key or password) is encrypted at rest, write-only in the form and never echoed.
+ * auth_type (cPanel only): token = "Authorization: whm user:token" (preferred), password = HTTP Basic root:password.
+ * packages: the panel's package names, loaded by "Load packages" for the plan => package map at /{admin}/pricing.
+ */
 class Server extends Model
 {
     public const MODULES = [
@@ -13,9 +18,15 @@ class Server extends Model
         'directadmin' => ['label' => 'DirectAdmin', 'port' => 2222, 'credential' => 'Login key (or password)'],
     ];
 
+    /** How WHM is signed in to. DirectAdmin always uses HTTP Basic (username + login key or password). */
+    public const AUTH_TYPES = [
+        'token' => 'API token (recommended)',
+        'password' => 'Root password',
+    ];
+
     protected $fillable = [
-        'name', 'module', 'hostname', 'port', 'ip_address', 'username', 'credentials', 'verify_tls',
-        'nameservers', 'max_accounts', 'is_active', 'legacy_whmcs_server_id',
+        'name', 'module', 'hostname', 'port', 'ip_address', 'username', 'auth_type', 'credentials', 'verify_tls',
+        'nameservers', 'max_accounts', 'is_active', 'legacy_whmcs_server_id', 'packages', 'packages_loaded_at',
     ];
 
     protected $hidden = ['credentials'];
@@ -25,7 +36,32 @@ class Server extends Model
         'verify_tls' => 'boolean',
         'nameservers' => 'array',
         'is_active' => 'boolean',
+        'packages' => 'array',
+        'packages_loaded_at' => 'datetime',
     ];
+
+    /** WHM signed in to with the root password (HTTP Basic) instead of an API token. */
+    public function usesPassword(): bool
+    {
+        return $this->module === 'cpanel' && $this->auth_type === 'password';
+    }
+
+    /**
+     * Package names loaded from the panel, per module, for the plan => package select at /{admin}/pricing.
+     *
+     * @return array<string, array<string, list<string>>> module => [server name => packages]
+     */
+    public static function packagesByModule(): array
+    {
+        $out = [];
+        foreach (self::whereNotNull('packages')->orderBy('name')->get(['name', 'module', 'packages']) as $server) {
+            if ($server->packages) {
+                $out[$server->module][$server->name] = array_values($server->packages);
+            }
+        }
+
+        return $out;
+    }
 
     public function services(): HasMany
     {

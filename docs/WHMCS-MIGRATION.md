@@ -1,0 +1,123 @@
+# Moving ambitionhost.in from WHMCS to this app
+
+This guide copies the live WHMCS data (clients, services, domains, invoices, payments, tickets) into this app.
+The importer only **reads** WHMCS. You can run it as many times as you like: every row is matched on its WHMCS id,
+so a second run updates records and never makes duplicates.
+
+## What carries over
+
+| WHMCS | Here |
+|---|---|
+| Client id (`tblclients.id`) | **Client number**, shown as "Client #1234" everywhere (admin, invoices, client area). New sign-ups continue from the highest number. |
+| Client details | Name, email, company, GSTIN (checked; a foreign VAT number goes to Tax ID), phone, address, state (as GST state code), country, currency (INR / USD / EUR), status (active / inactive / closed), sign-up date |
+| Client password | The WHMCS password hash. Clients sign in with their **old password**; it is upgraded to bcrypt at first login. |
+| Credit balance (`tblclients.credit`) | Wallet balance, as one "Imported from WHMCS" ledger line with transaction ID `WHMCS-CREDIT-{client id}` (no GST). |
+| — | A new random **6-digit support PIN** for every client (WHMCS has none). |
+| Services (`tblhosting`) | Plan (through the product map), domain, server, username, billing cycle (Free / One time kept, never renewed), **first payment amount**, **recurring amount**, registration date, next due date, status, suspension reason. WHMCS service id kept ("WHMCS #id" in admin). |
+| Service passwords | Copied (stored encrypted) only if you give `WHMCS_CC_ENCRYPTION_HASH`, see step 2. |
+| Domains (`tbldomains`) | Name, registrar (through the registrar map), first payment amount, recurring amount (per year), registration date, expiry date, status, auto-renew (off when WHMCS "Do not renew" is ticked). |
+| Invoices + items | Paid invoices keep their **WHMCS invoice number** and are never renumbered. Unpaid ones stay proformas and get a new number only when paid here. GST split (CGST + SGST or IGST) is kept. Drafts are not imported. |
+| Payments (`tblaccounts`) | One payment per transaction, with the WHMCS gateway and transaction ID. |
+| Tickets + replies | Number, department (support / billing / sales), subject, status, priority, the linked service, every reply with its date. |
+| Servers | Name, hostname, IP, module (cPanel / DirectAdmin). The API token is **not** copied: enter it at `/admin/servers`, then mark the server active. |
+
+**Not imported:** credit card data, WHMCS admin users (create staff at `/admin/staff`), product add-ons, configurable
+options, affiliates, quotes, email templates, the WHMCS "DNS management" / "ID protection" flags, refunds
+(`tblaccounts.amountout`) and guest tickets.
+
+## Steps
+
+### 1. Get read access to the WHMCS database
+
+Either create a **read-only MySQL user** on the WHMCS server (`GRANT SELECT ON whmcs.* TO 'import'@'your-app-ip'`), or take a
+dump (`mysqldump --single-transaction whmcs > whmcs.sql`) and load it into a MySQL database next to this app.
+
+### 2. Fill in `.env`
+
+```
+WHMCS_DB_HOST=127.0.0.1
+WHMCS_DB_PORT=3306
+WHMCS_DB_DATABASE=whmcs
+WHMCS_DB_USERNAME=import
+WHMCS_DB_PASSWORD=...
+WHMCS_CC_ENCRYPTION_HASH=...   # optional, see below
+```
+
+`WHMCS_CC_ENCRYPTION_HASH` is the `$cc_encryption_hash` line in the WHMCS `configuration.php`. WHMCS keeps service
+(cPanel) passwords encrypted with it, so **without it service passwords are not copied** (everything else is). The run log
+says how many were copied or could not be read; those clients can reset the password in their control panel. Keep this key
+secret and remove it from `.env` after the migration.
+
+Then `php artisan config:clear`.
+
+### 3. Map products to our plans
+
+```
+php artisan whmcs:import --products
+```
+
+This lists every WHMCS product (pid, name, group, number of services) and the plan it maps to, plus all our plan slugs.
+The same table is on `/admin/migrate-whmcs` under "Product mapping". Put each pid with services on a plan:
+
+```
+WHMCS_PRODUCT_MAP="1:shared-starter,2:shared-business,7:vps-2"
+```
+
+(or set the WHMCS product ID on the plan in the database: `hosting_plans.legacy_whmcs_pid`). Services of an unmapped product
+are skipped and named in the run log. Run `php artisan config:clear` after changing `.env`.
+
+### 4. Map registrars and departments
+
+- Add your registrar accounts at `/admin/registrars` first (Namecheap, ConnectReseller, BigRock, ...).
+- WHMCS registrar module names that match ours (`namecheap`, `connectreseller`, `bigrock`, `godaddy`, ...) map by themselves.
+  For others add pairs: `WHMCS_REGISTRAR_MAP="resellerclub:bigrock"`. Unmapped ones are listed in the log; the domain is
+  still imported, without a registrar.
+- Ticket departments go by name: "bill / account / payment" become Billing, "sales" becomes Sales, everything else Support
+  (`config/whmcs.php` → `departments`).
+
+### 5. Dry run
+
+```
+php artisan whmcs:import --dry-run
+```
+
+Everything runs and is then rolled back: nothing is saved. Read the table (created / updated / skipped / errors per step)
+and the log. Fix what it reports (unmapped products, unknown registrars, invalid emails) and dry-run again until you are
+happy. The full log of every run is at `/admin/migrate-whmcs` → Details (errors, skipped rows with the reason, warnings).
+
+### 6. Import for real
+
+Put WHMCS in maintenance mode (so nothing changes during the copy), then:
+
+```
+php artisan whmcs:import
+```
+
+For a big database add `--chunk=1000`. A row that fails is counted under "errors" with the reason and the run goes on;
+fix the cause and run again (only that step if you like: `--only=services`). You can also start a run from
+`/admin/migrate-whmcs` (it runs on the queue worker).
+
+### 7. Check the counts
+
+Compare with WHMCS: clients, active services, active domains, unpaid invoices and open tickets at `/admin/clients`,
+`/admin/services`, `/admin/domains`, `/admin/invoices`, `/admin/tickets`. Open three clients and check their client number,
+services (first payment / recurring / next due), domains, invoices and wallet balance against WHMCS.
+
+### 8. Test three client logins
+
+Sign in at `/login` as three real clients with their **old WHMCS passwords** (ask them, or use test accounts). Each should land
+on the dashboard. Also enter each server's API token at `/admin/servers` and press "Test" before activating it.
+
+### 9. Switch over
+
+Run the import one last time (it only picks up changes), point the DNS of www.ambitionhost.in to this app, and keep WHMCS
+offline but its database untouched for a few weeks in case you need to look something up. The importer is never called by
+the site at runtime.
+
+## Support PIN and client number
+
+- Every client has a 6-digit support PIN (random, unique) in the client area: top bar (key icon) and Account page, where
+  they can regenerate it. When someone calls or writes on WhatsApp, ask for the PIN and type it into **Clients → Verify a
+  caller by support PIN** (it is posted, so it never shows in a URL). The client list search also accepts the PIN, the client
+  number (`1234` or `#1234`), name, email, company, GSTIN, phone or domain.
+- The client number never changes. Imported clients keep their WHMCS id; new clients continue after the highest number.

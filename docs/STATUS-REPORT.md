@@ -8,12 +8,12 @@ This report lists every part of the project, how far it has reached, and every f
 
 | Item | Count |
 |---|---|
-| PHP files in `app/` | 186 |
-| Blade views (`resources/views`) | 161 |
+| PHP files in `app/` | 201 |
+| Blade views (`resources/views`) | 172 |
 | Theme override views (`resources/themes`) | 3 |
-| Database migrations | 23 |
-| Routes (web + webhooks + admin + client) | 246 |
-| Automated tests | 232 tests in 33 files, all passing |
+| Database migrations | 29 |
+| Routes (web + webhooks + admin + client) | 260 |
+| Automated tests | 283 tests in 40 files, all passing |
 
 
 | Area | Done | Notes |
@@ -64,6 +64,12 @@ SQLite locally, MySQL / MariaDB in production. Every table is created by a migra
 | `2026_12_15_000003_add_vps_provisioning.php` | vps_nodes (changed), services (changed) |
 | `2026_12_15_000004_add_euro_currency.php` | data change |
 | `2026_12_15_000005_create_staff_roles.php` | staff_roles (new), users (changed) |
+| `2026_12_15_000006_add_epp_requests_and_tld_auto_purchase.php` | domains (changed), domain_tlds (changed) |
+| `2026_12_15_000007_add_invoice_reminders_and_wallet_topup_key.php` | invoices (changed), wallet_transactions (changed) |
+| `2026_12_15_000008_update_staff_role_defaults_and_server_auth.php` | servers (changed) |
+| `2026_12_15_000009_add_first_payment_amounts.php` | services (changed), domains (changed) |
+| `2026_12_15_000010_add_order_admin_columns.php` | orders (changed) |
+| `2026_12_15_000011_add_client_number_and_support_pin.php` | users (changed) |
 
 
 ### 2.2 Models (`app/Models`)
@@ -84,11 +90,11 @@ SQLite locally, MySQL / MariaDB in production. Every table is created by a migra
 | `app/Models/Inquiry.php` | A contact / sales enquiry from /contact. Admin inbox arrives in Phase 5. |
 | `app/Models/Invoice.php` | A GST invoice. Unpaid invoices are proforma (no tax invoice number); the sequential tax invoice number is assigned when payment is received (App\Services\Billing\BillingService::markPaid()). |
 | `app/Models/InvoiceItem.php` | One line of an invoice (new service, renewal, domain, discount, GST-free invoice payment). |
-| `app/Models/Order.php` | A checkout: what the client bought at once. Its first invoice carries the amounts. |
+| `app/Models/Order.php` | A checkout: what the client bought at once. Its first invoice carries the amounts. status: pending (unpaid) and paid (paid, not accepted yet) are both "Pending" in the admin Orders list (WHMCS order status); active = … |
 | `app/Models/Payment.php` | One payment attempt with a gateway. gateway_payment_id is unique, which makes callbacks and webhooks idempotent. |
 | `app/Models/PromoCode.php` | A coupon. Money fields (fixed value, min_subtotal) are in `currency`; a code with a currency only works on orders billed in it. Evaluated by App\Services\Cart\Promotions, never trusted from the request. |
 | `app/Models/Registrar.php` | A domain registrar account (modules in config/registrars.php). Credentials are an encrypted JSON object. |
-| `app/Models/Server.php` | A cPanel/WHM or DirectAdmin server that hosting accounts are created on. The API credential is encrypted at rest. |
+| `app/Models/Server.php` | A cPanel/WHM or DirectAdmin server that hosting accounts are created on. The API credential (WHM API token, WHM root password, DirectAdmin login key or password) is encrypted at rest, write-only in the form and never … |
 | `app/Models/Service.php` | A hosting product a client owns (shared, WordPress, VPS, cloud, AI, reseller, email, SSL). |
 | `app/Models/SiteSetting.php` | Key / value brand and system settings edited in Admin › Settings. |
 | `app/Models/SshKey.php` | A client's OpenSSH public key. Installed for root when they reinstall a VPS (where the panel supports it). |
@@ -111,7 +117,7 @@ SQLite locally, MySQL / MariaDB in production. Every table is created by a migra
 
 ## 3. Controllers and routes
 
-Every page and action is a named route in `routes/web.php` (246 routes). The admin area lives under a configurable path; each admin route is guarded by a permission in `config/permissions.php`.
+Every page and action is a named route in `routes/web.php` (260 routes). The admin area lives under a configurable path; each admin route is guarded by a permission in `config/permissions.php`.
 
 ### 3.1 Public site, cart, checkout, webhooks
 | File | What it does | Routes |
@@ -138,10 +144,10 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 ### 3.3 Client area (`Client/`)
 | File | What it does | Routes |
 |---|---|---|
-| `app/Http/Controllers/Client/AccountController.php` | Profile, billing address (used on future invoices only) and password. | 3 |
+| `app/Http/Controllers/Client/AccountController.php` | Profile, billing address (used on future invoices only) and password. | 4 |
 | `app/Http/Controllers/Client/Concerns.php` | Client-area records are private: another account's id answers 404, never 403, so ids can't be probed. | 0 |
 | `app/Http/Controllers/Client/DashboardController.php` | /dashboard: KPI cards, service quick actions (SSO, webmail, VPS), domain quick-renew, recent invoices and tickets. | 1 |
-| `app/Http/Controllers/Client/DomainController.php` | My domains: nameservers, registrar lock, DNS records, EPP (transfer-out) code, auto-renew and renewal. Changes go to the registrar through DomainOperations. With no registrar connected they are saved here and applied … | 12 |
+| `app/Http/Controllers/Client/DomainController.php` | My domains: nameservers, registrar lock, DNS records, EPP (transfer-out) code request, auto-renew and renewal. Changes go to the registrar through DomainOperations. With no registrar connected they are saved here and … | 12 |
 | `app/Http/Controllers/Client/InvoiceController.php` | Invoice list, the GST tax invoice (print / save as PDF), and paying an invoice with a gateway. | 7 |
 | `app/Http/Controllers/Client/SearchController.php` | Global client-area search over the signed-in client's own services, domains, invoices and tickets. | 1 |
 | `app/Http/Controllers/Client/SecurityController.php` | Two-factor sign-in: set up with an authenticator app, recovery codes, turn off (password required). | 5 |
@@ -156,18 +162,21 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 | File | What it does | Routes |
 |---|---|---|
 | `app/Http/Controllers/Admin/AuditController.php` | Admin › Audit log with filters. | 1 |
-| `app/Http/Controllers/Admin/ClientController.php` | Admin › Clients: list, search, detail, edit, wallet, login details, role. | 3 |
+| `app/Http/Controllers/Admin/ClientController.php` | Admin › Clients: list, search, detail, edit, wallet, login details, role. | 4 |
 | `app/Http/Controllers/Admin/CouponController.php` | /admin/coupons: promo codes for the cart (billing staff). A code takes money off the first invoice only; Promotions::evaluate() decides whether it applies, on prices from PricingService. | 6 |
 | `app/Http/Controllers/Admin/DashboardController.php` | Revenue per currency (never summed across currencies), workload and automation health. | 1 |
 | `app/Http/Controllers/Admin/DnsController.php` | DNS manager: every zone, and a full zone editor per domain (records, nameservers, provider, import/export). | 12 |
-| `app/Http/Controllers/Admin/DnsProviderController.php` | DNS providers (Cloudflare API, PowerDNS VPS) and the default nameservers. Secrets are write-only. | 8 |
-| `app/Http/Controllers/Admin/DomainController.php` | Domains for staff. Buying is manual: a paid register / transfer / renew waits here until staff complete it at the registrar and press "Mark active" (picking the registrar account + expiry) or "Mark renewed". Changes f… | 2 |
+| `app/Http/Controllers/Admin/DnsProviderController.php` | DNS providers (Cloudflare API, PowerDNS VPS) and the default nameservers. Secrets are write-only. | 9 |
+| `app/Http/Controllers/Admin/DomainController.php` | Domains for staff. Buying is manual: a paid register / transfer / renew waits here until staff complete it at the registrar and press "Mark active" (picking the registrar account + expiry) or "Mark renewed" (a TLD wit… | 3 |
 | `app/Http/Controllers/Admin/InvoiceController.php` | Admin › Invoices: list, detail, mark paid, cancel, add payment. | 4 |
 | `app/Http/Controllers/Admin/MigrateController.php` | /admin/migrate-whmcs: source check, dry run / import (queued), and the log of every run. | 3 |
 | `app/Http/Controllers/Admin/NotificationSettingsController.php` | Order alerts at /{admin path}/settings#order-alerts: Telegram bot token (write-only, encrypted) and chats, sales and domain-team emails, reminder interval. The form lives in admin.partials.order-alerts on the settings… | 2 |
+| `app/Http/Controllers/Admin/OrderController.php` | WHMCS-style Orders: list (status filter + search), order detail, Accept / Cancel / Fraud / Pending / Delete, and "Add new order" for a client. Permissions (config/permissions.php): admin.orders + admin.orders.show nee… | 6 |
 | `app/Http/Controllers/Admin/PricingController.php` | Pricing Manager: every plan's prices per currency and cycle, specs and provisioning package, plus TLD register/renew/transfer rates and exchange rates, on one screen. Prices are entered per month (per year for yearly … | 5 |
 | `app/Http/Controllers/Admin/RegistrarController.php` | Registrar accounts. Secret fields are write-only (encrypted JSON); a blank secret on save keeps the stored one. | 3 |
-| `app/Http/Controllers/Admin/ServerController.php` | cPanel/WHM and DirectAdmin servers. The API credential is write-only: encrypted at rest and never shown again. | 7 |
+| `app/Http/Controllers/Admin/ReportController.php` | Plan-wise sales for 7 days / 30 days / 12 months per currency, the status report, and a CSV export (reports.view). | 2 |
+| `app/Http/Controllers/Admin/ServerController.php` | cPanel/WHM and DirectAdmin servers. WHM signs in with an API token (recommended) or the root password; DirectAdmin with a login key or password. The credential is write-only: encrypted at rest, never shown again, neve… | 8 |
+| `app/Http/Controllers/Admin/ServiceBillingController.php` | WHMCS-style billing edit on a service (services.manage, via admin.services.*): first payment, recurring amount, billing cycle and next due date. Audited with the old and new values. Renewal invoices raised later use t… | 1 |
 | `app/Http/Controllers/Admin/ServiceController.php` | All hosting services, with manual lifecycle actions that run the same Provisioner as the automation, and one service's screen: details, "Retry provisioning" / "Create VM now", and for a VPS the live control panel (Adm… | 3 |
 | `app/Http/Controllers/Admin/SettingsController.php` | White-label settings: brand, contact, GST identity and the active frontend theme. Applied site-wide at once. | 3 |
 | `app/Http/Controllers/Admin/StaffController.php` | Staff members: add (new account or an existing one), change role, disable / enable, remove staff access. At least one active Administrator always remains, and nobody can lock themselves out from here. | 5 |
@@ -176,7 +185,7 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 | `app/Http/Controllers/Admin/TicketController.php` | Admin › Tickets: queue, reply, assign, status. | 5 |
 | `app/Http/Controllers/Admin/VpsController.php` | Staff side of the VPS control panel at /{admin}/services/{service}: the same VpsManager calls as the client page (each one audited with the staff member as actor). A new root password or VNC password is shown only in … | 5 |
 | `app/Http/Controllers/Admin/VpsNodeController.php` | /admin/vps-nodes: Virtualizor, Proxmox VE and SolusVM panels. API secrets are write-only (encrypted at rest, a blank field keeps the stored value). Also links a client's VPS service to its VM (node + VM id). | 8 |
-| `app/Http/Controllers/Admin/WalletController.php` | Client wallets (billing staff). The sales team takes the payment (WhatsApp, UPI, bank), then adds it here against the client with the payment's transaction ID; corrections need a reason. Every change is in the audit log. | 2 |
+| `app/Http/Controllers/Admin/WalletController.php` | Client wallets (billing staff). The sales team takes the payment (WhatsApp, UPI, bank), then adds it here against the client with the payment's transaction ID (unique); corrections need a reason, and a credit a refere… | 2 |
 
 
 ### 3.5 Middleware, form requests, validation rules
@@ -212,6 +221,7 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 | File | What it does |
 |---|---|
 | `app/Services/Billing/BillingService.php` | Orders, invoices, payments, renewals and upgrades. Every amount comes from PricingService; nothing posted by the browser is trusted. Paying an invoice is idempotent: gateways, callbacks and webhooks may all report the… |
+| `app/Services/Billing/RenewalReminders.php` | Renewal reminder emails (owner's rule, blueprint 5.1): billing.reminder_days before the due date (default 10, 5, 3). The first goes out with the renewal invoice (billing:generate-renewals), the others from billing:sen… |
 | `app/Services/Billing/TaxCalculator.php` | GST engine. Place of supply is the customer's billing address (B2C and B2B online services): |
 | `app/Services/Billing/WalletService.php` | Client wallet (WHMCS "credit balance"). Funds come in only through staff (`/admin/clients/{user}`) after the sales team has received the money, always with the payment's transaction ID; a top-up is an advance, not a s… |
 
@@ -252,6 +262,7 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 | `app/Services/Registrars/Drivers/SpaceshipDriver.php` | Spaceship API (https://docs.spaceship.dev/), base https://spaceship.dev/api/v1, headers X-Api-Key + X-Api-Secret (create the key in Spaceship > API Manager with scopes domains:read, domains:write, domains:transfer, dn… |
 | `app/Services/Registrars/Drivers/VebonixDriver.php` | Vebonix (reseller.vebonix.com / cp.vebonix.com) is a white-label LogicBoxes reseller: its storefront is a LogicBoxes "SuperSite 2" (reseller id 684368) and its control panel is the LogicBoxes OrderBox panel. A LogicBo… |
 | `app/Services/Registrars/Drivers/WixDriver.php` | Wix account-level Domains APIs (https://dev.wix.com/docs/api-reference/account-level/domains). EXPERIMENTAL: test on one domain first. Headers: "Authorization: {account-level API key}" (no Bearer prefix) + "wix-accoun… |
+| `app/Services/Registrars/EppRequests.php` | Owner rule 2 (60-day EPP lock). A client never gets the transfer code from the registrar API: - before registrars.epp_lock_days after the purchase the request is refused; - after that a request is recorded on the doma… |
 | `app/Services/Registrars/ManagesDns.php` | Registrars that also serve DNS for the domain (records are pushed as a full set). |
 | `app/Services/Registrars/RecordParts.php` | Splits our DnsRecord rows (type / name / content / ttl / priority, name '@' = apex) into the pieces registrar DNS APIs ask for. SRV content is "weight port target" with the priority in `priority`; SRV names are "_serv… |
 | `app/Services/Registrars/RegistrarDriver.php` | One registrar API. Implementations live in Drivers/. Every method throws RegistrarException on failure. Drivers that also host DNS implement ManagesDns. |
@@ -273,7 +284,7 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 ### 4.8 Hosting automation (`app/Services/Provisioning`)
 | File | What it does |
 |---|---|
-| `app/Services/Provisioning/Drivers/CpanelDriver.php` | cPanel & WHM through WHM API 1 (https://api.docs.cpanel.net/whm/introduction): GET https://host:2087/json-api/<function>?api.version=1 Authorization: whm <user>:<API token> A call succeeded when metadata.result is 1; … |
+| `app/Services/Provisioning/Drivers/CpanelDriver.php` | cPanel & WHM through WHM API 1 (https://api.docs.cpanel.net/whm/introduction): GET https://host:2087/json-api/<function>?api.version=1 Authorization: whm <user>:<API token> or, when the server is set to root password … |
 | `app/Services/Provisioning/Drivers/DirectAdminDriver.php` | DirectAdmin legacy CMD_API_* endpoints (https://docs.directadmin.com/developer/api/), HTTP basic auth with the admin/reseller username and a login key. Responses are url-encoded: error=0 means success, details in "tex… |
 | `app/Services/Provisioning/Provisioner.php` | Runs the hosting lifecycle against the right control panel. A plan is automated when hosting_plans.server_module (cpanel / directadmin, or vps for a virtual machine through VpsManager) and server_package are set at /a… |
 | `app/Services/Provisioning/ProvisioningException.php` | A control panel refused or failed an action. The message is safe to show staff (no credentials). |
@@ -300,8 +311,10 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 ### 4.10 Order alerts (Telegram + email) (`app/Services/Notify`)
 | File | What it does |
 |---|---|
+| `app/Services/Notify/DomainTeamAlerts.php` | Tells the domain team about work on one domain: Telegram (the domain-team chat, else the team chat) and email to NotifySettings::domainEmails(). The bell in the admin area picks the same work up from the domain row (S… |
 | `app/Services/Notify/NotifySettings.php` | Order-alert settings: saved in site_settings at /{admin path}/settings > Order alerts, config/notify.php as fallback. The Telegram bot token is stored encrypted and is write-only: it is never returned to a form or a p… |
 | `app/Services/Notify/OrderAlerts.php` | Tells the team about orders: - a new order (placed) and its payment: Telegram to the team chat, email to sales, and to the domain team (email + optional domain chat) when the order has a domain; - a reminder every Not… |
+| `app/Services/Notify/OverdueAlerts.php` | Tells billing staff about renewals that reached their due date unpaid (billing:process-overdue): one Telegram message to the team chat and one email to the sales + billing addresses per run. The bell in the admin area… |
 | `app/Services/Notify/Telegram.php` | Telegram Bot API sender (sendMessage, parse_mode HTML). Never throws at the caller: a failure is logged and audited (with the token stripped) and the call returns false. With no token or no chat configured it does not… |
 
 
@@ -349,6 +362,7 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 ### 4.17 WHMCS import (`app/Services/Whmcs`)
 | File | What it does |
 |---|---|
+| `app/Services/Whmcs/WhmcsCrypt.php` | WHMCS's own reversible encryption (its encrypt() / decrypt() helpers), keyed by $cc_encryption_hash from the WHMCS configuration.php. WHMCS stores service passwords (tblhosting.password) this way. Used only by the imp… |
 | `app/Services/Whmcs/WhmcsImporter.php` | Copies a WHMCS database into this app: clients (with their WHMCS password hashes and currency), servers, services, domains, invoices + items, payments and tickets + replies. |
 
 
@@ -360,10 +374,13 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 | `app/Listeners/ProvisionPaidInvoice.php` | Runs the automation for a paid invoice, on the queue (php artisan queue:work), after the payment commits: create hosting accounts, apply plan changes, unsuspend renewed services. Domains are bought by hand: register /… |
 | `app/Listeners/SendOrderAlerts.php` | New order and order paid: Telegram to the team, email to sales (and the domain team for domain orders). Queued so checkout never waits on Telegram or SMTP; OrderAlerts sends each alert once. |
 | `app/Jobs/RunWhmcsImport.php` | Runs an import started from /admin/migrate-whmcs on the queue worker, one at a time. |
+| `app/Mail/DomainTeamAlert.php` | A task for the domain team (EPP code requested, automatic registration failed). Plain text, no EPP codes or credentials. Reply-To is the client when given. |
 | `app/Mail/EmailVerificationCode.php` | The 6-digit code that verifies a new account's email address (App\Services\Auth\EmailCode). |
 | `app/Mail/InquiryReceived.php` | Notifies the team of a new enquiry. Reply-To is the customer. |
-| `app/Mail/InvoiceRaised.php` | Renewal invoice raised by billing:generate-renewals, or an overdue reminder. |
+| `app/Mail/InvoiceReminder.php` | Client emails for an unpaid invoice (App\Services\Billing\RenewalReminders, billing:process-overdue): raised the renewal invoice is ready (first reminder, sent with the invoice) reminder a reminder before the due date… |
+| `app/Mail/OrderConfirmation.php` | To the client: an order staff placed for them (admin "Add new order", "Send order confirmation email"). No EPP codes. |
 | `app/Mail/OrderReceived.php` | Tells sales (or the domain team) that an order came in or was paid. $summary is OrderAlerts::summary(): plain data, no EPP codes or passwords. Reply-To is the client. |
+| `app/Mail/OverdueRenewalsAlert.php` | Staff email: renewals that reached their due date unpaid ($rows from App\Services\Notify\OverdueAlerts). |
 | `app/Mail/TicketReplied.php` | Tells a client that support answered their ticket. Reply-To is the support desk. |
 | `app/Mail/TicketUpdated.php` | Tells the support desk a client opened or replied to a ticket. Reply-To is the client. |
 | `app/Mail/VpsReady.php` | Sent when a paid VPS has been built. It carries no password (CLAUDE.md: root passwords are shown only in the response to the POST that set them): the client opens the panel and uses "Reset root password", or reinstall… |
@@ -373,6 +390,7 @@ Every page and action is a named route in `routes/web.php` (246 routes). The adm
 | File | What it does |
 |---|---|
 | `app/Support/Audit.php` | Writes the audit log. Never throws: an audit failure must not break the action being audited. |
+| `app/Support/BillingSummary.php` | The WHMCS-style billing summary of a service or domain: registration date, first payment, recurring amount, billing cycle, next due date, payment method and status. Read by components/billing-summary (admin + client). |
 | `app/Support/Icons.php` | Lucide icons (ISC licence), vendored as SVG child markup in resources/icons/lucide.php. Regenerate after using a new icon name: `npm run icons` (scans Blade views and config). |
 | `app/Support/JsonLd.php` | Encodes a schema.org JSON-LD object for a <script type="application/ld+json"> tag. Views never write the "@context" key themselves: since Laravel 12.75 Blade compiles `@context` as a directive, even inside an echo, wh… |
 | `app/Support/Permissions.php` | The staff permission catalogue (config/permissions.php): names, groups and the admin route => permission map. |
@@ -428,7 +446,7 @@ Tailwind CSS v4 (`resources/css/app.css`), vanilla JS modules (`resources/js`), 
 | `home.blade.php` | Home |
 
 
-### Admin portal (38)
+### Admin portal (45)
 | View | Notes |
 |---|---|
 | `admin/audit.blade.php` | Admin › audit |
@@ -447,14 +465,21 @@ Tailwind CSS v4 (`resources/css/app.css`), vanilla JS modules (`resources/js`), 
 | `admin/login.blade.php` | Staff sign-in on the admin path (config admin.path, changeable at Admin > Brand > Admin URL). Standalone page: no marketing header or footer. Clients cannot sign in here (LoginController::adminStore). |
 | `admin/migrate-run.blade.php` | Admin › migrate run |
 | `admin/migrate.blade.php` | Admin › migrate |
+| `admin/orders/create.blade.php` | Admin › orders › create page |
+| `admin/orders/index.blade.php` | Admin › orders › list |
+| `admin/orders/show.blade.php` | Admin › orders › detail page |
 | `admin/partials/audit-table.blade.php` | Admin › partials › audit table |
 | `admin/partials/awaiting-activation.blade.php` | Paid orders with a service or domain not active yet (OrderAlerts::awaiting()). Telegram reminds about these too. |
 | `admin/partials/order-alerts.blade.php` | Order alerts: Telegram + team emails for new orders, reminders for paid orders not active yet. The bot token is write-only. |
 | `admin/partials/pager.blade.php` | Light pagination for admin lists: $items->links('admin.partials.pager') |
+| `admin/partials/period-switch.blade.php` | Period links for the sales report (plain GET links, no JS). $period: active key; $route: route name; $anchor: optional fragment. |
+| `admin/partials/sales-table.blade.php` | One currency's plan-wise sales. $code: currency; $data: SalesReport::sales()[$code]; $limit: rows to show (null = all); $periodLabel: caption text. Amounts are the taxable value (before GST); currencies are never mixed. |
 | `admin/partials/search.blade.php` | GET filter bar. $filters: [name => [label, options]] selects; $q: search text. |
+| `admin/partials/status-report.blade.php` | Status report (SalesReport::status()): active clients and services, near renewal, suspended. Links need services.view. |
 | `admin/partials/theme-preview-bar.blade.php` | Injected after <body> by ApplyTheme while a staff member previews a theme. Lives under admin/, which themes cannot override. |
 | `admin/pricing.blade.php` | Admin › pricing |
 | `admin/registrars.blade.php` | Admin › registrars |
+| `admin/reports/sales.blade.php` | Admin › reports › sales |
 | `admin/servers/form.blade.php` | Admin › servers › create / edit form |
 | `admin/servers/index.blade.php` | Admin › servers › list |
 | `admin/services-show.blade.php` | Admin › services show |
@@ -502,10 +527,11 @@ Tailwind CSS v4 (`resources/css/app.css`), vanilla JS modules (`resources/js`), 
 | `checkout/index.blade.php` | Checkout › list |
 
 
-### Shared UI components (25)
+### Shared UI components (26)
 | View | Notes |
 |---|---|
 | `components/add-to-cart.blade.php` | Components › add to cart |
+| `components/billing-summary.blade.php` | WHMCS-style billing summary of a service or domain (App\Support\BillingSummary): admin service / domain screens and the client area. |
 | `components/checkout-steps.blade.php` | Components › checkout steps |
 | `components/copy.blade.php` | A value with a click-to-copy button (the button appears once JS runs; the text is always selectable). |
 | `components/currency-switcher.blade.php` | Components › currency switcher |
@@ -665,13 +691,16 @@ Tailwind CSS v4 (`resources/css/app.css`), vanilla JS modules (`resources/js`), 
 | `legal/terms.blade.php` | DRAFT: have a lawyer review before launch. |
 
 
-### Email templates (7)
+### Email templates (10)
 | View | Notes |
 |---|---|
+| `mail/domain-team-alert.blade.php` | Mail › domain team alert |
 | `mail/email-verification-code.blade.php` | Mail › email verification code |
 | `mail/inquiry-received.blade.php` | Mail › inquiry received |
-| `mail/invoice-raised.blade.php` | Mail › invoice raised |
+| `mail/invoice-reminder.blade.php` | Mail › invoice reminder |
+| `mail/order-confirmation.blade.php` | Mail › order confirmation |
 | `mail/order-received.blade.php` | Mail › order received |
+| `mail/overdue-renewals-alert.blade.php` | Mail › overdue renewals alert |
 | `mail/ticket-replied.blade.php` | Mail › ticket replied |
 | `mail/ticket-updated.blade.php` | Mail › ticket updated |
 | `mail/vps-ready.blade.php` | Mail › vps ready |
@@ -727,12 +756,13 @@ Tailwind CSS v4 (`resources/css/app.css`), vanilla JS modules (`resources/js`), 
 |---|---|
 | `app/Console/Commands/AdminUser.php` | Creates a staff account or changes a user's role (the first administrator is made here). |
 | `app/Console/Commands/Concerns/RecordsHeartbeat.php` | Wraps a scheduled command so /admin can show when it last ran and whether it worked (cron health). |
-| `app/Console/Commands/GenerateRenewals.php` | Raises renewal invoices billing.renewal_notice_days before a service's next due date or an auto-renewing domain's expiry, one invoice per item, never twice (an open renewal invoice is reused), and emails the client. |
-| `app/Console/Commands/ProcessOverdue.php` | Overdue automation, run daily: - reminder email the day after an invoice falls due; - suspend services on an unpaid renewal billing.automation.suspend_after_days after the due date; - terminate them (and cancel the in… |
+| `app/Console/Commands/GenerateRenewals.php` | Raises renewal invoices (proforma: no tax invoice number until paid) billing.renewal_invoice_days (10) before a service's next due date or an auto-renewing domain's expiry, due ON that date, one invoice per item, neve… |
+| `app/Console/Commands/ProcessOverdue.php` | Overdue automation, run daily (days counted after the invoice's due date, config billing.automation): - renewal invoices, from suspend_after_days (0 = on the due date): services on it are suspended (the hosting accoun… |
 | `app/Console/Commands/RemindPendingOrders.php` | Telegram reminder for every PAID order that still has a service or domain not active (pending, failed setup, VPS not linked, domain waiting for the domain team), at most once per reminder interval (admin settings, def… |
+| `app/Console/Commands/SendInvoiceReminders.php` | Daily: emails clients about unpaid renewal invoices billing.reminder_days (10, 5, 3) before the due date. Idempotent (each stage once per invoice) and catches up with the latest due reminder only. See App\Services\Bil… |
 | `app/Console/Commands/SyncDomains.php` | Pulls expiry date, lock and nameservers from the registrar for every live domain on a connected registrar. |
 | `app/Console/Commands/ThemeUse.php` | Lists themes or activates one from the shell (recovery if a theme breaks the site): php artisan theme:use default |
-| `app/Console/Commands/WhmcsImport.php` | php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services] |
+| `app/Console/Commands/WhmcsImport.php` | php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services] [--products] |
 
 
 Production cron: `* * * * * php artisan schedule:run` (runs renewals, overdue, domain sync, order reminders every 5 min, queue worker).
@@ -764,26 +794,33 @@ Production cron: `* * * * * php artisan schedule:run` (runs renewals, overdue, d
 | `config/whmcs.php` |
 
 
-## 10. Automated tests (232)
+## 10. Automated tests (283)
 | Test file | Tests |
 |---|---|
 | `tests/Feature/Admin/AdminLoginTest.php` | 5 |
 | `tests/Feature/Admin/AdminTest.php` | 9 |
-| `tests/Feature/Admin/StaffRolesTest.php` | 8 |
+| `tests/Feature/Admin/ClientIdentityTest.php` | 6 |
+| `tests/Feature/Admin/OrdersTest.php` | 15 |
+| `tests/Feature/Admin/SalesReportTest.php` | 3 |
+| `tests/Feature/Admin/StaffRolesTest.php` | 9 |
 | `tests/Feature/Admin/ThemeTest.php` | 8 |
-| `tests/Feature/Admin/WhmcsImportTest.php` | 5 |
+| `tests/Feature/Admin/WhmcsImportTest.php` | 9 |
 | `tests/Feature/AgentVpsTest.php` | 6 |
 | `tests/Feature/Automation/AutomationTest.php` | 8 |
+| `tests/Feature/Automation/DomainBlueprintTest.php` | 8 |
 | `tests/Feature/Automation/OrderAlertsTest.php` | 9 |
 | `tests/Feature/Automation/RegistrarDriversBatchATest.php` | 16 |
 | `tests/Feature/Automation/RegistrarDriversBatchBTest.php` | 17 |
 | `tests/Feature/Automation/RegistrarPolicyTest.php` | 8 |
+| `tests/Feature/Automation/ServerAuthTest.php` | 4 |
 | `tests/Feature/Billing/AuthTest.php` | 5 |
+| `tests/Feature/Billing/BillingBlueprintTest.php` | 7 |
 | `tests/Feature/Billing/CartCouponTest.php` | 11 |
 | `tests/Feature/Billing/CheckoutTest.php` | 9 |
 | `tests/Feature/Billing/ClientAreaTest.php` | 8 |
 | `tests/Feature/Billing/ClientPortalTest.php` | 6 |
 | `tests/Feature/Billing/PaymentGatewayTest.php` | 5 |
+| `tests/Feature/Billing/RecurringAmountTest.php` | 3 |
 | `tests/Feature/Billing/WalletTest.php` | 5 |
 | `tests/Feature/CatalogueTest.php` | 6 |
 | `tests/Feature/CurrencyAndCartTest.php` | 7 |

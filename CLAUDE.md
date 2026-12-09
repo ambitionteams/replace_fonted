@@ -129,6 +129,13 @@ nullable `legacy_whmcs_*` column used by that importer.
   Nameservers, DNS, lock, EPP and sync are **automatic** through the registrar API. **BigRock** (`'manual' => true`) is the only
   registrar where NS/DNS are also done by hand (a `manual_task` is raised). Registrar modules are listed in `config/registrars.php`
   (`class`, `fields`, `docs`, `manual`, `experimental`); a new registrar = one driver class + one config entry + an `Http::fake` test.
+- **EPP codes (blueprint):** never shown to a client from the API. Locked for `registrars.epp_lock_days` (60) after purchase; then a
+  request = ticket + staff alerts (`EppRequests`); staff fetch the code once in admin. Per-TLD `auto_purchase` is the only automatic
+  buying path. Clients keep our nameservers unless `clients_can_change_nameservers` is on.
+- **Renewals (WHMCS rule):** bill `services.recurring_amount` / `domains.recurring_amount` (per year), catalogue price only as fallback
+  or on downgrade. Invoice loop 10 / 5 / 3 days, suspend on the due date (`config/billing.php`); unpaid invoices are proformas.
+- **Clients:** `client_number` ("Client #N", WHMCS id kept) and a unique 6-digit `support_pin` (hidden, redacted in Audit); search
+  clients only through `User::search()`.
 - **Order alerts:** every order → Telegram (team chat) + mail to sales (+ domain team when it has a domain) via `OrderAlerts`;
   `orders:remind-pending` repeats on Telegram every N minutes (default 30) while a paid order is not active. Settings in `/admin/settings`.
 - **Crons** (`routes/console.php`, record a heartbeat in `cron_runs`): `billing:generate-renewals`, `billing:process-overdue`,

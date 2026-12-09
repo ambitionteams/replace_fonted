@@ -51,6 +51,7 @@
             @if (! empty($b['gstin']))<p class="mt-1 text-sm">GSTIN <span class="font-semibold text-ink">{{ $b['gstin'] }}</span></p>@endif
             @if (! empty($b['tax_id']))<p class="mt-1 text-sm">Tax ID <span class="font-semibold text-ink">{{ $b['tax_id'] }}</span></p>@endif
             <p class="text-sm">{{ $b['email'] }}</p>
+            @if ($clientNo = $b['client_number'] ?? $invoice->user?->client_number)<p class="text-sm">Client #{{ $clientNo }}</p>@endif
         </div>
         @if ($invoice->order)
             <div class="sm:text-right">

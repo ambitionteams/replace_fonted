@@ -18,6 +18,7 @@ use App\Models\TicketMessage;
 use App\Models\User;
 use App\Rules\Gstin;
 use App\Services\Billing\TaxCalculator;
+use App\Services\Billing\WalletService;
 use App\Services\Pricing\PricingService;
 use App\Support\Audit;
 use Illuminate\Database\ConnectionInterface;
@@ -36,17 +37,25 @@ use Throwable;
  * - Chunked: source tables are read in id order, `$chunk` rows at a time, each chunk in its own transaction.
  *   A failure rolls back that chunk only; fix the cause and run again.
  * - Dry run: everything runs inside one transaction that is rolled back; the counts show what would happen.
- * - Read-only on the WHMCS side. Encrypted WHMCS secrets (server passwords, service passwords) cannot be
- *   decrypted outside WHMCS and are not copied: re-enter server API tokens at /admin/servers.
+ * - Per row: a row that fails is rolled back on its own (savepoint), counted under "errors" with the reason, and the
+ *   run goes on. Every step reports created / updated / skipped / errors (ImportRun::counts) plus the reasons (log).
+ * - Clients keep their WHMCS client id as users.client_number ("Client #1234") and get a support PIN; the WHMCS credit
+ *   balance becomes an "imported" wallet line (WalletService::importCredit, reference WHMCS-CREDIT-{id}).
+ * - Read-only on the WHMCS side. Server secrets are not copied (re-enter API tokens at /admin/servers). Service
+ *   passwords are decrypted only when WHMCS_CC_ENCRYPTION_HASH is set (WhmcsCrypt), else left empty.
  */
 class WhmcsImporter
 {
     public const STEPS = ['currencies', 'clients', 'servers', 'services', 'domains', 'invoices', 'payments', 'tickets'];
 
     private const CYCLES = [
-        'monthly' => 'monthly', 'quarterly' => 'quarterly', 'semi-annually' => 'semiannually', 'annually' => 'annually',
-        'biennially' => 'biennially', 'triennially' => 'triennially',
+        'monthly' => 'monthly', 'quarterly' => 'quarterly', 'semi-annually' => 'semiannually', 'semiannually' => 'semiannually',
+        'annually' => 'annually', 'biennially' => 'biennially', 'triennially' => 'triennially',
+        'one time' => 'onetime', 'onetime' => 'onetime', 'free account' => 'free', 'free' => 'free',
     ];
+
+    /** Count keys shown in every report, in this order. */
+    public const COUNT_KEYS = ['created', 'updated', 'skipped', 'errors'];
 
     private array $counts = [];
 
@@ -72,12 +81,40 @@ class WhmcsImporter
     {
         try {
             $db = $this->source();
-            $tables = ['tblclients', 'tblhosting', 'tbldomains', 'tblinvoices', 'tblinvoiceitems', 'tblaccounts', 'tbltickets', 'tblticketreplies'];
+            $tables = ['tblcurrencies', 'tblclients', 'tblproducts', 'tblservers', 'tblhosting', 'tbldomains', 'tblinvoices', 'tblinvoiceitems', 'tblaccounts', 'tblticketdepartments', 'tbltickets', 'tblticketreplies'];
 
             return ['ok' => true, 'counts' => collect($tables)->mapWithKeys(fn ($t) => [$t => $db->getSchemaBuilder()->hasTable($t) ? $db->table($t)->count() : null])->all()];
         } catch (Throwable $e) {
             return ['ok' => false, 'error' => Str::limit(preg_replace('/\s*\(Connection: .*$/s', '', $e->getMessage()), 300)];
         }
+    }
+
+    /**
+     * WHMCS products with their service count and the plan each maps to (null = not mapped), for the mapping step.
+     *
+     * @return list<array{pid: int, name: string, group: string, services: int, plan: ?string}>
+     */
+    public function products(): array
+    {
+        $src = $this->source();
+        $groups = $src->getSchemaBuilder()->hasTable('tblproductgroups') ? $src->table('tblproductgroups')->pluck('name', 'id')->all() : [];
+        $hasGid = $src->getSchemaBuilder()->hasColumn('tblproducts', 'gid');
+        $services = $src->table('tblhosting')->selectRaw('packageid, count(*) as n')->groupBy('packageid')->pluck('n', 'packageid')->all();
+        $map = $this->productMap();
+
+        return $src->table('tblproducts')->orderBy('id')->get()->map(fn ($p) => [
+            'pid' => (int) $p->id,
+            'name' => (string) $p->name,
+            'group' => $hasGid ? (string) ($groups[$p->gid] ?? '') : '',
+            'services' => (int) ($services[$p->id] ?? 0),
+            'plan' => isset($map[$p->id]) && $this->pricing->plan($map[$p->id]) ? $map[$p->id] : null,
+        ])->all();
+    }
+
+    /** @return array<int, string> WHMCS pid => plan slug (hosting_plans.legacy_whmcs_pid first, then config). */
+    public function productMap(): array
+    {
+        return HostingPlan::whereNotNull('legacy_whmcs_pid')->pluck('slug', 'legacy_whmcs_pid')->all() + config('whmcs.products', []);
     }
 
     /**
@@ -141,78 +178,121 @@ class WhmcsImporter
     private function clients(int $chunk): void
     {
         $src = $this->source();
-        $hasUsers = $src->getSchemaBuilder()->hasTable('tblusers_clients') && $src->getSchemaBuilder()->hasTable('tblusers');
-        $hasTaxId = $src->getSchemaBuilder()->hasColumn('tblclients', 'tax_id');
+        $schema = $src->getSchemaBuilder();
+        $hasUsers = $schema->hasTable('tblusers_clients') && $schema->hasTable('tblusers');
+        $hasTaxId = $schema->hasColumn('tblclients', 'tax_id');
+        $hasCredit = $schema->hasColumn('tblclients', 'credit');
         $total = $src->table('tblclients')->count();
+        // Accounts made here before the import that hold a WHMCS id as their client number move above every WHMCS id.
+        $floor = max((int) $src->table('tblclients')->max('id'), (int) User::max('client_number'));
+        $wallet = app(WalletService::class);
         $done = 0;
 
-        $src->table('tblclients')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $hasUsers, $hasTaxId, $total, &$done) {
+        $src->table('tblclients')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $hasUsers, $hasTaxId, $hasCredit, $wallet, $total, &$floor, &$done) {
             // WHMCS 8 keeps logins in tblusers (the owner of each client account); older versions in tblclients.password.
             $ownerPasswords = $hasUsers
                 ? $src->table('tblusers_clients as uc')->join('tblusers as u', 'u.id', '=', 'uc.auth_user_id')
                     ->where('uc.owner', 1)->whereIn('uc.client_id', $rows->pluck('id'))->pluck('u.password', 'uc.client_id')->all()
                 : [];
 
-            DB::transaction(function () use ($rows, $ownerPasswords, $hasTaxId) {
+            DB::transaction(function () use ($rows, $ownerPasswords, $hasTaxId, $hasCredit, $wallet, &$floor) {
                 $byLegacy = User::whereIn('legacy_whmcs_client_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_client_id');
                 $byEmail = User::whereIn('email', $rows->map(fn ($r) => strtolower(trim((string) $r->email))))->get()->keyBy('email');
 
                 foreach ($rows as $row) {
-                    $email = strtolower(trim((string) $row->email));
-                    if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
-                        $this->skip('clients', "Client {$row->id}: invalid email \"{$email}\".");
-
-                        continue;
-                    }
-                    $user = $byLegacy[$row->id] ?? null;
-                    if (! $user && ($existing = $byEmail[$email] ?? null)) {
-                        if ($existing->legacy_whmcs_client_id) {
-                            $this->skip('clients', "Client {$row->id}: {$email} already belongs to WHMCS client {$existing->legacy_whmcs_client_id}.");
-
-                            continue;
+                    $this->attempt('clients', "Client {$row->id}", function () use ($row, $byLegacy, $byEmail, $ownerPasswords, $hasTaxId, $hasCredit, $wallet, &$floor) {
+                        $email = strtolower(trim((string) $row->email));
+                        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                            return $this->skip('clients', "Client {$row->id}: invalid email \"{$email}\".");
                         }
-                        $user = $existing; // an account created here before the import: link it
-                        $this->note('info', "Client {$row->id}: linked to the existing account {$email}.");
-                    }
-                    $isNew = ! $user;
-                    $user ??= new User;
+                        $user = $byLegacy[$row->id] ?? null;
+                        if (! $user && ($existing = $byEmail[$email] ?? null)) {
+                            if ($existing->legacy_whmcs_client_id) {
+                                return $this->skip('clients', "Client {$row->id}: {$email} already belongs to WHMCS client {$existing->legacy_whmcs_client_id}.");
+                            }
+                            $user = $existing; // an account created here before the import: link it
+                            $this->note('info', "Client {$row->id}: linked to the existing account {$email}.");
+                        }
+                        $isNew = ! $user;
+                        $user ??= new User;
 
-                    $country = strtoupper(substr((string) $row->country, 0, 2)) ?: 'IN';
-                    $gstin = $hasTaxId ? strtoupper(preg_replace('/\s/', '', (string) $row->tax_id)) : '';
-                    $legacyPassword = $ownerPasswords[$row->id] ?? $row->password ?? null;
+                        // The WHMCS client id stays the client number. Someone else holding it (an account made here
+                        // before the import) gets a new number above every WHMCS id.
+                        $holder = User::where('client_number', $row->id)->when($user->exists, fn ($q) => $q->whereKeyNot($user->id))->first();
+                        if ($holder) {
+                            $holder->forceFill(['client_number' => ++$floor])->save();
+                            $this->note('warn', "Client #{$row->id} was used by {$holder->email} (created here); that account is now Client #{$floor}.");
+                        }
 
-                    $user->forceFill([
-                        'name' => Str::limit(trim("{$row->firstname} {$row->lastname}") ?: ($row->companyname ?: Str::before($email, '@')), 120, ''),
-                        'email' => $email,
-                        'company' => Str::limit((string) $row->companyname, 120, '') ?: null,
-                        'gstin' => preg_match('/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', $gstin) && Gstin::checksumOk($gstin) ? $gstin : null,
-                        'phone' => Str::limit(preg_replace('/[^\d+]/', '', (string) $row->phonenumber), 20, '') ?: null,
-                        'address_line1' => Str::limit((string) $row->address1, 160, '') ?: null,
-                        'address_line2' => Str::limit((string) $row->address2, 160, '') ?: null,
-                        'city' => Str::limit((string) $row->city, 80, '') ?: null,
-                        'state' => $country === 'IN' ? $this->stateCode((string) $row->state) : (Str::limit((string) $row->state, 80, '') ?: null),
-                        'postcode' => Str::limit((string) $row->postcode, 12, '') ?: null,
-                        'country' => $country,
-                        'currency' => $this->currencies[(int) $row->currency] ?? null,
-                        'status' => in_array(strtolower((string) $row->status), ['active', 'inactive', 'closed'], true) ? strtolower($row->status) : 'active',
-                        'legacy_whmcs_client_id' => $row->id,
-                    ]);
-                    if ($isNew) {
+                        $country = strtoupper(substr((string) $row->country, 0, 2)) ?: 'IN';
+                        $taxId = $hasTaxId ? strtoupper(preg_replace('/\s/', '', (string) $row->tax_id)) : '';
+                        $gstin = preg_match('/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', $taxId) && Gstin::checksumOk($taxId) ? $taxId : null;
+                        $legacyPassword = $ownerPasswords[$row->id] ?? $row->password ?? null;
+                        $company = Str::limit(trim((string) $row->companyname), 120, '') ?: null;
+
                         $user->forceFill([
-                            'password' => $this->unusablePassword(),
-                            'legacy_password' => $legacyPassword ?: null,
-                            'created_at' => $this->date($row->datecreated) ?? now(),
-                            'email_verified_at' => now(),
+                            'name' => Str::limit(trim("{$row->firstname} {$row->lastname}") ?: ($company ?: Str::before($email, '@')), 120, ''),
+                            'email' => $email,
+                            'company' => $company,
+                            'account_type' => $company || $gstin ? 'business' : 'personal',
+                            'gstin' => $gstin,
+                            // A VAT / tax number from outside India (an invalid "GSTIN" from India is dropped).
+                            'tax_id' => ! $gstin && $country !== 'IN' && $taxId !== '' ? Str::limit($taxId, 40, '') : null,
+                            'phone' => Str::limit(preg_replace('/[^\d+]/', '', (string) $row->phonenumber), 20, '') ?: null,
+                            'address_line1' => Str::limit((string) $row->address1, 160, '') ?: null,
+                            'address_line2' => Str::limit((string) $row->address2, 160, '') ?: null,
+                            'city' => Str::limit((string) $row->city, 80, '') ?: null,
+                            'state' => $country === 'IN' ? $this->stateCode((string) $row->state) : (Str::limit((string) $row->state, 80, '') ?: null),
+                            'postcode' => Str::limit((string) $row->postcode, 12, '') ?: null,
+                            'country' => $country,
+                            'currency' => $this->currencies[(int) $row->currency] ?? null,
+                            'status' => in_array(strtolower((string) $row->status), ['active', 'inactive', 'closed'], true) ? strtolower($row->status) : 'active',
+                            'legacy_whmcs_client_id' => $row->id,
+                            'client_number' => $row->id,
                         ]);
-                    } elseif ($user->legacy_password !== null && $legacyPassword) {
-                        $user->legacy_password = $legacyPassword; // still not logged in here: keep following WHMCS
-                    }
-                    $user->save();
-                    $this->count('clients', $isNew ? 'created' : 'updated');
+                        if ($isNew) {
+                            $user->forceFill([
+                                'password' => $this->unusablePassword(),
+                                'legacy_password' => $legacyPassword ?: null,
+                                'created_at' => $this->date($row->datecreated) ?? now(),
+                                'email_verified_at' => now(),
+                            ]);
+                        } elseif ($user->legacy_password !== null && $legacyPassword) {
+                            $user->legacy_password = $legacyPassword; // still not logged in here: keep following WHMCS
+                        }
+                        if (blank($user->support_pin) && ! $user->isStaff()) {
+                            $user->support_pin = User::newSupportPin(); // linked accounts made before PINs existed
+                        }
+                        $user->save();
+                        $this->count('clients', $isNew ? 'created' : 'updated');
+
+                        if ($hasCredit) {
+                            $this->walletCredit($wallet, $user, (float) $row->credit, (int) $row->id);
+                        }
+                    });
                 }
             });
             $this->tick('clients', $done += $rows->count(), $total);
         });
+    }
+
+    /** WHMCS credit balance -> one "imported" wallet line (a re-run writes only a change). */
+    private function walletCredit(WalletService $wallet, User $user, float $credit, int $clientId): void
+    {
+        $reference = "WHMCS-CREDIT-{$clientId}";
+        $currency = $user->wallet_currency ?: ($user->currency ?? $this->tax->currencyFor($user->country));
+        $first = ! \App\Models\WalletTransaction::where('reference', $reference)->where('source', 'imported')->exists();
+        if ($first && $credit <= 0) {
+            return;
+        }
+        try {
+            if ($wallet->importCredit($user, $credit, $currency, $reference)) {
+                $this->count('wallet', $first ? 'created' : 'updated');
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->count('wallet', 'errors');
+            $this->note('error', "Client {$clientId}: wallet credit {$credit} {$currency} not imported: ".collect($e->errors())->flatten()->first());
+        }
     }
 
     private function servers(int $chunk): void
@@ -247,67 +327,82 @@ class WhmcsImporter
     private function services(int $chunk): void
     {
         $src = $this->source();
+        $schema = $src->getSchemaBuilder();
         $products = $src->table('tblproducts')->get(['id', 'name'])->keyBy('id');
-        $planByPid = HostingPlan::whereNotNull('legacy_whmcs_pid')->pluck('slug', 'legacy_whmcs_pid')->all() + config('whmcs.products', []);
+        $planByPid = $this->productMap();
         $servers = Server::whereNotNull('legacy_whmcs_server_id')->pluck('id', 'legacy_whmcs_server_id')->all();
+        $hasFirst = $schema->hasColumn('tblhosting', 'firstpaymentamount');
+        $hasPassword = $schema->hasColumn('tblhosting', 'password');
+        $crypt = filled(config('whmcs.cc_encryption_hash')) ? new WhmcsCrypt((string) config('whmcs.cc_encryption_hash')) : null;
         $total = $src->table('tblhosting')->count();
         $done = 0;
         $unmapped = [];
+        $passwords = ['copied' => 0, 'unreadable' => 0, 'no_key' => 0];
 
-        $src->table('tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $total, &$done, &$unmapped) {
-            DB::transaction(function () use ($rows, $products, $planByPid, $servers, &$unmapped) {
+        $src->table('tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $hasFirst, $hasPassword, $crypt, $total, &$done, &$unmapped, &$passwords) {
+            DB::transaction(function () use ($rows, $products, $planByPid, $servers, $hasFirst, $hasPassword, $crypt, &$unmapped, &$passwords) {
                 $users = $this->usersFor($rows->pluck('userid'));
                 $existing = Service::whereIn('legacy_whmcs_service_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_service_id');
 
                 foreach ($rows as $row) {
-                    $user = $users[$row->userid] ?? null;
-                    $slug = $planByPid[$row->packageid] ?? null;
-                    $plan = $slug ? $this->pricing->plan($slug) : null;
-                    $cycle = self::CYCLES[strtolower((string) $row->billingcycle)] ?? null;
+                    $this->attempt('services', "Service {$row->id}", function () use ($row, $users, $existing, $products, $planByPid, $servers, $hasFirst, $hasPassword, $crypt, &$unmapped, &$passwords) {
+                        $user = $users[$row->userid] ?? null;
+                        $slug = $planByPid[$row->packageid] ?? null;
+                        $plan = $slug ? $this->pricing->plan($slug) : null;
+                        $cycle = self::CYCLES[strtolower(trim((string) $row->billingcycle))] ?? null;
 
-                    if (! $user) {
-                        $this->skip('services', "Service {$row->id}: client {$row->userid} was not imported.");
+                        if (! $user) {
+                            return $this->skip('services', "Service {$row->id}: client {$row->userid} was not imported.");
+                        }
+                        if (! $plan) {
+                            $unmapped[$row->packageid] = ($products[$row->packageid]->name ?? 'unknown')." (pid {$row->packageid})";
 
-                        continue;
-                    }
-                    if (! $plan) {
-                        $unmapped[$row->packageid] = ($products[$row->packageid]->name ?? 'unknown')." (pid {$row->packageid})";
-                        $this->count('services', 'skipped');
+                            return $this->count('services', 'skipped');
+                        }
+                        if (! $cycle) {
+                            return $this->skip('services', "Service {$row->id}: billing cycle \"{$row->billingcycle}\" is not known here.");
+                        }
+                        // One-time and free services never renew: no next due date, no recurring amount.
+                        $recurring = ! isset(Service::NON_RECURRING[$cycle]);
+                        $amount = round((float) $row->amount, 2);
 
-                        continue;
-                    }
-                    if (! $cycle) {
-                        $this->skip('services', "Service {$row->id}: billing cycle \"{$row->billingcycle}\" is not renewable here.");
-
-                        continue;
-                    }
-
-                    $service = $existing[$row->id] ?? new Service;
-                    $isNew = ! $service->exists;
-                    $service->forceFill([
-                        'user_id' => $user->id,
-                        'plan_slug' => $slug,
-                        'group' => $plan['group'],
-                        'cycle' => $cycle,
-                        'domain' => strtolower(trim((string) $row->domain)) ?: null,
-                        'status' => match (strtolower((string) $row->domainstatus)) {
-                            'active' => 'active', 'suspended' => 'suspended', 'pending' => 'pending',
-                            'terminated', 'completed' => 'terminated', default => 'cancelled',
-                        },
-                        'currency' => $user->currency ?? $this->tax->currencyFor($user->country),
-                        'recurring_amount' => round((float) $row->amount, 2),
-                        'activated_at' => $this->date($row->regdate),
-                        'next_due_at' => $this->date($row->nextduedate),
-                        'server_id' => $servers[$row->server] ?? null,
-                        'username' => Str::limit((string) $row->username, 32, '') ?: null,
-                        'suspension_reason' => Str::limit((string) ($row->suspendreason ?? ''), 160, '') ?: null,
-                        'legacy_whmcs_service_id' => $row->id,
-                    ]);
-                    if ($isNew) {
-                        $service->created_at = $this->date($row->regdate) ?? now();
-                    }
-                    $service->save();
-                    $this->count('services', $isNew ? 'created' : 'updated');
+                        $service = $existing[$row->id] ?? new Service;
+                        $isNew = ! $service->exists;
+                        $service->forceFill([
+                            'user_id' => $user->id,
+                            'plan_slug' => $slug,
+                            'group' => $plan['group'],
+                            'cycle' => $cycle,
+                            'domain' => strtolower(trim((string) $row->domain)) ?: null,
+                            'status' => match (strtolower((string) $row->domainstatus)) {
+                                'active' => 'active', 'suspended' => 'suspended', 'pending' => 'pending',
+                                'terminated', 'completed' => 'terminated', default => 'cancelled', // Cancelled, Fraud
+                            },
+                            'currency' => $user->currency ?? $this->tax->currencyFor($user->country),
+                            'recurring_amount' => $recurring ? $amount : 0,
+                            'first_payment_amount' => $hasFirst ? round((float) $row->firstpaymentamount, 2) : $amount,
+                            'activated_at' => $this->date($row->regdate),
+                            'next_due_at' => $recurring ? $this->date($row->nextduedate) : null,
+                            'server_id' => $servers[$row->server] ?? null,
+                            'username' => Str::limit((string) $row->username, 32, '') ?: null,
+                            'suspension_reason' => Str::limit((string) ($row->suspendreason ?? ''), 160, '') ?: null,
+                            'legacy_whmcs_service_id' => $row->id,
+                        ]);
+                        if ($hasPassword && filled($row->password)) {
+                            $plain = $crypt?->decrypt((string) $row->password);
+                            if ($plain !== null) {
+                                $service->password = $plain;
+                                $passwords['copied']++;
+                            } else {
+                                $passwords[$crypt ? 'unreadable' : 'no_key']++;
+                            }
+                        }
+                        if ($isNew) {
+                            $service->created_at = $this->date($row->regdate) ?? now();
+                        }
+                        $service->save();
+                        $this->count('services', $isNew ? 'created' : 'updated');
+                    });
                 }
             });
             $this->tick('services', $done += $rows->count(), $total);
@@ -316,6 +411,15 @@ class WhmcsImporter
         foreach ($unmapped as $label) {
             $this->note('warn', "Product {$label} is not mapped to a plan: set hosting_plans.legacy_whmcs_pid or WHMCS_PRODUCT_MAP, then run --only=services again.");
         }
+        if ($passwords['no_key']) {
+            $this->note('warn', "{$passwords['no_key']} service passwords were not copied: set WHMCS_CC_ENCRYPTION_HASH (from the WHMCS configuration.php) and run --only=services again.");
+        }
+        if ($passwords['unreadable']) {
+            $this->note('warn', "{$passwords['unreadable']} service passwords could not be decrypted with WHMCS_CC_ENCRYPTION_HASH (wrong key, or stored another way): those clients reset the password in their control panel.");
+        }
+        if ($passwords['copied']) {
+            $this->note('info', "{$passwords['copied']} service passwords copied (stored encrypted).");
+        }
     }
 
     private function domains(int $chunk): void
@@ -323,48 +427,61 @@ class WhmcsImporter
         $src = $this->source();
         $registrars = Registrar::pluck('id', 'module')->all();
         $moduleMap = config('whmcs.registrars', []);
+        $hasFirst = $src->getSchemaBuilder()->hasColumn('tbldomains', 'firstpaymentamount');
         $total = $src->table('tbldomains')->count();
         $done = 0;
+        $unknown = [];
 
-        $src->table('tbldomains')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($registrars, $moduleMap, $total, &$done) {
-            DB::transaction(function () use ($rows, $registrars, $moduleMap) {
+        $src->table('tbldomains')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($registrars, $moduleMap, $hasFirst, $total, &$done, &$unknown) {
+            DB::transaction(function () use ($rows, $registrars, $moduleMap, $hasFirst, &$unknown) {
                 $users = $this->usersFor($rows->pluck('userid'));
                 $existing = Domain::whereIn('legacy_whmcs_domain_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_domain_id');
 
                 foreach ($rows as $row) {
-                    $user = $users[$row->userid] ?? null;
-                    $name = strtolower(trim((string) $row->domain));
-                    if (! $user || ! str_contains($name, '.')) {
-                        $this->skip('domains', "Domain {$row->id} ({$name}): ".(! $user ? "client {$row->userid} was not imported." : 'not a domain name.'));
-
-                        continue;
-                    }
-                    $module = $moduleMap[strtolower((string) $row->registrar)] ?? null;
-                    $domain = $existing[$row->id] ?? new Domain;
-                    $isNew = ! $domain->exists;
-                    $domain->forceFill([
-                        'user_id' => $user->id,
-                        'name' => $name,
-                        'tld' => substr($name, strpos($name, '.') + 1),
-                        'status' => match (strtolower((string) $row->status)) {
-                            'active' => 'active', 'pending transfer' => 'pending_transfer',
-                            'pending', 'pending registration' => 'pending',
-                            'grace', 'redemption', 'expired' => 'expired', default => 'cancelled',
-                        },
-                        'currency' => $user->currency ?? $this->tax->currencyFor($user->country),
-                        'recurring_amount' => round((float) $row->recurringamount / max(1, (int) $row->registrationperiod), 2),
-                        'auto_renew' => ! (bool) $row->donotrenew,
-                        'registered_at' => $this->date($row->registrationdate),
-                        'expires_at' => $this->date($row->expirydate) ?? $this->date($row->nextduedate),
-                        'registrar_id' => $module ? ($registrars[$module] ?? null) : null,
-                        'legacy_whmcs_domain_id' => $row->id,
-                    ]);
-                    $domain->save();
-                    $this->count('domains', $isNew ? 'created' : 'updated');
+                    $this->attempt('domains', "Domain {$row->id}", function () use ($row, $users, $existing, $registrars, $moduleMap, $hasFirst, &$unknown) {
+                        $user = $users[$row->userid] ?? null;
+                        $name = strtolower(trim((string) $row->domain));
+                        if (! $user || ! str_contains($name, '.')) {
+                            return $this->skip('domains', "Domain {$row->id} ({$name}): ".(! $user ? "client {$row->userid} was not imported." : 'not a domain name.'));
+                        }
+                        $whmcsModule = strtolower(trim((string) $row->registrar));
+                        $module = $moduleMap[$whmcsModule] ?? null;
+                        $registrarId = $module ? ($registrars[$module] ?? null) : null;
+                        if ($whmcsModule !== '' && ! $registrarId) {
+                            $unknown[$whmcsModule] = ($unknown[$whmcsModule] ?? 0) + 1;
+                        }
+                        $years = max(1, (int) $row->registrationperiod);
+                        $domain = $existing[$row->id] ?? new Domain;
+                        $isNew = ! $domain->exists;
+                        $domain->forceFill([
+                            'user_id' => $user->id,
+                            'name' => $name,
+                            'tld' => substr($name, strpos($name, '.') + 1),
+                            'status' => match (strtolower((string) $row->status)) {
+                                'active' => 'active', 'pending transfer' => 'pending_transfer',
+                                'pending', 'pending registration' => 'pending',
+                                'grace', 'redemption', 'expired' => 'expired', default => 'cancelled',
+                            },
+                            'currency' => $user->currency ?? $this->tax->currencyFor($user->country),
+                            'recurring_amount' => round((float) $row->recurringamount / $years, 2), // per year here
+                            'first_payment_amount' => $hasFirst ? round((float) $row->firstpaymentamount, 2) : round((float) $row->recurringamount, 2),
+                            'auto_renew' => ! (bool) $row->donotrenew,
+                            'registered_at' => $this->date($row->registrationdate),
+                            'expires_at' => $this->date($row->expirydate) ?? $this->date($row->nextduedate),
+                            'registrar_id' => $registrarId,
+                            'legacy_whmcs_domain_id' => $row->id,
+                        ]);
+                        $domain->save();
+                        $this->count('domains', $isNew ? 'created' : 'updated');
+                    });
                 }
             });
             $this->tick('domains', $done += $rows->count(), $total);
         });
+
+        foreach ($unknown as $module => $n) {
+            $this->note('warn', "{$n} domains use the WHMCS registrar \"{$module}\", which matches no registrar account here: add it at /admin/registrars (or map it in WHMCS_REGISTRAR_MAP) and run --only=domains again.");
+        }
     }
 
     private function invoices(int $chunk): void
@@ -385,48 +502,52 @@ class WhmcsImporter
                 $existingItems = InvoiceItem::whereIn('legacy_whmcs_item_id', $items->flatten(1)->pluck('id'))->get()->keyBy('legacy_whmcs_item_id');
 
                 foreach ($rows as $row) {
-                    $user = $users[$row->userid] ?? null;
-                    if (! $user) {
-                        $this->skip('invoices', "Invoice {$row->id}: client {$row->userid} was not imported.");
-
-                        continue;
-                    }
-                    $status = match (strtolower((string) $row->status)) {
-                        'paid' => 'paid', 'cancelled' => 'cancelled', 'refunded' => 'refunded',
-                        default => 'unpaid', // Unpaid, Payment Pending, Collections, Draft
-                    };
-                    $invoice = $existing[$row->id] ?? new Invoice;
-                    $isNew = ! $invoice->exists;
-                    $invoice->forceFill($this->invoiceAttributes($row, $user, $status, $invoice))->save();
-                    $this->count('invoices', $isNew ? 'created' : 'updated');
-
-                    foreach ($items[$row->id] ?? [] as $line) {
-                        $type = strtolower((string) $line->type);
-                        $service = str_contains($type, 'hosting') || $type === 'upgrade' ? ($services[$line->relid] ?? null) : null;
-                        $domain = str_starts_with($type, 'domain') ? ($domains[$line->relid] ?? null) : null;
-                        $kind = match (true) {
-                            $service !== null && $service->status === 'pending' => 'new_service',
-                            $service !== null && $type === 'hosting' => 'renew_service',
-                            $domain !== null => 'renew_domain',
-                            default => 'other',
+                    $this->attempt('invoices', "Invoice {$row->id}", function () use ($row, $users, $existing, $items, $services, $domains, $existingItems) {
+                        $user = $users[$row->userid] ?? null;
+                        if (! $user) {
+                            return $this->skip('invoices', "Invoice {$row->id}: client {$row->userid} was not imported.");
+                        }
+                        $whmcsStatus = strtolower((string) $row->status);
+                        if ($whmcsStatus === 'draft' && ! isset($existing[$row->id])) {
+                            return $this->skip('invoices', "Invoice {$row->id}: a WHMCS draft (never sent to the client).");
+                        }
+                        $status = match ($whmcsStatus) {
+                            'paid' => 'paid', 'cancelled', 'draft' => 'cancelled', 'refunded' => 'refunded',
+                            default => 'unpaid', // Unpaid, Payment Pending, Collections
                         };
-                        $item = $existingItems[$line->id] ?? new InvoiceItem;
-                        $item->forceFill([
-                            'invoice_id' => $invoice->id,
-                            'kind' => $kind,
-                            'service_id' => $service?->id,
-                            'domain_id' => $domain?->id,
-                            'description' => Str::limit(trim(strip_tags(html_entity_decode((string) $line->description))), 250, '') ?: 'Item',
-                            'sac' => config('billing.sac'),
-                            'amount' => round((float) $line->amount, 2),
-                            'meta' => array_filter([
-                                'legacy_type' => $line->type,
-                                'months' => $kind === 'renew_service' ? BillingCycle::from($service->cycle)->months() : null,
-                                'years' => $kind === 'renew_domain' ? 1 : null,
-                            ]),
-                            'legacy_whmcs_item_id' => $line->id,
-                        ])->save();
-                    }
+                        $invoice = $existing[$row->id] ?? new Invoice;
+                        $isNew = ! $invoice->exists;
+                        $invoice->forceFill($this->invoiceAttributes($row, $user, $status, $invoice))->save();
+                        $this->count('invoices', $isNew ? 'created' : 'updated');
+
+                        foreach ($items[$row->id] ?? [] as $line) {
+                            $type = strtolower((string) $line->type);
+                            $service = str_contains($type, 'hosting') || $type === 'upgrade' ? ($services[$line->relid] ?? null) : null;
+                            $domain = str_starts_with($type, 'domain') ? ($domains[$line->relid] ?? null) : null;
+                            $kind = match (true) {
+                                $service !== null && $service->status === 'pending' => 'new_service',
+                                $service !== null && $type === 'hosting' && $service->isRecurring() => 'renew_service',
+                                $domain !== null => 'renew_domain',
+                                default => 'other',
+                            };
+                            $item = $existingItems[$line->id] ?? new InvoiceItem;
+                            $item->forceFill([
+                                'invoice_id' => $invoice->id,
+                                'kind' => $kind,
+                                'service_id' => $service?->id,
+                                'domain_id' => $domain?->id,
+                                'description' => Str::limit(trim(strip_tags(html_entity_decode((string) $line->description))), 250, '') ?: 'Item',
+                                'sac' => config('billing.sac'),
+                                'amount' => round((float) $line->amount, 2),
+                                'meta' => array_filter([
+                                    'legacy_type' => $line->type,
+                                    'months' => $kind === 'renew_service' ? BillingCycle::tryFrom($service->cycle)?->months() : null,
+                                    'years' => $kind === 'renew_domain' ? 1 : null,
+                                ]),
+                                'legacy_whmcs_item_id' => $line->id,
+                            ])->save();
+                        }
+                    });
                 }
             });
             $this->tick('invoices', $done += $rows->count(), $total);
@@ -446,25 +567,23 @@ class WhmcsImporter
                 $existing = Payment::whereIn('gateway_payment_id', $rows->map(fn ($r) => "whmcs-{$r->id}"))->pluck('gateway_payment_id')->flip();
 
                 foreach ($rows as $row) {
-                    $invoice = $invoices[$row->invoiceid] ?? null;
-                    if (! $invoice) {
-                        $this->skip('payments', "Payment {$row->id}: invoice {$row->invoiceid} was not imported.");
-
-                        continue;
-                    }
-                    if (isset($existing["whmcs-{$row->id}"])) {
-                        $this->count('payments', 'skipped');
-
-                        continue;
-                    }
-                    $payment = new Payment([
-                        'invoice_id' => $invoice->id, 'gateway' => 'whmcs', 'gateway_payment_id' => "whmcs-{$row->id}",
-                        'currency' => $invoice->currency, 'amount' => round((float) $row->amountin, 2), 'status' => 'captured',
-                        'payload' => ['whmcs_gateway' => $row->gateway, 'transaction_id' => $row->transid],
-                    ]);
-                    $payment->created_at = $this->date($row->date) ?? now();
-                    $payment->save();
-                    $this->count('payments', 'created');
+                    $this->attempt('payments', "Payment {$row->id}", function () use ($row, $invoices, $existing) {
+                        $invoice = $invoices[$row->invoiceid] ?? null;
+                        if (! $invoice) {
+                            return $this->skip('payments', "Payment {$row->id}: invoice {$row->invoiceid} was not imported.");
+                        }
+                        if (isset($existing["whmcs-{$row->id}"])) {
+                            return $this->count('payments', 'updated'); // already here, nothing to change
+                        }
+                        $payment = new Payment([
+                            'invoice_id' => $invoice->id, 'gateway' => 'whmcs', 'gateway_payment_id' => "whmcs-{$row->id}",
+                            'currency' => $invoice->currency, 'amount' => round((float) $row->amountin, 2), 'status' => 'captured',
+                            'payload' => ['whmcs_gateway' => $row->gateway, 'transaction_id' => $row->transid],
+                        ]);
+                        $payment->created_at = $this->date($row->date) ?? now();
+                        $payment->save();
+                        $this->count('payments', 'created');
+                    });
                 }
             });
             $this->tick('payments', $done += $rows->count(), $total);
@@ -495,47 +614,52 @@ class WhmcsImporter
                 $knownReplies = TicketMessage::whereIn('legacy_whmcs_reply_id', $replies->flatten(1)->pluck('id'))->pluck('legacy_whmcs_reply_id')->flip();
 
                 foreach ($rows as $row) {
-                    $user = $users[$row->userid] ?? null;
-                    if (! $user) {
-                        $this->skip('tickets', "Ticket {$row->tid}: from a guest or a client that was not imported.");
-
-                        continue;
-                    }
-                    $ticket = $existing[$row->id] ?? new Ticket;
-                    $isNew = ! $ticket->exists;
-                    $number = Str::limit(preg_replace('/[^A-Za-z0-9-]/', '', (string) $row->tid), 16, '') ?: "W{$row->id}";
-                    if ($isNew && Ticket::where('number', $number)->exists()) {
-                        $number = Str::limit("W{$row->id}", 16, '');
-                    }
-                    $ticket->forceFill([
-                        'user_id' => $user->id,
-                        'service_id' => preg_match('/^S(\d+)$/', (string) $row->service, $m) ? ($services[(int) $m[1]] ?? null) : null,
-                        'department' => $departments[$row->did] ?? 'support',
-                        'subject' => Str::limit(html_entity_decode((string) $row->title), 160, '') ?: 'Support request',
-                        'priority' => match (strtolower((string) $row->urgency)) { 'low' => 'low', 'high' => 'high', default => 'normal' },
-                        'status' => match (strtolower((string) $row->status)) {
-                            'answered' => 'answered', 'customer-reply' => 'customer_reply', 'closed' => 'closed', default => 'open',
-                        },
-                        'last_reply_at' => $this->date($row->lastreply) ?? $this->date($row->date),
-                        'legacy_whmcs_ticket_id' => $row->id,
-                    ] + ($isNew ? ['number' => $number, 'created_at' => $this->date($row->date) ?? now()] : []));
-                    $ticket->save();
-
-                    if ($isNew) {
-                        $this->message($ticket, $user, false, $user->name, (string) $row->message, $row->date, null);
-                    }
-                    foreach ($replies[$row->id] ?? [] as $reply) {
-                        if (isset($knownReplies[$reply->id])) {
-                            continue;
-                        }
-                        $staff = trim((string) $reply->admin) !== '';
-                        $this->message($ticket, $staff ? null : $user, $staff, $staff ? $reply->admin : ($reply->name ?: $user->name), (string) $reply->message, $reply->date, $reply->id);
-                    }
-                    $this->count('tickets', $isNew ? 'created' : 'updated');
+                    $this->attempt('tickets', "Ticket {$row->tid}", fn () => $this->ticket($row, $users, $existing, $services, $replies, $knownReplies, $departments));
                 }
             });
             $this->tick('tickets', $done += $rows->count(), $total);
         });
+    }
+
+    private function ticket(object $row, Collection $users, Collection $existing, Collection $services, Collection $replies, Collection $knownReplies, array $departments): void
+    {
+        $user = $users[$row->userid] ?? null;
+        if (! $user) {
+            $this->skip('tickets', "Ticket {$row->tid}: from a guest or a client that was not imported.");
+
+            return;
+        }
+        $ticket = $existing[$row->id] ?? new Ticket;
+        $isNew = ! $ticket->exists;
+        $number = Str::limit(preg_replace('/[^A-Za-z0-9-]/', '', (string) $row->tid), 16, '') ?: "W{$row->id}";
+        if ($isNew && Ticket::where('number', $number)->exists()) {
+            $number = Str::limit("W{$row->id}", 16, '');
+        }
+        $ticket->forceFill([
+            'user_id' => $user->id,
+            'service_id' => preg_match('/^S(\d+)$/', (string) $row->service, $m) ? ($services[(int) $m[1]] ?? null) : null,
+            'department' => $departments[$row->did] ?? 'support',
+            'subject' => Str::limit(html_entity_decode((string) $row->title), 160, '') ?: 'Support request',
+            'priority' => match (strtolower((string) $row->urgency)) { 'low' => 'low', 'high' => 'high', default => 'normal' },
+            'status' => match (strtolower((string) $row->status)) {
+                'answered' => 'answered', 'customer-reply' => 'customer_reply', 'closed' => 'closed', default => 'open',
+            },
+            'last_reply_at' => $this->date($row->lastreply) ?? $this->date($row->date),
+            'legacy_whmcs_ticket_id' => $row->id,
+        ] + ($isNew ? ['number' => $number, 'created_at' => $this->date($row->date) ?? now()] : []));
+        $ticket->save();
+
+        if ($isNew) {
+            $this->message($ticket, $user, false, $user->name, (string) $row->message, $row->date, null);
+        }
+        foreach ($replies[$row->id] ?? [] as $reply) {
+            if (isset($knownReplies[$reply->id])) {
+                continue;
+            }
+            $staff = trim((string) $reply->admin) !== '';
+            $this->message($ticket, $staff ? null : $user, $staff, $staff ? $reply->admin : ($reply->name ?: $user->name), (string) $reply->message, $reply->date, $reply->id);
+        }
+        $this->count('tickets', $isNew ? 'created' : 'updated');
     }
 
     // ---------------------------------------------------------------- helpers
@@ -657,6 +781,20 @@ class WhmcsImporter
     private function unusablePassword(): string
     {
         return $this->unusablePassword ??= Hash::make(Str::random(48));
+    }
+
+    /**
+     * Runs one source row in a savepoint: if it throws, only that row is rolled back; it is counted under "errors"
+     * with the reason in the log, and the import goes on with the next row.
+     */
+    private function attempt(string $step, string $label, callable $row): void
+    {
+        try {
+            DB::transaction(fn () => $row());
+        } catch (Throwable $e) {
+            $this->count($step, 'errors');
+            $this->note('error', "{$label}: ".Str::limit(preg_replace('/\s*\((?:Connection|SQL): .*$/s', '', $e->getMessage()), 300));
+        }
     }
 
     private function count(string $step, string $what): void

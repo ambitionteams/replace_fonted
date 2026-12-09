@@ -162,6 +162,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/account', [Client\AccountController::class, 'edit'])->name('account');
         Route::put('/account', [Client\AccountController::class, 'update'])->name('account.update');
         Route::put('/account/password', [Client\AccountController::class, 'password'])->name('account.password');
+        Route::post('/account/support-pin', [Client\AccountController::class, 'regeneratePin'])->middleware('throttle:3,10,dashboard.account.pin')->name('account.pin');
 
         Route::get('/security', [Client\SecurityController::class, 'show'])->name('security');
         Route::post('/security/two-factor', [Client\SecurityController::class, 'start'])->name('security.start');
@@ -187,10 +188,14 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
 
 Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
+    // Plan-wise sales + status report and its CSV (config/permissions.php: reports.view).
+    Route::get('/reports/sales', [Admin\ReportController::class, 'sales'])->name('reports.sales');
+    Route::get('/reports/sales.csv', [Admin\ReportController::class, 'export'])->middleware('throttle:20,1,admin.reports.sales.export')->name('reports.sales.export');
 
     Route::middleware('staff:support,billing')->group(function () {
         Route::get('/clients', [Admin\ClientController::class, 'index'])->name('clients');
         Route::get('/clients/{user}', [Admin\ClientController::class, 'show'])->name('clients.show');
+        Route::post('/clients/verify-pin', [Admin\ClientController::class, 'pin'])->middleware('throttle:20,1,admin.clients.pin')->name('clients.pin');
     });
     Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->name('clients.update');
 
@@ -199,6 +204,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/services/{service}/action', [Admin\ServiceController::class, 'action'])->name('services.action');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
         Route::post('/domains/{domain}/action', [Admin\DomainController::class, 'action'])->name('domains.action');
+        Route::post('/domains/{domain}/epp', [Admin\DomainController::class, 'epp'])->middleware('throttle:20,1,admin.domains.epp')->name('domains.epp');
         Route::get('/invoices', [Admin\InvoiceController::class, 'index'])->name('invoices');
         Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->name('invoices.show');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
@@ -214,6 +220,19 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/coupons/{coupon}', [Admin\CouponController::class, 'update'])->name('coupons.update');
         Route::delete('/coupons/{coupon}', [Admin\CouponController::class, 'destroy'])->name('coupons.destroy');
     });
+
+    // Orders (WHMCS-style): list, detail, accept / cancel / fraud / pending, delete, and "Add new order" for a client.
+    // Guarded by config/permissions.php: admin.orders + admin.orders.show = orders.view, the rest orders.manage.
+    Route::prefix('orders')->name('orders')->group(function () {
+        Route::get('/', [Admin\OrderController::class, 'index'])->name('');
+        Route::get('/new', [Admin\OrderController::class, 'create'])->name('.create');
+        Route::post('/', [Admin\OrderController::class, 'store'])->middleware('throttle:30,1,admin.orders.store')->name('.store');
+        Route::get('/{order}', [Admin\OrderController::class, 'show'])->whereNumber('order')->name('.show');
+        Route::post('/{order}/status', [Admin\OrderController::class, 'status'])->whereNumber('order')->middleware('throttle:30,1,admin.orders.status')->name('.status');
+        Route::delete('/{order}', [Admin\OrderController::class, 'destroy'])->whereNumber('order')->name('.destroy');
+    });
+    // WHMCS-style billing edit of a service: first payment, recurring amount, cycle, next due date (services.manage).
+    Route::put('/services/{service}/billing', [Admin\ServiceBillingController::class, 'update'])->whereNumber('service')->name('services.billing');
 
     // One service: details, lifecycle and the live VPS control panel (VpsManager audits every action). Support and
     // billing open it and run power / password / console; OS reinstall needs billing (lifecycle: services.action).
@@ -249,6 +268,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/{provider}', [Admin\DnsProviderController::class, 'update'])->whereNumber('provider')->name('.update');
         Route::delete('/{provider}', [Admin\DnsProviderController::class, 'destroy'])->name('.destroy');
         Route::post('/{provider}/test', [Admin\DnsProviderController::class, 'test'])->middleware('throttle:10,1,admin.dns.providers.test')->name('.test');
+        Route::put('/nameserver-policy', [Admin\DnsProviderController::class, 'policy'])->name('.policy');
         Route::put('/nameservers', [Admin\DnsProviderController::class, 'nameservers'])->name('.nameservers');
     });
 
@@ -286,6 +306,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/servers/{server}', [Admin\ServerController::class, 'update'])->name('servers.update');
         Route::delete('/servers/{server}', [Admin\ServerController::class, 'destroy'])->name('servers.destroy');
         Route::post('/servers/{server}/test', [Admin\ServerController::class, 'test'])->middleware('throttle:10,1,admin.servers.test')->name('servers.test');
+        Route::post('/servers/{server}/packages', [Admin\ServerController::class, 'packages'])->middleware('throttle:10,1,admin.servers.packages')->name('servers.packages');
 
         Route::get('/registrars', [Admin\RegistrarController::class, 'index'])->name('registrars');
         Route::put('/registrars/{module}', [Admin\RegistrarController::class, 'update'])->name('registrars.update');

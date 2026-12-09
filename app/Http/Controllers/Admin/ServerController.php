@@ -5,13 +5,18 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Server;
 use App\Services\Provisioning\Provisioner;
+use App\Services\Provisioning\ProvisioningException;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** cPanel/WHM and DirectAdmin servers. The API credential is write-only: encrypted at rest and never shown again. */
+/**
+ * cPanel/WHM and DirectAdmin servers. WHM signs in with an API token (recommended) or the root password; DirectAdmin with
+ * a login key or password. The credential is write-only: encrypted at rest, never shown again, never logged.
+ * "Load packages" reads the panel's package names so /{admin}/pricing can map each plan to one.
+ */
 class ServerController extends Controller
 {
     public function index(): View
@@ -23,7 +28,7 @@ class ServerController extends Controller
 
     public function create(): View
     {
-        return view('admin.servers.form', ['server' => new Server(['module' => 'cpanel', 'username' => 'root', 'verify_tls' => true, 'is_active' => true])]);
+        return view('admin.servers.form', ['server' => new Server(['module' => 'cpanel', 'username' => 'root', 'auth_type' => 'token', 'verify_tls' => true, 'is_active' => true])]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -43,7 +48,10 @@ class ServerController extends Controller
     {
         $data = $this->validated($request, $server);
         $server->update($data);
-        Audit::log('server.updated', $server, ['credential_changed' => array_key_exists('credentials', $data)]);
+        if ($server->wasChanged('module')) {
+            $server->update(['packages' => null, 'packages_loaded_at' => null]); // another panel's packages no longer apply
+        }
+        Audit::log('server.updated', $server, ['auth_type' => $server->auth_type, 'sign_in_changed' => array_key_exists('credentials', $data)]);
 
         return redirect()->route('admin.servers')->with('status', "{$server->name} saved.");
     }
@@ -54,6 +62,24 @@ class ServerController extends Controller
         Audit::log('server.tested', $server, ['ok' => $result['ok']]);
 
         return redirect()->route('admin.servers')->with($result['ok'] ? 'status' : 'error', "{$server->name}: {$result['message']}");
+    }
+
+    /** Reads the package list from WHM (listpkgs) or DirectAdmin (CMD_API_PACKAGES_USER) and stores the names on the server. */
+    public function packages(Server $server, Provisioner $provisioner): RedirectResponse
+    {
+        try {
+            $packages = $provisioner->driver($server)->listPackages();
+        } catch (ProvisioningException $e) {
+            Audit::log('server.packages_failed', $server, ['error' => $e->getMessage()]);
+
+            return back()->with('error', "{$server->name}: {$e->getMessage()}");
+        }
+        $server->update(['packages' => $packages, 'packages_loaded_at' => now()]);
+        Audit::log('server.packages_loaded', $server, ['count' => count($packages)]);
+
+        return back()->with('status', $packages
+            ? "{$server->name}: ".count($packages).' '.str('package')->plural(count($packages)).' loaded. Pick them per plan under Pricing & TLDs.'
+            : "{$server->name} has no packages yet. Create them in the panel first.");
     }
 
     public function destroy(Server $server): RedirectResponse
@@ -76,10 +102,20 @@ class ServerController extends Controller
             'port' => ['nullable', 'integer', 'between:1,65535'],
             'ip_address' => ['nullable', 'ip'],
             'username' => ['required', 'string', 'max:64'],
-            'credentials' => [$server ? 'nullable' : 'required', 'string', 'max:2000'],
+            'auth_type' => ['nullable', Rule::in(array_keys(Server::AUTH_TYPES))],
+            'credentials' => [
+                // A new server, or a switch between token and root password, needs the new secret.
+                Rule::requiredIf(fn () => ! $server || ($request->input('module') === 'cpanel' && ($request->input('auth_type') ?: 'token') !== ($server->auth_type ?: 'token'))),
+                'nullable', 'string', 'max:2000',
+            ],
             'nameservers' => ['nullable', 'string', 'max:600'],
             'max_accounts' => ['nullable', 'integer', 'min:1'],
-        ], ['hostname.regex' => 'Enter the server hostname, like server1.example.net.']);
+        ], [
+            'hostname.regex' => 'Enter the server hostname, like server1.example.net.',
+            'credentials.required' => 'Enter the API token or password for this sign-in method.',
+        ]);
+
+        $data['auth_type'] = $data['module'] === 'cpanel' ? (($data['auth_type'] ?? null) ?: 'token') : 'password';
 
         $data['verify_tls'] = $request->boolean('verify_tls');
         $data['is_active'] = $request->boolean('is_active');

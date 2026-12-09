@@ -14,9 +14,11 @@
     $groups = [
         null => [
             ['admin.dashboard', 'Overview', 'layout-dashboard', 'admin.dashboard', [], null],
+            ['admin.reports.sales', 'Sales report', 'chart-column', 'admin.reports*', ['reports.view'], null],
         ],
         'Clients & billing' => [
             ['admin.clients', 'Clients', 'users', 'admin.clients*', ['clients.view'], null],
+            ['admin.orders', 'Orders', 'shopping-cart', 'admin.orders*', ['orders.view'], 'orders'],
             ['admin.services', 'Services', 'server', 'admin.services*', ['services.view'], null],
             ['admin.domains', 'Domains', 'globe', 'admin.domains*', ['domains.view'], null],
             ['admin.dns', 'DNS manager', 'network', 'admin.dns*', ['dns.view'], null],
@@ -115,7 +117,7 @@
                         <label for="admin-search" class="sr-only">Search clients</label>
                         <x-lucide name="search" class="pointer-events-none absolute left-3.5 top-1/2 size-4.5 -translate-y-1/2 text-ink-soft" />
                         <input id="admin-search" type="search" name="q" value="{{ request()->routeIs('admin.clients') ? request('q') : '' }}" maxlength="80" autocomplete="off"
-                               placeholder="Search clients by name, email, company" data-admin-search
+                               placeholder="Search clients: name, email, domain, client #" data-admin-search
                                class="w-full rounded-[var(--radius-control)] border border-line-strong bg-paper py-2.5 pl-10 pr-12 text-sm text-ink transition-colors placeholder:text-ink-soft/70 focus:border-indigo focus:outline-none">
                         <kbd class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded border border-line bg-ice px-1.5 text-xs font-semibold text-ink-soft max-lg:hidden">/</kbd>
                     </form>

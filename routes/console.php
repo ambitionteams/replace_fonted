@@ -8,9 +8,12 @@ use Illuminate\Support\Facades\Schedule;
 | Each billing command records a heartbeat (cron_runs) shown on /admin.
 */
 
-Schedule::command('billing:generate-renewals')->dailyAt('02:10')->timezone('Asia/Kolkata')->withoutOverlapping();
-Schedule::command('billing:process-overdue')->dailyAt('02:40')->timezone('Asia/Kolkata')->withoutOverlapping();
-Schedule::command('domains:sync')->dailyAt('03:20')->timezone('Asia/Kolkata')->withoutOverlapping();
+// Daily jobs run after 05:30 IST so the app's UTC date equals the Indian date (10/5/3-day reminders, suspend on the due date).
+// Renewal invoices 10 days ahead (with reminder 1), reminders at 5 and 3 days, then suspension on the due date (config/billing.php).
+Schedule::command('billing:generate-renewals')->dailyAt('06:10')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::command('billing:send-reminders')->dailyAt('06:25')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::command('billing:process-overdue')->dailyAt('06:40')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::command('domains:sync')->dailyAt('07:20')->timezone('Asia/Kolkata')->withoutOverlapping();
 // Telegram reminder for paid orders not active yet; each order at most once per interval set in admin settings (30 min).
 Schedule::command('orders:remind-pending')->everyFiveMinutes()->withoutOverlapping();
 

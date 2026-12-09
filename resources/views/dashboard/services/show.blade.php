@@ -32,13 +32,15 @@
                     <a href="{{ route('dashboard.invoices.show', $openInvoice) }}" class="font-semibold underline underline-offset-2">View and pay</a>
                 </p>
             @endif
-            @if (in_array($service->status, ['active', 'suspended'], true))
+            @if (in_array($service->status, ['active', 'suspended'], true) && $service->isRecurring())
                 <form method="POST" action="{{ route('dashboard.services.renew', $service) }}" class="mt-5">
                     @csrf
                     <button class="btn-primary"><x-lucide name="refresh-cw" class="size-4" />Renew for {{ $service->cycleLabel() }}</button>
                 </form>
             @endif
         </section>
+
+        <x-billing-summary :record="$service" :tax="true" heading="Billing summary" />
 
         @if ($plan && ($plan['resources'] ?? []))
             <section class="card p-6" aria-labelledby="h-specs">

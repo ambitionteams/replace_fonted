@@ -14,7 +14,8 @@ use Illuminate\View\View;
 
 /**
  * Client wallets (billing staff). The sales team takes the payment (WhatsApp, UPI, bank), then adds it here against
- * the client with the payment's transaction ID; corrections need a reason. Every change is in the audit log.
+ * the client with the payment's transaction ID (unique); corrections need a reason, and a credit a reference too.
+ * Every change is in the audit log (staff, amount, transaction ID).
  */
 class WalletController extends Controller
 {
@@ -41,10 +42,10 @@ class WalletController extends Controller
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
             'currency' => ['required', Rule::in(array_keys(app(\App\Services\Pricing\PricingService::class)->currencies()))],
             'method' => ['required_if:action,topup', 'nullable', Rule::in(array_keys(WalletTransaction::METHODS))],
-            'reference' => ['required_if:action,topup', 'nullable', 'string', 'max:120'],
+            'reference' => ['required_if:action,topup,credit', 'nullable', 'string', 'max:120'],
             'note' => ['required_unless:action,topup', 'nullable', 'string', 'max:255'],
         ], [
-            'reference.required_if' => 'The transaction ID is required. Copy it from the UPI / bank payment.',
+            'reference.required_if' => 'The transaction ID is required to add money to a wallet. Copy it from the UPI / bank payment (for a credit: the refund, invoice or ticket reference).',
             'method.required_if' => 'Choose how the client paid.',
             'note.required_unless' => 'Give a reason for the adjustment.',
         ]);

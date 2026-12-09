@@ -95,6 +95,32 @@
         </article>
     @endforeach
 </section>
+
+{{-- Plan-wise sales for the chosen period, per currency (paid tax invoices, before GST); the full table is on the report page. --}}
+@php $withSales = array_filter($sales, fn ($data) => $data['rows'] || $data['totals']['discounts'] != 0); @endphp
+<section id="sales" class="card mt-5 scroll-mt-24 p-6" aria-labelledby="h-sales">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <span class="grid size-10 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="chart-column" class="size-5" /></span>
+            <div>
+                <h2 id="h-sales" class="text-xl font-bold">Plan-wise sales</h2>
+                <p class="text-sm">{{ \App\Services\Reports\SalesReport::PERIODS[$period][0] }}: paid invoices, before tax, top 5 per currency.</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            @include('admin.partials.period-switch', ['route' => 'admin.dashboard', 'anchor' => 'sales'])
+            <a href="{{ route('admin.reports.sales', ['period' => $period]) }}" class="btn-soft px-3 py-2 text-sm">Full report</a>
+        </div>
+    </div>
+    @forelse ($withSales as $code => $data)
+        <h3 class="mt-5 text-sm font-semibold text-ink-soft">{{ $code }}</h3>
+        <div class="mt-2">@include('admin.partials.sales-table', ['code' => $code, 'data' => $data, 'limit' => 5, 'periodLabel' => \App\Services\Reports\SalesReport::PERIODS[$period][0]])</div>
+    @empty
+        <p class="mt-5 rounded-[var(--radius-control)] border border-dashed border-line-strong px-4 py-6 text-center text-sm">No paid sales in this period yet.</p>
+    @endforelse
+</section>
+
+@include('admin.partials.status-report', ['status' => $salesStatus])
 @endif
 
 {{-- Workload --}}

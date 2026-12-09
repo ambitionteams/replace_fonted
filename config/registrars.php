@@ -174,4 +174,14 @@ return [
             ],
         ],
     ],
+    /*
+    | Owner rules (docs/BLUEPRINT.md section 3).
+    | epp_lock_days: the client "Get EPP code" button stays disabled until this many days after the purchase
+    |   (registered_at, else created_at). After that a click only raises a request for the domain team; the client never
+    |   gets the code from the API.
+    | clients_can_change_nameservers: fallback for the site setting of the same name (/{admin}/dns/providers). Off = clients
+    |   keep our default nameservers and manage their records in the zone editor; staff can still change them.
+    */
+    'epp_lock_days' => (int) env('DOMAIN_EPP_LOCK_DAYS', 60),
+    'clients_can_change_nameservers' => (bool) env('DOMAIN_CLIENTS_CAN_CHANGE_NAMESERVERS', false),
 ];

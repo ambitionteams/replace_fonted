@@ -58,6 +58,7 @@
                 <span class="min-w-0">
                     <span class="block truncate text-sm font-semibold text-ink">{{ $user->name }}</span>
                     <span class="block truncate text-xs">{{ $user->email }}</span>
+                    @if ($user->clientLabel())<span class="block truncate text-xs">{{ $user->clientLabel() }}</span>@endif
                 </span>
             </div>
             <form method="POST" action="{{ route('logout') }}">@csrf<button class="side-link w-full"><x-lucide name="log-out" class="size-4.5" />Log out</button></form>
@@ -85,6 +86,9 @@
                         <x-lucide name="shopping-cart" class="size-4.5" />
                         @if ($cartCount)<span class="count-badge" aria-hidden="true">{{ $cartCount }}</span>@endif
                     </a>
+                    @if ($user->support_pin)
+                        <button type="button" popovertarget="client-pin" class="icon-btn" aria-label="Client ID and support PIN"><x-lucide name="key-round" class="size-4.5" /></button>
+                    @endif
                     <button type="button" popovertarget="client-notifications" class="icon-btn" aria-label="Notifications, {{ $alerts->count() }}">
                         <x-lucide name="bell" class="size-4.5" />
                         @if ($alerts->isNotEmpty())<span class="count-badge" aria-hidden="true">{{ $alerts->count() }}</span>@endif
@@ -103,6 +107,18 @@
                 </ul>
             </nav>
         </header>
+
+        @if ($user->support_pin)
+            <div id="client-pin" popover class="dropdown" aria-label="Client ID and support PIN">
+                <div class="px-3 py-2">
+                    <p class="font-display text-base font-semibold text-ink">{{ $user->clientLabel() ?? $user->name }}</p>
+                    <p class="mt-2 text-sm">Support PIN</p>
+                    <p class="price font-display text-2xl font-bold tracking-widest text-ink">{{ $user->support_pin }}</p>
+                    <p class="mt-2 text-sm">Tell this PIN to our team on call or WhatsApp so we can verify you.</p>
+                    <a href="{{ route('dashboard.account') }}#support-pin" class="mt-2 inline-block text-sm font-semibold text-cobalt hover:underline">Regenerate PIN</a>
+                </div>
+            </div>
+        @endif
 
         <div id="client-notifications" popover class="dropdown" aria-label="Notifications">
             <p class="px-3 pb-2 pt-2 font-display text-base font-semibold text-ink">Notifications</p>

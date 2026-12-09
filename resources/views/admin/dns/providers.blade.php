@@ -61,6 +61,22 @@
             @error('ns')<p class="field-error">{{ $message }}</p>@enderror
             <button class="btn-primary w-full text-sm">Save nameservers</button>
         </form>
+
+        <form method="POST" action="{{ route('admin.dns.providers.policy') }}" class="mt-6 border-t border-line-sky pt-5">
+            @csrf @method('PUT')
+            <input type="hidden" name="clients_can_change_nameservers" value="0">
+            <div class="flex items-center justify-between gap-4">
+                <label for="ns-policy" class="min-w-0">
+                    <span class="block font-semibold text-ink">Clients can change nameservers</span>
+                    <span class="block text-sm">Off (recommended): clients keep the nameservers above and manage records in the zone editor. Staff can still change them here and in the zone page.</span>
+                </label>
+                <span class="flex items-center gap-3">
+                    <input id="ns-policy" type="checkbox" name="clients_can_change_nameservers" value="1" class="peer sr-only" data-autosubmit @checked($clientsCanChangeNameservers)>
+                    <label for="ns-policy" class="switch" aria-hidden="true"></label>
+                    <noscript><button class="btn-soft px-3 py-1.5 text-sm">Save</button></noscript>
+                </span>
+            </div>
+        </form>
     </section>
 </div>
 

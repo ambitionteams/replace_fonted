@@ -34,7 +34,7 @@ return [
             'wallet.topup' => 'Add funds and adjust client wallets',
             'coupons.view' => 'View coupons',
             'coupons.manage' => 'Create, edit and delete coupons',
-            'reports.view' => 'See revenue on the dashboard',
+            'reports.view' => 'See revenue, plan-wise sales and the status report',
         ],
         'Services' => [
             'services.view' => 'View services',
@@ -96,27 +96,31 @@ return [
                 'domains.view', 'domains.manage', 'dns.view', 'dns.manage',
             ],
         ],
+        // Defaults follow the owner's blueprint §2 (Support / Sales / Domain team); migration 2026_12_15_000008 adds them
+        // to existing system roles without removing boxes an administrator ticked.
         'support' => [
             'name' => 'Support',
-            'description' => 'Tickets, client lookup, VPS power and DNS help.',
+            'description' => 'Tickets and client issue resolution: client lookup, services, domains, DNS help and VPS power.',
             'permissions' => [
-                'clients.view', 'services.view', 'vps.control', 'dns.view', 'dns.manage',
+                'clients.view', 'services.view', 'domains.view', 'vps.control', 'dns.view', 'dns.manage',
                 'tickets.view', 'tickets.reply', 'tickets.manage',
             ],
         ],
         'sales' => [
             'name' => 'Sales',
-            'description' => 'Orders, clients, invoices and prices (read only), coupons.',
+            'description' => 'Sales figures on the dashboard and client wallets (add funds with a transaction ID); orders, clients, invoices and prices read only.',
             'permissions' => [
-                'clients.view', 'orders.view', 'invoices.view', 'wallet.view', 'coupons.view',
+                'reports.view', 'wallet.view', 'wallet.topup',
+                'clients.view', 'orders.view', 'invoices.view', 'coupons.view',
                 'pricing.view', 'services.view', 'domains.view',
             ],
         ],
         'domains' => [
             'name' => 'Domain team',
-            'description' => 'Domains, DNS zones, registrar status and domain orders.',
+            'description' => 'Domain search and lookup, registrar sync, EPP code requests, DNS zones and domain orders.',
             'permissions' => [
                 'clients.view', 'orders.view', 'domains.view', 'domains.manage', 'dns.view', 'dns.manage', 'registrars.view',
+                'tickets.view', 'tickets.reply', // reply to EPP code request tickets
             ],
         ],
         'managed' => [
@@ -131,16 +135,18 @@ return [
 
     'routes' => [
         'admin.dashboard' => [],
+        'admin.reports*' => 'reports.view',
         'admin.staff*' => 'staff.manage',
 
         'admin.clients' => 'clients.view',
         'admin.clients.show' => 'clients.view',
+        'admin.clients.pin' => 'clients.view',
         'admin.clients.update' => 'clients.edit',
         'admin.clients.wallet' => 'wallet.topup',
 
         'admin.orders' => 'orders.view',
         'admin.orders.show' => 'orders.view',
-        'admin.orders.*' => 'orders.manage',
+        'admin.orders.*' => 'orders.manage',               // create, store, status (accept / cancel / fraud / pending), destroy; mark paid also needs invoices.mark_paid
 
         'admin.invoices' => 'invoices.view',
         'admin.invoices.show' => 'invoices.view',
@@ -155,12 +161,15 @@ return [
         'admin.services.show' => 'services.view',
         'admin.services.vps.reinstall' => 'vps.reinstall',
         'admin.services.vps.*' => 'vps.control',
+        'admin.services.billing' => 'services.manage',     // first payment, recurring amount, cycle, next due (Admin\ServiceBillingController)
         'admin.services.*' => 'services.manage',
 
         'admin.domains' => 'domains.view',
         'admin.domains.show' => 'domains.view',
+        'admin.domains.epp' => 'domains.manage',            // fetch a client's EPP code from the registrar (shown once)
         'admin.domains.*' => 'domains.manage',
 
+        'admin.dns.providers.policy' => 'dns.providers',    // clients may / may not change nameservers
         'admin.dns.providers*' => 'dns.providers',
         'admin.dns' => 'dns.view',
         'admin.dns.show' => 'dns.view',

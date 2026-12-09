@@ -16,7 +16,8 @@ class Invoice extends Model
 {
     protected $fillable = [
         'user_id', 'order_id', 'number', 'status', 'type', 'currency', 'tax_type', 'tax_rate', 'subtotal', 'cgst', 'sgst',
-        'igst', 'total', 'place_of_supply', 'billing', 'due_at', 'paid_at',
+        'igst', 'total', 'place_of_supply', 'billing', 'due_at', 'paid_at', 'reminder_stage', 'reminders_sent',
+        'overdue_notified_at', 'overdue_alerted_at',
     ];
 
     protected $casts = [
@@ -29,6 +30,10 @@ class Invoice extends Model
         'total' => 'decimal:2',
         'due_at' => 'date',
         'paid_at' => 'datetime',
+        'reminder_stage' => 'integer',
+        'reminders_sent' => 'array',
+        'overdue_notified_at' => 'datetime',
+        'overdue_alerted_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -75,6 +80,12 @@ class Invoice extends Model
         }
 
         return $this->number ?? 'Proforma P-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+    }
+
+    /** A renewal invoice (service or domain): the one the 10 / 5 / 3 day reminders and the due-date suspension apply to. */
+    public function isRenewal(): bool
+    {
+        return $this->items->contains(fn (InvoiceItem $i) => in_array($i->kind, ['renew_service', 'renew_domain'], true));
     }
 
     public function taxTotal(): float

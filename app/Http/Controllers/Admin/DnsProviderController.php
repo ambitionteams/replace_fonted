@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\DnsProvider;
+use App\Models\SiteSetting;
 use App\Services\Brand\BrandService;
 use App\Services\Dns\DnsException;
 use App\Services\Dns\DnsManager;
+use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +25,21 @@ class DnsProviderController extends Controller
         return view('admin.dns.providers', [
             'providers' => DnsProvider::withCount('domains')->orderByDesc('is_default')->orderBy('name')->get(),
             'nameservers' => array_values(config('billing.nameservers')),
+            'clientsCanChangeNameservers' => DomainOperations::clientsCanChangeNameservers(),
         ]);
+    }
+
+    /** Owner rule 4: whether clients may change their domain's nameservers (default off: they keep ours). */
+    public function policy(Request $request, BrandService $brand): RedirectResponse
+    {
+        $on = $request->boolean('clients_can_change_nameservers');
+        SiteSetting::updateOrCreate(['key' => 'clients_can_change_nameservers'], ['value' => $on ? '1' : '0']);
+        $brand->flush();
+        Audit::log('dns.client_nameservers_policy', null, ['clients_can_change' => $on]);
+
+        return redirect()->to(route('admin.dns.providers').'#h-ns')->with('status', $on
+            ? 'Clients can now change their nameservers.'
+            : 'Clients keep our nameservers and manage their records in the zone editor.');
     }
 
     public function create(Request $request): View

@@ -23,12 +23,15 @@ class ServiceController extends Controller
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q'));
+        // ?renewing=10|30: active services whose next due date is within that many days (status report links), soonest first.
+        $renewing = in_array((int) $request->query('renewing'), [10, 30], true) ? (int) $request->query('renewing') : null;
 
         return view('admin.services', [
             'q' => $q,
             'services' => Service::with('user', 'server', 'vpsNode')
                 ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
                 ->when($request->boolean('errors'), fn ($query) => $query->whereNotNull('provisioning_error'))
+                ->when($renewing, fn ($query) => $query->where('status', 'active')->whereBetween('next_due_at', [now(), now()->addDays($renewing)])->orderBy('next_due_at'))
                 ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('domain', 'like', "%{$q}%")->orWhere('username', 'like', "%{$q}%")
                     ->orWhere('ip_address', 'like', "%{$q}%")->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%"))))
                 ->latest('id')->paginate(50)->withQueryString(),

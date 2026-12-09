@@ -146,8 +146,17 @@ class Cart
      */
     public function lines(?string $currency = null): array
     {
+        return $this->priceItems($this->raw(), $currency);
+    }
+
+    /**
+     * Prices raw choices (line id => [type, slug, cycle] or [type, domain, tld, action, years]) exactly as the cart does.
+     * Used by the cart and by staff orders (AdminOrderController), so both bill the same PricingService amounts.
+     */
+    public function priceItems(array $items, ?string $currency = null): array
+    {
         $lines = [];
-        foreach ($this->raw() as $id => $item) {
+        foreach ($items as $id => $item) {
             $choice = array_diff_key($item, ['epp' => true]);
             if ($item['type'] === 'plan') {
                 $plan = $this->pricing->plan($item['slug']);

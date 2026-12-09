@@ -18,14 +18,30 @@ class ClientController extends Controller
 
         return view('admin.clients.index', [
             'q' => $q,
-            'clients' => User::query()
-                ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('email', 'like', "%{$q}%")
-                    ->orWhere('name', 'like', "%{$q}%")->orWhere('company', 'like', "%{$q}%")->orWhere('gstin', 'like', "%{$q}%")
-                    ->orWhere('legacy_whmcs_client_id', ctype_digit($q) ? (int) $q : -1)))
+            'clients' => User::search($q) // name, email, company, GSTIN, phone, domain, client number, support PIN
                 ->when($request->query('role'), fn ($query, $role) => $query->where('role', $role))
                 ->withCount(['services' => fn ($s) => $s->where('status', 'active'), 'domains' => fn ($d) => $d->where('status', 'active')])
                 ->latest('id')->paginate(50)->withQueryString(),
         ]);
+    }
+
+    /**
+     * "Verify a caller": staff type the 6-digit support PIN the client reads out. Posted (never in a URL or a log),
+     * exact match only; the audit line records who looked up which client, not the PIN.
+     */
+    public function pin(Request $request): RedirectResponse
+    {
+        $pin = $request->validate(['pin' => ['required', 'digits:6']], ['pin.digits' => 'A support PIN has 6 digits.'])['pin'];
+        $client = User::where('support_pin', $pin)->first();
+        if (! $client) {
+            Audit::log('client.pin_lookup', null, ['found' => false]);
+
+            return back()->withErrors(['pin' => 'No client has this support PIN. Ask the caller to read it again from their client area.']);
+        }
+        Audit::log('client.pin_lookup', $client, ['found' => true]);
+
+        return redirect()->route('admin.clients.show', $client)
+            ->with('status', 'Support PIN verified: this caller is '.$client->name.($client->clientLabel() ? ' ('.$client->clientLabel().')' : '').'.');
     }
 
     public function show(User $user): View

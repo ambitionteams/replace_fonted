@@ -6,6 +6,9 @@ A new order {{ $summary['number'] }} has come in. It is not paid yet.
 
 Client: {{ $summary['client'] }}{{ $summary['company'] ? ' ('.$summary['company'].')' : '' }}, {{ $summary['email'] }}
 Status: {{ $summary['paid'] ? 'Paid' : 'Unpaid' }}
+@if (! empty($summary['placed_by']))
+Placed by staff: {{ $summary['placed_by'] }}
+@endif
 
 @foreach ($summary['items'] as $item)
 - {{ $item }}

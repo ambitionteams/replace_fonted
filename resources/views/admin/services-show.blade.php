@@ -25,7 +25,7 @@
         @if ($node->driver === 'simulator')<span class="pill-info">Simulated server (test mode)</span>@endif
     @endif
 </div>
-<p class="mt-1"><a href="{{ route('admin.clients.show', $service->user) }}" class="font-semibold text-cobalt hover:underline">{{ $service->user->name }}</a> · {{ $service->user->email }}</p>
+<p class="mt-1"><a href="{{ route('admin.clients.show', $service->user) }}" class="font-semibold text-cobalt hover:underline">{{ $service->user->name }}</a>{{ $service->user->clientLabel() ? ' · '.$service->user->clientLabel() : '' }} · {{ $service->user->email }}</p>
 
 @if ($service->provisioning_error)
     <p class="mt-5 rounded-[var(--radius-control)] border border-danger/30 bg-danger-tint px-4 py-3 text-sm font-medium text-danger" role="alert">{{ $service->provisioning_error }}</p>
@@ -37,7 +37,9 @@
         <dl class="mt-4 grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
             <div class="min-w-0"><dt class="text-sm">Plan</dt><dd class="mt-0.5 font-semibold text-ink">{{ $service->plan_slug }} · {{ $service->cycleLabel() }}</dd></div>
             <div class="min-w-0"><dt class="text-sm">{{ $isVps ? 'Hostname' : 'Domain' }}</dt><dd class="mt-0.5 break-all font-semibold text-ink">{{ $service->domain ?: '–' }}</dd></div>
+            <div class="min-w-0"><dt class="text-sm">First payment</dt><dd class="mt-0.5"><x-money :amount="$service->first_payment_amount ?? $service->recurring_amount" :currency="$service->currency" /></dd></div>
             <div class="min-w-0"><dt class="text-sm">Recurring</dt><dd class="mt-0.5"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></dd></div>
+            @if ($service->legacy_whmcs_service_id)<div class="min-w-0"><dt class="text-sm">Imported</dt><dd class="mt-0.5 font-semibold text-ink">WHMCS #{{ $service->legacy_whmcs_service_id }}</dd></div>@endif
             <div class="min-w-0"><dt class="text-sm">Next due</dt><dd class="mt-0.5 font-semibold text-ink">{{ $service->next_due_at?->format('j M Y') ?? '–' }}</dd></div>
             <div class="min-w-0"><dt class="text-sm">Automation</dt><dd class="mt-0.5 font-semibold text-ink">{{ $automation ? $automation['module'].' · '.$automation['package'] : 'Manual (no module on the plan)' }}</dd></div>
             @if ($isVps)
@@ -93,6 +95,28 @@
         @endif
     </section>
 </div>
+
+<x-billing-summary :record="$service" class="mt-6">
+    @if ($service->order_id && $staff->hasPermission('orders.view'))
+        <p class="mt-4 text-sm"><a href="{{ route('admin.orders.show', $service->order_id) }}" class="font-semibold text-cobalt hover:underline">Open the order</a></p>
+    @endif
+    @if ($billing)
+        <form method="POST" action="{{ route('admin.services.billing', $service) }}" class="mt-6 grid grid-cols-1 gap-3 border-t border-line-sky pt-5 sm:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,1fr))_auto] xl:items-end" novalidate>
+            @csrf @method('PUT')
+            <x-form.field name="first_payment_amount" id="b-first" label="First payment ({{ $service->currency }})" type="number" step="0.01" min="0" :value="$service->first_payment_amount" />
+            <x-form.field name="recurring_amount" id="b-recurring" label="Recurring amount ({{ $service->currency }})" type="number" step="0.01" min="0" :value="$service->recurring_amount" required />
+            <div>
+                <label for="b-cycle" class="field-label">Billing cycle</label>
+                <select id="b-cycle" name="cycle" class="field py-2.5">
+                    @foreach (\App\Enums\BillingCycle::cases() as $c)<option value="{{ $c->value }}" @selected(old('cycle', $service->cycle) === $c->value)>{{ $c->label() }}</option>@endforeach
+                </select>
+            </div>
+            <x-form.field name="next_due_at" id="b-due" label="Next due date" type="date" :value="$service->next_due_at?->toDateString()" />
+            <button class="btn-outline">Save billing</button>
+        </form>
+        <p class="mt-2 text-sm">Changes are recorded in the audit log with the old values. Renewal invoices bill this recurring amount (like WHMCS); a scheduled downgrade moves to the smaller plan's catalogue price.</p>
+    @endif
+</x-billing-summary>
 
 @if ($panel)
     <h2 class="mt-10 text-2xl font-bold">Server control</h2>

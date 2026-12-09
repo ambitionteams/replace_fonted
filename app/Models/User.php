@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\UniqueConstraintViolationException;
 use App\Support\Permissions;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,7 +24,7 @@ class User extends Authenticatable
         'address_line1', 'address_line2', 'city', 'state', 'postcode', 'country',
     ];
 
-    protected $hidden = ['password', 'legacy_password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'email_code'];
+    protected $hidden = ['password', 'legacy_password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'email_code', 'support_pin'];
 
     public const ACCOUNT_TYPES = ['personal' => 'Personal', 'business' => 'Business'];
 
@@ -61,6 +63,18 @@ class User extends Authenticatable
     /** Keeps staff_role_id in step when users.role is set directly (admin:user, older code): admin => Administrator, … */
     protected static function booted(): void
     {
+        // Every client gets a support PIN and a client number ("Client #1234") when the account is created.
+        static::creating(function (User $user) {
+            if (! in_array($user->role, self::STAFF_ROLES, true) && blank($user->support_pin)) {
+                $user->support_pin = self::newSupportPin();
+            }
+        });
+        static::created(function (User $user) {
+            if (! in_array($user->role, self::STAFF_ROLES, true) && $user->client_number === null) {
+                $user->assignClientNumber();
+            }
+        });
+
         static::saving(function (User $user) {
             if (! $user->isDirty('role') || $user->isDirty('staff_role_id')) {
                 return;
@@ -153,6 +167,87 @@ class User extends Authenticatable
         return $this->isAdministrator();
     }
 
+    /** "Client #1234" (WHMCS-style client ID), or null for a staff-only account. */
+    public function clientLabel(): ?string
+    {
+        return $this->client_number ? 'Client #'.$this->client_number : null;
+    }
+
+    /**
+     * Gives this account the next client number (highest + 1). The highest number is read with a locking read and
+     * the unique index is the final guard: on a clash (two sign-ups at the same moment) it reads again and retries.
+     */
+    public function assignClientNumber(): int
+    {
+        for ($try = 0; ; $try++) {
+            $next = (int) static::query()->lockForUpdate()->max('client_number') + 1 + $try;
+            try {
+                static::query()->whereKey($this->getKey())->update(['client_number' => $next]);
+                $this->forceFill(['client_number' => $next])->syncOriginalAttribute('client_number');
+
+                return $next;
+            } catch (UniqueConstraintViolationException $e) {
+                if ($try >= 9) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /** A random 6-digit support PIN (100000-999999) no other account holds; easy patterns (111111, 123456) are avoided. */
+    public static function newSupportPin(): string
+    {
+        do {
+            $pin = (string) random_int(100000, 999999);
+            $easy = count(array_unique(str_split($pin))) === 1 || str_contains('0123456789', $pin) || str_contains('9876543210', $pin);
+        } while ($easy || static::query()->where('support_pin', $pin)->exists());
+
+        return $pin;
+    }
+
+    /** New PIN for the client (the old one stops working at once). Returns the new PIN. */
+    public function regenerateSupportPin(): string
+    {
+        for ($try = 0; ; $try++) {
+            try {
+                $this->forceFill(['support_pin' => self::newSupportPin()])->save();
+
+                return $this->support_pin;
+            } catch (UniqueConstraintViolationException $e) {
+                if ($try >= 4) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /**
+     * Staff search, shared by the client list, the header search and the order client picker: name, email, company,
+     * GSTIN, phone or domain (partial), client number / WHMCS client id ("1234" or "#1234") and support PIN (exact).
+     */
+    public function scopeSearch(Builder $query, ?string $term): Builder
+    {
+        $term = trim((string) $term);
+        if ($term === '') {
+            return $query;
+        }
+        $like = '%'.$term.'%';
+        $number = preg_match('/^(?:client\s*)?#?\s*(\d{1,12})$/i', $term, $m) ? (int) $m[1] : null;
+
+        return $query->where(function (Builder $w) use ($term, $like, $number) {
+            $w->where('email', 'like', $like)->orWhere('name', 'like', $like)->orWhere('company', 'like', $like)
+                ->orWhere('gstin', 'like', $like)->orWhere('phone', 'like', $like)
+                ->orWhereHas('domains', fn (Builder $d) => $d->where('name', 'like', $like))
+                ->orWhereHas('services', fn (Builder $s) => $s->where('domain', 'like', $like));
+            if ($number !== null) {
+                $w->orWhere('client_number', $number)->orWhere('legacy_whmcs_client_id', $number);
+            }
+            if (preg_match('/^\d{6}$/', $term)) {
+                $w->orWhere('support_pin', $term);
+            }
+        });
+    }
+
     public function isClosed(): bool
     {
         return $this->status === 'closed';
@@ -226,6 +321,7 @@ class User extends Authenticatable
     public function billingSnapshot(): array
     {
         return [
+            'client_number' => $this->client_number,
             'name' => $this->name,
             'company' => $this->company,
             'gstin' => $this->gstin,

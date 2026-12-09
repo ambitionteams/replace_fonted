@@ -164,6 +164,7 @@ class OrderAlerts
             'client' => (string) $order->user?->name,
             'email' => (string) $order->user?->email,
             'company' => (string) ($order->user?->company ?? ''),
+            'placed_by' => $order->placed_by_id ? (string) ($order->placedBy?->name ?? 'staff') : null, // admin "Add new order"
             'paid' => $order->status === 'paid',
             'total' => $this->pricing->format((float) ($invoice?->total ?? $order->total), $order->currency, 2),
             'items' => $items->reject(fn ($i) => $i->kind === 'discount' || ($i->meta['setup'] ?? false))->pluck('description')->values()->all(),
@@ -229,8 +230,11 @@ class OrderAlerts
         $lines = [
             '<b>'.($kind === 'paid' ? 'Order paid' : 'New order').': '.$e($s['number']).'</b> · '.($s['paid'] ? 'Paid' : 'Unpaid'),
             'Client: '.$e($s['client']).($s['company'] ? ' ('.$e($s['company']).')' : '').' · '.$e($s['email']),
-            '',
         ];
+        if (! empty($s['placed_by'])) {
+            $lines[] = 'Placed by staff: '.$e($s['placed_by']);
+        }
+        $lines[] = '';
         foreach ($s['items'] as $item) {
             $lines[] = '• '.$e($item);
         }

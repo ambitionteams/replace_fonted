@@ -48,7 +48,7 @@ class ServiceController extends Controller
     public function renew(Service $service): RedirectResponse
     {
         $this->own($service);
-        abort_unless(in_array($service->status, ['active', 'suspended'], true), 404);
+        abort_unless(in_array($service->status, ['active', 'suspended'], true) && $service->isRecurring(), 404);
 
         return redirect()->route('dashboard.invoices.show', $this->billing->renewService($service))
             ->with('status', 'Renewal invoice ready. Pay it to extend your service.');

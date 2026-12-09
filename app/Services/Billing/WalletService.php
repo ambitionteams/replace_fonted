@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Support\Audit;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -29,7 +30,8 @@ class WalletService
 
     /**
      * Staff add money the client paid outside the site (UPI, bank, …). The transaction ID is mandatory and may be
-     * used for one top-up only, so the same payment cannot be credited twice.
+     * used for one top-up only (case and spaces ignored), so the same payment cannot be credited twice: the unique
+     * wallet_transactions.topup_key enforces it even when two staff save the same payment at the same moment.
      */
     public function topUp(User $client, User $staff, float $amount, string $currency, string $method, string $reference, ?string $note = null): WalletTransaction
     {
@@ -37,17 +39,50 @@ class WalletService
         if ($reference === '') {
             throw ValidationException::withMessages(['reference' => 'Enter the transaction ID of the payment.']);
         }
-        if (WalletTransaction::where('source', 'topup')->where('reference', $reference)->exists()) {
-            throw ValidationException::withMessages(['reference' => 'This transaction ID was already added to a wallet. Check the payment before adding it again.']);
+        $key = mb_strtoupper($reference);
+        $duplicate = ValidationException::withMessages(['reference' => 'This transaction ID was already added to a wallet. Check the payment before adding it again.']);
+        if (WalletTransaction::where('topup_key', $key)->orWhere(fn ($q) => $q->where('source', 'topup')->where('reference', $reference))->exists()) {
+            throw $duplicate;
         }
 
-        return $this->write($client, 'credit', 'topup', $amount, $currency, ['method' => $method, 'reference' => $reference, 'staff_id' => $staff->id, 'note' => $note]);
+        try {
+            return $this->write($client, 'credit', 'topup', $amount, $currency, ['method' => $method, 'reference' => $reference, 'topup_key' => $key, 'staff_id' => $staff->id, 'note' => $note]);
+        } catch (UniqueConstraintViolationException) {
+            throw $duplicate; // saved by someone else a moment ago: the balance change was rolled back
+        }
     }
 
-    /** Manual correction by staff: credit (goodwill, refund) or debit (mistake, charge-back). A reason is required. */
+    /**
+     * Manual correction by staff: credit (goodwill, refund) or debit (mistake, charge-back). A reason is required, and a
+     * credit (money into the wallet) also needs a reference: the transaction, refund, invoice or ticket it comes from.
+     */
     public function adjust(User $client, User $staff, string $type, float $amount, string $currency, string $note, ?string $reference = null, string $source = 'adjustment'): WalletTransaction
     {
+        if ($type === 'credit' && trim((string) $reference) === '') {
+            throw ValidationException::withMessages(['reference' => 'Enter the transaction ID or reference (refund, invoice or ticket number) for this credit.']);
+        }
+
         return $this->write($client, $type, $source, $amount, $currency, ['reference' => $reference ?: null, 'staff_id' => $staff->id, 'note' => $note]);
+    }
+
+    /**
+     * WHMCS import (WhmcsImporter only): brings the wallet in line with the client's WHMCS credit balance through
+     * "imported" ledger lines with $reference (WHMCS-CREDIT-{client id}). The first line also claims the reference as a
+     * top-up key, so staff can never add the same credit again. A re-run writes only the difference, or nothing.
+     */
+    public function importCredit(User $client, float $credit, string $currency, string $reference): ?WalletTransaction
+    {
+        $lines = WalletTransaction::where('user_id', $client->id)->where('source', 'imported')->where('reference', $reference)->get(['type', 'amount']);
+        $imported = $lines->sum(fn ($l) => $l->type === 'credit' ? (float) $l->amount : -(float) $l->amount);
+        $diff = round(max(0, $credit) - $imported, 2);
+        if (abs($diff) < 0.01) {
+            return null;
+        }
+
+        return $this->write($client, $diff > 0 ? 'credit' : 'debit', 'imported', abs($diff), $currency, [
+            'reference' => $reference, 'topup_key' => $lines->isEmpty() ? mb_strtoupper($reference) : null,
+            'note' => $lines->isEmpty() ? 'Credit balance imported from WHMCS' : 'WHMCS credit balance changed',
+        ]);
     }
 
     /**
@@ -103,7 +138,10 @@ class WalletService
                 'user_id' => $user->id, 'type' => $type, 'source' => $source, 'amount' => $amount,
                 'currency' => $currency, 'balance_after' => $after,
             ]);
-            Audit::log("wallet.{$source}", $user, ['type' => $type, 'amount' => $amount, 'currency' => $currency, 'balance' => $after, 'reference' => $line->reference, 'transaction' => $line->id]);
+            Audit::log("wallet.{$source}", $user, array_filter([
+                'type' => $type, 'amount' => $amount, 'currency' => $currency, 'balance' => $after, 'reference' => $line->reference,
+                'method' => $line->method, 'note' => $line->note, 'transaction' => $line->id,
+            ], fn ($v) => $v !== null), $line->staff_id);
 
             return $line;
         });

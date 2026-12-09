@@ -13,7 +13,7 @@ class Service extends Model
 {
     protected $fillable = [
         'user_id', 'order_id', 'plan_slug', 'group', 'cycle', 'domain', 'status', 'currency',
-        'recurring_amount', 'activated_at', 'next_due_at', 'server_id', 'username', 'password', 'pending_plan_slug',
+        'recurring_amount', 'first_payment_amount', 'activated_at', 'next_due_at', 'server_id', 'username', 'password', 'pending_plan_slug',
         'suspended_at', 'suspension_reason', 'terminated_at', 'provisioning_error', 'legacy_whmcs_service_id', 'vps_node_id', 'vm_id', 'ip_address',
     ];
 
@@ -21,6 +21,7 @@ class Service extends Model
 
     protected $casts = [
         'recurring_amount' => 'decimal:2',
+        'first_payment_amount' => 'decimal:2',
         'activated_at' => 'datetime',
         'next_due_at' => 'datetime',
         'suspended_at' => 'datetime',
@@ -86,7 +87,16 @@ class Service extends Model
 
     public function cycleLabel(): string
     {
-        return BillingCycle::tryFrom($this->cycle)?->label() ?? $this->cycle;
+        return BillingCycle::tryFrom($this->cycle)?->label() ?? (self::NON_RECURRING[$this->cycle] ?? $this->cycle);
+    }
+
+    /** WHMCS cycles kept on imported services that never renew (no next_due_at, no renewal invoice). */
+    public const NON_RECURRING = ['onetime' => 'One time', 'free' => 'Free'];
+
+    /** False for imported one-time and free services: they are never renewed. */
+    public function isRecurring(): bool
+    {
+        return BillingCycle::tryFrom((string) $this->cycle) !== null;
     }
 
     /** An unpaid invoice already raised for this service (renewal and/or upgrade), so we never raise two. */

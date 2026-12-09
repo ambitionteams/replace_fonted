@@ -22,7 +22,18 @@ class MigrateController extends Controller
             'runs' => ImportRun::with('user')->latest('id')->paginate(20),
             'connection' => config('database.connections.'.config('whmcs.connection')),
             'mapped' => count(config('whmcs.products', [])) + \App\Models\HostingPlan::whereNotNull('legacy_whmcs_pid')->count(),
+            'products' => $this->products($importer),
         ]);
+    }
+
+    /** WHMCS products and the plan each maps to; empty when the source cannot be read. */
+    private function products(WhmcsImporter $importer): array
+    {
+        try {
+            return $importer->products();
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     public function show(ImportRun $run): View

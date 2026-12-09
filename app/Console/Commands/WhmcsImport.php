@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
 
 /**
- * php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services]
+ * php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services] [--products]
  *
  * Reads the WHMCS database on the "whmcs" connection (WHMCS_DB_* in .env) and copies it in. Safe to re-run: rows are
  * matched on their legacy_whmcs_* id. Run with --dry-run first and read the log.
@@ -17,7 +17,8 @@ class WhmcsImport extends Command
     protected $signature = 'whmcs:import
         {--chunk= : Rows per batch (default config whmcs.chunk, 500)}
         {--dry-run : Run everything inside a transaction that is rolled back}
-        {--only= : Comma-separated steps: '.'currencies,clients,servers,services,domains,invoices,payments,tickets}';
+        {--only= : Comma-separated steps: '.'currencies,clients,servers,services,domains,invoices,payments,tickets}
+        {--products : List the WHMCS products, their service count and the plan each maps to, then stop}';
 
     protected $description = 'Import clients, services, domains, invoices, payments and tickets from a WHMCS database';
 
@@ -31,6 +32,15 @@ class WhmcsImport extends Command
             return self::FAILURE;
         }
         $this->table(['WHMCS table', 'Rows'], collect($check['counts'])->map(fn ($n, $t) => [$t, $n ?? 'missing'])->values());
+
+        if ($this->option('products')) {
+            $this->table(['WHMCS pid', 'Product', 'Group', 'Services', 'Our plan'], collect($importer->products())
+                ->map(fn ($p) => [$p['pid'], $p['name'], $p['group'], $p['services'], $p['plan'] ?? 'NOT MAPPED'])->all());
+            $this->line('Our plan slugs: '.\App\Models\HostingPlan::orderBy('slug')->pluck('slug')->implode(', '));
+            $this->line('Map them in .env: WHMCS_PRODUCT_MAP="pid:slug,pid:slug" (or set hosting_plans.legacy_whmcs_pid), then php artisan config:clear.');
+
+            return self::SUCCESS;
+        }
 
         $steps = $this->option('only')
             ? array_map('trim', explode(',', (string) $this->option('only')))
@@ -60,9 +70,10 @@ class WhmcsImport extends Command
         $bar?->finish();
         $this->newLine(2);
 
-        $rows = collect($run->counts ?? [])->map(fn ($c, $step) => [$step, $c['created'] ?? 0, $c['updated'] ?? 0, $c['skipped'] ?? 0])->values();
-        $this->table(['Step', 'Created', 'Updated', 'Skipped'], $rows);
-        foreach (array_slice(explode("\n", (string) $run->log), 0, 40) as $line) {
+        $rows = collect($run->counts ?? [])->map(fn ($c, $step) => [ucfirst($step), $c['created'] ?? 0, $c['updated'] ?? 0, $c['skipped'] ?? 0, $c['errors'] ?? 0])->values();
+        $totals = $run->totals();
+        $this->table(['Step', 'Created', 'Updated', 'Skipped', 'Errors'], $rows->push(['Total', $totals['created'], $totals['updated'], $totals['skipped'], $totals['errors']])->all());
+        foreach (array_slice(explode("\n", (string) $run->log), 0, 60) as $line) {
             if ($line !== '') {
                 $this->line('  '.$line);
             }

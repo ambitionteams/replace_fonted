@@ -133,9 +133,13 @@ class ClientAreaTest extends BillingTestCase
         $domain = $this->activeDomain($user, ['epp_code' => 'Xy7#secretEPP']);
         $this->actingAs($user);
 
-        $this->get(route('dashboard.domains.show', $domain))->assertOk()->assertSee('Show EPP code')->assertDontSee('Xy7#secretEPP');
+        $this->get(route('dashboard.domains.show', $domain))->assertOk()->assertSee('Get EPP code')->assertDontSee('Xy7#secretEPP');
         $this->assertStringNotContainsString('secretEPP', $domain->fresh()->toJson());
-        $this->post(route('dashboard.domains.epp', $domain))->assertOk()->assertSee('Xy7#secretEPP');
+        // Owner rule 2: the code is never shown to the client, even one on file; the domain team replies in a ticket.
+        $this->post(route('dashboard.domains.epp', $domain))->assertRedirect();
+        $this->followingRedirects()->get(route('dashboard.domains.show', $domain))->assertDontSee('Xy7#secretEPP')->assertSee('Request sent on');
+
+        config(['registrars.clients_can_change_nameservers' => true]); // owner rule 4: off by default
 
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['NS1.Cloudflare.com', 'bad host', '', '']])->assertSessionHasErrors('ns.1');
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['NS1.Cloudflare.com', 'ns2.cloudflare.com', '', '']])->assertSessionHas('status');
@@ -146,7 +150,8 @@ class ClientAreaTest extends BillingTestCase
 
         $this->post(route('dashboard.domains.renew', $domain), ['years' => 2]);
         $invoice = Invoice::sole();
-        $this->assertEquals(2 * app(PricingService::class)->tldPrice('in', 'renew', 'INR'), (float) $invoice->subtotal);
+        // WHMCS rule: the domain's own recurring amount (799 a year here) is billed, not the catalogue renew price.
+        $this->assertEquals(2 * 799.0, (float) $invoice->subtotal);
         $expires = $domain->fresh()->expires_at;
         $this->post(route('invoices.test.complete', $invoice), ['outcome' => 'success']);
         // Renewals are manual: paid, waiting for staff, expiry moves only on "Mark renewed".
@@ -156,7 +161,7 @@ class ClientAreaTest extends BillingTestCase
         $this->assertTrue($domain->fresh()->expires_at->eq($expires->copy()->addYears(2)));
     }
 
-    public function test_epp_code_without_one_on_file_opens_a_ticket(): void
+    public function test_epp_code_request_opens_a_ticket(): void
     {
         Mail::fake();
         $user = User::factory()->billedIn()->create();

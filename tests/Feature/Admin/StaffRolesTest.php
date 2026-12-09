@@ -76,6 +76,36 @@ class StaffRolesTest extends BillingTestCase
         }
     }
 
+    public function test_role_defaults_migration_adds_blueprint_permissions_and_keeps_edits(): void
+    {
+        // An installation seeded before the blueprint defaults: Sales without the report and wallet top-up, plus an admin edit.
+        $sales = StaffRole::where('slug', 'sales')->firstOrFail();
+        $sales->update(['permissions' => ['clients.view', 'orders.view', 'audit.view']]);
+        StaffRole::where('slug', 'administrator')->delete();
+
+        $migration = require database_path('migrations/2026_12_15_000008_update_staff_role_defaults_and_server_auth.php');
+        $migration->up();
+        $migration->up(); // idempotent
+
+        $grants = $sales->fresh()->grants();
+        foreach (['reports.view', 'wallet.view', 'wallet.topup', 'clients.view', 'orders.view', 'pricing.view', 'audit.view'] as $permission) {
+            $this->assertContains($permission, $grants, $permission);
+        }
+        $this->assertSame(1, StaffRole::where('slug', 'sales')->count());
+        $this->assertSame(Permissions::all(), StaffRole::where('slug', 'administrator')->sole()->grants());
+
+        $support = StaffRole::where('slug', 'support')->sole()->grants();
+        foreach (['tickets.view', 'tickets.reply', 'tickets.manage', 'clients.view', 'services.view', 'domains.view', 'dns.view', 'dns.manage', 'vps.control'] as $permission) {
+            $this->assertContains($permission, $support, $permission);
+        }
+        $this->assertNotContains('wallet.topup', $support);
+        $domains = StaffRole::where('slug', 'domains')->sole()->grants();
+        foreach (['domains.view', 'domains.manage', 'dns.view', 'registrars.view'] as $permission) {
+            $this->assertContains($permission, $domains, $permission);
+        }
+        $this->assertNotContains('reports.view', $domains);
+    }
+
     public function test_domain_team_activates_domains_but_cannot_open_settings_or_billing(): void
     {
         Http::fake();
@@ -99,7 +129,7 @@ class StaffRolesTest extends BillingTestCase
         $this->get(route('admin.dns.providers'))->assertForbidden();
     }
 
-    public function test_sales_views_orders_clients_and_prices_but_cannot_change_billing(): void
+    public function test_sales_sees_sales_figures_and_tops_up_wallets_but_cannot_change_billing(): void
     {
         $client = User::factory()->billedIn()->create();
         $this->withPlanInCart($client);
@@ -107,8 +137,17 @@ class StaffRolesTest extends BillingTestCase
         $invoice = Invoice::latest('id')->firstOrFail();
         $this->actingAs($this->member('sales'));
 
+        // Blueprint §2: sales data on the dashboard + client wallet management.
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('Plan-wise sales')->assertSee('Status report');
+        $this->get(route('admin.reports.sales'))->assertOk();
+        $this->get(route('admin.wallet'))->assertOk();
         $this->get(route('admin.clients'))->assertOk();
-        $this->get(route('admin.clients.show', $client))->assertOk()->assertDontSee('Save to wallet')->assertDontSee('Save access');
+        $this->get(route('admin.clients.show', $client))->assertOk()->assertSee('Save to wallet')->assertDontSee('Save access');
+        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi'])
+            ->assertSessionHasErrors('reference');
+        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UPI-R1'])
+            ->assertSessionHas('status');
+        $this->assertEquals(100, (float) $client->fresh()->wallet_balance);
         $this->get(route('admin.invoices'))->assertOk();
         $this->get(route('admin.pricing'))->assertOk();
         $this->get(route('admin.coupons'))->assertOk();
@@ -117,7 +156,6 @@ class StaffRolesTest extends BillingTestCase
         $this->post(route('admin.invoices.cancel', $invoice))->assertForbidden();
         $this->get(route('admin.coupons.create'))->assertForbidden();
         $this->post(route('admin.pricing.currencies'), [])->assertForbidden();
-        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'R1'])->assertForbidden();
         $this->get(route('admin.settings'))->assertForbidden();
         $this->assertSame('unpaid', $invoice->fresh()->status);
     }
@@ -132,9 +170,17 @@ class StaffRolesTest extends BillingTestCase
         $this->post(route('admin.tickets.reply', $ticket), ['body' => 'Looking now.', 'status' => 'answered'])->assertRedirect();
         Mail::assertSent(TicketReplied::class);
 
+        // Client issue resolution: look up the client, their services and domains.
+        $this->get(route('admin.clients.show', $ticket->user))->assertOk();
+        $this->get(route('admin.services'))->assertOk();
+        $this->get(route('admin.domains'))->assertOk();
+        $this->get(route('admin.dns'))->assertOk();
+
         $this->get(route('admin.servers'))->assertForbidden();
         $this->get(route('admin.vps-nodes'))->assertForbidden();
         $this->get(route('admin.invoices'))->assertForbidden();
+        $this->get(route('admin.reports.sales'))->assertForbidden();
+        $this->get(route('admin.wallet'))->assertForbidden();
         $this->get(route('admin.staff.roles'))->assertForbidden();
     }
 

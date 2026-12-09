@@ -2,7 +2,7 @@
 
 @section('admin')
 <div class="flex flex-wrap items-center justify-between gap-4 print:hidden">
-    <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.invoices') }}" class="font-semibold text-cobalt hover:underline">Invoices</a> <span aria-hidden="true">/</span> {{ $invoice->displayNumber() }}</nav>
+    <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.invoices') }}" class="font-semibold text-cobalt hover:underline">Invoices</a> <span aria-hidden="true">/</span> {{ $invoice->displayNumber() }}@if ($invoice->legacy_whmcs_invoice_id) <span class="pill-muted ml-2">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</span>@endif</nav>
     <button type="button" class="btn-outline py-2 text-sm" data-print><x-lucide name="printer" class="size-4" />Print / save as PDF</button>
 </div>
 

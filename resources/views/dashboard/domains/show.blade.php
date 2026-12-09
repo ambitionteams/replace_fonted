@@ -25,6 +25,8 @@
     </p>
 @endif
 
+<x-billing-summary :record="$domain" :tax="true" class="mt-8" />
+
 <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
     <section class="card p-6" aria-labelledby="h-renewal">
         <h2 id="h-renewal" class="text-xl font-bold">Renewal</h2>
@@ -38,7 +40,7 @@
             <input type="hidden" name="auto_renew" value="0">
             <label for="auto-renew" class="min-w-0">
                 <span class="block font-semibold text-ink">Auto-renew</span>
-                <span class="block text-sm">We raise a renewal invoice {{ config('billing.renewal_notice_days') }} days before expiry.</span>
+                <span class="block text-sm">We raise a renewal invoice {{ config('billing.renewal_invoice_days') }} days before expiry.</span>
             </label>
             <span class="flex items-center gap-3">
                 <input id="auto-renew" type="checkbox" name="auto_renew" value="1" class="peer sr-only" data-autosubmit @checked($domain->auto_renew)>
@@ -68,8 +70,20 @@
 
     <section class="card p-6" aria-labelledby="h-ns">
         <h2 id="h-ns" class="text-xl font-bold">Nameservers</h2>
-        <p class="mt-1 text-sm">Point the domain at our hosting (default) or at another DNS provider.</p>
-        @if ($active)
+        @if (! $canChangeNameservers)
+            <p class="mt-1 text-sm">Your domain uses our nameservers, so your website, email and DNS records work with no setup.</p>
+            <ul class="mt-4 space-y-1.5" aria-label="Our nameservers">
+                @foreach ($defaultNameservers as $value)
+                    <li class="flex items-center gap-2 font-mono text-sm font-semibold text-ink"><x-lucide name="server" class="size-4 text-cobalt" />{{ $value }}</li>
+                @endforeach
+            </ul>
+            @php $current = array_values(array_filter((array) $domain->nameservers)); @endphp
+            @if ($current && array_map('strtolower', $current) !== array_map('strtolower', $defaultNameservers))
+                <p class="mt-3 text-sm">Currently set at the registry: {{ implode(', ', $current) }}. Our team can move it to the nameservers above.</p>
+            @endif
+            <p class="mt-4 text-sm"><a href="#h-dns" class="font-semibold text-cobalt hover:underline">Manage your records in the zone editor below</a>: A, AAAA, CNAME, MX, TXT, SRV and CAA.</p>
+        @elseif ($active)
+            <p class="mt-1 text-sm">Point the domain at our hosting (default) or at another DNS provider.</p>
             <form method="POST" action="{{ route('dashboard.domains.nameservers', $domain) }}" class="mt-4 space-y-3" novalidate>
                 @csrf @method('PUT')
                 @foreach ($ns as $i => $value)
@@ -82,6 +96,7 @@
                 </div>
             </form>
         @else
+            <p class="mt-1 text-sm">Point the domain at our hosting (default) or at another DNS provider.</p>
             <ul class="mt-4 space-y-1 text-sm font-semibold text-ink">
                 @foreach (array_filter($ns) as $value)<li>{{ $value }}</li>@endforeach
             </ul>
@@ -114,18 +129,29 @@
     <section class="card p-6" aria-labelledby="h-epp">
         <h2 id="h-epp" class="text-xl font-bold">Transfer out (EPP code)</h2>
         <p class="mt-1 text-sm">Moving this domain to another registrar? You'll need its EPP (authorisation) code. Keep it private: anyone with it can move your domain.</p>
-        @if ($epp)
-            <div class="mt-4 rounded-[var(--radius-control)] border border-line-sky bg-ice px-4 py-3">
-                <p class="text-sm">EPP code for {{ $domain->name }}, shown once:</p>
-                <p class="mt-1 select-all break-all font-mono text-lg font-semibold text-ink">{{ $epp }}</p>
+        @if (! $active)
+            <p class="mt-3 text-sm">Available once the domain is active.</p>
+        @elseif ($domain->hasOpenEppRequest())
+            <p class="mt-4 rounded-[var(--radius-control)] border border-line-sky bg-cobalt-tint px-4 py-3 text-sm font-medium text-cobalt" role="status">
+                Request sent on {{ $domain->epp_requested_at->format('j M Y') }}. Our domain team will reply in your support ticket with the code, usually within one working day.
+                @if ($domain->epp_ticket_id)<a href="{{ route('dashboard.tickets.show', $domain->epp_ticket_id) }}" class="font-semibold underline underline-offset-2">Open the ticket</a>@endif
+            </p>
+        @elseif ($domain->eppLocked())
+            <div class="mt-4">
+                <button type="button" class="btn-outline cursor-not-allowed opacity-60" aria-disabled="true" aria-describedby="epp-lock-note">
+                    <x-lucide name="lock" class="size-4" />Get EPP code
+                </button>
+                <p id="epp-lock-note" class="mt-2 text-sm">
+                    Available from {{ $domain->eppAvailableFrom()->format('j M Y') }}. Registries do not allow a transfer in the first {{ config('registrars.epp_lock_days') }} days after a domain is bought.
+                </p>
             </div>
-        @elseif ($active)
+        @else
             <form method="POST" action="{{ route('dashboard.domains.epp', $domain) }}" class="mt-4">
                 @csrf
-                <button class="btn-outline"><x-lucide name="key-round" class="size-4" />Show EPP code</button>
+                <button class="btn-outline"><x-lucide name="key-round" class="size-4" />Get EPP code</button>
+                <p class="mt-2 text-sm">For your security the code is not shown here: we open a support ticket and our domain team replies there with the code.
+                    @if ($domain->epp_sent_at) Last code sent on {{ $domain->epp_sent_at->format('j M Y') }}. @endif</p>
             </form>
-        @else
-            <p class="mt-3 text-sm">Available once the domain is active.</p>
         @endif
     </section>
 

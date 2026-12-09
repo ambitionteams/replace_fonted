@@ -12,7 +12,7 @@ class DomainTld extends Model
 
     protected $fillable = [
         'tld', 'category', 'is_featured', 'is_promo', 'min_years', 'max_years',
-        'epp_required', 'is_active', 'sort_order',
+        'epp_required', 'is_active', 'sort_order', 'auto_purchase',
     ];
 
     protected function casts(): array
@@ -22,6 +22,7 @@ class DomainTld extends Model
             'is_promo' => 'boolean',
             'epp_required' => 'boolean',
             'is_active' => 'boolean',
+            'auto_purchase' => 'boolean',
             'min_years' => 'integer',
             'max_years' => 'integer',
         ];

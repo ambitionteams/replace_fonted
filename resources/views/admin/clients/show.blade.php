@@ -4,31 +4,35 @@
 <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.clients') }}" class="font-semibold text-cobalt hover:underline">Clients</a> <span aria-hidden="true">/</span> {{ $client->name }}</nav>
 <div class="mt-3 flex flex-wrap items-center gap-3">
     <h1 class="text-3xl font-bold">{{ $client->name }}</h1>
+    @if ($client->clientLabel())<span class="pill-muted price">{{ $client->clientLabel() }}</span>@endif
     <x-status :status="$client->status" />
     @if ($client->hasTwoFactor())<span class="pill-good"><span class="pill-dot" aria-hidden="true"></span>2FA on</span>@endif
+    @if (auth()->user()->hasPermission('orders.manage') && $client->role === 'client')
+        <a href="{{ route('admin.orders.create', ['client' => $client->id]) }}" class="btn-soft ml-auto px-3 py-1.5 text-sm"><x-lucide name="plus" class="size-4" />Add new order</a>
+    @endif
 </div>
 
 <div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="min-w-0 space-y-6">
         <section class="card overflow-x-auto p-6" aria-labelledby="h-services">
             <h2 id="h-services" class="text-xl font-bold">Services</h2>
-            <table class="data-table mt-4 w-full min-w-[36rem]">
-                <thead><tr><th scope="col">Service</th><th scope="col">Domain</th><th scope="col">Next due</th><th scope="col">Status</th></tr></thead>
+            <table class="data-table mt-4 w-full min-w-[52rem]">
+                <thead><tr><th scope="col">Service</th><th scope="col">Domain</th><th scope="col">Registered</th><th scope="col">First payment</th><th scope="col">Recurring</th><th scope="col">Cycle</th><th scope="col">Next due</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                     @forelse ($client->services as $service)
-                        <tr><td><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a></td><td class="break-all">{{ $service->domain }}</td><td>{{ $service->next_due_at?->format('j M Y') }}</td><td><x-status :status="$service->status" /></td></tr>
-                    @empty <tr><td colspan="4">No services.</td></tr> @endforelse
+                        <tr><td><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->legacy_whmcs_service_id)<span class="block text-sm">WHMCS #{{ $service->legacy_whmcs_service_id }}</span>@endif</td><td class="break-all">{{ $service->domain }}</td><td class="whitespace-nowrap">{{ $service->created_at?->format('j M Y') }}</td><td>@if ($service->first_payment_amount !== null)<x-money :amount="$service->first_payment_amount" :currency="$service->currency" />@else – @endif</td><td><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></td><td>{{ $service->cycleLabel() }}</td><td class="whitespace-nowrap">{{ $service->next_due_at?->format('j M Y') }}</td><td><x-status :status="$service->status" /></td></tr>
+                    @empty <tr><td colspan="8">No services.</td></tr> @endforelse
                 </tbody>
             </table>
         </section>
         <section class="card overflow-x-auto p-6" aria-labelledby="h-domains">
             <h2 id="h-domains" class="text-xl font-bold">Domains</h2>
-            <table class="data-table mt-4 w-full min-w-[30rem]">
-                <thead><tr><th scope="col">Domain</th><th scope="col">Expires</th><th scope="col">Status</th></tr></thead>
+            <table class="data-table mt-4 w-full min-w-[44rem]">
+                <thead><tr><th scope="col">Domain</th><th scope="col">Registered</th><th scope="col">First payment</th><th scope="col">Recurring / yr</th><th scope="col">Expires</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                     @forelse ($client->domains as $domain)
-                        <tr><td class="break-all">{{ $domain->name }}</td><td>{{ $domain->expires_at?->format('j M Y') }}</td><td><x-status :status="$domain->status" /></td></tr>
-                    @empty <tr><td colspan="3">No domains.</td></tr> @endforelse
+                        <tr><td class="break-all">{{ $domain->name }}@if ($domain->legacy_whmcs_domain_id)<span class="block text-sm">WHMCS #{{ $domain->legacy_whmcs_domain_id }}</span>@endif</td><td class="whitespace-nowrap">{{ ($domain->registered_at ?? $domain->created_at)?->format('j M Y') }}</td><td>@if ($domain->first_payment_amount !== null)<x-money :amount="$domain->first_payment_amount" :currency="$domain->currency" />@else – @endif</td><td><x-money :amount="$domain->recurring_amount" :currency="$domain->currency" /></td><td class="whitespace-nowrap">{{ $domain->expires_at?->format('j M Y') }}</td><td><x-status :status="$domain->status" /></td></tr>
+                    @empty <tr><td colspan="6">No domains.</td></tr> @endforelse
                 </tbody>
             </table>
         </section>
@@ -38,7 +42,7 @@
                 <thead><tr><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Total</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                     @forelse ($invoices as $invoice)
-                        <tr><td><a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a></td><td>{{ $invoice->created_at->format('j M Y') }}</td><td><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td><td><x-status :status="$invoice->status" /></td></tr>
+                        <tr><td><a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a>@if ($invoice->legacy_whmcs_invoice_id)<span class="block text-sm">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</span>@endif</td><td>{{ $invoice->created_at->format('j M Y') }}</td><td><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td><td><x-status :status="$invoice->status" /></td></tr>
                     @empty <tr><td colspan="4">No invoices.</td></tr> @endforelse
                 </tbody>
             </table>
@@ -57,6 +61,8 @@
         <section class="card p-6 text-sm" aria-labelledby="h-details">
             <h2 id="h-details" class="text-xl font-bold">Details</h2>
             <dl class="mt-3 space-y-2">
+                <div><dt>Client ID</dt><dd class="price font-semibold text-ink">{{ $client->clientLabel() ?? '–' }}</dd></div>
+                @if ($client->support_pin)<div><dt>Support PIN</dt><dd class="price font-semibold tracking-widest text-ink">{{ $client->support_pin }}</dd></div>@endif
                 <div><dt>Email</dt><dd class="break-all font-semibold text-ink">{{ $client->email }}</dd></div>
                 <div><dt>Phone</dt><dd class="font-semibold text-ink">{{ $client->phone ?: '—' }}</dd></div>
                 <div><dt>Account type</dt><dd class="font-semibold text-ink">{{ \App\Models\User::ACCOUNT_TYPES[$client->account_type] ?? 'Personal' }}</dd></div>
@@ -104,7 +110,7 @@
                     <label for="w-method" class="field-label mt-4">Paid by</label>
                     <select id="w-method" name="method" class="field py-2.5"><option value="">Choose</option>@foreach (\App\Models\WalletTransaction::METHODS as $value => $label)<option value="{{ $value }}" @selected(old('method') === $value)>{{ $label }}</option>@endforeach</select>
                     @error('method')<p class="field-error">{{ $message }}</p>@enderror
-                    <label for="w-ref" class="field-label mt-4">Transaction ID <span class="font-normal">(required to add funds)</span></label>
+                    <label for="w-ref" class="field-label mt-4">Transaction ID <span class="font-normal">(required to add funds or credit)</span></label>
                     <input id="w-ref" name="reference" value="{{ old('reference') }}" maxlength="120" class="field py-2.5 font-mono" autocomplete="off" placeholder="UTR / UPI ref. no.">
                     @error('reference')<p class="field-error">{{ $message }}</p>@enderror
                     <label for="w-note" class="field-label mt-4">Note <span class="font-normal">(required for adjustments)</span></label>
