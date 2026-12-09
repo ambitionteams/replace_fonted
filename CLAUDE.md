@@ -1,6 +1,7 @@
 # AmbitionHost.in — Permanent Project Rules
 
-> Read this file, `docs/SRS.md` (requirements + status + open questions) and `PROGRESS.md` before doing anything. They are the memory of this
+> Read this file, `docs/BLUEPRINT.md` (owner's master blueprint, Hindi; PDF `docs/AmbitionHost-Master-Blueprint.pdf`),
+> `docs/SRS.md` (requirements + status + open questions) and `PROGRESS.md` before doing anything. They are the memory of this
 > project across sessions and Claude accounts. Git history is the source of truth.
 
 ## 1. What we are building
