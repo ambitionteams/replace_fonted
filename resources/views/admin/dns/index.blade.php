@@ -23,7 +23,7 @@
     </x-ui.alert>
 @endif
 
-<div class="mt-6 flex flex-wrap items-center gap-3">
+<div class="mt-6 mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs">
     <form method="GET" class="min-w-0 flex-1 basis-56 sm:max-w-sm" role="search">
         <label for="dns-q" class="sr-only">Search domains</label>
         <x-ui.input id="dns-q" type="search" name="q" icon="search" :value="$q" placeholder="Search domains" />
@@ -38,7 +38,7 @@
     </nav>
 </div>
 
-<x-ui.table class="mt-4" label="DNS zones" :empty="$domains->isEmpty()" empty-title="No domains match" empty-icon="network">
+<x-ui.table label="DNS zones" :empty="$domains->isEmpty()" empty-title="No domains match" empty-icon="network">
     <x-slot:head><th scope="col">Domain</th><th scope="col">Client</th><th scope="col">DNS</th><th scope="col" class="num">Records</th><th scope="col">Last published</th><th scope="col"><span class="sr-only">Open</span></th></x-slot:head>
     @foreach ($domains as $domain)
         <tr>
@@ -59,5 +59,5 @@
         </tr>
     @endforeach
 </x-ui.table>
-<div class="mt-4">{{ $domains->links() }}</div>
+<div class="mt-4">{{ $domains->links('admin.partials.pager') }}</div>
 @endsection

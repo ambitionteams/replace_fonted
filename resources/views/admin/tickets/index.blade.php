@@ -13,7 +13,7 @@
     @foreach ($tickets as $ticket)
         <tr>
             <td class="min-w-56"><a href="{{ route('admin.tickets.show', $ticket) }}" class="font-semibold text-ink hover:text-cobalt hover:underline"><span class="text-cobalt">#{{ $ticket->number }}</span> {{ \Illuminate\Support\Str::limit($ticket->subject, 50) }}</a></td>
-            <td class="whitespace-nowrap">{{ $ticket->user->email }}</td>
+            <td class="max-w-[14rem]"><span class="block truncate" title="{{ $ticket->user->email }}">{{ $ticket->user->email }}</span></td>
             <td>{{ $ticket->departmentName() }}</td>
             <td>@php $prio = $ticket->priority; @endphp<x-ui.badge :variant="['high' => 'danger', 'urgent' => 'danger', 'medium' => 'warning'][$prio] ?? 'muted'">{{ \App\Services\Support\TicketService::PRIORITIES[$prio] ?? $prio }}</x-ui.badge></td>
             <td class="whitespace-nowrap">{{ $ticket->last_reply_at?->diffForHumans() }}</td>

@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'VPS nodes'])
 
 @section('admin')
-<x-ui.page-header title="VPS nodes" description="Virtualizor, Proxmox VE and SolusVM panels. Link a client's VPS service to its virtual machine and they get power, console, reinstall and usage in their dashboard.">
+<x-ui.page-header title="VPS nodes" description="KVM (License-Free), Virtualizor, Proxmox VE and SolusVM panels. Link a client's VPS service to its virtual machine and they get power, console, reinstall and usage in their dashboard.">
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.vps-nodes.create')">Add VPS node</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 
@@ -11,7 +11,7 @@
         <tr>
             <td class="font-semibold text-ink">{{ $node->name }}</td>
             <td><x-ui.badge variant="outline">{{ $node->driverLabel() }}</x-ui.badge></td>
-            <td class="break-all font-mono text-xs">{{ $node->hostname }}</td>
+            <td class="max-w-[14rem] font-mono text-xs"><span class="block truncate" title="{{ $node->hostname }}">{{ $node->hostname }}</span></td>
             <td>{{ $node->location ?: '–' }}</td>
             <td class="num">{{ $node->services_count }}</td>
             <td><x-status :status="$node->is_active ? 'active' : 'inactive'" /></td>

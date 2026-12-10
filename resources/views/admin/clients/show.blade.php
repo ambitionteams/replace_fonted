@@ -27,9 +27,8 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-<div class="grid grid-cols-[minmax(0,1fr)] gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
-    <div class="min-w-0">
-        <x-ui.tabs id="client" :tabs="$tabs" hash label="Client records">
+{{-- Full-width record tabs so multi-column tables never squeeze beside profile cards --}}
+<x-ui.tabs id="client" :tabs="$tabs" hash label="Client records">
             <x-ui.tabs.panel name="services">
                 <x-ui.table label="Services" :empty="$client->services->isEmpty()" empty-title="No services" empty-icon="server">
                     <x-slot:head><th scope="col">Service</th><th scope="col">Registered</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring</th><th scope="col">Cycle</th><th scope="col">Next due</th><th scope="col">Status</th></x-slot:head>
@@ -52,7 +51,16 @@
                     <x-slot:head><th scope="col">Domain</th><th scope="col">Registered</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring / yr</th><th scope="col">Expires</th><th scope="col">Status</th></x-slot:head>
                     @foreach ($client->domains as $domain)
                         <tr>
-                            <td class="whitespace-nowrap font-semibold text-ink">{{ $domain->name }}@if ($domain->legacy_whmcs_domain_id)<span class="block text-xs font-normal text-ink-soft">WHMCS #{{ $domain->legacy_whmcs_domain_id }}</span>@endif</td>
+                            <td class="whitespace-nowrap font-semibold text-ink">
+                                @if (Route::has('admin.domains.show'))
+                                    <a href="{{ route('admin.domains.show', $domain) }}" class="text-cobalt hover:underline">{{ $domain->name }}</a>
+                                @else
+                                    {{ $domain->name }}
+                                @endif
+                                @if ($domain->legacy_whmcs_domain_id)
+                                    <span class="block text-xs font-normal text-ink-soft">WHMCS #{{ $domain->legacy_whmcs_domain_id }}</span>
+                                @endif
+                            </td>
                             <td class="whitespace-nowrap">{{ ($domain->registered_at ?? $domain->created_at)?->format('j M Y') }}</td>
                             <td class="num whitespace-nowrap">@if ($domain->first_payment_amount !== null)<x-money :amount="$domain->first_payment_amount" :currency="$domain->currency" />@else – @endif</td>
                             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$domain->recurring_amount" :currency="$domain->currency" /></td>
@@ -89,9 +97,8 @@
                 </x-ui.table>
             </x-ui.tabs.panel>
         </x-ui.tabs>
-    </div>
 
-    <aside class="grid min-w-0 content-start gap-6 lg:grid-cols-2 2xl:grid-cols-1">
+<div @class(['mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-2', 'xl:grid-cols-3' => $staff->hasPermission('clients.edit')])>
         <x-ui.card as="section" aria-labelledby="h-details" :padding="false">
             <x-ui.card.header border><x-ui.card.title id="h-details">Details</x-ui.card.title></x-ui.card.header>
             <dl class="divide-y divide-line-sky text-sm">
@@ -169,6 +176,5 @@
                 </form>
             </x-ui.card>
         @endif
-    </aside>
 </div>
 @endsection

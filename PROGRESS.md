@@ -4,6 +4,11 @@
 
 ## Current status
 
+**2026-12-10 (admin layout pass): Every admin page reorganized with full-width tables & unified toolbars.**
+- **Full-width data tables (no side-card squeeze):** Reworked `admin/clients/index.blade.php` (moved `Verify a caller` inline beside Search/Role inside a unified top toolbar card; full-width 8-column table with email truncation + `Open` action), `admin/clients/show.blade.php` (full-width record tabs with domain links above a balanced `Details / Wallet / Access` grid), `admin/dns/providers.blade.php` (full-width providers table above a 2-column Nameservers + Setup guide grid), `admin/staff/index.blade.php` (full-width staff table above a 4-column Add staff card), and `admin/orders/show.blade.php` (`2xl:grid-cols-[minmax(0,1fr)_21rem]` so order items get full width at 1280px–1440px).
+- **Consistent toolbars, truncation & pagination:** Wrapped `admin/partials/search.blade.php`, `admin/wallet/index.blade.php`, `admin/dns/index.blade.php`, and `admin/audit.blade.php` in matching `bg-paper border-line-sky rounded-xl shadow-xs` toolbar cards; added cell truncation (`title` tooltip) to `admin/invoices/index.blade.php`, `admin/tickets/index.blade.php`, and `admin/vps-nodes/index.blade.php`; standardized `admin.partials.pager` across Wallet & DNS Manager.
+- **Verified & built:** Rebuilt Vite bundle (`npm run build`), warmed Blade views (`php artisan view:cache`), and passed **58 targeted tests (976 assertions)** across `AdminTest`, `ClientIdentityTest`, `AdminDomainsTest`, `StaffRolesTest`, `OrdersTest`, `DnsManagerTest`, `KvmDriverTest`, `LightThemeTest`, and `RouteAuditTest`.
+
 **2026-12-10 (admin UI polish, owner request "premium"):** `layouts/admin` body has class `adm`; `app.css` admin block: 16px base
 (public site stays 17px), 15rem sidebar with a cobalt→indigo active marker, page headers with a hairline, denser tables
 (`.adm .ui-table`), button depth. Lists fit 1280px without sideways scroll (orders, services, client page, servers, staff,

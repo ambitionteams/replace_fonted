@@ -61,7 +61,7 @@
     @endif
 @endif
 
-<div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6 2xl:grid-cols-[minmax(0,1fr)_21rem]">
     <div class="grid min-w-0 content-start gap-6">
         <x-ui.card as="section" aria-labelledby="h-items" :padding="false">
             <x-ui.card.header border><x-ui.card.title id="h-items">Items</x-ui.card.title></x-ui.card.header>

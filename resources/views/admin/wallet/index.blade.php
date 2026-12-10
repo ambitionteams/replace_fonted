@@ -11,17 +11,19 @@
     @endforelse
 </section>
 
-<form method="GET" class="mb-4 flex flex-wrap items-end gap-3" role="search">
-    <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-sm">
-        <x-ui.label for="w-q">Client or transaction ID</x-ui.label>
-        <x-ui.input id="w-q" name="q" type="search" icon="search" :value="request('q')" />
+<form method="GET" class="mb-4 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs" role="search">
+    <div class="flex flex-wrap items-end gap-3">
+        <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-md">
+            <x-ui.label for="w-q">Client or transaction ID</x-ui.label>
+            <x-ui.input id="w-q" name="q" type="search" icon="search" :value="request('q')" />
+        </div>
+        <div class="grid min-w-[9.5rem] gap-1.5">
+            <x-ui.label for="w-source">Type</x-ui.label>
+            <x-ui.select id="w-source" name="source" :options="['' => 'All'] + \App\Models\WalletTransaction::SOURCES" :selected="request('source')" />
+        </div>
+        <x-ui.button variant="outline" icon="list-filter">Filter</x-ui.button>
+        @if (filled(request('q')) || filled(request('source')))<x-ui.button variant="ghost" :href="route('admin.wallet')">Reset</x-ui.button>@endif
     </div>
-    <div class="grid gap-1.5">
-        <x-ui.label for="w-source">Type</x-ui.label>
-        <x-ui.select id="w-source" name="source" :options="['' => 'All'] + \App\Models\WalletTransaction::SOURCES" :selected="request('source')" />
-    </div>
-    <x-ui.button variant="outline" icon="list-filter">Filter</x-ui.button>
-    @if (filled(request('q')) || filled(request('source')))<x-ui.button variant="ghost" :href="route('admin.wallet')">Reset</x-ui.button>@endif
 </form>
 
 <x-ui.table label="Wallet transactions" :empty="$transactions->isEmpty()" empty-title="No wallet transactions yet" empty-icon="wallet">
@@ -38,5 +40,5 @@
         </tr>
     @endforeach
 </x-ui.table>
-<div class="mt-4">{{ $transactions->links() }}</div>
+<div class="mt-4">{{ $transactions->links('admin.partials.pager') }}</div>
 @endsection
