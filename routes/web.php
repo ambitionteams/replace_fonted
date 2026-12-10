@@ -205,6 +205,10 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/services', [Admin\ServiceController::class, 'index'])->name('services');
         Route::post('/services/{service}/action', [Admin\ServiceController::class, 'action'])->name('services.action');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
+        Route::get('/domains/export', [Admin\DomainController::class, 'export'])->name('domains.export');
+        Route::post('/domains/bulk', [Admin\DomainController::class, 'bulk'])->middleware('throttle:30,1,admin.domains.bulk')->name('domains.bulk');
+        Route::get('/domains/{domain}', [Admin\DomainController::class, 'show'])->whereNumber('domain')->name('domains.show');
+        Route::put('/domains/{domain}', [Admin\DomainController::class, 'update'])->whereNumber('domain')->name('domains.update');
         Route::post('/domains/{domain}/action', [Admin\DomainController::class, 'action'])->name('domains.action');
         Route::post('/domains/{domain}/epp', [Admin\DomainController::class, 'epp'])->middleware('throttle:20,1,admin.domains.epp')->name('domains.epp');
         Route::get('/invoices', [Admin\InvoiceController::class, 'index'])->name('invoices');

@@ -70,3 +70,25 @@
 5. **सेल्स रिपोर्टिंग:** डैशबोर्ड पर बिक्री के आँकड़े और सस्पेंडेड सेवाओं का डेटा दिखाएं।
 
 **चेकलिस्ट:** प्रत्येक कोड बदलाव के बाद यूनिट टेस्ट चलाएं। यदि कोई बग मिलता है, तो एरर को लॉग करें और समस्या ठीक करें।
+
+---
+
+## 8. WHMCS Competitor Finalization Roadmap (10 December 2026)
+
+मालिक के नए निर्देशों के अनुसार, अब हर मॉड्यूल को **एक-एक करके 100% पूरा (finalize)** किया जाएगा ताकि सिस्टम 10,000+ क्लाइंट्स/डोमेन/सर्विसेज पर भी WHMCS/WHM जैसा तेज़, स्केलेबल और आसान रहे:
+
+1. **एक मॉड्यूल एक समय में (One-Module-at-a-Time Finalization):** जब तक एक मॉड्यूल पूरा, टेस्टेड और पॉलिश न हो जाए, अगले मॉड्यूल को अधूरा नहीं छोड़ा जाएगा।
+2. **High-Density Scalable Admin UI (10,000+ Records):** लंबे कार्ड-लिस्ट की जगह कॉम्पैक्ट, स्कैन करने योग्य WHMCS/WHM-style डेटा टेबल्स, सेलेक्टेबल पेजिनेशन (`25 / 50 / 100 / 250` प्रति पेज), साफ़ लेबल्ड फ़िल्टर्स, **CSV / Excel Export**, और **Bulk Actions** — क्रम: **Domains** → **Services** → **Clients** → **Invoices** → **Orders** → **Wallet**।
+3. **Domains मॉड्यूल Finalization (Module 1):**
+   - कॉम्पैक्ट टेबल + डेडिकेटेड `/admin/domains/{domain}` Manage पेज (Registrar असाइनमेंट, Auto-Renew और Registrar Lock के 1-क्लिक टॉगल, NS1–NS4 एडिटर + रजिस्ट्रार पुश, Expiry व Billing एडिट, एक बार दिखने वाला EPP कोड फेच, DNS Zone लिंक, ऑडिट लॉग)।
+   - फ़िल्टर्ड डेटा के साथ स्ट्रीम्ड **CSV / Excel Export** (20,000+ डोमेन के लिए भी सुरक्षित), Bulk Actions (`auto_renew_on/off`, `lock_on/off`, `sync`), और ऊपर Registrars API व DNS Manager के त्वरित लिंक।
+4. **3-Option DNS Hosting:**
+   - (a) **WHM / cPanel Zone-Only DNS (`whm_dns`):** केवल `adddns` / `dumpzone` / `addzonerecord` / `removezonerecord` — किसी भी क्लाइंट डोमेन के लिए कभी cPanel अकाउंट या Addon Domain नहीं बनेगा।
+   - (b) **Cloudflare API (`cloudflare`):** ज़ोन-वाइज़ Cloudflare नेमसर्वर व प्रॉक्सी।
+   - (c) **2GB RAM VPS PowerDNS (`powerdns`):** `scripts/dns-vps/install-powerdns.sh` से 1-क्लिक डिप्लॉयमेंट + Default मार्क करने पर नेमसर्वर अपने आप पूरे ऐप में सिंक।
+5. **Payment Gateways Admin UI (`/admin/gateways`) [Next Module — Module 2]:**
+   - Admin पैनल से ही **Razorpay**, **Stripe**, **Dodo Payments**, और **Offline Bank/UPI** को Enable/Disable करना, encrypted API keys/secrets सेव करना, Test Mode टॉगल करना और Webhook URL देखना (`.env` मैन्युअली एडिट किए बिना)।
+6. **Zero-License Open-Source KVM / Proxmox + Telegram/SMTP Testing + WHMCS 10k–20k Migration + GitHub Push:**
+   - बिना लाइसेंस वाला ओपन-सोर्स KVM (`scripts/kvm-agent/`) व Proxmox VE सपोर्ट (डेमो/लोकल टेस्ट के लिए built-in Simulator)।
+   - `/admin/settings#order-alerts` में 1-क्लिक Telegram Bot टेस्ट व SMTP टेस्ट ईमेल।
+   - `php artisan whmcs:import` से 10,000–20,000 क्लाइंट्स का सुरक्षित माइग्रेशन और हर पूरे हुए माइलस्टोन को GitHub पर push करना।

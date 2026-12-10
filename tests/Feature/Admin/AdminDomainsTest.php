@@ -1,0 +1,152 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\AuditLog;
+use App\Models\Domain;
+use App\Models\Registrar;
+use App\Models\User;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Tests\Feature\Billing\BillingTestCase;
+
+class AdminDomainsTest extends BillingTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['admin.require_two_factor' => false]);
+    }
+
+    private function admin(): User
+    {
+        return User::factory()->create(['role' => 'admin']);
+    }
+
+    private function makeDomain(User $user, array $attrs = []): Domain
+    {
+        return Domain::create($attrs + [
+            'user_id' => $user->id,
+            'name' => 'demo-shop.in',
+            'tld' => 'in',
+            'status' => 'active',
+            'currency' => 'INR',
+            'recurring_amount' => 799,
+            'auto_renew' => true,
+            'registrar_lock' => true,
+            'registered_at' => now()->subMonths(6),
+            'expires_at' => now()->addMonths(6)->startOfDay(),
+        ]);
+    }
+
+    public function test_scalable_table_filters_and_per_page_pagination(): void
+    {
+        $admin = $this->admin();
+        $clientA = User::factory()->billedIn()->create(['email' => 'alpha@example.in', 'client_number' => 5001]);
+        $clientB = User::factory()->billedIn()->create(['email' => 'beta@example.in', 'client_number' => 5002]);
+        $reg = Registrar::create(['module' => 'bigrock', 'name' => 'BigRock', 'is_active' => true, 'credentials' => []]);
+
+        $this->makeDomain($clientA, ['name' => 'alpha-store.in', 'registrar_id' => $reg->id, 'expires_at' => now()->addDays(15)]);
+        $this->makeDomain($clientB, ['name' => 'beta-cloud.com', 'tld' => 'com', 'auto_renew' => false, 'status' => 'expired', 'expires_at' => now()->subDays(5)]);
+
+        $this->actingAs($admin)->get(route('admin.domains', ['per_page' => 100]))
+            ->assertOk()
+            ->assertSee('alpha-store.in')
+            ->assertSee('beta-cloud.com')
+            ->assertSee('Export CSV');
+
+        // Filter by client number, registrar, auto_renew, and expiry window
+        $this->get(route('admin.domains', ['q' => '5001']))->assertOk()->assertSee('alpha-store.in')->assertDontSee('beta-cloud.com');
+        $this->get(route('admin.domains', ['registrar' => $reg->id]))->assertOk()->assertSee('alpha-store.in')->assertDontSee('beta-cloud.com');
+        $this->get(route('admin.domains', ['auto_renew' => '0']))->assertOk()->assertSee('beta-cloud.com')->assertDontSee('alpha-store.in');
+        $this->get(route('admin.domains', ['expiring' => '30']))->assertOk()->assertSee('alpha-store.in')->assertDontSee('beta-cloud.com');
+        $this->get(route('admin.domains', ['expiring' => 'expired']))->assertOk()->assertSee('beta-cloud.com')->assertDontSee('alpha-store.in');
+    }
+
+    public function test_csv_export_streams_filtered_domains_with_excel_bom_and_formula_guard(): void
+    {
+        $admin = $this->admin();
+        $client = User::factory()->billedIn()->create(['name' => '=CMD()', 'email' => 'csv@example.in', 'client_number' => 9001]);
+        $this->makeDomain($client, ['name' => 'export-me.in']);
+        $this->makeDomain($client, ['name' => 'skip-me.com', 'tld' => 'com', 'status' => 'cancelled']);
+
+        $this->actingAs($client)->get(route('admin.domains.export'))->assertNotFound();
+
+        $res = $this->actingAs($admin)->get(route('admin.domains.export', ['status' => 'active']))->assertOk();
+        $this->assertStringContainsString('text/csv', (string) $res->headers->get('Content-Type'));
+        $body = $res->streamedContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $body);
+        $this->assertStringContainsString('export-me.in', $body);
+        $this->assertStringNotContainsString('skip-me.com', $body);
+        $this->assertStringContainsString("'=CMD()", $body);
+        $this->assertTrue(AuditLog::where('action', 'domain.exported')->exists());
+    }
+
+    public function test_bulk_actions_and_row_toggles_update_domains(): void
+    {
+        $admin = $this->admin();
+        $client = User::factory()->billedIn()->create();
+        $d1 = $this->makeDomain($client, ['name' => 'bulk-one.in', 'auto_renew' => true, 'registrar_lock' => true]);
+        $d2 = $this->makeDomain($client, ['name' => 'bulk-two.in', 'auto_renew' => true, 'registrar_lock' => true]);
+
+        $this->actingAs($admin)->post(route('admin.domains.bulk'), [
+            'bulk_action' => 'auto_renew_off',
+            'ids' => [$d1->id, $d2->id],
+        ])->assertSessionHas('status');
+
+        $this->assertFalse($d1->fresh()->auto_renew);
+        $this->assertFalse($d2->fresh()->auto_renew);
+
+        $this->post(route('admin.domains.action', $d1), ['action' => 'toggle_auto_renew'])->assertSessionHas('status');
+        $this->assertTrue($d1->fresh()->auto_renew);
+
+        $this->post(route('admin.domains.action', $d1), ['action' => 'toggle_lock'])->assertSessionHas('status');
+        $this->assertFalse($d1->fresh()->registrar_lock);
+    }
+
+    public function test_domain_detail_page_updates_registrar_billing_lock_and_nameservers(): void
+    {
+        $admin = $this->admin();
+        $registrar = Registrar::create([
+            'module' => 'cosmotown',
+            'name' => 'Cosmotown',
+            'is_active' => true,
+            'credentials' => ['api_key' => 'CT-KEY', 'base_url' => 'https://api.cosmotown.example/v1'],
+        ]);
+        Http::fake(['*' => Http::response(['success' => true, 'data' => []])]);
+
+        $client = User::factory()->billedIn()->create();
+        $domain = $this->makeDomain($client, ['name' => 'manage-me.in']);
+
+        $this->actingAs($admin)->get(route('admin.domains.show', $domain))
+            ->assertOk()
+            ->assertSee('Registration, registrar &amp; billing', false)
+            ->assertSee('Nameservers');
+
+        $this->put(route('admin.domains.update', $domain), [
+            'registrar_id' => $registrar->id,
+            'status' => 'active',
+            'registered_at' => '2026-01-10',
+            'expires_at' => '2028-01-10',
+            'first_payment_amount' => '699.00',
+            'recurring_amount' => '899.00',
+            'auto_renew' => '0',
+            'registrar_lock' => '1',
+        ])->assertSessionHas('status');
+
+        $domain->refresh();
+        $this->assertSame($registrar->id, $domain->registrar_id);
+        $this->assertSame('2028-01-10', $domain->expires_at->toDateString());
+        $this->assertSame('899.00', (string) $domain->recurring_amount);
+        $this->assertFalse($domain->auto_renew);
+
+        $this->post(route('admin.domains.action', $domain), [
+            'action' => 'nameservers',
+            'ns_list' => ['ns1.customdns.in', 'ns2.customdns.in', '', ''],
+        ])->assertSessionHas('status');
+
+        $this->assertSame(['ns1.customdns.in', 'ns2.customdns.in'], $domain->fresh()->nameservers);
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/domains/manage-me.in/nameservers')
+            && $r['nameservers'] === ['ns1.customdns.in', 'ns2.customdns.in']);
+    }
+}

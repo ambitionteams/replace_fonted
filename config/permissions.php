@@ -167,6 +167,7 @@ return [
 
         'admin.domains' => 'domains.view',
         'admin.domains.show' => 'domains.view',
+        'admin.domains.export' => 'domains.view',
         'admin.domains.epp' => 'domains.manage',            // fetch a client's EPP code from the registrar (shown once)
         'admin.domains.*' => 'domains.manage',
 

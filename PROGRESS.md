@@ -4,6 +4,13 @@
 
 ## Current status
 
+**2026-12-10 (late): Blueprint updated + Module 1 (Admin Domains) 100% finalized for 10,000+ domain scale.**
+- **Blueprint (`docs/BLUEPRINT.md` §8):** Added the One-Module-at-a-Time WHMCS Competitor Finalization Roadmap (scalable high-density tables, pagination `25/50/100/250`, CSV/Excel export, bulk actions, 3-option DNS, Payment Gateways Admin UI for Razorpay/Stripe/Dodo, GitHub push per milestone).
+- **Admin Domains (`admin.domains`, `admin.domains.show`, `admin.domains.export`, `admin.domains.bulk`):**
+  - Replaced tall card lists on `/admin/domains` with a compact WHMCS-style data table, 5 clickable KPI summary tiles, clear labeled filters (search by domain/client/email/`#`, status, registrar, auto-renew, expiry window, staff queue, rows per page `25/50/100/250`), bulk actions (`auto_renew_on/off`, `lock_on/off`, `sync`), 1-click row toggles, and streamed UTF-8 BOM **CSV/Excel export** (`domains-YYYY-MM-DD.csv`).
+  - Added dedicated `/admin/domains/{domain}` Manage page (Registrar selector, Status, Registration/Expiry dates, First/Recurring billing, Auto-renew & Registrar lock switches synced with API, NS1–NS4 editor + Reset to default NS, 1-time EPP code fetch, DNS Zone Editor link, and domain AuditLog).
+- **Next module to execute:** **Payment Gateways Admin UI (`/admin/gateways`)** — configure, enable/disable, and test **Razorpay, Stripe, Dodo Payments**, and Offline Bank/UPI from the Admin panel without editing `.env`.
+
 **2026-12-10: Milestone 1 (UI/UX Redesign + Starter Theme Kit) & Milestone 2 (License-Free KVM VPS + Workflow PDF) complete.**
 - **Milestone 1 (UI/UX Redesign + Starter Theme Kit):** Finalized the shadcn-style Blade UI Kit (`resources/views/components/ui/*`, `docs/UI-KIT.md`) across public pages, client portal, and admin shell while keeping all `LightThemeTest` and `RouteAuditTest` guards green. Added conversion CTAs to `components/home/hero.blade.php`, WHMCS-style **New order** CTA on `admin/dashboard.blade.php`, **KVM VPS** quick action on `dashboard/index.blade.php`, and **Download starter theme** (`GET /{admin}/themes/starter-kit`, `ThemeController::starterKit()`) on `/admin/themes` so any company can customize Blade views while inheriting centralised Admin Pricing (`PricingService`, `<x-price>`, `<x-tld-price>`) and brand settings.
 - **Milestone 2 (100% License-Free KVM VPS + 3-Option DNS + SMTP Test + Workflow Comparison PDF):**
@@ -109,13 +116,13 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
 ### ▶ Exact next step to execute (owner, 2026-12-10)
-1. **Milestone 3 — WHMCS Admin & Client Parity:**
-   - Client Activity Log & Email Log tabs on `/admin/clients/{user}` (`AuditLog` + sent mail log).
-   - Admin Email Template Editor & Mass Mail tool.
-   - Admin Payment Gateways settings screen (Razorpay / Stripe keys & mode without editing `.env` manually).
-   - Downloadable PDF GST Invoices + Credit Notes / Refunds / Quotes.
-2. **Milestone 4 — Product Add-ons & Domain/Support Extras:** Configurable Options (extra RAM/IPs/backups), Per-TLD Registrar selection, WHOIS/ID Protection/Child NS, Knowledgebase & Announcements.
-3. **Milestone 5 — Resale & Headless Packaging:** Headless REST API + PHP SDK, Web Install Wizard, License Key & Update Channel.
+1. **Next Module — Payment Gateways Admin UI (`/admin/gateways`) & Scalable Tables Rollout:**
+   - Admin Payment Gateways settings UI to configure/enable/disable **Razorpay**, **Stripe**, **Dodo Payments**, and Offline UPI/Bank (encrypted keys, test mode toggle, webhook URLs).
+   - Continue high-density WHMCS table + CSV/Excel export + bulk actions rollout to Services, Clients, Invoices, Orders, and Wallet.
+2. **Milestone 3 — WHMCS Admin & Client Parity:**
+   - Client Activity Log & Email Log tabs on `/admin/clients/{user}`, Admin Email Template Editor & Mass Mail, Downloadable PDF GST Invoices + Credit Notes / Refunds / Quotes.
+3. **Milestone 4 — Product Add-ons & Domain/Support Extras:** Configurable Options (extra RAM/IPs/backups), Per-TLD Registrar selection, WHOIS/ID Protection/Child NS, Knowledgebase & Announcements.
+4. **Milestone 5 — Resale & Headless Packaging:** Headless REST API + PHP SDK, Web Install Wizard, License Key & Update Channel.
 
 ### Earlier next step (2026-12-06): WHMCS-style admin, part 2
 1. **Orders module** (`/admin/orders`, staff:billing): list with status filter (pending / active / fraud / cancelled), search, order
