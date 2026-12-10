@@ -2,9 +2,10 @@
 
 @section('admin')
 <x-ui.page-header title="Providers & nameservers" :breadcrumb="[['DNS manager', route('admin.dns')], ['Providers']]"
-    description="Where DNS zones are hosted. Connect Cloudflare with an API token, or a PowerDNS server on your own VPS behind your nameservers.">
+    description="Choose where client DNS zones live: WHM/cPanel Zone-Only DNS (no cPanel accounts created), Cloudflare API, or PowerDNS on your own 2GB VPS.">
     <x-slot:actions>
-        <x-ui.button variant="outline" icon="server" :href="route('admin.dns.providers.create', ['driver' => 'powerdns'])">Add PowerDNS VPS</x-ui.button>
+        <x-ui.button variant="outline" icon="shield-check" :href="route('admin.dns.providers.create', ['driver' => 'whm_dns'])">Add WHM/cPanel DNS</x-ui.button>
+        <x-ui.button variant="outline" icon="server" :href="route('admin.dns.providers.create', ['driver' => 'powerdns'])">Add 2GB VPS PowerDNS</x-ui.button>
         <x-ui.button variant="primary" icon="cloud" :href="route('admin.dns.providers.create', ['driver' => 'cloudflare'])">Add Cloudflare</x-ui.button>
     </x-slot:actions>
 </x-ui.page-header>
@@ -54,9 +55,17 @@
 </div>
 
 <x-ui.card as="section" class="mt-6" title="Setting up">
-    <div class="grid gap-6 md:grid-cols-2">
+    <div class="grid gap-6 md:grid-cols-3">
         <div>
-            <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="cloud" class="size-5 text-cobalt" />Cloudflare</h3>
+            <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="shield-check" class="size-5 text-cobalt" />1. WHM / cPanel Zone-Only DNS</h3>
+            <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
+                <li>Create a WHM API token (DNS Zone privileges) or use root password (<code class="font-mono">password:…</code>).</li>
+                <li>Client domains are added only via WHM Zone Manager (<code class="font-mono">adddns</code>) — never in cPanel accounts.</li>
+                <li>Set your default nameservers and mark it Default; they auto-sync site-wide.</li>
+            </ol>
+        </div>
+        <div>
+            <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="cloud" class="size-5 text-cobalt" />2. Cloudflare API</h3>
             <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
                 <li>In Cloudflare, create an API token with Zone: Edit and DNS: Edit for your account.</li>
                 <li>Copy your Account ID from the account home page.</li>
@@ -64,11 +73,11 @@
             </ol>
         </div>
         <div>
-            <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="server" class="size-5 text-cobalt" />PowerDNS on a VPS</h3>
+            <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="server" class="size-5 text-cobalt" />3. 2GB VPS PowerDNS (1-Click)</h3>
             <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
-                <li>Install PowerDNS Authoritative on the VPS and turn on the API (api=yes, api-key, webserver-port 8081).</li>
-                <li>Create glue records for ns1/ns2 at your registrar pointing at the VPS IPs.</li>
-                <li>Add the API URL, key and the nameservers here, then press Test.</li>
+                <li>Run <code class="font-mono">sudo bash scripts/dns-vps/install-powerdns.sh</code> on any 2GB RAM Ubuntu/Debian VPS.</li>
+                <li>Create glue records for <code class="font-mono">ns1</code>/<code class="font-mono">ns2</code> at your registrar pointing at the VPS IP.</li>
+                <li>Paste the printed API URL, key and nameservers here, mark Default, and press Test.</li>
             </ol>
         </div>
     </div>

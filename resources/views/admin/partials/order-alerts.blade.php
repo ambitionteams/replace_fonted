@@ -34,8 +34,10 @@
         <x-ui.card.footer>
             <x-ui.button variant="primary" icon="check">Save order alerts</x-ui.button>
             <x-ui.button variant="outline" icon="send" form="alerts-test" :disabled="! $alerts['token_set'] || ! $fx['telegram_chat_ids']">Send test message</x-ui.button>
+            <x-ui.button variant="outline" icon="mail-check" form="alerts-test-mail">Send test email (SMTP)</x-ui.button>
             <span class="text-sm">Add the bot to the group first, then save and send a test.</span>
         </x-ui.card.footer>
     </form>
     <form id="alerts-test" method="POST" action="{{ route('admin.settings.alerts.test') }}" class="hidden">@csrf</form>
+    <form id="alerts-test-mail" method="POST" action="{{ route('admin.settings.alerts.test-mail') }}" class="hidden">@csrf</form>
 </x-ui.card>

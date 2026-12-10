@@ -8,6 +8,7 @@ use App\Models\Domain;
 use App\Models\Service;
 use App\Services\Dns\Drivers\CloudflareDriver;
 use App\Services\Dns\Drivers\PowerDnsDriver;
+use App\Services\Dns\Drivers\WhmDnsDriver;
 use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class DnsManager
     public function driver(DnsProvider $provider): DnsDriver
     {
         return match ($provider->driver) {
+            'whm_dns' => new WhmDnsDriver($provider),
             'cloudflare' => new CloudflareDriver($provider),
             'powerdns' => new PowerDnsDriver($provider),
             default => throw new DnsException("Unknown DNS driver {$provider->driver}."),

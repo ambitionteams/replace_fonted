@@ -245,4 +245,18 @@ class OrderAlertsTest extends BillingTestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.dashboard'))
             ->assertOk()->assertSee('Awaiting activation')->assertSee($order->number);
     }
+
+    public function test_admin_can_send_smtp_test_email(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin', 'email' => 'boss@example.com']);
+
+        $this->actingAs($admin)->post(route('admin.settings.alerts.test-mail'))
+            ->assertRedirect(route('admin.settings').'#order-alerts')
+            ->assertSessionHas('status');
+
+        Mail::assertSentCount(1);
+        Mail::assertSent(\Illuminate\Mail\Mailable::class, fn ($mail) => $mail->hasTo('sales-team@example.com'));
+        $this->assertTrue(AuditLog::where('action', 'settings.smtp_tested')->exists());
+    }
 }

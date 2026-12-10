@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DnsProvider extends Model
 {
     public const DRIVERS = [
+        'whm_dns' => ['label' => 'WHM / cPanel Zone-Only DNS', 'credential' => 'WHM API token (or password:rootpass)', 'account' => 'WHM username (usually root)', 'url' => true],
         'cloudflare' => ['label' => 'Cloudflare', 'credential' => 'API token (Zone:Edit, DNS:Edit)', 'account' => 'Account ID', 'url' => false],
         'powerdns' => ['label' => 'PowerDNS on a VPS', 'credential' => 'API key (X-API-Key)', 'account' => 'Server ID (usually localhost)', 'url' => true],
     ];

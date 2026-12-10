@@ -209,4 +209,83 @@ class DnsManagerTest extends BillingTestCase
         $this->assertSame(['ns1.example.net', 'ns2.example.net'], config('billing.nameservers'));
         $this->put(route('admin.dns.providers.nameservers'), ['ns' => ['ns1.example.net', '', '', '']])->assertSessionHasErrors('ns');
     }
+
+    public function test_whm_dns_provider_creates_zone_only_syncs_default_nameservers_and_reconciles_records(): void
+    {
+        config(['dns.default_ip' => '203.0.113.10']);
+        $zoneExists = false;
+        $zoneRecords = [
+            ['Line' => 1, 'type' => 'SOA', 'name' => 'myshop.in.', 'ttl' => 86400],
+            ['Line' => 2, 'type' => 'NS', 'name' => 'myshop.in.', 'ttl' => 86400, 'nsdname' => 'ns1.ambitionhost.in.'],
+            ['Line' => 3, 'type' => 'A', 'name' => 'old.myshop.in.', 'ttl' => 3600, 'address' => '192.0.2.1'],
+        ];
+
+        Http::fake(function (HttpRequest $r) use (&$zoneExists, &$zoneRecords) {
+            $path = parse_url($r->url(), PHP_URL_PATH);
+            $fn = basename((string) $path);
+            $ok = fn (array $data = []) => Http::response(['metadata' => ['result' => 1], 'data' => $data]);
+
+            return match ($fn) {
+                'version' => $ok(['version' => '11.120.0.10']),
+                'dumpzone' => $zoneExists
+                    ? $ok(['zone' => [['record' => $zoneRecords]]])
+                    : Http::response(['metadata' => ['result' => 0, 'reason' => 'Zone does not exist']]),
+                'adddns' => (function () use (&$zoneExists, $ok) {
+                    $zoneExists = true;
+
+                    return $ok();
+                })(),
+                'removezonerecord' => (function () use (&$zoneRecords, $r, $ok) {
+                    $line = (int) $r['line'];
+                    $zoneRecords = array_values(array_filter($zoneRecords, fn ($rec) => (int) ($rec['Line'] ?? 0) !== $line));
+
+                    return $ok();
+                })(),
+                'addzonerecord' => (function () use (&$zoneRecords, $r, $ok) {
+                    $zoneRecords[] = ['Line' => count($zoneRecords) + 10] + $r->data();
+
+                    return $ok();
+                })(),
+                'killdns' => $ok(),
+                default => Http::response(['metadata' => ['result' => 0, 'reason' => "Unexpected WHM call {$fn}"]], 500),
+            };
+        });
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->post(route('admin.dns.providers.store'), [
+            'name' => 'WHM Zone-Only DNS',
+            'driver' => 'whm_dns',
+            'api_url' => 'https://whm.ambitionhost.in:2087',
+            'account_id' => 'root',
+            'credentials' => 'WHM-TOKEN-SECRET',
+            'nameservers' => 'ns1.ambitionhost.in, ns2.ambitionhost.in',
+            'is_active' => '1',
+            'is_default' => '1',
+        ])->assertRedirect(route('admin.dns.providers'));
+
+        $provider = DnsProvider::where('driver', 'whm_dns')->sole();
+        $this->assertSame('WHM-TOKEN-SECRET', $provider->credentials);
+        $this->assertSame(['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], config('billing.nameservers'));
+        $this->get(route('admin.dns.providers.edit', $provider))->assertOk()->assertDontSee('WHM-TOKEN-SECRET');
+
+        $this->post(route('admin.dns.providers.test', $provider))->assertSessionHas('status');
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/version') && $r->hasHeader('Authorization', 'whm root:WHM-TOKEN-SECRET'));
+
+        $domain = $this->domain();
+        [$ok, $message] = app(\App\Services\Dns\DnsManager::class)->enable($domain, $provider);
+        $this->assertTrue($ok, $message);
+        $this->assertSame('myshop.in', $domain->refresh()->dns_zone_id);
+        $this->assertSame(['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], $domain->dns_nameservers);
+
+        // Must add standalone DNS zone only — never createacct or addaddondomain.
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/adddns') && $r['domain'] === 'myshop.in');
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'createacct') || str_contains($r->url(), 'addaddondomain'));
+        // Old A record (line 3) removed; SOA (line 1) & apex NS (line 2) untouched.
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/removezonerecord') && (int) $r['line'] === 3);
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/removezonerecord') && in_array((int) $r['line'], [1, 2], true));
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/addzonerecord') && $r['type'] === 'MX' && (int) $r['preference'] === 10);
+
+        app(\App\Services\Dns\DnsManager::class)->driver($provider)->deleteZone('myshop.in', 'myshop.in');
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/killdns') && $r['domain'] === 'myshop.in');
+    }
 }

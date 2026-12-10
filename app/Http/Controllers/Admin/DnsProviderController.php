@@ -45,14 +45,19 @@ class DnsProviderController extends Controller
     public function create(Request $request): View
     {
         $driver = array_key_exists($request->query('driver'), DnsProvider::DRIVERS) ? $request->query('driver') : 'cloudflare';
+        $defaultAccount = match ($driver) {
+            'powerdns' => 'localhost',
+            'whm_dns' => 'root',
+            default => null,
+        };
 
-        return view('admin.dns.provider-form', ['provider' => new DnsProvider(['driver' => $driver, 'is_active' => true, 'account_id' => $driver === 'powerdns' ? 'localhost' : null])]);
+        return view('admin.dns.provider-form', ['provider' => new DnsProvider(['driver' => $driver, 'is_active' => true, 'account_id' => $defaultAccount])]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, BrandService $brand): RedirectResponse
     {
         $provider = DnsProvider::create($this->validated($request, null));
-        $this->singleDefault($provider);
+        $this->singleDefault($provider, $brand);
         Audit::log('dns.provider_created', $provider, ['name' => $provider->name, 'driver' => $provider->driver]);
 
         return redirect()->route('admin.dns.providers')->with('status', "{$provider->name} added. Use Test to check the connection.");
@@ -63,11 +68,11 @@ class DnsProviderController extends Controller
         return view('admin.dns.provider-form', ['provider' => $provider]);
     }
 
-    public function update(Request $request, DnsProvider $provider): RedirectResponse
+    public function update(Request $request, DnsProvider $provider, BrandService $brand): RedirectResponse
     {
         $data = $this->validated($request, $provider);
         $provider->update($data);
-        $this->singleDefault($provider);
+        $this->singleDefault($provider, $brand);
         Audit::log('dns.provider_updated', $provider, ['credential_changed' => array_key_exists('credentials', $data)]);
 
         return redirect()->route('admin.dns.providers')->with('status', "{$provider->name} saved.");
@@ -116,14 +121,19 @@ class DnsProviderController extends Controller
     private function validated(Request $request, ?DnsProvider $provider): array
     {
         $driver = (string) $request->input('driver');
+        $needsCluster = in_array($driver, ['powerdns', 'whm_dns'], true);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'driver' => ['required', Rule::in(array_keys(DnsProvider::DRIVERS))],
-            'api_url' => [Rule::requiredIf($driver === 'powerdns'), 'nullable', 'url:https,http', 'max:255'],
+            'api_url' => [Rule::requiredIf($needsCluster), 'nullable', 'url:https,http', 'max:255'],
             'account_id' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
             'credentials' => [$provider ? 'nullable' : 'required', 'string', 'max:2000'],
-            'nameservers' => [Rule::requiredIf($driver === 'powerdns'), 'nullable', 'string', 'max:600'],
-        ], ['api_url.required' => 'PowerDNS needs the API URL, like https://dns1.example.net:8081.']);
+            'nameservers' => [Rule::requiredIf($needsCluster), 'nullable', 'string', 'max:600'],
+        ], [
+            'api_url.required' => $driver === 'whm_dns'
+                ? 'WHM needs the server URL, like https://whm.example.net:2087.'
+                : 'PowerDNS needs the API URL, like https://dns1.example.net:8081.',
+        ]);
 
         $data['is_default'] = $request->boolean('is_default');
         $data['is_active'] = $request->boolean('is_active');
@@ -133,7 +143,7 @@ class DnsProviderController extends Controller
                 throw \Illuminate\Validation\ValidationException::withMessages(['nameservers' => "{$ns} is not a valid hostname."]);
             }
         }
-        if ($driver === 'powerdns' && count($data['nameservers'] ?? []) < 2) {
+        if ($needsCluster && count($data['nameservers'] ?? []) < 2) {
             throw \Illuminate\Validation\ValidationException::withMessages(['nameservers' => 'Enter at least two nameservers for this DNS cluster.']);
         }
         if (blank($data['credentials'] ?? null)) {
@@ -143,10 +153,14 @@ class DnsProviderController extends Controller
         return $data;
     }
 
-    private function singleDefault(DnsProvider $provider): void
+    private function singleDefault(DnsProvider $provider, BrandService $brand): void
     {
         if ($provider->is_default) {
             DnsProvider::whereKeyNot($provider->id)->update(['is_default' => false]);
+            // Sync the default provider's nameservers into site settings so they show across client & domain pages.
+            if (count($provider->nameservers ?? []) >= 2) {
+                $brand->set(['nameservers' => implode(',', $provider->nameservers)]);
+            }
         }
     }
 }

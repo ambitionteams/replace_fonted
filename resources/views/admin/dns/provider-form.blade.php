@@ -1,6 +1,11 @@
 @extends('layouts.admin', ['title' => $provider->exists ? $provider->name : 'Add DNS provider'])
 
-@php $driver = old('driver', $provider->driver); $info = \App\Models\DnsProvider::DRIVERS[$driver] ?? \App\Models\DnsProvider::DRIVERS['cloudflare']; @endphp
+@php
+    $driver = old('driver', $provider->driver);
+    $info = \App\Models\DnsProvider::DRIVERS[$driver] ?? \App\Models\DnsProvider::DRIVERS['cloudflare'];
+    $needsCluster = in_array($driver, ['powerdns', 'whm_dns'], true);
+    $driverIcon = match ($driver) { 'cloudflare' => 'cloud', 'whm_dns' => 'shield-check', default => 'server' };
+@endphp
 
 @section('admin')
 <x-ui.page-header :title="$provider->exists ? 'Edit '.$provider->name : 'Add '.$info['label']" :breadcrumb="[['DNS providers', route('admin.dns.providers')], [$provider->exists ? $provider->name : 'Add']]">
@@ -9,25 +14,37 @@
     @endif
 </x-ui.page-header>
 
+@if ($driver === 'whm_dns')
+    <x-ui.alert variant="info" title="Zone-Only Mode (No cPanel Accounts Created)" class="mb-6 max-w-3xl">
+        Domains managed through this provider are added only inside WHM's DNS Zone Manager (<code class="font-mono">adddns</code>). No cPanel hosting accounts or addon domains are created on the server.
+    </x-ui.alert>
+@elseif ($driver === 'powerdns')
+    <x-ui.alert variant="info" title="1-Click 2GB VPS Setup" class="mb-6 max-w-3xl">
+        Deploy PowerDNS on any small 2GB RAM Ubuntu/Debian VPS using <code class="font-mono">sudo bash scripts/dns-vps/install-powerdns.sh</code>, then paste the generated URL and API key below.
+    </x-ui.alert>
+@endif
+
 <form method="POST" action="{{ $provider->exists ? route('admin.dns.providers.update', $provider) : route('admin.dns.providers.store') }}" class="max-w-3xl" novalidate>
     @csrf
     @if ($provider->exists) @method('PUT') @endif
     <input type="hidden" name="driver" value="{{ $driver }}">
     <x-ui.card :padding="false">
         <div class="grid grid-cols-1 gap-5 p-6 md:grid-cols-2">
-            <x-form.field name="name" label="Name" :value="$provider->name" :placeholder="$driver === 'cloudflare' ? 'Cloudflare main account' : 'DNS cluster Mumbai'" required />
+            <x-form.field name="name" label="Name" :value="$provider->name" :placeholder="$driver === 'cloudflare' ? 'Cloudflare main account' : ($driver === 'whm_dns' ? 'WHM DNS Zone Server' : 'DNS cluster Mumbai (2GB VPS)')" required />
             <div class="grid gap-2">
                 <p class="text-sm font-semibold text-ink">Type</p>
-                <p class="flex h-9.5 items-center gap-2 rounded-lg border border-line-sky bg-cloud px-3 text-sm font-semibold text-ink"><x-lucide :name="$driver === 'cloudflare' ? 'cloud' : 'server'" class="size-4 text-cobalt" />{{ $info['label'] }}</p>
+                <p class="flex h-9.5 items-center gap-2 rounded-lg border border-line-sky bg-cloud px-3 text-sm font-semibold text-ink"><x-lucide :name="$driverIcon" class="size-4 text-cobalt" />{{ $info['label'] }}</p>
             </div>
             @if ($info['url'])
-                <x-form.field class="md:col-span-2" name="api_url" label="API URL" type="url" :value="$provider->api_url" placeholder="https://dns1.example.net:8081" hint="The PowerDNS webserver address. Keep it behind a firewall that only allows this app's IP." required />
+                <x-form.field class="md:col-span-2" name="api_url" label="API URL" type="url" :value="$provider->api_url"
+                    :placeholder="$driver === 'whm_dns' ? 'https://whm.example.net:2087' : 'http://203.0.113.10:8081'"
+                    :hint="$driver === 'whm_dns' ? 'Your WHM server URL (port 2087).' : 'The PowerDNS webserver address. Keep port 8081 restricted to this app IP.'" required />
             @endif
-            <x-form.field name="account_id" :label="$info['account']" :value="$provider->account_id" :placeholder="$driver === 'cloudflare' ? '32-character account ID' : 'localhost'" />
+            <x-form.field name="account_id" :label="$info['account']" :value="$provider->account_id" :placeholder="$driver === 'cloudflare' ? '32-character account ID' : ($driver === 'whm_dns' ? 'root' : 'localhost')" />
             <x-form.field name="credentials" :label="$info['credential']" type="password" autocomplete="off"
                 :hint="$provider->exists ? 'Stored encrypted. Leave empty to keep the current one.' : 'Stored encrypted and never shown again.'" :required="! $provider->exists" />
-            @if ($driver === 'powerdns')
-                <x-form.field class="md:col-span-2" name="nameservers" label="Nameservers of this cluster" :value="implode(', ', $provider->nameservers ?? config('billing.nameservers'))" placeholder="ns1.example.com, ns2.example.com" hint="Every zone on this server gets these NS records. At least two." required />
+            @if ($needsCluster)
+                <x-form.field class="md:col-span-2" name="nameservers" label="Nameservers of this cluster" :value="implode(', ', $provider->nameservers ?? config('billing.nameservers'))" placeholder="ns1.example.com, ns2.example.com" hint="Every zone on this server gets these NS records. Marking this provider as Default also sets these as the site's default nameservers." required />
             @endif
         </div>
         <div class="grid gap-4 border-t border-line-sky p-6 sm:grid-cols-2">

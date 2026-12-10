@@ -9,6 +9,12 @@ use App\Support\Audit;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Order alerts at /{admin path}/settings#order-alerts: Telegram bot token (write-only, encrypted) and chats, sales and
@@ -66,6 +72,46 @@ class NotificationSettingsController extends Controller
         return $ok
             ? $back->with('status', 'Test message sent. Check the Telegram chat.')
             : $back->with('error', 'Telegram did not accept the message. Check the token, the chat ID and that the bot was added to the chat (the error is in the audit log).');
+    }
+
+    public function testMail(Request $request): RedirectResponse
+    {
+        $back = redirect()->to(route('admin.settings').'#order-alerts');
+        $to = $this->settings->salesEmails()[0] ?? $request->user()->email;
+        $brand = (string) config('ambition.brand', 'AmbitionHost');
+        $mailer = (string) config('mail.default');
+
+        try {
+            $host = (string) config('mail.mailers.smtp.host');
+            $sentAt = now()->toDateTimeString();
+            Mail::to($to)->send(new class($brand, $mailer, $host, $sentAt) extends Mailable
+            {
+                public function __construct(
+                    private readonly string $brand,
+                    private readonly string $mailerName,
+                    private readonly string $smtpHost,
+                    private readonly string $sentAt,
+                ) {}
+
+                public function envelope(): Envelope
+                {
+                    return new Envelope(subject: "{$this->brand} SMTP test email");
+                }
+
+                public function content(): Content
+                {
+                    return new Content(htmlString: "<p>SMTP test email from <strong>".e($this->brand)."</strong>.</p><p>Mailer: <code>".e($this->mailerName)."</code><br>Host: <code>".e($this->smtpHost)."</code><br>Sent at: ".e($this->sentAt)."</p>");
+                }
+            });
+            Audit::log('settings.smtp_tested', null, ['ok' => true, 'to' => $to, 'mailer' => $mailer]);
+
+            return $back->with('status', "Test email sent to {$to} (mailer: {$mailer}). Check your inbox/spam.");
+        } catch (Throwable $e) {
+            $err = Str::limit($e->getMessage(), 200);
+            Audit::log('settings.smtp_tested', null, ['ok' => false, 'to' => $to, 'mailer' => $mailer, 'error' => $err]);
+
+            return $back->with('error', "SMTP test failed for {$to}: {$err}");
+        }
     }
 
     /** Comma / space separated list whose every entry matches $pattern. */
