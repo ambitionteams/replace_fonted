@@ -26,19 +26,7 @@
             'active' => request()->routeIs($pricing->group($group)['route'] ?? ''),
         ];
     };
-    $icons = [
-        'unlimited' => 'M12 12c-2-2.7-3.5-4-5.5-4a4 4 0 0 0 0 8c2 0 3.5-1.3 5.5-4Zm0 0c2 2.7 3.5 4 5.5 4a4 4 0 0 0 0-8c-2 0-3.5 1.3-5.5 4Z',
-        'shared' => 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01',
-        'wordpress' => 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM5 9l4 10 3-8 3 8 4-10',
-        'reseller' => 'M16 19v-1a4 4 0 0 0-8 0v1M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1a3 3 0 0 0-2-2.8M4 19v-1a3 3 0 0 1 2-2.8',
-        'cloud' => 'M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9H7Z',
-        'vps' => 'M4 5h16v14H4zM8 10l3 2-3 2M13 15h3',
-        'vps-managed' => 'M4 5h16v14H4zM9 12l2 2 4-4',
-        'agent' => 'M12 8V4H8M6 8h12v12H6zM2 14h2M20 14h2M15 13v2M9 13v2',
-        'agency' => 'M4 8h16v11H4zM9 8V5h6v3',
-        'workspace' => 'M4 6h16v12H4zM4 7l8 6 8-6M15 17l2 2 3-4',
-        'email' => 'M4 6h16v12H4zM4 7l8 6 8-6',
-    ];
+    $icons = config('ambition.group_icons', []); // Lucide names per product group
     $clientArea = auth()->check() ? route('dashboard') : route('login');
 @endphp
 <!DOCTYPE html>
@@ -59,32 +47,32 @@
                 <ul class="flex items-center gap-0.5 whitespace-nowrap text-base font-semibold text-ink">
                     <li data-menu-item>
                         <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-domains"
-                                class="flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-2 hover:bg-ice aria-expanded:text-cobalt 2xl:px-3">
+                                class="flex h-9.5 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 transition-colors hover:bg-cloud hover:text-cobalt aria-expanded:bg-cloud aria-expanded:text-cobalt 2xl:px-3">
                             Domains <x-icon.chevron class="size-4 text-ink-soft" />
                         </button>
                         <div id="menu-domains" data-menu-panel>
-                            <div class="mx-auto grid max-w-3xl grid-cols-[1fr_1fr] overflow-hidden rounded-[var(--radius-panel)] border border-line bg-paper shadow-[0_24px_64px_-24px_rgb(15_23_42/0.35)]">
+                            <div class="mx-auto grid max-w-3xl grid-cols-[1fr_1fr] overflow-hidden rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-mock)]">
                                 <ul class="space-y-1 p-3">
-                                    <li><a href="{{ route('domains.index') }}" class="group block rounded-lg p-4 hover:bg-ice">
+                                    <li><a href="{{ route('domains.index') }}" class="group block rounded-lg p-3.5 transition-colors hover:bg-cloud">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Search for a domain</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Check availability across .in, .com, .co.in and more.</span>
                                     </a></li>
-                                    <li><a href="{{ route('domains.transfer') }}" class="group block rounded-lg p-4 hover:bg-ice">
+                                    <li><a href="{{ route('domains.transfer') }}" class="group block rounded-lg p-3.5 transition-colors hover:bg-cloud">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Transfer a domain</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Move it here with zero downtime. One year added.</span>
                                     </a></li>
-                                    <li><a href="{{ route('domains.index') }}#pricing" class="group block rounded-lg p-4 hover:bg-ice">
+                                    <li><a href="{{ route('domains.index') }}#pricing" class="group block rounded-lg p-3.5 transition-colors hover:bg-cloud">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Domain pricing</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Registration, renewal and transfer prices for every extension.</span>
                                     </a></li>
-                                    <li><a href="{{ route('offers') }}" class="group block rounded-lg p-4 hover:bg-ice">
+                                    <li><a href="{{ route('offers') }}" class="group block rounded-lg p-3.5 transition-colors hover:bg-cloud">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Domain offers</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">.in and bulk .com deals through our sales team.</span>
                                     </a></li>
                                 </ul>
-                                <div class="border-l border-line bg-ice p-6">
+                                <div class="border-l border-line-sky bg-cloud p-6">
                                     <p class="text-sm font-semibold text-ink">Popular extensions</p>
-                                    <ul class="mt-3 divide-y divide-line text-sm font-normal">
+                                    <ul class="mt-3 divide-y divide-line-sky text-sm font-normal">
                                         @foreach (array_slice($pricing->tlds(featuredOnly: true), 0, 5) as $tld)
                                             <li class="flex justify-between py-2"><span class="font-semibold text-ink">.{{ $tld['tld'] }}</span><span><x-tld-price :tld="$tld['tld']" class="font-semibold text-ink" />/yr</span></li>
                                         @endforeach
@@ -95,8 +83,8 @@
                     </li>
                     @include('layouts.partials.menu-panels', ['keys' => ['hosting', 'cloud']])
                     <li>
-                        <a href="{{ route('hosting.ai') }}" @class(['flex items-center gap-2 whitespace-nowrap rounded-md px-2.5 py-2 hover:bg-ice 2xl:px-3', 'text-cobalt' => request()->routeIs('hosting.ai')])>
-                            AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[0.75rem] font-bold text-emerald-strong">New</span>
+                        <a href="{{ route('hosting.ai') }}" @class(['flex h-9.5 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 transition-colors hover:bg-cloud hover:text-cobalt 2xl:px-3', 'text-cobalt' => request()->routeIs('hosting.ai')])>
+                            AI Hosting <x-ui.badge variant="success" class="px-2">New</x-ui.badge>
                         </a>
                     </li>
                     @include('layouts.partials.menu-panels', ['keys' => ['security']])
@@ -106,51 +94,48 @@
             {{-- Utility cluster: currency switcher, cart, client login. --}}
             <div class="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-3">
                 <x-currency-switcher class="max-sm:hidden" />
-                <a href="{{ route('cart.index') }}" class="relative inline-flex items-center gap-2 rounded-[var(--radius-control)] border border-line-strong bg-paper px-3 py-2 text-sm font-semibold text-ink hover:border-cobalt hover:text-cobalt" aria-label="Cart, {{ $cartCount }} items">
-                    <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6"/><circle cx="10" cy="20.5" r="1.2"/><circle cx="17" cy="20.5" r="1.2"/></svg>
+                <a href="{{ route('cart.index') }}" class="relative inline-flex h-9.5 items-center gap-2 rounded-lg border border-line-strong bg-paper px-3 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-cobalt/60 hover:bg-cobalt-tint/50 hover:text-cobalt" aria-label="Cart, {{ $cartCount }} items">
+                    <x-lucide name="shopping-cart" class="size-4.5" />
                     <span class="max-sm:sr-only">Cart</span>
-                    <span data-cart-count class="rounded-full bg-cobalt px-1.5 text-xs font-bold text-paper" @if (! $cartCount) hidden @endif>{{ $cartCount }}</span>
+                    <span data-cart-count class="inline-grid h-5 min-w-5 place-items-center rounded-full bg-cobalt px-1.5 text-xs font-bold text-paper" @if (! $cartCount) hidden @endif>{{ $cartCount }}</span>
                 </a>
-                <a href="{{ $clientArea }}" class="btn-primary py-2 text-sm max-sm:hidden">
-                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
-                    {{ auth()->check() ? 'Client area' : 'Client Login' }}
-                </a>
-                <button type="button" data-drawer-toggle aria-expanded="false" aria-controls="mobile-drawer" class="rounded-md border border-line p-2 text-ink xl:hidden" aria-label="Open menu">
-                    <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                <x-ui.button :href="$clientArea" variant="primary" icon="circle-user-round" class="max-sm:hidden">{{ auth()->check() ? 'Client area' : 'Client Login' }}</x-ui.button>
+                <button type="button" data-drawer-toggle aria-expanded="false" aria-controls="mobile-drawer" class="icon-btn size-9.5 xl:hidden aria-expanded:border-cobalt aria-expanded:text-cobalt" aria-label="Open menu">
+                    <x-lucide name="menu" class="size-5" />
                 </button>
             </div>
         </div>
 
         {{-- Mobile drawer --}}
-        <div id="mobile-drawer" class="max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-line bg-paper px-4 pb-8 pt-4 xl:hidden" hidden>
+        <div id="mobile-drawer" class="max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-line-sky bg-paper px-4 pb-8 pt-4 xl:hidden" hidden>
             <x-currency-switcher class="sm:hidden" />
-            <p class="mt-6 text-sm font-semibold text-ink-soft">Domains</p>
-            <ul class="mt-2 divide-y divide-line border-y border-line">
-                <li><a href="{{ route('domains.index') }}" class="block py-3 font-semibold text-ink">Domain search</a></li>
-                <li><a href="{{ route('domains.transfer') }}" class="block py-3 font-semibold text-ink">Domain transfer</a></li>
-                <li><a href="{{ route('offers') }}" class="block py-3 font-semibold text-ink">Domain offers</a></li>
+            <p class="sb-group mt-6">Domains</p>
+            <ul class="grid gap-0.5">
+                <li><a href="{{ route('domains.index') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Domain search</a></li>
+                <li><a href="{{ route('domains.transfer') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Domain transfer</a></li>
+                <li><a href="{{ route('offers') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Domain offers</a></li>
             </ul>
             @foreach (['hosting', 'cloud', 'ai', 'security'] as $key)
                 @if ($key === 'ai')
-                    <ul class="mt-6 divide-y divide-line border-y border-line">
-                        <li><a href="{{ route('hosting.ai') }}" class="flex items-center gap-2 py-3 font-semibold text-ink">AI Hosting <span class="rounded bg-emerald-tint px-1.5 py-0.5 text-[0.75rem] font-bold text-emerald-strong">New</span></a></li>
+                    <ul class="mt-4 grid gap-0.5 border-t border-line-sky pt-4">
+                        <li><a href="{{ route('hosting.ai') }}" class="flex h-11 items-center gap-2 rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">AI Hosting <x-ui.badge variant="success">New</x-ui.badge></a></li>
                     </ul>
                     @continue
                 @endif
-                <p class="mt-6 text-sm font-semibold text-ink-soft">{{ $menu[$key]['label'] }}</p>
-                <ul class="mt-2 divide-y divide-line border-y border-line">
+                <p class="sb-group mt-6">{{ $menu[$key]['label'] }}</p>
+                <ul class="grid gap-0.5">
                     @foreach ($menu[$key]['groups'] as $group)
                         @php $item = $productLink($group); @endphp
-                        <li><a href="{{ $item['url'] }}" class="flex items-center justify-between py-3 font-semibold text-ink">{{ $item['name'] }}
+                        <li><a href="{{ $item['url'] }}" class="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2.5 py-2 font-semibold text-ink hover:bg-cloud hover:text-cobalt"><span class="flex items-center gap-2.5"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icons[$group] ?? 'server'" class="size-4" /></span>{{ $item['name'] }}</span>
                             @if ($item['slug'])<span class="text-sm font-medium text-ink-soft">from <x-price :plan="$item['slug']" class="text-ink" />{{ $item['unit'] }}</span>@endif
                         </a></li>
                     @endforeach
                 </ul>
             @endforeach
-            <ul class="mt-6 divide-y divide-line border-y border-line">
-                <li><a href="{{ route('sales') }}" class="block py-3 font-semibold text-ink">Contact sales</a></li>
+            <ul class="mt-4 grid gap-0.5 border-t border-line-sky pt-4">
+                <li><a href="{{ route('sales') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Contact sales</a></li>
             </ul>
-            <a href="{{ $clientArea }}" class="btn-primary mt-6 w-full">{{ auth()->check() ? 'Client area' : 'Client Login' }}</a>
+            <a href="{{ $clientArea }}" class="btn-primary mt-6 w-full py-2.5">{{ auth()->check() ? 'Client area' : 'Client Login' }}</a>
         </div>
     </header>
 

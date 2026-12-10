@@ -3,7 +3,7 @@
  * Every block works (shows sensible static content) without JS.
  *
  *  details[data-specs-sync]         plan-card spec drawers in one [data-cycle-scope] open/close together
- *  [data-tabs]                      role=tablist buttons [data-tab=ID] + panels [data-tab-panel=ID]
+ *  [data-tabs]                      role=tablist buttons [data-tab=ID] + panels [data-tab-panel=ID] ([data-tabs-hash]: follows #ID)
  *  [data-speed-model]               checkboxes [data-saves=ms] reduce [data-baseline=ms]; writes [data-speed-*]
  *  [data-ticker] [data-ticker-tld]  TLD ticker: fills the domain search named by data-ticker and runs it
  *  [data-purge]                     "Purge all" demo button: shows the sibling [data-purge-done] message
@@ -35,6 +35,9 @@ function initTabs() {
     document.querySelectorAll('[data-tabs]').forEach((root) => {
         const tabs = [...root.querySelectorAll('[data-tab]')];
         const panels = [...root.querySelectorAll('[data-tab-panel]')];
+        // x-ui.tabs hash: open the tab named in the URL hash and keep the hash in step (deep links like #wallet).
+        const useHash = root.hasAttribute('data-tabs-hash');
+        let userAction = false;
         const select = (tab, focus = false) => {
             tabs.forEach((t) => {
                 const on = t === tab;
@@ -43,17 +46,20 @@ function initTabs() {
             });
             panels.forEach((p) => { p.hidden = p.dataset.tabPanel !== tab.dataset.tab; });
             if (focus) tab.focus();
+            if (useHash && userAction) history.replaceState(null, '', `#${tab.dataset.tab}`);
         };
         tabs.forEach((t, i) => {
-            t.addEventListener('click', () => select(t));
+            t.addEventListener('click', () => { userAction = true; select(t); });
             t.addEventListener('keydown', (e) => {
                 const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+                userAction = true;
                 if (step) { e.preventDefault(); select(tabs[(i + step + tabs.length) % tabs.length], true); }
                 if (e.key === 'Home') { e.preventDefault(); select(tabs[0], true); }
                 if (e.key === 'End') { e.preventDefault(); select(tabs[tabs.length - 1], true); }
             });
         });
-        select(tabs.find((t) => t.getAttribute('aria-selected') === 'true') ?? tabs[0]);
+        const fromHash = useHash && location.hash ? tabs.find((t) => `#${t.dataset.tab}` === location.hash) : null;
+        select(fromHash ?? tabs.find((t) => t.getAttribute('aria-selected') === 'true') ?? tabs[0]);
     });
 }
 

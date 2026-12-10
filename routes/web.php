@@ -188,6 +188,8 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
 
 Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
+    // Living style guide of the UI kit (resources/views/components/ui, docs/UI-KIT.md): any staff member.
+    Route::view('/ui', 'admin.ui')->name('ui');
     // Plan-wise sales + status report and its CSV (config/permissions.php: reports.view).
     Route::get('/reports/sales', [Admin\ReportController::class, 'sales'])->name('reports.sales');
     Route::get('/reports/sales.csv', [Admin\ReportController::class, 'export'])->middleware('throttle:20,1,admin.reports.sales.export')->name('reports.sales.export');

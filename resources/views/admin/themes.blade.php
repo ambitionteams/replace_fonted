@@ -8,7 +8,6 @@
     </div>
 </div>
 
-<x-flash class="mt-6" />
 @if (session('theme_errors'))
     <div class="mt-6 rounded-[var(--radius-control)] border border-danger/30 bg-danger-tint p-4 text-sm text-danger" role="alert">
         <p class="font-semibold">The theme was not installed. Fix these and upload it again:</p>

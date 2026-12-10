@@ -62,12 +62,59 @@
     --color-danger: #b91c1c;
     --color-danger-tint: #fef2f2;
 
-    --radius-control: 0.625rem;
-    --radius-panel: 1rem;
+    /* Radius scale (shadcn/ui: --radius 0.625rem; sm/md/lg/xl derive from it). rounded-lg = controls, rounded-xl = cards. */
+    --radius: 0.625rem;
+    --radius-xs: 0.25rem;
+    --radius-sm: calc(var(--radius) - 4px);
+    --radius-md: calc(var(--radius) - 2px);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) + 4px);
+    --radius-2xl: calc(var(--radius) + 8px);
+    --radius-control: var(--radius);
+    --radius-panel: calc(var(--radius) + 6px);
+
+    /* Quiet elevation for controls (shadcn shadow-xs / shadow-sm), tinted slate, never black. */
+    --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+    --shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.06), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+    --shadow-popover: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 32px -12px rgb(37 99 235 / 0.22);
 
     --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 20px 40px -15px rgb(37 99 235 / 0.12);
     --shadow-lift: 0 2px 4px rgb(15 23 42 / 0.04), 0 28px 56px -18px rgb(37 99 235 / 0.24);
     --shadow-mock: 0 1px 2px rgb(15 23 42 / 0.05), 0 32px 64px -28px rgb(37 99 235 / 0.30);
+}
+
+/*
+| shadcn/ui semantic aliases mapped onto the Daylight & Cobalt palette (UI kit: resources/views/components/ui, docs/UI-KIT.md).
+| bg-background, text-foreground, bg-muted, text-muted-foreground, border-border, border-input, ring-ring, bg-primary, …
+| They are aliases only: change a brand colour above and the kit follows. Light only; there is no .dark variant.
+*/
+@theme inline {
+    --color-background: var(--color-paper);
+    --color-foreground: var(--color-ink);
+    --color-card: var(--color-paper);
+    --color-card-foreground: var(--color-ink-soft);
+    --color-popover: var(--color-paper);
+    --color-popover-foreground: var(--color-ink-soft);
+    --color-primary: var(--color-cobalt);
+    --color-primary-hover: var(--color-cobalt-hover);
+    --color-primary-foreground: var(--color-paper);
+    --color-secondary: var(--color-cobalt-tint);
+    --color-secondary-foreground: var(--color-cobalt);
+    --color-muted: var(--color-ice);
+    --color-muted-foreground: var(--color-ink-soft);
+    --color-accent: var(--color-cloud);
+    --color-accent-foreground: var(--color-ink);
+    --color-destructive: var(--color-danger);
+    --color-destructive-foreground: var(--color-paper);
+    --color-success: var(--color-emerald-strong);
+    --color-warning: var(--color-amber-strong);
+    --color-info: var(--color-cobalt);
+    --color-border: var(--color-line);
+    --color-input: var(--color-line-strong);
+    --color-ring: var(--color-cobalt);
+    --color-sidebar: var(--color-paper);
+    --color-sidebar-accent: var(--color-cloud);
+    --color-sidebar-border: var(--color-line-sky);
 }
 
 @layer base {
@@ -101,13 +148,13 @@
 
 /* Buttons are @utility so variants can @apply the base and Tailwind can order them. */
 @utility btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] px-5 py-3 font-semibold transition-[color,background-color,border-color,box-shadow,transform,--tw-gradient-from,--tw-gradient-to] duration-200 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60;
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-5 py-3 font-semibold transition-[color,background-color,border-color,box-shadow,transform,--tw-gradient-from,--tw-gradient-to] duration-150 ease-out active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0;
 }
 @utility btn-primary {
     @apply btn bg-linear-to-r from-cobalt to-indigo text-paper shadow-[0_10px_24px_-12px_rgb(37_99_235/0.65)] hover:from-cobalt-hover hover:to-indigo-hover hover:shadow-[0_14px_28px_-12px_rgb(37_99_235/0.7)];
 }
-@utility btn-outline { @apply btn border border-line-strong bg-paper text-ink hover:border-cobalt hover:bg-cobalt-tint/40 hover:text-cobalt; }
-@utility pill { @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold; }
+@utility btn-outline { @apply btn border border-line-strong bg-paper text-ink shadow-xs hover:border-cobalt/60 hover:bg-cobalt-tint/50 hover:text-cobalt; }
+@utility pill { @apply inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset ring-current/15 [&_svg]:size-3; }
 @utility btn-soft { @apply btn bg-cobalt-tint text-cobalt hover:bg-line-sky; }
 
 @layer components {
@@ -119,7 +166,7 @@
     .pill-warn { @apply pill bg-amber-tint text-amber-strong; }
     .pill-info { @apply pill bg-cobalt-tint text-cobalt; }
     .pill-bad { @apply pill bg-danger-tint text-danger; }
-    .pill-muted { @apply pill bg-ice text-ink-soft; }
+    .pill-muted { @apply pill bg-ice text-ink-soft ring-line; }
     .pill-dot { @apply size-1.5 rounded-full bg-current; }
     .pill-good .pill-dot { @apply bg-emerald-bright; }
     .pill-warn .pill-dot { @apply bg-amber; }
@@ -132,7 +179,7 @@
     }
     @keyframes status-ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
 
-    .card { @apply rounded-[var(--radius-panel)] border border-line-sky bg-paper; box-shadow: var(--shadow-card); }
+    .card { @apply rounded-xl border border-line-sky bg-paper; box-shadow: var(--shadow-card); }
     /* Illustration / dashboard mock-up shell: crisp white glass with a sky border and a diffused blue shadow. */
     .mock { @apply overflow-hidden rounded-[var(--radius-panel)] border border-line-sky bg-paper/90 backdrop-blur; box-shadow: var(--shadow-mock); }
     .mock-bar { @apply flex items-center justify-between gap-3 border-b border-line-sky bg-cloud px-5 py-3.5; }
@@ -220,14 +267,14 @@
     @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } [data-ticker] { overflow-x: auto; } }
 
     /* Tabs (mockup showcase) */
-    [role='tab'][aria-selected='true'] { @apply border-indigo bg-paper text-ink shadow-[var(--shadow-card)] ring-1 ring-indigo; }
+    [data-tabs]:not([data-ui-tabs]) [role='tab'][aria-selected='true'] { @apply border-indigo bg-paper text-ink shadow-[var(--shadow-card)] ring-1 ring-indigo; }
 
     /* Mega-menu panels */
     [data-menu-panel] { @apply invisible absolute inset-x-4 top-full mx-auto max-w-5xl translate-y-1 pt-2 opacity-0 transition duration-150; }
     [data-menu-panel].is-open { @apply visible translate-y-0 opacity-100; }
 
     /* Form controls (auth, checkout, client area) */
-    .field { @apply mt-1.5 w-full rounded-[var(--radius-control)] border border-line-strong bg-paper px-4 py-3 text-ink placeholder:text-ink-soft/60 focus:border-cobalt focus:outline-none aria-invalid:border-danger; }
+    .field { @apply mt-1.5 w-full min-w-0 rounded-lg border border-input bg-paper px-3.5 py-2.5 text-ink shadow-xs transition-[color,box-shadow,border-color] placeholder:text-ink-soft/70 focus:outline-none focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:bg-ice disabled:opacity-70 aria-invalid:border-danger aria-invalid:ring-danger/15; }
     .field-label { @apply block text-sm font-semibold text-ink; }
     .field-error { @apply mt-1.5 text-sm font-medium text-danger; }
     .field-hint { @apply mt-1.5 text-sm text-ink-soft; }
@@ -241,7 +288,7 @@
     .icon-btn { @apply relative inline-grid size-10 shrink-0 place-items-center rounded-[var(--radius-control)] border border-line-strong bg-paper text-ink hover:border-cobalt hover:text-cobalt; }
     .icon-btn .count-badge { @apply absolute -right-1.5 -top-1.5 ml-0; }
     /* Native popover (no JS needed): a dropdown under the top bar... */
-    .dropdown[popover] { position: fixed; inset: 4.25rem 1rem auto auto; margin: 0; @apply w-[min(24rem,calc(100vw-2rem))] rounded-[var(--radius-panel)] border border-line-sky bg-paper p-2 text-ink-soft; box-shadow: var(--shadow-mock); }
+    .dropdown[popover] { position: fixed; inset: 4.25rem 1rem auto auto; margin: 0; @apply w-[min(24rem,calc(100vw-2rem))] rounded-xl border border-line-sky bg-paper p-1.5 text-ink-soft; box-shadow: var(--shadow-popover); }
     /* ...and a centred modal on a light frosted backdrop (never a dark scrim). */
     .modal[popover] { margin: auto; @apply w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[var(--radius-panel)] border border-line-sky bg-paper p-6 text-ink-soft; box-shadow: var(--shadow-mock); }
     .modal[popover]::backdrop, .dropdown[popover]::backdrop { background: rgb(244 247 254 / 0.72); backdrop-filter: blur(3px); }
@@ -254,17 +301,18 @@
 
     /* Data tables in the client area */
     .data-table { @apply w-full text-left text-sm; }
-    .data-table thead { @apply bg-ice text-xs text-ink-soft; }
-    .data-table th { @apply px-4 py-3 font-semibold; }
-    .data-table td { @apply px-4 py-3.5 align-middle text-ink-soft; }
-    .data-table tbody tr { @apply border-t border-line-sky transition-colors hover:bg-ice/70; }
+    .data-table { font-variant-numeric: tabular-nums; }
+    .data-table thead { @apply bg-ice/80 text-xs text-ink-soft; }
+    .data-table th { @apply h-10 whitespace-nowrap px-4 py-2 font-semibold; }
+    .data-table td { @apply px-4 py-3 align-middle text-ink-soft; }
+    .data-table tbody tr { @apply border-t border-line transition-colors hover:bg-ice/70; }
 
     /* Dropdowns fade and slide in (native popover; no JS). */
     .dropdown[popover] { opacity: 0; transform: translateY(-6px) scale(0.98); transform-origin: top right;
         transition: opacity .16s ease-out, transform .16s ease-out, overlay .16s allow-discrete, display .16s allow-discrete; }
     .dropdown[popover]:popover-open { opacity: 1; transform: none; }
     @starting-style { .dropdown[popover]:popover-open { opacity: 0; transform: translateY(-6px) scale(0.98); } }
-    .menu-item { @apply flex items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5 font-medium text-ink-strong transition-colors hover:bg-cloud hover:text-cobalt; }
+    .menu-item { @apply flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-medium text-ink-strong outline-none transition-colors hover:bg-cloud hover:text-cobalt focus-visible:bg-cloud focus-visible:text-cobalt focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-ink-soft hover:[&_svg]:text-cobalt; }
 
     /* Admin panel shell (layouts/admin) */
     .adm-group { @apply mb-1.5 mt-5 px-3 text-xs font-semibold text-ink-soft; }
@@ -274,7 +322,7 @@
     .adm-enter { animation: adm-enter .35s ease-out both; }
     @keyframes adm-enter { from { opacity: 0; transform: translateY(6px); } }
     @keyframes badge-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } }
-    .toast { @apply relative flex items-start gap-3 overflow-hidden rounded-[var(--radius-panel)] border border-line-sky bg-paper p-4 text-ink-soft; box-shadow: var(--shadow-mock);
+    .toast { @apply relative flex items-start gap-3 overflow-hidden rounded-xl border border-line-sky bg-paper p-4 text-sm text-ink-soft; box-shadow: var(--shadow-popover);
         animation: toast-in .3s cubic-bezier(.2, .9, .3, 1.2) both; transition: opacity .25s, transform .25s; }
     .toast[data-leaving] { opacity: 0; transform: translateX(1rem); }
     .toast-timer { @apply absolute inset-x-0 bottom-0 h-0.5 origin-left bg-linear-to-r from-cobalt to-indigo; animation: toast-timer 6s linear both; }
@@ -301,6 +349,131 @@
     @keyframes rev-grow { from { transform: scaleY(0); } }
     .rev-tip { @apply pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg border border-line-sky bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink opacity-0 transition-opacity; box-shadow: var(--shadow-card); }
     .rev-col:hover .rev-tip, .rev-col:focus-within .rev-tip { opacity: 1; }
+    .rev-col:nth-last-child(-n+2) .rev-tip { @apply left-auto right-0 translate-x-0; } /* keep the last tips inside the chart */
+}
+
+/*
+| UI kit (resources/views/components/ui/*, docs/UI-KIT.md): shadcn/ui shapes and states on the light palette.
+| Classes here back the Blade components; use the components in views, the classes only where a component cannot go.
+*/
+@layer components {
+    /* Checkbox / radio / switch: native inputs (form-submittable, keyboard and label support for free), restyled. */
+    .ui-checkbox, .ui-radio {
+        @apply relative inline-grid size-4.5 shrink-0 cursor-pointer appearance-none place-content-center border border-input bg-paper shadow-xs transition-[background-color,border-color,box-shadow] outline-none;
+    }
+    .ui-checkbox { @apply rounded-[5px]; }
+    .ui-radio { @apply rounded-full; }
+    .ui-checkbox:checked, .ui-checkbox:indeterminate { @apply border-cobalt bg-cobalt; }
+    .ui-checkbox:checked::after {
+        content: ''; width: .62rem; height: .62rem;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    .ui-checkbox:indeterminate::after { content: ''; @apply h-0.5 w-2 rounded-full bg-paper; }
+    .ui-radio:checked { @apply border-cobalt; }
+    .ui-radio:checked::after { content: ''; @apply size-2 rounded-full bg-cobalt; }
+    .ui-switch {
+        @apply relative inline-flex h-[1.3rem] w-[2.3rem] shrink-0 cursor-pointer appearance-none items-center rounded-full border border-transparent bg-line-strong shadow-xs transition-colors outline-none;
+    }
+    .ui-switch::after { content: ''; @apply pointer-events-none absolute left-0.5 size-4 rounded-full bg-paper shadow-sm transition-transform duration-200; }
+    .ui-switch:checked { @apply bg-cobalt; }
+    .ui-switch:checked::after { transform: translateX(1rem); }
+    .ui-checkbox:focus-visible, .ui-radio:focus-visible, .ui-switch:focus-visible { @apply border-cobalt outline-none ring-[3px] ring-cobalt/25; }
+    .ui-checkbox:disabled, .ui-radio:disabled, .ui-switch:disabled { @apply cursor-not-allowed opacity-50; }
+    .ui-checkbox[aria-invalid='true'], .ui-radio[aria-invalid='true'] { @apply border-danger ring-[3px] ring-danger/15; }
+
+    /* Table (x-ui.table). Hairline rows, no zebra, tabular numerals, optional sticky head. */
+    .ui-table { @apply w-full caption-bottom border-collapse text-left text-sm; font-variant-numeric: tabular-nums; }
+    .ui-table thead tr { @apply border-b border-line; }
+    .ui-table th { @apply h-10 whitespace-nowrap bg-ice/80 px-4 py-2 text-left align-middle text-xs font-semibold text-ink-soft; }
+    .ui-table td { @apply px-4 py-3 align-middle text-ink-soft; }
+    .ui-table tbody tr { @apply border-b border-line transition-colors last:border-0 hover:bg-ice/60; }
+    .ui-table tbody tr[aria-selected='true'] { @apply bg-cobalt-tint/60; }
+    .ui-table tfoot { @apply border-t border-line bg-ice/60 font-semibold text-ink; }
+    .ui-table caption { @apply mt-3 text-sm text-ink-soft; }
+    .ui-table[data-sticky] thead th { @apply sticky top-0 z-10 bg-ice/95 backdrop-blur; }
+    .ui-table .num { @apply text-right; }
+
+    /* Dialog + sheet on native <dialog> (focus trap, Esc, top layer). Frosted pale backdrop, never a dark scrim. */
+    .ui-dialog {
+        @apply m-auto w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-line-sky bg-paper p-0 text-ink-soft;
+        box-shadow: var(--shadow-mock);
+        opacity: 0; transform: translateY(8px) scale(.98);
+        transition: opacity .18s ease-out, transform .18s ease-out, overlay .18s allow-discrete, display .18s allow-discrete;
+    }
+    .ui-dialog[data-size='sm'] { @apply w-[min(26rem,calc(100vw-2rem))]; }
+    .ui-dialog[data-size='lg'] { @apply w-[min(46rem,calc(100vw-2rem))]; }
+    .ui-dialog[data-size='xl'] { @apply w-[min(64rem,calc(100vw-2rem))]; }
+    .ui-dialog[open] { opacity: 1; transform: none; }
+    @starting-style { .ui-dialog[open] { opacity: 0; transform: translateY(8px) scale(.98); } }
+    .ui-dialog::backdrop, .ui-sheet::backdrop { background: rgb(244 247 254 / 0.75); backdrop-filter: blur(3px); }
+    .ui-sheet {
+        @apply fixed inset-y-0 left-0 right-auto m-0 h-dvh max-h-none w-[min(20rem,calc(100vw-3rem))] max-w-none overflow-y-auto border-0 border-r border-line-sky bg-paper p-0 text-ink-soft;
+        box-shadow: var(--shadow-mock);
+        transform: translateX(-100%);
+        transition: transform .24s cubic-bezier(.2, .8, .2, 1), overlay .24s allow-discrete, display .24s allow-discrete;
+    }
+    .ui-sheet[data-side='right'] { @apply left-auto right-0 border-l border-r-0; transform: translateX(100%); }
+    .ui-sheet[open] { transform: none; }
+    @starting-style { .ui-sheet[open] { transform: translateX(-100%); } .ui-sheet[data-side='right'][open] { transform: translateX(100%); } }
+    html:has(dialog[open].ui-dialog, dialog[open].ui-sheet) { overflow: hidden; }
+
+    /* Dropdown menu (x-ui.dropdown): a native popover placed under its trigger by ui-kit.js. */
+    .ui-menu[popover] {
+        position: fixed; inset: auto; margin: 0;
+        @apply min-w-48 max-w-[calc(100vw-1rem)] rounded-xl border border-line-sky bg-paper p-1.5 text-ink-soft;
+        box-shadow: var(--shadow-popover);
+        opacity: 0; transform: translateY(-4px) scale(.98);
+        transition: opacity .14s ease-out, transform .14s ease-out, overlay .14s allow-discrete, display .14s allow-discrete;
+    }
+    .ui-menu[popover]:popover-open { opacity: 1; transform: none; }
+    @starting-style { .ui-menu[popover]:popover-open { opacity: 0; transform: translateY(-4px) scale(.98); } }
+    .ui-menu-label { @apply px-2.5 pb-1 pt-1.5 text-xs font-semibold text-ink-soft; }
+    .ui-menu-sep { @apply -mx-1.5 my-1.5 h-px bg-line; }
+    .menu-item[data-variant='destructive'] { @apply text-danger hover:bg-danger-tint hover:text-danger focus-visible:bg-danger-tint focus-visible:text-danger [&_svg]:text-danger; }
+    .menu-item[aria-disabled='true'] { @apply pointer-events-none opacity-50; }
+
+    /* Tooltip (x-ui.tooltip): CSS only; ui-kit.js wires aria-describedby onto the trigger. White, never dark. */
+    .ui-tooltip {
+        @apply pointer-events-none absolute bottom-full left-1/2 z-50 mb-2 w-max max-w-64 -translate-x-1/2 translate-y-1 rounded-md border border-line-sky bg-paper px-2.5 py-1.5 text-xs font-medium text-ink opacity-0 transition duration-150;
+        box-shadow: var(--shadow-popover);
+    }
+    .ui-tooltip[data-side='bottom'] { @apply bottom-auto top-full mb-0 mt-2 -translate-y-1; }
+    .ui-tooltip[data-side='right'] { @apply bottom-auto left-full top-1/2 mb-0 ml-2 -translate-y-1/2 translate-x-0; }
+    [data-tooltip]:hover > .ui-tooltip, [data-tooltip]:focus-within > .ui-tooltip { @apply translate-y-0 opacity-100; }
+    [data-tooltip]:hover > .ui-tooltip[data-side='right'], [data-tooltip]:focus-within > .ui-tooltip[data-side='right'] { @apply -translate-y-1/2; }
+
+    .ui-skeleton { @apply animate-pulse rounded-md bg-cloud-deep; }
+    .ui-kbd { @apply pointer-events-none inline-flex h-5 min-w-5 select-none items-center justify-center gap-1 rounded border border-line bg-ice px-1 font-sans text-[0.6875rem] font-semibold text-ink-soft; }
+
+    /* App sidebar (admin + client shells): shadcn "sidebar-07". Collapses to an icon rail on lg (ui-kit.js, persisted). */
+    :root { --sb-w: 16rem; --sb-rail: 3.5rem; }
+    .sb { @apply fixed inset-y-0 left-0 z-50 flex w-[var(--sb-w)] flex-col border-r border-sidebar-border bg-sidebar transition-[width,translate] duration-200 ease-out; }
+    .sb-head { @apply flex h-16 shrink-0 items-center gap-2 border-b border-sidebar-border px-3; }
+    .sb-nav { @apply flex-1 overflow-y-auto overflow-x-hidden px-2 py-3; }
+    .sb-group { @apply mb-1 mt-4 flex h-7 items-center px-2.5 text-xs font-semibold text-ink-soft first:mt-0; }
+    .sb-link { @apply relative flex h-9 w-full items-center text-left gap-2.5 overflow-hidden rounded-md px-2.5 text-sm font-medium text-ink-strong outline-none transition-colors hover:bg-sidebar-accent hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/30 [&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:text-ink-soft hover:[&>svg]:text-cobalt; }
+    .sb-link[aria-current='page'] { @apply bg-cobalt-tint font-semibold text-cobalt [&>svg]:text-cobalt; }
+    .sb-text { @apply min-w-0 flex-1 truncate; }
+    .sb-badge { @apply ml-auto inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-cobalt px-1.5 text-[0.6875rem] font-bold leading-none text-paper; }
+    .sb-badge[data-tone='warn'] { @apply bg-amber-strong; }
+    .sb-foot { @apply border-t border-sidebar-border p-2; }
+    @media (min-width: 64rem) {
+        [data-sidebar-collapsed] { --sb-w: var(--sb-rail); }
+        [data-sidebar-collapsed] .sb-text, [data-sidebar-collapsed] .sb-hide { display: none; }
+        [data-sidebar-collapsed] .sb-group { @apply mt-2 h-px overflow-hidden bg-line p-0 text-[0]; }
+        [data-sidebar-collapsed] .sb-group:first-child { display: none; }
+        [data-sidebar-collapsed] .sb-link { @apply justify-center px-0; }
+        [data-sidebar-collapsed] .sb-badge { @apply absolute right-1 top-1 h-2 min-w-2 p-0 text-[0]; }
+        [data-sidebar-collapsed] .sb-head { @apply justify-center px-0; }
+    }
+    @media (max-width: 63.999rem) {
+        .sb { @apply invisible -translate-x-full shadow-none; transition: translate .24s cubic-bezier(.2, .8, .2, 1), visibility .24s; }
+        .sb[data-open] { @apply visible translate-x-0; box-shadow: var(--shadow-mock); }
+    }
+    .sb-overlay { @apply pointer-events-none fixed inset-0 z-40 bg-cloud/75 opacity-0 backdrop-blur-[3px] transition-opacity duration-200 lg:hidden; }
+    .sb-overlay[data-open] { @apply pointer-events-auto opacity-100; }
+    .sb-main { @apply transition-[padding] duration-200 ease-out lg:pl-[var(--sb-w)]; }
+    .topbar { @apply sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line-sky bg-paper/85 px-4 backdrop-blur-xl backdrop-saturate-150 sm:gap-3 lg:px-6; }
 }
 
 /* Printing an invoice: only the document, on plain white. */

@@ -135,6 +135,7 @@ return [
 
     'routes' => [
         'admin.dashboard' => [],
+        'admin.ui' => [],                                  // UI kit style guide (read-only)
         'admin.reports*' => 'reports.view',
         'admin.staff*' => 'staff.manage',
 
