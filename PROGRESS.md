@@ -9,6 +9,7 @@
 - **Admin Domains (`admin.domains`, `admin.domains.show`, `admin.domains.export`, `admin.domains.bulk`):**
   - Replaced tall card lists on `/admin/domains` with a compact WHMCS-style data table, 5 clickable KPI summary tiles, clear labeled filters (search by domain/client/email/`#`, status, registrar, auto-renew, expiry window, staff queue, rows per page `25/50/100/250`), bulk actions (`auto_renew_on/off`, `lock_on/off`, `sync`), 1-click row toggles, and streamed UTF-8 BOM **CSV/Excel export** (`domains-YYYY-MM-DD.csv`).
   - Added dedicated `/admin/domains/{domain}` Manage page (Registrar selector, Status, Registration/Expiry dates, First/Recurring billing, Auto-renew & Registrar lock switches synced with API, NS1–NS4 editor + Reset to default NS, 1-time EPP code fetch, DNS Zone Editor link, and domain AuditLog).
+- **Support PIN (owner, 2026-12-10):** every client account gets its own unique 6-digit PIN at creation (sign-up, admin order, WHMCS import: `User::booted()` `creating`); a staff account changed to client now also gets a PIN + client number (`updating`/`updated`, `ClientIdentityTest`).
 - **Next module to execute:** **Payment Gateways Admin UI (`/admin/gateways`)** — configure, enable/disable, and test **Razorpay, Stripe, Dodo Payments**, and Offline Bank/UPI from the Admin panel without editing `.env`.
 
 **2026-12-10: Milestone 1 (UI/UX Redesign + Starter Theme Kit) & Milestone 2 (License-Free KVM VPS + Workflow PDF) complete.**

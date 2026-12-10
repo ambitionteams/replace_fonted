@@ -47,6 +47,13 @@ class ClientIdentityTest extends TestCase
         $this->assertNull($staff->fresh()->client_number);
         $this->assertNull($staff->fresh()->support_pin);
         $this->assertArrayNotHasKey('support_pin', $user->fresh()->toArray());
+
+        // A staff account turned into a client gets its own PIN and the next client number then.
+        $staff->forceFill(['role' => 'client'])->save();
+        $staff->refresh();
+        $this->assertMatchesRegularExpression('/^[1-9]\d{5}$/', $staff->support_pin);
+        $this->assertNotContains($staff->support_pin, $pins->push($user->support_pin)->all());
+        $this->assertSame(1083, $staff->client_number);
     }
 
     public function test_migration_backfills_numbers_and_pins_for_existing_clients(): void

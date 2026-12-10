@@ -74,6 +74,17 @@ class User extends Authenticatable
                 $user->assignClientNumber();
             }
         });
+        // A staff account turned into a client gets its PIN and client number then.
+        static::updating(function (User $user) {
+            if ($user->isDirty('role') && ! in_array($user->role, self::STAFF_ROLES, true) && blank($user->support_pin)) {
+                $user->support_pin = self::newSupportPin();
+            }
+        });
+        static::updated(function (User $user) {
+            if ($user->wasChanged('role') && ! in_array($user->role, self::STAFF_ROLES, true) && $user->client_number === null) {
+                $user->assignClientNumber();
+            }
+        });
 
         static::saving(function (User $user) {
             if (! $user->isDirty('role') || $user->isDirty('staff_role_id')) {
