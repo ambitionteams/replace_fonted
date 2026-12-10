@@ -4,6 +4,12 @@
 
 ## Current status
 
+**2026-12-10 (performance pass): Admin load latency & DB scalability optimizations complete.**
+- **Zero-scan `ThemeManager` boot path (`app/Services/Brand/ThemeManager.php`):** Added `resolveThemeDir()` so `exists()`, `assets()`, `stylesheets()`, and `use()` short-circuit for the `default` theme and check the exact theme directory without scanning every theme folder (`glob()` / `File::allFiles()`) or flushing the Blade view finder needlessly on every HTTP request.
+- **`StaffNotifications` query aggregation + 20s cache (`app/Services/Admin/StaffNotifications.php`, `app/Providers/AppServiceProvider.php`):** Registered `StaffNotifications` as a singleton, consolidated 15–18 uncached admin sidebar/bell SQL queries (including duplicate `badges()` calls and the N+1 `CronRun` check) down to 6 compact aggregate queries, and added per-request memoization + 20-second `Cache::remember` in production (bypassed cleanly in `runningUnitTests()`).
+- **SQLite WAL mode + 10k–50k+ composite DB indexes (`config/database.php`, `database/migrations/2026_12_16_000001_add_performance_indexes.php`):** Enabled `journal_mode=WAL`, `synchronous=NORMAL`, and `busy_timeout=5000` for SQLite; added portable composite indexes across `domains`, `services`, `invoices`, `orders`, `tickets`, `cron_runs`, and `audit_logs` (non-TEXT columns only for MySQL/MariaDB & SQLite compatibility).
+- **Verified benchmark & tests:** Warmed Blade view cache (`php artisan view:cache`); warm HTTP kernel hits measured **8 SQL queries / 2.1ms SQL / 92.24ms total** on `/admin/clients` and **15 SQL queries / 3.23ms SQL / 161.09ms total** on `/admin/domains`. Passed 57 targeted tests across `AdminDomainsTest`, `AdminTest`, `StaffRolesTest`, `ThemeTest`, `OrderAlertsTest`, `DomainBlueprintTest`, `WhiteLabelTest`, `LightThemeTest`, and `RouteAuditTest`.
+
 **2026-12-10 (late): Blueprint updated + Module 1 (Admin Domains) 100% finalized for 10,000+ domain scale.**
 - **Blueprint (`docs/BLUEPRINT.md` §8):** Added the One-Module-at-a-Time WHMCS Competitor Finalization Roadmap (scalable high-density tables, pagination `25/50/100/250`, CSV/Excel export, bulk actions, 3-option DNS, Payment Gateways Admin UI for Razorpay/Stripe/Dodo, GitHub push per milestone).
 - **Admin Domains (`admin.domains`, `admin.domains.show`, `admin.domains.export`, `admin.domains.bulk`):**

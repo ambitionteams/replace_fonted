@@ -82,7 +82,7 @@ class ThemeManager
 
     public function exists(string $slug): bool
     {
-        return $this->find($slug) !== null;
+        return $this->resolveThemeDir($slug) !== null;
     }
 
     /** The theme chosen at /admin/themes (the "theme" site setting), or the default when it is gone. */
@@ -140,18 +140,31 @@ class ThemeManager
     /** Vite entry points for the layout. */
     public function assets(): array
     {
-        $theme = $this->find($this->current());
+        $slug = $this->current();
+        if ($slug === self::DEFAULT) {
+            return self::CORE_ASSETS;
+        }
 
-        return $theme && $theme['source'] === 'bundled' && ! empty($theme['manifest']['assets'])
-            ? array_values((array) $theme['manifest']['assets'])
-            : self::CORE_ASSETS;
+        $resolved = $this->resolveThemeDir($slug);
+        if ($resolved && $resolved['source'] === 'bundled') {
+            $manifest = self::readManifest($resolved['path']);
+            if (! empty($manifest['assets'])) {
+                return array_values((array) $manifest['assets']);
+            }
+        }
+
+        return self::CORE_ASSETS;
     }
 
     /** Plain stylesheets an installed theme ships (public/themes/{slug}/*.css), linked after the core CSS. */
     public function stylesheets(): array
     {
         $slug = $this->current();
-        $files = glob(public_path("themes/{$slug}/*.css")) ?: [];
+        if ($slug === self::DEFAULT || ! is_dir($dir = public_path("themes/{$slug}"))) {
+            return [];
+        }
+
+        $files = glob($dir.'/*.css') ?: [];
 
         return array_map(fn ($f) => asset("themes/{$slug}/".basename($f)).'?v='.filemtime($f), $files);
     }
@@ -164,14 +177,39 @@ class ThemeManager
     /** Swaps the theme views folder at the front of the finder (view lookups made so far are forgotten). */
     private function use(string $slug): void
     {
+        $slug = self::ALIASES[$slug] ?? $slug;
         $finder = View::getFinder();
-        $paths = array_values(array_filter($finder->getPaths(), fn ($p) => ! $this->isThemePath($p)));
-        $theme = $this->find($slug);
-        if ($slug !== self::DEFAULT && $theme && is_dir($views = $theme['path'].'/views')) {
+        $existing = $finder->getPaths();
+        $paths = array_values(array_filter($existing, fn ($p) => ! $this->isThemePath($p)));
+        $resolved = $slug !== self::DEFAULT ? $this->resolveThemeDir($slug) : null;
+        if ($resolved && is_dir($views = $resolved['path'].'/views')) {
             array_unshift($paths, $views);
+        }
+        if ($paths === $existing) {
+            return;
         }
         $finder->setPaths($paths);
         $finder->flush();
+    }
+
+    /** Resolves a theme slug's directory and source without scanning all installed themes. */
+    private function resolveThemeDir(string $slug): ?array
+    {
+        $slug = self::ALIASES[$slug] ?? $slug;
+        if ($slug === self::DEFAULT) {
+            return ['path' => resource_path('themes/'.self::DEFAULT), 'source' => 'bundled'];
+        }
+        if (! self::validSlug($slug)) {
+            return null;
+        }
+        foreach ($this->roots() as $root => $source) {
+            $dir = $root.'/'.$slug;
+            if (is_dir($dir)) {
+                return ['path' => $dir, 'source' => $source];
+            }
+        }
+
+        return null;
     }
 
     private function isThemePath(string $path): bool

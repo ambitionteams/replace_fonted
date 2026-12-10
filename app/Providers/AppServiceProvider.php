@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Auth\LegacyAwareUserProvider;
+use App\Services\Admin\StaffNotifications;
 use App\Services\Brand\BrandService;
 use App\Services\Brand\ThemeManager;
 use App\Services\Pricing\PricingService;
@@ -18,6 +19,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(PricingService::class);
         $this->app->singleton(BrandService::class);
         $this->app->singleton(ThemeManager::class);
+        $this->app->singleton(StaffNotifications::class);
     }
 
     public function boot(): void
