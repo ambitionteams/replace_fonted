@@ -92,6 +92,31 @@ class AdminTest extends BillingTestCase
         $this->assertGreaterThan(12, count($seen));
     }
 
+    public function test_pricing_lists_only_sold_plans_and_old_plans_are_removed_unless_a_service_uses_them(): void
+    {
+        // Two plans from an old catalogue: one still on a client service, one unused.
+        $old = fn (string $slug) => HostingPlan::create(['slug' => $slug, 'group' => 'reseller', 'name' => ucfirst($slug), 'is_active' => true, 'sort_order' => 1]);
+        $used = $old('reseller-pro');
+        $used->prices()->create(['currency_code' => 'INR', 'billing_cycle' => 'monthly', 'price' => 999, 'renewal_price' => 999]);
+        $unused = $old('ssl-dv');
+        $unused->prices()->create(['currency_code' => 'INR', 'billing_cycle' => 'annually', 'price' => 499, 'renewal_price' => 499]);
+        Service::create(['user_id' => User::factory()->billedIn()->create()->id, 'plan_slug' => 'reseller-pro', 'group' => 'reseller', 'cycle' => 'monthly',
+            'domain' => 'old-client.in', 'status' => 'active', 'activated_at' => now(), 'currency' => 'INR', 'recurring_amount' => 999]);
+
+        $this->actingAs($this->staff())->get(route('admin.pricing'))->assertOk()
+            ->assertSee('agent-maple')->assertSee('agency-starter')->assertSee('.co.in')
+            ->assertDontSee('reseller-pro')->assertDontSee('ssl-dv')->assertSee('2 old plans no longer sold are hidden here');
+
+        $sold = HostingPlan::whereIn('slug', ['shared-plus', 'agent-maple'])->count();
+        (require database_path('migrations/2026_12_16_000004_remove_retired_plans.php'))->up();
+
+        $this->assertNull(HostingPlan::where('slug', 'ssl-dv')->first());
+        $this->assertSame(0, DB::table('hosting_plan_prices')->where('hosting_plan_id', $unused->id)->count());
+        $this->assertFalse(HostingPlan::where('slug', 'reseller-pro')->sole()->is_active); // kept for its service, off sale
+        $this->assertSame($sold, HostingPlan::whereIn('slug', ['shared-plus', 'agent-maple'])->count());
+        $this->get(route('admin.pricing'))->assertSee('1 old plan no longer sold is hidden here');
+    }
+
     public function test_pricing_grid_updates_plans_tlds_and_the_live_site(): void
     {
         $admin = $this->staff();

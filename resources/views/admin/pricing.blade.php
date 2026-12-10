@@ -8,6 +8,10 @@
 @section('admin')
 <x-ui.page-header title="Pricing & TLDs" :description="'Every price on the site, the cart and invoices comes from here. Enter amounts per month (per year for yearly products) before tax. Leave a '.$currencies->where('is_default', false)->pluck('code')->implode('/').' price empty to convert it from '.$defaultCurrency.' with the exchange rate.'" />
 
+@if ($hiddenRetired)
+    <x-ui.alert variant="info" icon="archive" class="mb-4">{{ $hiddenRetired }} old {{ \Illuminate\Support\Str::plural('plan', $hiddenRetired) }} no longer sold {{ $hiddenRetired === 1 ? 'is' : 'are' }} hidden here: existing client services still renew on {{ $hiddenRetired === 1 ? 'it' : 'them' }} at their own recurring amount.</x-ui.alert>
+@endif
+
 {{-- Jump bar: stays under the top bar while scrolling the long catalogue. --}}
 <nav aria-label="Jump to" class="sticky top-16 z-20 -mx-4 mb-2 border-b border-line-sky bg-cloud/90 px-4 py-2 backdrop-blur lg:-mx-8 lg:px-8">
     <ul class="flex gap-1 overflow-x-auto">

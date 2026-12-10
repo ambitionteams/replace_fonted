@@ -4,6 +4,12 @@
 
 ## Current status
 
+**2026-12-10 (owner): Admin Pricing & TLDs shows only what is sold.** `PricingController::index` lists only plans in the catalogue
+(`CatalogCompiler::fromConfig()`, 77 plans in 11 groups) and notes how many old plans are hidden. Migration
+`2026_12_16_000004_remove_retired_plans` deletes retired plans (old VPS/managed/optimised, reseller, SSL, old cloud/email/shared) with
+their prices when no service uses them; a retired plan still on a client service stays, off sale, for its renewals. TLDs unchanged (42 = catalogue).
+**296 tests pass.** Live server: `php artisan migrate`.
+
 **2026-12-10 (owner): AI Agent VPS plans live + DeveloperJet setup links + footer.** The 10 agent plans (Maple ₹799 … Infinity ₹16,549, same as
 ambitionhost.in/agent-hosting) were in config but never in a seeded DB, so `/agent-hosting` showed no cards: migration
 `2026_12_16_000003_add_agent_vps_plans` inserts only missing agent plans (existing admin prices untouched). Each card now has

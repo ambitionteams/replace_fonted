@@ -25,7 +25,12 @@ class PricingController extends Controller
     public function index(): View
     {
         $groups = config('ambition_pricing.groups');
-        $plans = HostingPlan::with('prices')->orderBy('sort_order')->get()->groupBy('group');
+        // Only plans the catalogue sells (config/ambition_pricing.php). Retired plans a client service still uses stay in
+        // the database for renewals but are hidden here (migration 2026_12_16_000004 deleted the unused ones).
+        $catalogue = array_keys(app(\App\Services\Pricing\CatalogCompiler::class)->fromConfig()['plans']);
+        $all = HostingPlan::with('prices')->orderBy('sort_order')->get();
+        $plans = $all->whereIn('slug', $catalogue)->groupBy('group');
+        $hiddenRetired = $all->whereNotIn('slug', $catalogue)->count();
         $currencies = Currency::orderByDesc('is_default')->orderBy('sort_order')->get();
 
         return view('admin.pricing', [
@@ -34,6 +39,7 @@ class PricingController extends Controller
             'plans' => $plans,
             'currencies' => $currencies,
             'cycles' => BillingCycle::cases(),
+            'hiddenRetired' => $hiddenRetired,
             'tlds' => DomainTld::with('prices')->orderBy('sort_order')->orderBy('tld')->get(),
             // vps = a virtual machine on a VPS node (server_package = the panel plan id, see VpsManager::packageFor).
             // Package names loaded from each panel ("Load packages" at /{admin}/servers): the plan's package becomes a select.
