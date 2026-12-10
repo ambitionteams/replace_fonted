@@ -4,6 +4,15 @@
 
 ## Current status
 
+**2026-12-10: Milestone 1 (UI/UX Redesign + Starter Theme Kit) & Milestone 2 (License-Free KVM VPS + Workflow PDF) complete.**
+- **Milestone 1 (UI/UX Redesign + Starter Theme Kit):** Finalized the shadcn-style Blade UI Kit (`resources/views/components/ui/*`, `docs/UI-KIT.md`) across public pages, client portal, and admin shell while keeping all `LightThemeTest` and `RouteAuditTest` guards green. Added conversion CTAs to `components/home/hero.blade.php`, WHMCS-style **New order** CTA on `admin/dashboard.blade.php`, **KVM VPS** quick action on `dashboard/index.blade.php`, and **Download starter theme** (`GET /{admin}/themes/starter-kit`, `ThemeController::starterKit()`) on `/admin/themes` so any company can customize Blade views while inheriting centralised Admin Pricing (`PricingService`, `<x-price>`, `<x-tld-price>`) and brand settings.
+- **Milestone 2 (100% License-Free KVM VPS + Workflow Comparison PDF):**
+  - Added `App\Services\Virtualization\Drivers\KvmDriver` (`driver = kvm`, HTTPS port `8443`, Bearer token auth) supporting full VM lifecycle: `create`, `status` (CPU/RAM/disk/I/O/bandwidth + IPv4/IPv6), `start/stop/reboot/powerOff`, `reinstall`, `resetPassword`, `console` (HTML5 noVNC URL), `suspend/unsuspend`, `resize`, and `terminate`.
+  - Created open-source bare-metal KVM node agent in `scripts/kvm-agent/` (`agent.py` FastAPI + `libvirt` + `qemu-img` + `cloud-localds` + `noVNC`, `install.sh` for Ubuntu 24.04 / Debian 12, `requirements.txt`, `README.md`).
+  - Extended `ProxmoxDriver` with optional `vnc_proxy_url` (noVNC websocket proxy) and `allow_reinstall=1` (clone/config/start rebuild) while keeping default behavior backward-compatible.
+  - Added `docs/WHMCS-VS-AMBITIONHOST-WORKFLOW.md` and `docs/WHMCS-VS-AMBITIONHOST-WORKFLOW.pdf` comparing every WHMCS workflow vs AmbitionHost.
+- **Next step (Milestone 3):** WHMCS-parity admin & client additions: Client Activity Log & Email Log tabs on `/admin/clients/{user}`, Admin Email Template Editor + Mass Mail, Admin Payment Gateways configuration UI, downloadable PDF GST Invoices, and Credit Notes / Refunds / Quotes.
+
 **Project status: 100% feature-complete for launch (Phase 7 + live catalogue sync done).** Every product, plan name and price
 of https://www.ambitionhost.in (read 2026-12-06) is in the catalogue, monthly and yearly exactly as the live site (owner's
 choice: no 1-year / 3-year discount invented; Business Email keeps the live 40% first-year yearly offer): Unlimited, Premium,
@@ -97,11 +106,14 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
-### ▶ Exact next step to execute (owner, 2026-12-09)
-1. **UI redesign of the whole project with the shadcn MCP** (`.mcp.json`): port shadcn/ui patterns (button, input, select, card, table,
-   tabs, dialog, dropdown, badge, sidebar, sheet) into Blade components on the Daylight & Cobalt tokens; order: admin shell + pages,
-   client area, then the public site. Keep every price from `PricingService`, keep `LightThemeTest` / `RouteAuditTest` / `ThemeTest` green.
-2. Then the older plan below (orders module, client activity log, per-TLD registrar), then the headless API + installer (SRS T4/T5).
+### ▶ Exact next step to execute (owner, 2026-12-10)
+1. **Milestone 3 — WHMCS Admin & Client Parity:**
+   - Client Activity Log & Email Log tabs on `/admin/clients/{user}` (`AuditLog` + sent mail log).
+   - Admin Email Template Editor & Mass Mail tool.
+   - Admin Payment Gateways settings screen (Razorpay / Stripe keys & mode without editing `.env` manually).
+   - Downloadable PDF GST Invoices + Credit Notes / Refunds / Quotes.
+2. **Milestone 4 — Product Add-ons & Domain/Support Extras:** Configurable Options (extra RAM/IPs/backups), Per-TLD Registrar selection, WHOIS/ID Protection/Child NS, Knowledgebase & Announcements.
+3. **Milestone 5 — Resale & Headless Packaging:** Headless REST API + PHP SDK, Web Install Wizard, License Key & Update Channel.
 
 ### Earlier next step (2026-12-06): WHMCS-style admin, part 2
 1. **Orders module** (`/admin/orders`, staff:billing): list with status filter (pending / active / fraud / cancelled), search, order

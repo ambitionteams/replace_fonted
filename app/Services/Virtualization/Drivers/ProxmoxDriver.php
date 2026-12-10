@@ -25,7 +25,11 @@ class ProxmoxDriver extends HttpDriver
 
     public function supports(string $feature): bool
     {
-        return ! in_array($feature, ['reinstall', 'console'], true);
+        return match ($feature) {
+            'console' => filled($this->node->option('vnc_proxy_url')),
+            'reinstall' => $this->node->option('allow_reinstall') === '1',
+            default => true,
+        };
     }
 
     public function testConnection(): void
@@ -84,7 +88,44 @@ class ProxmoxDriver extends HttpDriver
 
     public function reinstall(string $vmId, string $template, string $rootPassword, array $sshKeys = []): void
     {
-        throw new VirtualizationException('Proxmox VE has no OS reinstall call; rebuild the VM from a template by hand.');
+        if ($this->node->option('allow_reinstall') !== '1') {
+            throw new VirtualizationException('Proxmox VE has no OS reinstall call; rebuild the VM from a template by hand.');
+        }
+
+        [$node, $id] = $this->locate($vmId);
+        $config = $this->api('get', "/nodes/{$node}/qemu/{$id}/config");
+        [$templateNode, $templateId] = $this->locate($template);
+
+        try {
+            $this->wait($node, (string) $this->raw('post', "/nodes/{$node}/qemu/{$id}/status/stop"));
+        } catch (VirtualizationException) {
+            // already stopped
+        }
+
+        $this->wait($node, (string) $this->raw('delete', "/nodes/{$node}/qemu/{$id}?".http_build_query([
+            'purge' => 1,
+            'destroy-unreferenced-disks' => 1,
+        ])));
+
+        $this->wait($templateNode, (string) $this->raw('post', "/nodes/{$templateNode}/qemu/{$templateId}/clone", array_filter([
+            'newid' => (int) $id,
+            'name' => $config['name'] ?? "vm-{$id}",
+            'full' => 1,
+            'target' => $node !== $templateNode ? $node : null,
+            'storage' => $this->node->option('storage'),
+        ], fn ($v) => $v !== null)));
+
+        $this->api('post', "/nodes/{$node}/qemu/{$id}/config", array_filter([
+            'cores' => $config['cores'] ?? null,
+            'memory' => $config['memory'] ?? null,
+            'ciuser' => 'root',
+            'cipassword' => $rootPassword,
+            'sshkeys' => $sshKeys ? rawurlencode(implode("\n", $sshKeys)) : null,
+            'ipconfig0' => $config['ipconfig0'] ?? $this->node->option('ipconfig', 'ip=dhcp'),
+            'agent' => 1,
+        ], fn ($v) => $v !== null));
+
+        $this->api('post', "/nodes/{$node}/qemu/{$id}/status/start");
     }
 
     public function resetPassword(string $vmId, string $rootPassword): void
@@ -95,7 +136,28 @@ class ProxmoxDriver extends HttpDriver
 
     public function console(string $vmId): VncConsole
     {
-        throw new VirtualizationException('The Proxmox console needs a Proxmox login; it is not offered in the client area.');
+        $proxyUrl = $this->node->option('vnc_proxy_url');
+        if (! filled($proxyUrl)) {
+            throw new VirtualizationException('The Proxmox console needs a Proxmox login; it is not offered in the client area.');
+        }
+
+        [$node, $id] = $this->locate($vmId);
+        $ticket = $this->api('post', "/nodes/{$node}/qemu/{$id}/vncproxy", ['websocket' => 1]);
+        $port = isset($ticket['port']) ? (int) $ticket['port'] : null;
+        $vncTicket = (string) ($ticket['ticket'] ?? '');
+        $url = rtrim($proxyUrl, '/').'/?'.http_build_query(array_filter([
+            'node' => $node,
+            'vmid' => $id,
+            'port' => $port,
+            'vncticket' => $vncTicket !== '' ? $vncTicket : null,
+        ], fn ($v) => $v !== null));
+
+        return new VncConsole(
+            url: $url,
+            host: $this->node->hostname,
+            port: $port,
+            password: $vncTicket !== '' ? $vncTicket : null,
+        );
     }
 
     public function create(VpsSpec $spec): VpsCreated

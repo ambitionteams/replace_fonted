@@ -4,6 +4,7 @@ namespace App\Services\Virtualization;
 
 use App\Models\Service;
 use App\Models\VpsNode;
+use App\Services\Virtualization\Drivers\KvmDriver;
 use App\Services\Virtualization\Drivers\ProxmoxDriver;
 use App\Services\Virtualization\Drivers\SimulatorDriver;
 use App\Services\Virtualization\Drivers\SolusVmDriver;
@@ -29,6 +30,7 @@ class VpsManager
     public function driver(VpsNode $node): VpsDriverInterface
     {
         return match ($node->driver) {
+            'kvm' => new KvmDriver($node),
             'virtualizor' => new VirtualizorDriver($node),
             'proxmox' => new ProxmoxDriver($node),
             'solusvm' => new SolusVmDriver($node),
