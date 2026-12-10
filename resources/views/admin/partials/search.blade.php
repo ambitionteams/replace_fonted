@@ -1,18 +1,19 @@
-{{-- GET filter bar. $filters: [name => [label, options]] selects; $q: search text. --}}
-<form method="GET" class="mt-6 flex flex-wrap items-end gap-3" role="search">
+{{-- GET filter bar (toolbar above a table). $filters: [name => [label, options]] selects; $placeholder: shows the search box; $q: search text. --}}
+<form method="GET" class="mb-4 flex flex-wrap items-end gap-3" role="search">
     @isset($placeholder)
-        <div class="min-w-0 flex-1 sm:max-w-sm">
-            <label for="f-q" class="field-label">Search</label>
-            <input id="f-q" name="q" type="search" value="{{ $q ?? '' }}" class="field py-2.5" placeholder="{{ $placeholder }}">
+        <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-sm">
+            <x-ui.label for="f-q">Search</x-ui.label>
+            <x-ui.input id="f-q" name="q" type="search" icon="search" :value="$q ?? ''" :placeholder="$placeholder" />
         </div>
     @endisset
     @foreach ($filters ?? [] as $name => [$label, $options])
-        <div>
-            <label for="f-{{ $name }}" class="field-label">{{ $label }}</label>
-            <select id="f-{{ $name }}" name="{{ $name }}" class="field py-2.5">
-                @foreach ($options as $value => $text)<option value="{{ $value }}" @selected((string) request($name, array_key_first($options)) === (string) $value)>{{ $text }}</option>@endforeach
-            </select>
+        <div class="grid min-w-0 gap-1.5">
+            <x-ui.label :for="'f-'.$name">{{ $label }}</x-ui.label>
+            <x-ui.select :id="'f-'.$name" :name="$name" :options="$options" :selected="request($name, array_key_first($options))" />
         </div>
     @endforeach
-    <button class="btn-outline">Filter</button>
+    <x-ui.button variant="outline" icon="list-filter">Filter</x-ui.button>
+    @if (collect(array_keys($filters ?? []))->push('q')->contains(fn ($k) => filled(request($k))))
+        <x-ui.button variant="ghost" :href="url()->current()">Reset</x-ui.button>
+    @endif
 </form>

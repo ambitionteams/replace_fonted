@@ -572,6 +572,29 @@ return [
     | items: ['quote' => ..., 'name' => ..., 'role' => ..., 'source' => 'Google'] for customers who agreed to be quoted.
     */
     /*
+    | Closing call-to-action band, one per page (components/cta-band, copy="{key}").
+    | key => [title, text, primary button, secondary button]. Links are set by the page; prices never go here.
+    */
+    'cta' => [
+        'home' => ['Launch your website today.', 'Free migration from your current host, a 30-day money-back guarantee and a GST invoice with every payment.', 'See hosting plans', 'Talk to sales'],
+        'shared' => ['Move your site to faster hosting today.', 'Our engineers migrate your site for free. Every plan has a 30-day money-back guarantee.', 'See premium plans', 'Talk to sales'],
+        'unlimited' => ['Get your first website online today.', 'Pick a plan, add a domain and start building. Upgrade to premium hosting any time.', 'See unlimited plans', 'Talk to sales'],
+        'wordpress' => ['Give your WordPress site a faster home.', 'LiteSpeed Cache, staging and daily backups from day one, and a free move from your current host.', 'See WordPress plans', 'Talk to sales'],
+        'cloud' => ['Room to grow, without running a server.', 'Guaranteed CPU and memory with cPanel, managed by our team. We move your site for free.', 'See cloud plans', 'Talk to sales'],
+        'vps' => ['Your server, ready in minutes.', 'Pick a series and a location, choose your OS and get full root access. Add management whenever you like.', 'Find your VPS', 'Talk to sales'],
+        'vps-managed' => ['Let our server team run your VPS.', 'cPanel & WHM installed, patched and monitored, with engineers on call for your server.', 'See management plans', 'Talk to sales'],
+        'agent' => ['Run your agents on a server you control.', 'A self-managed Linux VPS with full root access for your agent and workflow tools.', 'See agent VPS plans', 'Talk to sales'],
+        'ai' => ['Run your own AI, on servers in India.', 'Open models, n8n and a vector database, preinstalled. Your prompts and documents stay on your server.', 'See AI plans', 'Talk to an engineer'],
+        'email' => ['Email that matches your brand.', 'Mailboxes on your domain, DNS set up for you and a free import from your old provider.', 'See email plans', 'Talk to sales'],
+        'workspace' => ['Bring Gmail and Meet to your domain.', 'We set up DNS and activation, and move your old email across for free.', 'See the plan', 'Talk to sales'],
+        'domains' => ['Your name is waiting.', 'Search once and see every extension with its renewal price. Add hosting and email on the same invoice.', 'Search domains', 'See domain offers'],
+        'transfer' => ['Bring your domain home.', 'Zero downtime, one year added, and renewal prices shown up front.', 'Start a transfer', 'Talk to sales'],
+        'offers' => ['Claim your domain deal.', 'Message our sales team with the name you want; we confirm the price before you pay.', 'Claim an offer', 'Check availability'],
+        'sales' => ['Not sure which plan fits?', 'Tell us about your site or app and we will suggest the right plan, with no obligation.', 'Send us a message', 'See current offers'],
+        'about' => ['Host with people you can talk to.', 'Servers in India, prices in rupees and engineers who answer.', 'See hosting plans', 'Contact us'],
+    ],
+
+    /*
     | Shared page sections (components/product/why-us, use-cases, cross-sell, steps).
     | Copy follows the live ambitionhost.in "Why choose" and "Need even more reasons" blocks. Keep every claim true.
     | why_us.{set}: title suffix after "Why choose {brand}", intro, items [icon, title, text].

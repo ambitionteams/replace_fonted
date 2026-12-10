@@ -14,26 +14,26 @@
         isset($s['bandwidth']) ? ['activity', $s['bandwidth'].(str_contains($s['bandwidth'], 'Gbps') ? ' network port' : ' bandwidth')] : ['map-pin', ($s['location'] ?? '').' server location'],
     ]);
 @endphp
-<article data-vps-card {{ $attributes->class('flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col rounded-[var(--radius-panel)] border border-line-sky bg-paper shadow-[var(--shadow-card)] transition-colors hover:border-cobalt') }}>
+<article data-vps-card {{ $attributes->class('flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-cobalt/50 hover:shadow-[var(--shadow-lift)]') }}>
     <div class="p-6 pb-5">
         <div class="flex flex-wrap items-center gap-2">
-            <span class="pill-info">{{ $region ?? ($s['location'] ?? '') }}</span>
-            <span class="pill-muted">{{ $storageType }} storage</span>
+            <x-ui.badge variant="info" icon="map-pin">{{ $region ?? ($s['location'] ?? '') }}</x-ui.badge>
+            <x-ui.badge :variant="$storageType === 'NVMe' ? 'secondary' : 'muted'" icon="hard-drive">{{ $storageType }} storage</x-ui.badge>
         </div>
-        <h3 class="mt-4 text-2xl font-bold">{{ $name }}</h3>
+        <h3 class="mt-4 font-display text-xl font-semibold text-ink">{{ $name }}</h3>
         <p class="mt-3 flex items-baseline gap-1">
             <x-price :plan="$plan['slug']" :cycle="$cycle" field="price" all-cycles class="font-display text-4xl font-bold tracking-tight text-ink" />
-            <span class="font-semibold" data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? '/mo' }}</span>
+            <span class="font-semibold text-ink-soft" data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? '/mo' }}</span>
         </p>
         <p class="mt-1 text-sm"><x-price :plan="$plan['slug']" :cycle="$cycle" all-cycles class="font-semibold text-ink" />/mo, <span data-cycle-text='@json($billed)'>{{ $billed[$cycle] ?? '' }}</span>. <x-tax-note /></p>
     </div>
     <ul class="flex-1 space-y-3 border-t border-line-sky px-6 py-5 text-[0.9375rem]" role="list">
         @foreach ($specs as [$icon, $label])
-            <li class="flex items-center gap-3"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span><span class="font-medium text-ink">{{ $label }}</span></li>
+            <li class="flex items-center gap-3"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide :name="$icon" class="size-4" /></span><span class="font-medium text-ink">{{ $label }}</span></li>
         @endforeach
     </ul>
     <div class="px-6 pb-6">
-        <x-add-to-cart :plan="$plan['slug']" :cycle="$cycle" variant="btn-primary">Add to cart<span class="sr-only">: {{ $plan['name'] }}</span></x-add-to-cart>
+        <x-add-to-cart :plan="$plan['slug']" :cycle="$cycle" variant="default">Add to cart<span class="sr-only">: {{ $plan['name'] }}</span></x-add-to-cart>
         <p class="mt-3 text-center text-xs">Self-managed · <a href="#panel" class="font-semibold text-cobalt hover:underline">add cPanel &amp; WHM</a></p>
     </div>
 </article>

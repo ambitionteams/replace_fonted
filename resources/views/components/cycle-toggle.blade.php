@@ -6,7 +6,7 @@
 ])
 <div {{ $attributes->class('segmented') }} role="radiogroup" aria-label="Billing period">
     @foreach ($cycles as $c)
-        <label>
+        <label class="has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-cobalt">
             <input type="radio" name="{{ $name }}" value="{{ $c }}" data-cycle-option @checked($c === $selected)>
             {{ \App\Enums\BillingCycle::from($c)->label() }}
             @if (! empty($savings[$c]))

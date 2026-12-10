@@ -6,9 +6,9 @@
     <x-product.hero-cta group="wordpress" label="See WordPress plans" />
     <x-slot:aside>
         <figure class="mock" aria-label="Example: WordPress site health on {{ config('ambition.brand') }}">
-            <div class="flex items-center justify-between border-b border-line bg-ice px-5 py-3">
+            <div class="mock-bar">
                 <p class="font-display font-semibold text-ink">mybrand.in <span class="font-sans text-sm font-normal text-ink-soft">WordPress Toolkit</span></p>
-                <span class="inline-flex items-center gap-2 rounded-full bg-emerald-tint px-2.5 py-1 text-xs font-bold text-emerald-strong"><span class="size-2 rounded-full bg-emerald" aria-hidden="true"></span>Healthy</span>
+                <x-ui.badge variant="success" dot>Healthy</x-ui.badge>
             </div>
             <dl class="divide-y divide-line">
                 @foreach ($copy['dashboard'] as $row)
@@ -24,22 +24,24 @@
     </x-slot:aside>
 </x-page-hero>
 
-<section class="mx-auto max-w-7xl px-4 py-24">
-    <h2 class="max-w-3xl text-3xl font-bold md:text-4xl">The four things that keep WordPress sites fast and safe, handled for you</h2>
-    <div class="mt-12 grid gap-12 lg:grid-cols-[1fr_1.15fr] lg:items-start">
-        <ul class="space-y-8">
-            @foreach ($copy['pillars'] as $row)
-                @php [$title, $text] = $row; @endphp
-                <li class="flex gap-5">
-                    <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$row[2] ?? 'check'" class="size-6" /></span>
-                    <div>
-                        <h3 class="text-xl font-bold">{{ $title }}</h3>
-                        <p class="mt-2 text-[1.0625rem]">{{ $text }}</p>
-                    </div>
-                </li>
-            @endforeach
-        </ul>
-        <x-art.lscache-panel class="lg:sticky lg:top-24" />
+<section class="overflow-x-clip bg-paper py-20 md:py-24" aria-labelledby="wp-pillars-title">
+    <div class="mx-auto max-w-7xl px-4">
+        <x-section-heading id="wp-pillars-title" title="The four things that keep WordPress sites fast and safe, handled for you" />
+        <div class="mt-12 grid gap-12 lg:grid-cols-[1fr_1.15fr] lg:items-start [&>*]:min-w-0">
+            <ul class="grid gap-4">
+                @foreach ($copy['pillars'] as $row)
+                    @php [$title, $text] = $row; @endphp
+                    <li class="flex gap-4 rounded-xl border border-line-sky bg-paper p-5 shadow-[var(--shadow-card)]">
+                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide :name="$row[2] ?? 'check'" class="size-5" /></span>
+                        <div>
+                            <h3 class="font-display text-lg font-semibold text-ink">{{ $title }}</h3>
+                            <p class="mt-1 text-[0.9375rem] leading-relaxed">{{ $text }}</p>
+                        </div>
+                    </li>
+                @endforeach
+            </ul>
+            <x-art.lscache-panel class="lg:sticky lg:top-24" />
+        </div>
     </div>
 </section>
 
@@ -51,12 +53,14 @@
 
 <x-product.steps :steps="$copy['steps']" :title="$copy['steps_title']" />
 
-<x-product.why-us set="hosting" :stats="true" />
+<x-product.why-us set="hosting" :stats="true" surface="bg-cloud" />
 
-<x-product.use-cases :items="$copy['use_cases'] ?? []" />
+<x-product.use-cases :items="$copy['use_cases'] ?? []" surface="bg-paper" />
 
-<x-product.cross-sell :items="['domains', 'email', 'cloud']" class="border-t border-line-sky" />
+<x-product.cross-sell :items="['domains', 'email', 'cloud']" surface="bg-cloud" />
 
-<x-product.faq-section :items="$copy['faq']" title="WordPress hosting questions" />
+<x-product.faq-section :items="$copy['faq']" title="WordPress hosting questions" surface="bg-paper" />
+
+<x-cta-band copy="wordpress" primary-href="#plans" :secondary-href="route('sales')" />
 <x-product.schema group="wordpress" :description="$copy['intro']" />
 @endsection

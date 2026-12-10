@@ -3,25 +3,25 @@
 @php $pricing = app(\App\Services\Pricing\PricingService::class); @endphp
 
 @section('content')
-<section class="bg-cloud px-4 py-12 sm:py-16">
+<section class="bg-cloud px-4 py-10 sm:py-14">
     <div class="mx-auto max-w-6xl">
         <x-checkout-steps current="review" />
-        <h1 class="mt-6 text-3xl font-bold sm:text-4xl">Review and pay</h1>
+        <h1 class="mt-6 text-3xl font-bold tracking-tight sm:text-4xl">Review and pay</h1>
 
         @if ($errors->has('cart'))
-            <div role="alert" class="mt-6 rounded-[var(--radius-control)] border border-danger/30 bg-danger-tint px-4 py-3 font-medium text-danger">
+            <x-ui.alert variant="destructive" class="mt-6">
                 @foreach ($errors->get('cart') as $msg)<p>{{ $msg }}</p>@endforeach
-                <a href="{{ route('cart.index') }}" class="mt-1 inline-block font-semibold underline underline-offset-2">Go to cart</a>
-            </div>
+                <a href="{{ route('cart.index') }}" class="mt-1 inline-block">Go to cart</a>
+            </x-ui.alert>
         @endif
 
         <form method="POST" action="{{ route('checkout.store') }}" class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]" novalidate>
             @csrf
             <div class="space-y-6">
-                <section class="card p-6" aria-labelledby="h-items">
-                    <h2 id="h-items" class="text-xl font-bold">Your order</h2>
+                <section class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)]" aria-labelledby="h-items">
+                    <h2 id="h-items" class="font-display text-xl font-semibold text-ink">Your order</h2>
                     @if ($currencySwitched)
-                        <p class="mt-2 rounded-[var(--radius-control)] bg-cobalt-tint px-4 py-2.5 text-sm font-medium text-cobalt">Billed in {{ $currency }} because your billing address is {{ $user->isIndian() ? 'in India' : 'outside India' }}.</p>
+                        <x-ui.alert variant="info" class="mt-3">Billed in {{ $currency }} because your billing address is {{ $user->isIndian() ? 'in India' : 'outside India' }}.</x-ui.alert>
                     @endif
                     <ul class="mt-4 divide-y divide-line-sky">
                         @foreach ($lines as $line)
@@ -43,9 +43,9 @@
                     </ul>
                 </section>
 
-                <section class="card p-6" aria-labelledby="h-address">
+                <section class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)]" aria-labelledby="h-address">
                     <div class="flex items-center justify-between gap-4">
-                        <h2 id="h-address" class="text-xl font-bold">Billing address</h2>
+                        <h2 id="h-address" class="font-display text-xl font-semibold text-ink">Billing address</h2>
                         <a href="{{ route('checkout', ['edit' => 1]) }}" class="text-sm font-semibold text-cobalt hover:underline">Change</a>
                     </div>
                     @php $snap = $user->billingSnapshot(); @endphp
@@ -54,14 +54,14 @@
                     @if ($snap['gstin'])<p class="mt-1 text-sm">GSTIN <span class="font-semibold text-ink">{{ $snap['gstin'] }}</span></p>@endif
                 </section>
 
-                <section class="card p-6" aria-labelledby="h-pay">
-                    <h2 id="h-pay" class="text-xl font-bold">Payment method</h2>
+                <section class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)]" aria-labelledby="h-pay">
+                    <h2 id="h-pay" class="font-display text-xl font-semibold text-ink">Payment method</h2>
                     @if ($gateways || $walletCanPay)
                         <fieldset class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <legend class="sr-only">Payment method</legend>
                             @foreach ($gateways as $key => $gateway)
-                                <label class="flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border border-line-strong px-4 py-3 has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint">
-                                    <input type="radio" name="gateway" value="{{ $key }}" class="mt-1 size-4 accent-cobalt" @checked(old('gateway', array_key_first($gateways)) === $key)>
+                                <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-line-strong bg-paper p-4 shadow-xs transition-colors hover:border-cobalt/50 has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint/60 has-[:checked]:ring-1 has-[:checked]:ring-cobalt has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/25">
+                                    <input type="radio" name="gateway" value="{{ $key }}" class="ui-radio mt-0.5" @checked(old('gateway', array_key_first($gateways)) === $key)>
                                     <span><span class="block font-semibold text-ink">{{ $gateway->label() }}</span><span class="block text-sm">{{ $gateway->methods() }}</span></span>
                                 </label>
                             @endforeach
@@ -79,8 +79,8 @@
             </div>
 
             <aside class="lg:sticky lg:top-24 lg:self-start">
-                <section class="card p-6" aria-labelledby="h-summary">
-                    <h2 id="h-summary" class="text-xl font-bold">Summary</h2>
+                <section class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)]" aria-labelledby="h-summary">
+                    <h2 id="h-summary" class="font-display text-xl font-semibold text-ink">Summary</h2>
                     <dl class="mt-4 space-y-2.5 text-sm">
                         @if ($discount > 0)
                             <div class="flex justify-between gap-4"><dt>Items</dt><dd class="text-ink"><x-money :amount="$subtotal" :currency="$currency" /></dd></div>
@@ -102,13 +102,13 @@
                     </p>
 
                     <label class="mt-5 flex items-start gap-3 text-sm">
-                        <input type="checkbox" name="terms" value="1" class="mt-0.5 size-4 shrink-0 accent-cobalt" @checked(old('terms'))>
+                        <input type="checkbox" name="terms" value="1" class="ui-checkbox mt-0.5 shrink-0" @checked(old('terms')) @error('terms') aria-invalid="true" @enderror>
                         <span>I agree to the <a href="{{ route('legal.terms') }}" class="font-semibold text-cobalt hover:underline">terms of service</a> and <a href="{{ route('legal.refund') }}" class="font-semibold text-cobalt hover:underline">refund policy</a>.</span>
                     </label>
                     @error('terms')<p class="field-error">{{ $message }}</p>@enderror
 
-                    <button class="btn-primary mt-5 w-full" @disabled(! $gateways && ! $walletCanPay)><x-lucide name="lock" class="size-4" />Place order and pay</button>
-                    <p class="mt-3 text-center text-xs">Secure payment. Your services start as soon as it clears.</p>
+                    <x-ui.button variant="primary" size="lg" icon="lock" class="mt-5 w-full" :disabled="! $gateways && ! $walletCanPay">Place order and pay</x-ui.button>
+                    <p class="mt-3 flex items-center justify-center gap-1.5 text-center text-xs"><x-lucide name="shield-check" class="size-3.5 text-emerald-strong" />Secure payment. Your services start as soon as it clears.</p>
                 </section>
             </aside>
         </form>

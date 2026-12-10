@@ -36,15 +36,15 @@
             <label class="relative">
                 <span class="sr-only">Search records</span>
                 <x-lucide name="search" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-                <input type="search" data-zone-search placeholder="Search records" class="w-48 rounded-[var(--radius-control)] border border-line-strong bg-paper py-2 pl-9 pr-3 text-sm text-ink focus:border-cobalt focus:outline-none">
+                <input type="search" data-zone-search placeholder="Search records" class="h-9 w-48 rounded-lg border border-input bg-paper pl-9 pr-3 text-sm text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-ink-soft/70 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25">
             </label>
             @if ($exportUrl)<a href="{{ $exportUrl }}" class="btn-outline px-3 py-2 text-sm"><x-lucide name="download" class="size-4" />Export</a>@endif
             @if ($editable)<button type="button" popovertarget="dns-add" class="btn-primary px-3.5 py-2 text-sm"><x-lucide name="plus" class="size-4" />Add record</button>@endif
         </div>
     </div>
 
-    <div class="mt-4 overflow-x-auto rounded-[var(--radius-panel)] border border-line-sky">
-        <table class="data-table min-w-[44rem]">
+    <div class="relative mt-4 overflow-x-auto rounded-xl border border-line-sky bg-paper">
+        <table class="ui-table min-w-[44rem]">
             <caption class="sr-only">DNS records for {{ $domain->name }}</caption>
             <thead><tr><th scope="col" class="w-24">Type</th><th scope="col">Name</th><th scope="col">Content</th><th scope="col" class="w-24">TTL</th>@if ($canProxy)<th scope="col" class="w-28">Proxy</th>@endif<th scope="col" class="w-28"><span class="sr-only">Actions</span></th></tr></thead>
             <tbody>
@@ -68,11 +68,11 @@
                             @if ($editable)
                                 <div class="inline-flex gap-1">
                                     <button type="button" popovertarget="dns-edit-{{ $record->id }}" class="grid size-8 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-cobalt-tint hover:text-cobalt" aria-label="Edit {{ $record->type }} {{ $record->name }}"><x-lucide name="pencil" class="size-4" /></button>
-                                    <form method="POST" action="{{ route($routes.'.destroy', [$domain, $record]) }}" data-confirm="Delete the {{ $record->type }} record {{ $record->fqdn($domain->name) }}?">
-                                        @csrf @method('DELETE')
-                                        <button class="grid size-8 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-danger-tint hover:text-danger" aria-label="Delete {{ $record->type }} {{ $record->name }}"><x-lucide name="trash-2" class="size-4" /></button>
-                                    </form>
+                                    <button type="button" data-dialog-open="dns-del-{{ $record->id }}" class="grid size-8 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-danger-tint hover:text-danger" aria-label="Delete {{ $record->type }} {{ $record->name }}"><x-lucide name="trash-2" class="size-4" /></button>
                                 </div>
+                                <x-ui.dialog.confirm id="dns-del-{{ $record->id }}" title="Delete this record?" :action="route($routes.'.destroy', [$domain, $record])" method="DELETE" confirm="Delete record" class="text-left">
+                                    The {{ $record->type }} record {{ $record->fqdn($domain->name) }} is removed and the zone is published again.
+                                </x-ui.dialog.confirm>
                             @endif
                         </td>
                     </tr>

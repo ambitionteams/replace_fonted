@@ -3,63 +3,65 @@
 @php $selected = old('applies_to', $coupon->applies_to ?? []); @endphp
 
 @section('admin')
-<nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.coupons') }}" class="font-semibold text-cobalt hover:underline">Coupons</a> <span aria-hidden="true">/</span> {{ $coupon->exists ? $coupon->code : 'New' }}</nav>
-<h1 class="mt-3 text-3xl font-bold">{{ $coupon->exists ? 'Edit '.$coupon->code : 'New coupon' }}</h1>
+<x-ui.page-header :title="$coupon->exists ? 'Edit '.$coupon->code : 'New coupon'" description="A code takes money off the first invoice only, before GST."
+    :breadcrumb="[['Coupons', route('admin.coupons')], [$coupon->exists ? $coupon->code : 'New']]">
+    @if ($coupon->exists)
+        <x-slot:actions>
+            <x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="del-coupon">{{ $coupon->used_count > 0 ? 'Switch off this coupon' : 'Delete this coupon' }}</x-ui.button>
+        </x-slot:actions>
+    @endif
+</x-ui.page-header>
 
-<form method="POST" action="{{ $coupon->exists ? route('admin.coupons.update', $coupon) : route('admin.coupons.store') }}" class="card mt-8 p-6 sm:p-8" novalidate>
+<form method="POST" action="{{ $coupon->exists ? route('admin.coupons.update', $coupon) : route('admin.coupons.store') }}" class="grid max-w-5xl gap-6" novalidate>
     @csrf
     @if ($coupon->exists) @method('PUT') @endif
-    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-        <x-form.field name="code" label="Code" :value="$coupon->code" placeholder="DIWALI20" autocomplete="off" required hint="Letters, numbers, dashes. Clients type it in any case." />
-        <x-form.field name="description" label="Description (optional)" :value="$coupon->description" placeholder="Diwali offer" />
-        <div>
-            <label for="f-type" class="field-label">Discount type</label>
-            <select id="f-type" name="type" class="field py-2.5">
-                @foreach (\App\Models\PromoCode::TYPES as $key => $label)<option value="{{ $key }}" @selected(old('type', $coupon->type) === $key)>{{ $label }}</option>@endforeach
-            </select>
+    <x-ui.card title="Discount" description="What the code is called and how much it takes off.">
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <x-form.field name="code" label="Code" :value="$coupon->code" placeholder="DIWALI20" autocomplete="off" required hint="Letters, numbers, dashes. Clients type it in any case." />
+            <x-form.field name="description" label="Description (optional)" :value="$coupon->description" placeholder="Diwali offer" />
+            <x-ui.field name="type" id="f-type" label="Discount type" type="select" :options="\App\Models\PromoCode::TYPES" :value="$coupon->type" />
+            <x-form.field name="value" label="Value" type="number" step="0.01" min="0" :value="$coupon->value" required hint="Percent (e.g. 20) or an amount in the currency below." />
+            <x-ui.field name="currency" id="f-currency" label="Currency" type="select" :options="['' => 'Any currency (percent codes only)'] + array_combine($currencies, $currencies)" :value="$coupon->currency" />
+            <x-form.field name="min_subtotal" label="Minimum cart subtotal (optional)" type="number" step="0.01" min="0" :value="$coupon->min_subtotal" hint="Before GST, in the currency above." />
         </div>
-        <x-form.field name="value" label="Value" type="number" step="0.01" min="0" :value="$coupon->value" required hint="Percent (e.g. 20) or an amount in the currency below." />
-        <div>
-            <label for="f-currency" class="field-label">Currency</label>
-            <select id="f-currency" name="currency" class="field py-2.5" @error('currency') aria-invalid="true" @enderror>
-                <option value="">Any currency (percent codes only)</option>
-                @foreach ($currencies as $code)<option value="{{ $code }}" @selected(old('currency', $coupon->currency) === $code)>{{ $code }}</option>@endforeach
-            </select>
-            @error('currency')<p class="field-error">{{ $message }}</p>@enderror
-        </div>
-        <x-form.field name="min_subtotal" label="Minimum cart subtotal (optional)" type="number" step="0.01" min="0" :value="$coupon->min_subtotal" hint="Before GST, in the currency above." />
-        <x-form.field name="max_uses" label="Total uses allowed (optional)" type="number" min="1" :value="$coupon->max_uses" :hint="$coupon->exists ? 'Used '.$coupon->used_count.' times so far.' : 'Leave empty for unlimited.'" />
-        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+    </x-ui.card>
+
+    <x-ui.card title="Limits" description="How often and when it can be used.">
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <x-form.field name="max_uses" label="Total uses allowed (optional)" type="number" min="1" :value="$coupon->max_uses" :hint="$coupon->exists ? 'Used '.$coupon->used_count.' times so far.' : 'Leave empty for unlimited.'" />
             <x-form.field name="starts_at" label="Starts (optional)" type="date" :value="$coupon->starts_at?->format('Y-m-d')" />
             <x-form.field name="expires_at" label="Expires (optional)" type="date" :value="$coupon->expires_at?->format('Y-m-d')" />
         </div>
-    </div>
-
-    <fieldset class="mt-8">
-        <legend class="font-display text-lg font-semibold text-ink">Applies to</legend>
-        <p class="mt-1 text-sm">Leave all unticked for the whole cart.</p>
-        @error('applies_to.*')<p class="field-error">{{ $message }}</p>@enderror
-        <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            @foreach ($groups as $key => $label)
-                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="applies_to[]" value="{{ $key }}" class="size-4 accent-cobalt" @checked(in_array($key, $selected, true))> {{ $label }}</label>
-            @endforeach
+        <div class="mt-6 grid gap-4 border-t border-line-sky pt-5 sm:grid-cols-2">
+            <x-ui.switch name="once_per_client" value="1" id="f-once" label="Once per client" description="A client can use the code on one order only." :checked="old('once_per_client', $coupon->once_per_client)" />
+            <x-ui.switch name="is_active" value="1" id="f-active" label="Active" description="Clients can apply the code in the cart." :checked="old('is_active', $coupon->is_active)" />
         </div>
-    </fieldset>
+    </x-ui.card>
 
-    <div class="mt-6 flex flex-wrap gap-6 text-sm">
-        <label class="flex items-center gap-2"><input type="checkbox" name="once_per_client" value="1" class="size-4 accent-cobalt" @checked(old('once_per_client', $coupon->once_per_client))> Once per client</label>
-        <label class="flex items-center gap-2"><input type="checkbox" name="is_active" value="1" class="size-4 accent-cobalt" @checked(old('is_active', $coupon->is_active))> Active</label>
-    </div>
-    <div class="mt-8 flex flex-wrap items-center gap-3">
-        <button class="btn-primary">{{ $coupon->exists ? 'Save coupon' : 'Create coupon' }}</button>
-        <a href="{{ route('admin.coupons') }}" class="btn-outline">Cancel</a>
+    <x-ui.card role="group" aria-labelledby="h-applies" :padding="false">
+        <x-ui.card.header>
+            <x-ui.card.title id="h-applies">Applies to</x-ui.card.title>
+            <x-ui.card.description>Leave all unticked for the whole cart.</x-ui.card.description>
+        </x-ui.card.header>
+        <x-ui.card.content>
+            @error('applies_to.*')<p class="mb-3 text-sm font-medium text-danger">{{ $message }}</p>@enderror
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                @foreach ($groups as $key => $label)
+                    <x-ui.checkbox name="applies_to[]" :value="$key" :id="'ap-'.$key" :label="$label" :checked="in_array($key, $selected, true)" />
+                @endforeach
+            </div>
+        </x-ui.card.content>
+    </x-ui.card>
+
+    <div class="flex flex-wrap items-center gap-3">
+        <x-ui.button variant="primary" icon="check">{{ $coupon->exists ? 'Save coupon' : 'Create coupon' }}</x-ui.button>
+        <x-ui.button variant="outline" :href="route('admin.coupons')">Cancel</x-ui.button>
     </div>
 </form>
 
 @if ($coupon->exists)
-    <form method="POST" action="{{ route('admin.coupons.destroy', $coupon) }}" class="mt-6" data-confirm="Delete {{ $coupon->code }}?">
-        @csrf @method('DELETE')
-        <button class="text-sm font-semibold text-danger hover:underline">{{ $coupon->used_count > 0 ? 'Switch off this coupon' : 'Delete this coupon' }}</button>
-    </form>
+    <x-ui.dialog.confirm id="del-coupon" :title="($coupon->used_count > 0 ? 'Switch off ' : 'Delete ').$coupon->code.'?'" :action="route('admin.coupons.destroy', $coupon)" method="DELETE" :confirm="$coupon->used_count > 0 ? 'Switch off' : 'Delete coupon'">
+        Clients can no longer use {{ $coupon->code }}. Orders that used it keep their discount.
+    </x-ui.dialog.confirm>
 @endif
 @endsection

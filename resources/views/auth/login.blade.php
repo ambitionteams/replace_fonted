@@ -1,32 +1,25 @@
 @extends('layouts.app', ['title' => 'Client login', 'description' => 'Log in to manage your hosting, domains, GST invoices and support tickets.', 'noindex' => true])
 
 @section('content')
-<section class="hero-light relative overflow-hidden px-4 py-16 sm:py-20">
-    <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
-    <div class="card relative mx-auto max-w-md p-6 sm:p-8">
-        <h1 class="text-3xl font-bold">Log in to your client area</h1>
-        <p class="mt-2">Manage your services, domains, invoices and support tickets.</p>
+<x-auth-shell title="Log in to your client area" description="Manage your services, domains, invoices and support tickets." icon="circle-user-round">
+    <x-flash class="mt-6" />
 
-        <x-flash class="mt-6" />
-
-        <form method="POST" action="{{ route('login.store') }}" class="mt-8 space-y-5" novalidate>
-            @csrf
-            <x-form.field name="email" label="Email" type="email" autocomplete="email" required autofocus />
-            <div>
-                <div class="flex items-baseline justify-between gap-3">
-                    <label for="f-password" class="field-label">Password</label>
-                    <a href="{{ route('password.request') }}" class="text-sm font-semibold text-cobalt hover:underline">Forgot password?</a>
-                </div>
-                <input id="f-password" name="password" type="password" autocomplete="current-password" required class="field">
-                @error('password')<p class="field-error">{{ $message }}</p>@enderror
+    <form method="POST" action="{{ route('login.store') }}" class="mt-7 grid gap-5" novalidate>
+        @csrf
+        <x-ui.field name="email" label="Email" type="email" autocomplete="email" placeholder="you@example.com" required autofocus />
+        <div class="grid gap-2">
+            <div class="flex items-baseline justify-between gap-3">
+                <x-ui.label for="f-password">Password</x-ui.label>
+                <a href="{{ route('password.request') }}" class="text-sm font-semibold text-cobalt hover:underline">Forgot password?</a>
             </div>
-            <label class="flex items-center gap-2 text-sm text-ink-soft">
-                <input type="checkbox" name="remember" class="size-4 accent-cobalt"> Keep me logged in on this device
-            </label>
-            <button type="submit" class="btn-primary w-full">Log in</button>
-        </form>
+            <x-ui.input id="f-password" name="password" type="password" autocomplete="current-password" required
+                        :aria-invalid="$errors->has('password') ? 'true' : null" :aria-describedby="$errors->has('password') ? 'f-password-error' : null" />
+            @error('password')<p id="f-password-error" class="flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
+        </div>
+        <x-ui.checkbox name="remember" value="1" id="f-remember" label="Keep me logged in on this device" />
+        <x-ui.button variant="primary" size="lg" icon="log-in" class="w-full">Log in</x-ui.button>
+    </form>
 
-        <p class="mt-8 border-t border-line pt-6 text-sm">New to {{ config('ambition.brand') }}? <a href="{{ route('register') }}" class="font-semibold text-cobalt hover:underline">Create an account</a></p>
-    </div>
-</section>
+    <x-slot:footer>New to {{ config('ambition.brand') }}? <a href="{{ route('register') }}" class="font-semibold text-cobalt hover:underline">Create an account</a></x-slot:footer>
+</x-auth-shell>
 @endsection

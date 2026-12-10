@@ -290,6 +290,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/pricing/currencies', [Admin\PricingController::class, 'currencies'])->name('pricing.currencies');
 
         Route::get('/themes', [Admin\ThemeController::class, 'index'])->name('themes');
+        Route::get('/themes/starter-kit', [Admin\ThemeController::class, 'starterKit'])->name('themes.starter-kit');
         Route::post('/themes', [Admin\ThemeController::class, 'store'])->middleware('throttle:10,1,admin.themes.store')->name('themes.store');
         Route::get('/themes/{slug}/screenshot', [Admin\ThemeController::class, 'screenshot'])->name('themes.screenshot');
         Route::post('/themes/{slug}/activate', [Admin\ThemeController::class, 'activate'])->name('themes.activate');

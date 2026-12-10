@@ -6,80 +6,85 @@
 @endphp
 
 @section('admin')
-<nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.dns') }}" class="font-semibold text-cobalt hover:underline">DNS manager</a> <span aria-hidden="true">/</span> {{ $domain->name }}</nav>
-<div class="mt-3 flex flex-wrap items-start justify-between gap-4">
-    <div>
-        <h1 class="flex flex-wrap items-center gap-3 text-3xl font-bold">{{ $domain->name }} <x-status :status="$domain->status" /></h1>
-        <p class="mt-1">
-            Client <a href="{{ route('admin.clients.show', $domain->user) }}" class="font-semibold text-cobalt hover:underline">{{ $domain->user?->name }}</a>
+<x-ui.page-header :title="$domain->name" :breadcrumb="[['DNS manager', route('admin.dns')], [$domain->name]]">
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <x-status :status="$domain->status" />
+        <span>Client <a href="{{ route('admin.clients.show', $domain->user) }}" class="font-semibold text-cobalt hover:underline">{{ $domain->user?->name }}</a>
             · Registrar {{ $domain->registrar?->name ?? 'not connected' }}
-            · {{ $hosted ? 'DNS at '.$provider->name : 'DNS at the registrar' }}
-        </p>
+            · {{ $hosted ? 'DNS at '.$provider->name : 'DNS at the registrar' }}</span>
     </div>
-    <div class="flex flex-wrap gap-2">
+    <x-slot:actions>
         @if ($hosted)
-            <form method="POST" action="{{ route('admin.dns.sync', $domain) }}">@csrf<button class="btn-outline px-3.5 py-2 text-sm"><x-lucide name="refresh-cw" class="size-4" />Publish all</button></form>
-            <form method="POST" action="{{ route('admin.dns.import', $domain) }}" data-confirm="Replace the records here with the ones at {{ $provider->name }}?">@csrf<button class="btn-outline px-3.5 py-2 text-sm"><x-lucide name="cloud-download" class="size-4" />Import from {{ $provider->driverLabel() }}</button></form>
+            <form method="POST" action="{{ route('admin.dns.sync', $domain) }}">@csrf<x-ui.button variant="outline" icon="refresh-cw">Publish all</x-ui.button></form>
         @endif
-        <form method="POST" action="{{ route('admin.dns.reset', $domain) }}" data-confirm="Replace all records with the default set (website, www, mail, SPF)?">@csrf<button class="btn-outline px-3.5 py-2 text-sm"><x-lucide name="rotate-ccw" class="size-4" />Reset to defaults</button></form>
-    </div>
-</div>
+        <x-ui.dropdown id="dns-more" label="More zone actions" trigger-class="inline-flex h-9.5 items-center gap-2 rounded-lg border border-line-strong bg-paper px-3 text-sm font-semibold text-ink shadow-xs hover:bg-cloud focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30">
+            <x-slot:trigger>More<x-lucide name="chevron-down" class="size-4" /></x-slot:trigger>
+            @if ($hosted)<x-ui.dropdown.item icon="cloud-download" data-dialog-open="dns-import">Import from {{ $provider->driverLabel() }}…</x-ui.dropdown.item>@endif
+            <x-ui.dropdown.item icon="rotate-ccw" data-dialog-open="dns-reset">Reset to defaults…</x-ui.dropdown.item>
+            @if ($hosted)
+                <x-ui.dropdown.separator />
+                <x-ui.dropdown.item icon="trash-2" variant="destructive" data-dialog-open="dns-disable">Delete zone at provider…</x-ui.dropdown.item>
+            @endif
+        </x-ui.dropdown>
+    </x-slot:actions>
+</x-ui.page-header>
+
+@if ($hosted)
+    <x-ui.dialog.confirm id="dns-import" :title="'Import from '.$provider->name.'?'" :action="route('admin.dns.import', $domain)" confirm="Replace records" variant="primary" icon="cloud-download">
+        The records here are replaced with the ones at {{ $provider->name }}.
+    </x-ui.dialog.confirm>
+    <x-ui.dialog.confirm id="dns-disable" :title="'Delete the zone at '.$provider->name.'?'" :action="route('admin.dns.disable', $domain)" confirm="Delete zone">
+        The domain stops resolving there; records stay saved here.
+    </x-ui.dialog.confirm>
+@endif
+<x-ui.dialog.confirm id="dns-reset" title="Reset to the default records?" :action="route('admin.dns.reset', $domain)" confirm="Reset records">
+    All records are replaced with the default set (website, www, mail, SPF).
+</x-ui.dialog.confirm>
 
 @if ($domain->dns_error)
-    <div role="alert" class="mt-6 flex items-start gap-3 rounded-[var(--radius-panel)] border border-danger/30 bg-danger-tint p-4 text-danger">
-        <x-lucide name="circle-alert" class="mt-0.5 size-5 shrink-0" />
-        <div class="min-w-0"><p class="font-semibold">The last publish failed</p><p class="break-words text-sm">{{ $domain->dns_error }}</p></div>
-    </div>
+    <x-ui.alert variant="destructive" title="The last publish failed" class="mb-6"><span class="break-words">{{ $domain->dns_error }}</span></x-ui.alert>
 @endif
 
-<div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-    <div class="space-y-3">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div class="grid min-w-0 content-start gap-3">
         <x-dns.nameservers :domain="$domain" :status="$status" :check-url="route('admin.dns.show', [$domain, 'check' => 1])" />
         @if ($status['state'] !== 'ok' && $domain->status === 'active')
-            <form method="POST" action="{{ route('admin.dns.point', $domain) }}" data-confirm="Set the nameservers of {{ $domain->name }} at the registrar to {{ implode(', ', $status['expected']) }}?">
-                @csrf<button class="btn-primary w-full text-sm"><x-lucide name="arrow-right-left" class="size-4" />Point nameservers here</button>
-            </form>
+            <x-ui.button type="button" variant="primary" icon="arrow-right-left" class="w-full" data-dialog-open="dns-point">Point nameservers here</x-ui.button>
+            <x-ui.dialog.confirm id="dns-point" :title="'Point '.$domain->name.' here?'" :action="route('admin.dns.point', $domain)" confirm="Set nameservers" variant="primary" icon="arrow-right-left">
+                The nameservers at the registrar are set to {{ implode(', ', $status['expected']) }}.
+            </x-ui.dialog.confirm>
         @endif
-
     </div>
-    <section class="card p-5" aria-labelledby="h-provider">
-            <h2 id="h-provider" class="font-display text-lg font-semibold text-ink">DNS hosting</h2>
-            @if ($hosted)
-                <dl class="mt-3 space-y-2 text-sm">
-                    <div class="flex justify-between gap-3"><dt>Provider</dt><dd class="font-semibold text-ink">{{ $provider->name }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt>Type</dt><dd class="font-semibold text-ink">{{ $provider->driverLabel() }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt>Zone ID</dt><dd class="truncate font-mono text-xs text-ink-strong" title="{{ $domain->dns_zone_id }}">{{ $domain->dns_zone_id }}</dd></div>
-                </dl>
-                <form method="POST" action="{{ route('admin.dns.disable', $domain) }}" class="mt-4" data-confirm="Delete the zone at {{ $provider->name }}? The domain stops resolving there; records stay saved here.">
-                    @csrf<button class="text-sm font-semibold text-danger hover:underline">Delete zone at provider</button>
-                </form>
-            @elseif ($providers->isNotEmpty())
-                <p class="mt-1 text-sm">Host this zone on our DNS. We copy the records, publish them and point the nameservers.</p>
-                <form method="POST" action="{{ route('admin.dns.enable', $domain) }}" class="mt-4 space-y-3">
-                    @csrf
-                    <label for="dns-provider" class="field-label">Provider</label>
-                    <select id="dns-provider" name="provider" class="field py-2.5">
-                        @foreach ($providers as $p)<option value="{{ $p->id }}">{{ $p->name }} ({{ $p->driverLabel() }}){{ $p->is_default ? ' · default' : '' }}</option>@endforeach
-                    </select>
-                    <button class="btn-primary w-full text-sm"><x-lucide name="power" class="size-4" />Create DNS zone</button>
-                </form>
-            @else
-                <p class="mt-1 text-sm">No DNS provider is connected, so records are pushed to the registrar's DNS.</p>
-                @if (auth()->user()->hasPermission('dns.providers'))<a href="{{ route('admin.dns.providers.create') }}" class="btn-soft mt-3 w-full text-sm">Add a provider</a>@endif
-            @endif
-        </section>
-
+    <x-ui.card as="section" class="min-w-0" title="DNS hosting" :description="$hosted ? 'Where this zone is published.' : null" aria-labelledby="h-provider">
+        @if ($hosted)
+            <dl class="grid gap-2 text-sm">
+                <div class="flex justify-between gap-3"><dt>Provider</dt><dd class="font-semibold text-ink">{{ $provider->name }}</dd></div>
+                <div class="flex justify-between gap-3"><dt>Type</dt><dd class="font-semibold text-ink">{{ $provider->driverLabel() }}</dd></div>
+                <div class="flex justify-between gap-3"><dt>Zone ID</dt><dd class="truncate font-mono text-xs text-ink-strong" title="{{ $domain->dns_zone_id }}">{{ $domain->dns_zone_id }}</dd></div>
+            </dl>
+        @elseif ($providers->isNotEmpty())
+            <p class="text-sm">Host this zone on our DNS. We copy the records, publish them and point the nameservers.</p>
+            <form method="POST" action="{{ route('admin.dns.enable', $domain) }}" class="mt-4 grid gap-3">
+                @csrf
+                <x-ui.field name="provider" id="dns-provider" label="Provider" type="select" :options="$providers->mapWithKeys(fn ($p) => [$p->id => $p->name.' ('.$p->driverLabel().')'.($p->is_default ? ' · default' : '')])->all()" />
+                <x-ui.button variant="primary" icon="power" class="w-full">Create DNS zone</x-ui.button>
+            </form>
+        @else
+            <p class="text-sm">No DNS provider is connected, so records are pushed to the registrar's DNS.</p>
+            @if (auth()->user()->hasPermission('dns.providers'))<x-ui.button variant="secondary" class="mt-3 w-full" :href="route('admin.dns.providers.create')">Add a provider</x-ui.button>@endif
+        @endif
+    </x-ui.card>
 </div>
 
-<div class="mt-5">
-    <section id="zone" class="card min-w-0 scroll-mt-24 p-6" aria-labelledby="h-zone">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="h-zone" class="text-xl font-bold">Zone records</h2>
-            <span class="text-sm">{{ $domain->dns_synced_at ? 'Published '.$domain->dns_synced_at->diffForHumans() : 'Not published yet' }}</span>
-        </div>
-        <x-dns.zone-editor class="mt-4" :domain="$domain" :records="$records" routes="admin.dns.records"
+<x-ui.card as="section" id="zone" class="mt-6 min-w-0 scroll-mt-24" aria-labelledby="h-zone" :padding="false">
+    <x-ui.card.header border>
+        <x-ui.card.title id="h-zone">Zone records</x-ui.card.title>
+        <x-ui.card.description>{{ $domain->dns_synced_at ? 'Published '.$domain->dns_synced_at->diffForHumans() : 'Not published yet' }}</x-ui.card.description>
+    </x-ui.card.header>
+    <div class="p-6">
+        <x-dns.zone-editor :domain="$domain" :records="$records" routes="admin.dns.records"
             :can-proxy="$provider?->driver === 'cloudflare'" :export-url="route('admin.dns.export', $domain)" />
-    </section>
-    <p class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"><span class="inline-flex items-center gap-1.5"><x-lucide name="clock" class="size-4 text-cobalt" />Changes reach resolvers after the old TTL runs out.</span><span class="inline-flex items-center gap-1.5"><x-lucide name="mail" class="size-4 text-cobalt" />Never proxy mail hostnames.</span><span class="inline-flex items-center gap-1.5"><x-lucide name="scroll-text" class="size-4 text-cobalt" />Every change is in the audit log.</span></p>
-</div>
+    </div>
+</x-ui.card>
+<p class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"><span class="inline-flex items-center gap-1.5"><x-lucide name="clock" class="size-4 text-cobalt" />Changes reach resolvers after the old TTL runs out.</span><span class="inline-flex items-center gap-1.5"><x-lucide name="mail" class="size-4 text-cobalt" />Never proxy mail hostnames.</span><span class="inline-flex items-center gap-1.5"><x-lucide name="scroll-text" class="size-4 text-cobalt" />Every change is in the audit log.</span></p>
 @endsection

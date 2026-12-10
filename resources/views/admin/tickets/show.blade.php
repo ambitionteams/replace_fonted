@@ -1,56 +1,56 @@
 @extends('layouts.admin', ['title' => 'Ticket #'.$ticket->number])
 
 @section('admin')
-<nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.tickets') }}" class="font-semibold text-cobalt hover:underline">Tickets</a> <span aria-hidden="true">/</span> #{{ $ticket->number }}</nav>
-<div class="mt-3 flex flex-wrap items-center gap-3">
-    <h1 class="break-words text-3xl font-bold">{{ $ticket->subject }}</h1>
-    <x-status :status="$ticket->status" />
-</div>
-<p class="mt-1 text-sm"><a href="{{ route('admin.clients.show', $ticket->user) }}" class="font-semibold text-cobalt hover:underline">{{ $ticket->user->name }}</a> · {{ $ticket->user->email }}@if ($ticket->service) · {{ $ticket->service->name() }} ({{ $ticket->service->domain }})@endif</p>
+<x-ui.page-header :title="$ticket->subject" :breadcrumb="[['Tickets', route('admin.tickets')], ['#'.$ticket->number]]">
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <x-status :status="$ticket->status" />
+        <x-ui.badge variant="outline">#{{ $ticket->number }}</x-ui.badge>
+        <span><a href="{{ route('admin.clients.show', $ticket->user) }}" class="font-semibold text-cobalt hover:underline">{{ $ticket->user->name }}</a> · {{ $ticket->user->email }}@if ($ticket->service) · {{ $ticket->service->name() }} ({{ $ticket->service->domain }})@endif</span>
+    </div>
+</x-ui.page-header>
 
-<div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
     <div class="min-w-0">
-        <ol class="space-y-4" aria-label="Conversation">
+        <ol class="grid gap-4" aria-label="Conversation">
             @foreach ($ticket->messages as $message)
-                <li class="rounded-[var(--radius-panel)] border border-line-sky p-5 {{ $message->is_staff ? 'bg-cobalt-tint' : 'bg-paper' }}">
-                    <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-                        <p class="font-semibold text-ink">{{ $message->author_name }}@if ($message->is_staff) <span class="font-normal text-ink-soft">· staff</span>@endif</p>
-                        <time datetime="{{ $message->created_at->toIso8601String() }}">{{ $message->created_at->timezone('Asia/Kolkata')->format('j M Y, g:i a') }} IST</time>
+                <li @class(['flex gap-3', 'flex-row-reverse' => $message->is_staff])>
+                    <x-ui.avatar :name="$message->author_name" :variant="$message->is_staff ? 'gradient' : 'soft'" class="mt-1 max-sm:hidden" />
+                    <div @class(['min-w-0 flex-1 rounded-xl border p-5 shadow-xs', 'border-cobalt/20 bg-cobalt-tint' => $message->is_staff, 'border-line-sky bg-paper' => ! $message->is_staff])>
+                        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                            <p class="font-semibold text-ink">{{ $message->author_name }}@if ($message->is_staff) <x-ui.badge variant="solid" class="ml-1">Staff</x-ui.badge>@endif</p>
+                            <time class="text-xs" datetime="{{ $message->created_at->toIso8601String() }}">{{ $message->created_at->timezone('Asia/Kolkata')->format('j M Y, g:i a') }} IST</time>
+                        </div>
+                        <div class="mt-3 whitespace-pre-line break-words text-ink-strong">{{ $message->body }}</div>
+                        <x-ticket.attachments :message="$message" route="admin.tickets.attachment" />
                     </div>
-                    <div class="mt-3 whitespace-pre-line break-words text-ink-strong">{{ $message->body }}</div>
-                    <x-ticket.attachments :message="$message" route="admin.tickets.attachment" />
                 </li>
             @endforeach
         </ol>
 
-        <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}" enctype="multipart/form-data" class="card mt-6 p-6" novalidate>
-            @csrf
-            <label for="f-reply" class="field-label">Reply to {{ $ticket->user->name }}</label>
-            <textarea id="f-reply" name="body" rows="6" required class="field">{{ old('body') }}</textarea>
-            @error('body')<p class="field-error">{{ $message }}</p>@enderror
-            <x-ticket.attachments-input class="mt-4" />
-            <div class="mt-4 flex flex-wrap items-end gap-3">
-                <div>
-                    <label for="f-after" class="field-label">Then set status</label>
-                    <select id="f-after" name="status" class="field py-2.5"><option value="answered">Answered</option><option value="open">Open</option><option value="closed">Closed</option></select>
+        <x-ui.card as="section" class="mt-6" aria-labelledby="h-reply" :padding="false">
+            <x-ui.card.header border><x-ui.card.title id="h-reply">Reply to {{ $ticket->user->name }}</x-ui.card.title></x-ui.card.header>
+            <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}" enctype="multipart/form-data" class="grid gap-4 p-6" novalidate>
+                @csrf
+                <x-ui.field name="body" id="f-reply" label="Message" type="textarea" rows="6" required />
+                <x-ticket.attachments-input />
+                <div class="flex flex-wrap items-end gap-3 border-t border-line-sky pt-4">
+                    <x-ui.field name="status" id="f-after" label="Then set status" type="select" :options="['answered' => 'Answered', 'open' => 'Open', 'closed' => 'Closed']" />
+                    <x-ui.button variant="primary" icon="send">Send reply</x-ui.button>
                 </div>
-                <button class="btn-primary">Send reply</button>
-            </div>
-        </form>
+            </form>
+        </x-ui.card>
     </div>
 
-    <aside>
-        <form method="POST" action="{{ route('admin.tickets.update', $ticket) }}" class="card p-6">
-            @csrf @method('PUT')
-            <h2 class="text-xl font-bold">Ticket</h2>
-            <label for="t-status" class="field-label mt-4">Status</label>
-            <select id="t-status" name="status" class="field py-2.5">@foreach (['open' => 'Open', 'answered' => 'Answered', 'customer_reply' => 'Awaiting our reply', 'closed' => 'Closed'] as $v => $l)<option value="{{ $v }}" @selected($ticket->status === $v)>{{ $l }}</option>@endforeach</select>
-            <label for="t-dept" class="field-label mt-4">Department</label>
-            <select id="t-dept" name="department" class="field py-2.5">@foreach (\App\Services\Support\TicketService::departments() as $v => $l)<option value="{{ $v }}" @selected($ticket->department === $v)>{{ $l }}</option>@endforeach</select>
-            <label for="t-prio" class="field-label mt-4">Priority</label>
-            <select id="t-prio" name="priority" class="field py-2.5">@foreach (\App\Services\Support\TicketService::PRIORITIES as $v => $l)<option value="{{ $v }}" @selected($ticket->priority === $v)>{{ $l }}</option>@endforeach</select>
-            <button class="btn-outline mt-5">Update</button>
-        </form>
+    <aside class="min-w-0">
+        <x-ui.card as="section" title="Ticket" description="Status, department and priority." class="xl:sticky xl:top-24">
+            <form method="POST" action="{{ route('admin.tickets.update', $ticket) }}" class="grid gap-4">
+                @csrf @method('PUT')
+                <x-ui.field name="status" id="t-status" label="Status" type="select" :options="['open' => 'Open', 'answered' => 'Answered', 'customer_reply' => 'Awaiting our reply', 'closed' => 'Closed']" :value="$ticket->status" />
+                <x-ui.field name="department" id="t-dept" label="Department" type="select" :options="\App\Services\Support\TicketService::departments()" :value="$ticket->department" />
+                <x-ui.field name="priority" id="t-prio" label="Priority" type="select" :options="\App\Services\Support\TicketService::PRIORITIES" :value="$ticket->priority" />
+                <x-ui.button variant="outline" class="w-fit">Update</x-ui.button>
+            </form>
+        </x-ui.card>
     </aside>
 </div>
 @endsection

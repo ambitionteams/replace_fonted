@@ -1,88 +1,60 @@
 @extends('layouts.admin', ['title' => 'DNS providers'])
 
 @section('admin')
-<nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.dns') }}" class="font-semibold text-cobalt hover:underline">DNS manager</a> <span aria-hidden="true">/</span> Providers</nav>
-<div class="mt-3 flex flex-wrap items-end justify-between gap-4">
-    <div>
-        <h1 class="text-3xl font-bold">Providers & nameservers</h1>
-        <p class="mt-1 max-w-3xl">Where DNS zones are hosted. Connect Cloudflare with an API token, or a PowerDNS server on your own VPS behind your nameservers.</p>
-    </div>
-    <div class="flex gap-2">
-        <a href="{{ route('admin.dns.providers.create', ['driver' => 'powerdns']) }}" class="btn-outline px-4 py-2.5 text-sm"><x-lucide name="server" class="size-4" />Add PowerDNS VPS</a>
-        <a href="{{ route('admin.dns.providers.create', ['driver' => 'cloudflare']) }}" class="btn-primary px-4 py-2.5 text-sm"><x-lucide name="cloud" class="size-4" />Add Cloudflare</a>
-    </div>
-</div>
+<x-ui.page-header title="Providers & nameservers" :breadcrumb="[['DNS manager', route('admin.dns')], ['Providers']]"
+    description="Where DNS zones are hosted. Connect Cloudflare with an API token, or a PowerDNS server on your own VPS behind your nameservers.">
+    <x-slot:actions>
+        <x-ui.button variant="outline" icon="server" :href="route('admin.dns.providers.create', ['driver' => 'powerdns'])">Add PowerDNS VPS</x-ui.button>
+        <x-ui.button variant="primary" icon="cloud" :href="route('admin.dns.providers.create', ['driver' => 'cloudflare'])">Add Cloudflare</x-ui.button>
+    </x-slot:actions>
+</x-ui.page-header>
 
-<div class="mt-8 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_24rem]">
-    <section class="card min-w-0 p-2" aria-label="Providers">
-        <div class="overflow-x-auto">
-            <table class="data-table min-w-[40rem]">
-                <caption class="sr-only">DNS providers</caption>
-                <thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Nameservers</th><th scope="col">Zones</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-                <tbody>
-                    @forelse ($providers as $provider)
-                        <tr>
-                            <td class="font-semibold text-ink">{{ $provider->name }} @if ($provider->is_default)<span class="pill-info ml-1">Default</span>@endif</td>
-                            <td>{{ $provider->driverLabel() }}</td>
-                            <td class="font-mono text-xs">{{ $provider->driver === 'cloudflare' ? 'Assigned per zone' : implode(', ', $provider->nameservers ?? []) }}</td>
-                            <td>{{ $provider->domains_count }}</td>
-                            <td><x-status :status="$provider->is_active ? 'active' : 'inactive'" /></td>
-                            <td>
-                                <div class="flex justify-end gap-2">
-                                    <form method="POST" action="{{ route('admin.dns.providers.test', $provider) }}">@csrf<button class="btn-soft px-3 py-1.5 text-sm">Test</button></form>
-                                    <a href="{{ route('admin.dns.providers.edit', $provider) }}" class="btn-outline px-3 py-1.5 text-sm">Edit</a>
-                                </div>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr><td colspan="6" class="py-10 text-center">
-                            <span class="mx-auto grid size-11 place-items-center rounded-full bg-cobalt-tint text-cobalt"><x-lucide name="cloud" class="size-5" /></span>
-                            <p class="mt-3 font-semibold text-ink">No provider yet</p>
-                            <p class="text-sm">Until you add one, DNS records are pushed to each domain's registrar.</p>
-                        </td></tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
-    </section>
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+    <div class="min-w-0">
+        <x-ui.table label="DNS providers" :empty="$providers->isEmpty()" empty-title="No provider yet" empty-text="Until you add one, DNS records are pushed to each domain's registrar." empty-icon="cloud">
+            <x-slot:head><th scope="col">Name</th><th scope="col">Type</th><th scope="col">Nameservers</th><th scope="col" class="num">Zones</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+            @foreach ($providers as $provider)
+                <tr>
+                    <td class="font-semibold text-ink"><span class="flex flex-wrap items-center gap-1.5">{{ $provider->name }} @if ($provider->is_default)<x-ui.badge variant="info">Default</x-ui.badge>@endif</span></td>
+                    <td>{{ $provider->driverLabel() }}</td>
+                    <td class="font-mono text-xs">{{ $provider->driver === 'cloudflare' ? 'Assigned per zone' : implode(', ', $provider->nameservers ?? []) }}</td>
+                    <td class="num">{{ $provider->domains_count }}</td>
+                    <td><x-status :status="$provider->is_active ? 'active' : 'inactive'" /></td>
+                    <td>
+                        <div class="flex justify-end gap-1.5">
+                            <form method="POST" action="{{ route('admin.dns.providers.test', $provider) }}">@csrf<x-ui.button variant="secondary" size="sm" icon="plug-zap">Test<span class="sr-only"> {{ $provider->name }}</span></x-ui.button></form>
+                            <x-ui.button variant="outline" size="sm" icon="pencil" :href="route('admin.dns.providers.edit', $provider)">Edit<span class="sr-only"> {{ $provider->name }}</span></x-ui.button>
+                        </div>
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+    </div>
 
-    <section class="card p-6" aria-labelledby="h-ns">
-        <h2 id="h-ns" class="text-xl font-bold">Default nameservers</h2>
-        <p class="mt-1 text-sm">Shown to clients, set on new domains and used by PowerDNS zones. Match the nameservers of your hosting servers.</p>
-        <form method="POST" action="{{ route('admin.dns.providers.nameservers') }}" class="mt-4 space-y-3" novalidate>
+    <x-ui.card as="section" class="h-fit" title="Default nameservers" description="Shown to clients, set on new domains and used by PowerDNS zones. Match the nameservers of your hosting servers.">
+        <form method="POST" action="{{ route('admin.dns.providers.nameservers') }}" class="grid gap-3" novalidate>
             @csrf @method('PUT')
             @for ($i = 0; $i < 4; $i++)
-                <div>
-                    <label for="ns-{{ $i }}" class="field-label">Nameserver {{ $i + 1 }}@if ($i > 1) <span class="font-normal text-ink-soft">(optional)</span>@endif</label>
-                    <input id="ns-{{ $i }}" name="ns[]" value="{{ old('ns.'.$i, $nameservers[$i] ?? '') }}" class="field font-mono text-sm" placeholder="ns{{ $i + 1 }}.example.com" autocomplete="off" spellcheck="false">
-                    @error('ns.'.$i)<p class="field-error">{{ $message }}</p>@enderror
-                </div>
+                <x-ui.field :name="'ns['.$i.']'" :id="'ns-'.$i" :label="'Nameserver '.($i + 1).($i > 1 ? ' (optional)' : '')">
+                    <x-ui.input :id="'ns-'.$i" name="ns[]" :value="old('ns.'.$i, $nameservers[$i] ?? '')" class="font-mono" :placeholder="'ns'.($i + 1).'.example.com'" autocomplete="off" spellcheck="false" :aria-invalid="$errors->has('ns.'.$i) ? 'true' : null" />
+                </x-ui.field>
             @endfor
-            @error('ns')<p class="field-error">{{ $message }}</p>@enderror
-            <button class="btn-primary w-full text-sm">Save nameservers</button>
+            @error('ns')<p class="text-sm font-medium text-danger">{{ $message }}</p>@enderror
+            <x-ui.button variant="primary" class="w-full">Save nameservers</x-ui.button>
         </form>
 
         <form method="POST" action="{{ route('admin.dns.providers.policy') }}" class="mt-6 border-t border-line-sky pt-5">
             @csrf @method('PUT')
             <input type="hidden" name="clients_can_change_nameservers" value="0">
-            <div class="flex items-center justify-between gap-4">
-                <label for="ns-policy" class="min-w-0">
-                    <span class="block font-semibold text-ink">Clients can change nameservers</span>
-                    <span class="block text-sm">Off (recommended): clients keep the nameservers above and manage records in the zone editor. Staff can still change them here and in the zone page.</span>
-                </label>
-                <span class="flex items-center gap-3">
-                    <input id="ns-policy" type="checkbox" name="clients_can_change_nameservers" value="1" class="peer sr-only" data-autosubmit @checked($clientsCanChangeNameservers)>
-                    <label for="ns-policy" class="switch" aria-hidden="true"></label>
-                    <noscript><button class="btn-soft px-3 py-1.5 text-sm">Save</button></noscript>
-                </span>
-            </div>
+            <x-ui.switch id="ns-policy" name="clients_can_change_nameservers" value="1" data-autosubmit :checked="$clientsCanChangeNameservers"
+                label="Clients can change nameservers" description="Off (recommended): clients keep the nameservers above and manage records in the zone editor. Staff can still change them here and in the zone page." />
+            <noscript><x-ui.button variant="secondary" size="sm" class="mt-3">Save</x-ui.button></noscript>
         </form>
-    </section>
+    </x-ui.card>
 </div>
 
-<section class="card mt-5 p-6" aria-labelledby="h-howto">
-    <h2 id="h-howto" class="text-xl font-bold">Setting up</h2>
-    <div class="mt-4 grid gap-6 md:grid-cols-2">
+<x-ui.card as="section" class="mt-6" title="Setting up">
+    <div class="grid gap-6 md:grid-cols-2">
         <div>
             <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="cloud" class="size-5 text-cobalt" />Cloudflare</h3>
             <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
@@ -100,5 +72,5 @@
             </ol>
         </div>
     </div>
-</section>
+</x-ui.card>
 @endsection

@@ -19,7 +19,7 @@
         $words = ucfirst($f->format($major)).' '.$unit.($minor ? ' and '.$f->format($minor).' '.$sub : '').' only';
     }
 @endphp
-<article class="card mt-6 p-6 sm:p-10 print:mt-0 print:border-0 print:p-0" aria-labelledby="h-invoice">
+<article class="mt-6 rounded-xl border border-line-sky bg-paper p-6 text-ink-soft shadow-[var(--shadow-card)] sm:p-10 print:mt-0 print:border-0 print:p-0 print:shadow-none" aria-labelledby="h-invoice">
     <header class="flex flex-wrap items-start justify-between gap-6 border-b border-line-sky pb-6">
         <div>
             <x-logo class="h-8" />
@@ -30,10 +30,10 @@
             <p class="text-sm">{{ config('ambition.contact.billing_email') }}</p>
         </div>
         <div class="text-left sm:text-right">
-            <h1 id="h-invoice" class="text-2xl font-bold">{{ $title }}</h1>
+            <h1 id="h-invoice" class="font-display text-2xl font-bold text-ink">{{ $title }}</h1>
             <p class="mt-1 font-semibold text-ink">{{ $invoice->displayNumber() }}</p>
             <div class="mt-2"><x-status :status="$invoice->status" /></div>
-            <dl class="mt-3 space-y-0.5 text-sm">
+            <dl class="mt-3 space-y-0.5 text-sm sm:ml-auto sm:w-fit">
                 <div><dt class="inline">Issued</dt> <dd class="inline font-semibold text-ink">{{ ($invoice->paid_at ?? $invoice->created_at)->format('j M Y') }}</dd></div>
                 @if (! $invoice->isPaid())<div><dt class="inline">Due</dt> <dd class="inline font-semibold text-ink">{{ $invoice->due_at->format('j M Y') }}</dd></div>@endif
                 <div><dt class="inline">Place of supply</dt> <dd class="inline font-semibold text-ink">{{ $invoice->place_of_supply }}</dd></div>
@@ -62,18 +62,18 @@
     </section>
 
     <div class="overflow-x-auto">
-        <table class="mt-6 w-full min-w-[30rem] text-left text-sm">
+        <table class="mt-6 w-full min-w-[30rem] overflow-hidden rounded-lg text-left text-sm">
             <caption class="sr-only">Invoice items</caption>
-            <thead class="border-b border-line-sky text-xs text-ink-soft">
-                <tr><th scope="col" class="py-2 pr-3 font-semibold">#</th><th scope="col" class="py-2 pr-3 font-semibold">Description</th><th scope="col" class="py-2 pr-3 font-semibold">SAC</th><th scope="col" class="py-2 text-right font-semibold">Taxable value</th></tr>
+            <thead class="border-b border-line-sky bg-ice text-xs text-ink-strong print:bg-paper">
+                <tr><th scope="col" class="py-2.5 pl-3 pr-3 font-semibold">#</th><th scope="col" class="py-2.5 pr-3 font-semibold">Description</th><th scope="col" class="py-2.5 pr-3 font-semibold">SAC</th><th scope="col" class="py-2.5 pr-3 text-right font-semibold">Taxable value</th></tr>
             </thead>
             <tbody>
                 @foreach ($invoice->items as $item)
                     <tr class="border-b border-line-sky align-top">
-                        <td class="py-3 pr-3">{{ $loop->iteration }}</td>
+                        <td class="py-3 pl-3 pr-3">{{ $loop->iteration }}</td>
                         <td class="py-3 pr-3 text-ink">{{ $item->description }}</td>
                         <td class="py-3 pr-3">{{ $item->sac }}</td>
-                        <td class="py-3 text-right text-ink"><x-money :amount="$item->amount" :currency="$invoice->currency" /></td>
+                        <td class="price py-3 pr-3 text-right text-ink"><x-money :amount="$item->amount" :currency="$invoice->currency" /></td>
                     </tr>
                 @endforeach
             </tbody>
@@ -87,7 +87,7 @@
                 <p class="mt-2">Supply meant for export of services under LUT without payment of integrated tax.@if (config('billing.lut_arn')) LUT ARN {{ config('billing.lut_arn') }}.@endif</p>
             @endif
         </div>
-        <dl class="w-full max-w-xs space-y-2 text-sm">
+        <dl class="price w-full max-w-xs space-y-2 rounded-lg border border-line-sky bg-ice/60 p-4 text-sm print:border-0 print:bg-paper print:p-0">
             <div class="flex justify-between gap-4"><dt>Taxable value</dt><dd class="text-ink"><x-money :amount="$invoice->subtotal" :currency="$invoice->currency" /></dd></div>
             @foreach ($invoice->taxLines() as [$label, $amount])
                 <div class="flex justify-between gap-4"><dt>{{ $label }}</dt><dd class="text-ink"><x-money :amount="$amount" :currency="$invoice->currency" /></dd></div>

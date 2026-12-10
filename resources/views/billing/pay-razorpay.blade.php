@@ -6,16 +6,14 @@
 @endpush
 
 @section('content')
-<section class="hero-light relative overflow-hidden px-4 py-16 sm:py-20">
-    <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
-    <div class="card relative mx-auto max-w-md p-6 text-center sm:p-8" data-razorpay="{{ json_encode($options, JSON_UNESCAPED_SLASHES) }}" data-callback-form="#rzp-callback">
-        <span class="mx-auto grid size-12 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="lock" class="size-6" /></span>
-        <h1 class="mt-4 text-2xl font-bold">Complete your payment</h1>
-        <p class="mt-2">Pay with UPI, RuPay, cards or net banking in the secure Razorpay window.</p>
-        <p class="mt-6 text-sm">{{ $invoice->displayNumber() }}</p>
-        <p class="text-3xl font-bold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></p>
-        <button type="button" class="btn-primary mt-8 w-full" data-razorpay-open>Open payment window</button>
-        <a href="{{ route('dashboard.invoices.show', $invoice) }}" class="mt-6 inline-block text-sm font-semibold text-cobalt hover:underline">Pay later from your invoice</a>
+<x-auth-shell title="Complete your payment" description="Pay with UPI, RuPay, cards or net banking in the secure Razorpay window." icon="lock" :aside="false" center>
+    <div data-razorpay="{{ json_encode($options, JSON_UNESCAPED_SLASHES) }}" data-callback-form="#rzp-callback">
+        <div class="mt-6 rounded-xl border border-line-sky bg-cloud px-5 py-4">
+            <p class="text-sm">{{ $invoice->displayNumber() }}</p>
+            <p class="mt-1 font-display text-3xl font-bold tracking-tight text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></p>
+        </div>
+        <x-ui.button type="button" variant="primary" size="lg" icon="shield-check" class="mt-6 w-full" data-razorpay-open>Open payment window</x-ui.button>
+        <x-payment-badges class="mt-5 justify-center" />
         <form id="rzp-callback" method="POST" action="{{ route('invoices.razorpay.callback', $invoice) }}" hidden>
             @csrf
             <input type="hidden" name="razorpay_payment_id">
@@ -23,5 +21,6 @@
             <input type="hidden" name="razorpay_signature">
         </form>
     </div>
-</section>
+    <x-slot:footer><a href="{{ route('dashboard.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">Pay later from your invoice</a></x-slot:footer>
+</x-auth-shell>
 @endsection

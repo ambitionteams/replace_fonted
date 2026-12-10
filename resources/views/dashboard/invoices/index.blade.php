@@ -1,33 +1,35 @@
 @extends('layouts.client', ['title' => 'Invoices'])
 
 @section('client')
-<h1 class="text-3xl font-bold">Invoices</h1>
-<p class="mt-1">GST tax invoices for every payment. Open one to print it or save it as a PDF.</p>
+<x-ui.page-header title="Invoices" description="GST tax invoices for every payment. Open one to print it or save it as a PDF.">
+    <x-slot:actions>
+        <x-ui.button variant="outline" icon="wallet" :href="route('dashboard.wallet')">Wallet</x-ui.button>
+    </x-slot:actions>
+</x-ui.page-header>
 
-@if ($invoices->isEmpty())
-    <div class="card mt-8 p-8 text-center">
-        <span class="mx-auto grid size-12 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="receipt-indian-rupee" class="size-6" /></span>
-        <p class="mt-4 text-lg font-semibold text-ink">No invoices yet</p>
-        <p class="mt-1">Your first invoice appears here when you place an order.</p>
-    </div>
-@else
-    <div class="card mt-8 overflow-x-auto p-0">
-        <table class="data-table min-w-[36rem]">
-            <caption class="sr-only">Your invoices</caption>
-            <thead><tr><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Status</th><th scope="col" class="text-right">Total</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-            <tbody>
-                @foreach ($invoices as $invoice)
-                    <tr>
-                        <td class="font-semibold text-ink"><a href="{{ route('dashboard.invoices.show', $invoice) }}" class="hover:text-cobalt">{{ $invoice->displayNumber() }}</a></td>
-                        <td>{{ ($invoice->paid_at ?? $invoice->created_at)->format('j M Y') }}</td>
-                        <td><x-status :status="$invoice->status" /></td>
-                        <td class="text-right font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>
-                        <td class="text-right"><a href="{{ route('dashboard.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->status === 'unpaid' ? 'Pay' : 'View' }}</a></td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-    <div class="mt-6">{{ $invoices->links() }}</div>
-@endif
+<x-ui.table :empty="$invoices->isEmpty()" label="Your invoices" caption="Your invoices" class="[&_caption]:sr-only">
+    <x-slot:head><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col" class="num">Total</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    <x-slot:emptyState>
+        <x-ui.empty-state icon="receipt-indian-rupee" title="No invoices yet" description="Your first invoice appears here when you place an order." class="border-0">
+            <x-ui.button variant="primary" icon="plus" :href="route('dashboard.order')">Order a service</x-ui.button>
+        </x-ui.empty-state>
+    </x-slot:emptyState>
+    @foreach ($invoices as $invoice)
+        <tr>
+            <td><a href="{{ route('dashboard.invoices.show', $invoice) }}" class="font-semibold text-ink hover:text-cobalt">{{ $invoice->displayNumber() }}</a></td>
+            <td class="whitespace-nowrap">{{ ($invoice->paid_at ?? $invoice->created_at)->format('j M Y') }}</td>
+            <td class="whitespace-nowrap">@if ($invoice->status === 'unpaid'){{ $invoice->due_at->format('j M Y') }}@else<span class="text-ink-soft">–</span>@endif</td>
+            <td><x-status :status="$invoice->status" /></td>
+            <td class="num font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>
+            <td class="text-right">
+                @if ($invoice->status === 'unpaid')
+                    <x-ui.button size="sm" :href="route('dashboard.invoices.show', $invoice)">Pay<span class="sr-only"> {{ $invoice->displayNumber() }}</span></x-ui.button>
+                @else
+                    <x-ui.button size="sm" variant="ghost" :href="route('dashboard.invoices.show', $invoice)">View<span class="sr-only"> {{ $invoice->displayNumber() }}</span></x-ui.button>
+                @endif
+            </td>
+        </tr>
+    @endforeach
+</x-ui.table>
+<x-ui.pagination :paginator="$invoices" class="mt-6" />
 @endsection

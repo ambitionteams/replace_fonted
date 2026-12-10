@@ -1,17 +1,17 @@
-{{-- "Pay from wallet" radio for checkout and invoice pages. Disabled (with a link to add funds) when the balance is short. --}}
+{{-- "Pay from wallet" radio tile for checkout and invoice pages (same look as x-ui.radio variant="card"). Disabled (with a link to add funds) when the balance is short. --}}
 @props(['canPay' => false, 'checked' => false])
 @php $user = auth()->user(); @endphp
-<label @class([
-    'flex items-start gap-3 rounded-[var(--radius-control)] border px-4 py-3',
-    'cursor-pointer border-line-strong has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint' => $canPay,
-    'border-dashed border-line-strong bg-ice' => ! $canPay,
-]) {{ $attributes }}>
-    <input type="radio" name="gateway" value="wallet" class="mt-1 size-4 accent-cobalt" @checked($canPay && $checked) @disabled(! $canPay)>
-    <span>
-        <span class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="wallet" class="size-4 text-cobalt" />Wallet</span>
-        <span class="block text-sm">Balance <x-money :amount="$user->wallet_balance" :currency="$user->wallet_currency ?? 'INR'" /></span>
+<label {{ $attributes->class([
+    'flex items-start gap-3 rounded-xl border p-4',
+    'cursor-pointer border-line-strong bg-paper shadow-xs transition-colors hover:border-cobalt/50 has-checked:border-cobalt has-checked:bg-cobalt-tint/50 has-checked:ring-1 has-checked:ring-cobalt has-focus-visible:ring-[3px] has-focus-visible:ring-ring/25' => $canPay,
+    'cursor-not-allowed border-dashed border-line-strong bg-ice' => ! $canPay,
+]) }}>
+    <input type="radio" name="gateway" value="wallet" class="ui-radio mt-0.5" @checked($canPay && $checked) @disabled(! $canPay)>
+    <span class="grid gap-1">
+        <span class="flex items-center gap-2 text-sm font-semibold leading-snug text-ink"><x-lucide name="wallet" class="size-4 text-cobalt" />Wallet</span>
+        <span class="text-sm text-ink-soft">Balance <x-money :amount="$user->wallet_balance" :currency="$user->wallet_currency ?? 'INR'" class="font-semibold text-ink" /></span>
         @unless ($canPay)
-            <span class="block text-sm">Not enough balance. <a href="{{ route('dashboard.wallet') }}" class="font-semibold text-cobalt hover:underline">Add funds</a></span>
+            <span class="text-sm text-ink-soft">Not enough balance. <a href="{{ route('dashboard.wallet') }}" class="font-semibold text-cobalt hover:underline">Add funds</a></span>
         @endunless
     </span>
 </label>

@@ -1,6 +1,6 @@
 {{-- "Complete your setup": cards for other products with a live "from" price.
      items: product group keys (config ambition_pricing groups) and/or 'domains' / 'transfer'. --}}
-@props(['items' => [], 'title' => 'Complete your setup', 'intro' => 'Everything your website needs, from one provider, on one GST invoice.'])
+@props(['items' => [], 'title' => 'Complete your setup', 'intro' => 'Everything your website needs, from one provider, on one GST invoice.', 'surface' => 'bg-paper'])
 @php
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $icons = config('ambition.group_icons');
@@ -16,22 +16,24 @@
     }
 @endphp
 @if ($cards)
-<section {{ $attributes->class('bg-paper py-20') }}>
+@php $xsId = 'more-'.substr(md5($title), 0, 6); @endphp
+<section {{ $attributes->class(['py-20 md:py-24', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="{{ $xsId }}">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 class="text-3xl font-bold md:text-4xl">{{ $title }}</h2>
-        <p class="mt-3 max-w-2xl text-lg">{{ $intro }}</p>
-        <ul @class(['mt-10 grid gap-5 sm:grid-cols-2', 'lg:grid-cols-3' => count($cards) === 3, 'lg:grid-cols-4' => count($cards) >= 4])>
+        <x-section-heading :id="$xsId" :title="$title" :intro="$intro" />
+        <ul @class(['mt-12 grid gap-5 sm:grid-cols-2', 'lg:grid-cols-3' => count($cards) === 3, 'lg:grid-cols-4' => count($cards) >= 4])>
             @foreach ($cards as $card)
-                <li class="card flex flex-col p-6">
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt" aria-hidden="true"><x-lucide :name="$card['icon']" /></span>
-                    <h3 class="mt-4 text-lg font-bold">{{ $card['name'] }}</h3>
-                    <p class="mt-1.5 flex-1">{{ $card['text'] }}</p>
-                    <p class="mt-4 text-sm text-ink-soft">From
-                        @isset($card['plan'])<x-price :plan="$card['plan']" class="font-display text-xl font-bold text-ink" />{{ $card['unit'] }}
-                        @else<x-tld-price :tld="$card['tld']" :action="$card['action']" class="font-display text-xl font-bold text-ink" />/yr @endisset
-                    </p>
-                    <a href="{{ $card['url'] }}" class="mt-4 inline-flex items-center gap-1.5 font-semibold text-cobalt hover:underline">View {{ $card['name'] }}<x-lucide name="arrow-right" class="size-4" /></a>
-                </li>
+                <x-feature-card :icon="$card['icon']" :title="$card['name']" :href="$card['url']">
+                    {{ $card['text'] }}
+                    <x-slot:footer>
+                        <div class="flex items-end justify-between gap-3 border-t border-line-sky pt-4">
+                            <p class="text-sm text-ink-soft">From
+                                @isset($card['plan'])<x-price :plan="$card['plan']" class="font-display text-xl font-bold text-ink" />{{ $card['unit'] }}
+                                @else<x-tld-price :tld="$card['tld']" :action="$card['action']" class="font-display text-xl font-bold text-ink" />/yr @endisset
+                            </p>
+                            <span class="grid size-8 shrink-0 place-items-center rounded-full border border-line-sky text-cobalt transition-colors group-hover:border-cobalt group-hover:bg-cobalt-tint" aria-hidden="true"><x-lucide name="arrow-right" class="size-4" /></span>
+                        </div>
+                    </x-slot:footer>
+                </x-feature-card>
             @endforeach
         </ul>
     </div>

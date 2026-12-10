@@ -1,6 +1,7 @@
 @extends('layouts.document', [
     'title' => 'About '.config('ambition.brand'),
     'intro' => 'We run fast, secure hosting from India for businesses that want a host they can actually talk to.',
+    'cta' => 'about',
     'description' => config('ambition.brand').' is an Indian web hosting company serving 5,000+ websites from an Indian data center.',
 ])
 

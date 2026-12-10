@@ -1,32 +1,38 @@
 @extends('layouts.admin', ['title' => $invoice->displayNumber()])
 
 @section('admin')
-<div class="flex flex-wrap items-center justify-between gap-4 print:hidden">
-    <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('admin.invoices') }}" class="font-semibold text-cobalt hover:underline">Invoices</a> <span aria-hidden="true">/</span> {{ $invoice->displayNumber() }}@if ($invoice->legacy_whmcs_invoice_id) <span class="pill-muted ml-2">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</span>@endif</nav>
-    <button type="button" class="btn-outline py-2 text-sm" data-print><x-lucide name="printer" class="size-4" />Print / save as PDF</button>
-</div>
+<x-ui.page-header :title="$invoice->displayNumber()" :breadcrumb="[['Invoices', route('admin.invoices')], [$invoice->displayNumber()]]" class="print:hidden">
+    <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <x-status :status="$invoice->status === 'unpaid' && $invoice->due_at->lt(today()) ? 'overdue' : $invoice->status" />
+        @if ($invoice->legacy_whmcs_invoice_id)<x-ui.badge variant="muted">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</x-ui.badge>@endif
+        <span>Client: <a href="{{ route('admin.clients.show', $invoice->user) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->user->name }} ({{ $invoice->user->email }})</a></span>
+    </div>
+    <x-slot:actions>
+        <x-ui.button type="button" variant="outline" icon="printer" data-print>Print / save as PDF</x-ui.button>
+        @if ($invoice->status === 'unpaid')
+            <x-ui.button type="button" variant="destructive-outline" icon="ban" data-dialog-open="inv-cancel">Cancel invoice</x-ui.button>
+        @endif
+    </x-slot:actions>
+</x-ui.page-header>
 
 @if ($invoice->status === 'unpaid')
-    <section class="card mt-6 p-6 print:hidden" aria-labelledby="h-record">
-        <h2 id="h-record" class="text-xl font-bold">Record an offline payment</h2>
-        <p class="mt-1 text-sm">For bank transfers, cheques or cash. Marks the full <x-money :amount="$invoice->total" :currency="$invoice->currency" /> as paid and runs the same activation as an online payment.</p>
-        <form method="POST" action="{{ route('admin.invoices.paid', $invoice) }}" class="mt-4 flex flex-wrap items-end gap-3" novalidate data-confirm="Mark {{ $invoice->displayNumber() }} as paid?">
+    <x-ui.card as="section" class="mb-6 print:hidden" aria-labelledby="h-record" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-record">Record an offline payment</x-ui.card.title>
+            <x-ui.card.description>For bank transfers, cheques or cash. Marks the full <x-money :amount="$invoice->total" :currency="$invoice->currency" /> as paid and runs the same activation as an online payment.</x-ui.card.description>
+        </x-ui.card.header>
+        <form method="POST" action="{{ route('admin.invoices.paid', $invoice) }}" class="flex flex-wrap items-end gap-4 p-6" novalidate data-confirm="Mark {{ $invoice->displayNumber() }} as paid?">
             @csrf
-            <div>
-                <label for="p-method" class="field-label">Method</label>
-                <select id="p-method" name="method" class="field py-2.5">@foreach (['bank' => 'Bank transfer (NEFT/RTGS/IMPS)', 'upi' => 'UPI (direct)', 'cheque' => 'Cheque', 'cash' => 'Cash'] as $v => $l)<option value="{{ $v }}">{{ $l }}</option>@endforeach</select>
-            </div>
-            <x-form.field name="reference" label="Reference (UTR / cheque no.)" required />
-            <button class="btn-primary">Mark paid</button>
+            <x-ui.field name="method" id="p-method" label="Method" type="select" class="min-w-56" :options="['bank' => 'Bank transfer (NEFT/RTGS/IMPS)', 'upi' => 'UPI (direct)', 'cheque' => 'Cheque', 'cash' => 'Cash']" />
+            <x-form.field name="reference" label="Reference (UTR / cheque no.)" class="min-w-56 flex-1 sm:max-w-sm" required />
+            <x-ui.button variant="primary" icon="check">Mark paid</x-ui.button>
         </form>
-        <form method="POST" action="{{ route('admin.invoices.cancel', $invoice) }}" class="mt-4" data-confirm="Cancel {{ $invoice->displayNumber() }}?">
-            @csrf
-            <button class="text-sm font-semibold text-danger hover:underline">Cancel this invoice</button>
-        </form>
-    </section>
+    </x-ui.card>
+    <x-ui.dialog.confirm id="inv-cancel" :title="'Cancel '.$invoice->displayNumber().'?'" :action="route('admin.invoices.cancel', $invoice)" confirm="Cancel invoice" cancel="Keep invoice">
+        The client can no longer pay it. Items on it that were never set up stay unpaid.
+    </x-ui.dialog.confirm>
 @endif
 
-<p class="mt-6 text-sm print:hidden">Client: <a href="{{ route('admin.clients.show', $invoice->user) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->user->name }} ({{ $invoice->user->email }})</a></p>
 @if ($invoice->isMassPay())
     @include('invoices.mass-pay', ['linkRoute' => 'admin.invoices.show'])
 @else

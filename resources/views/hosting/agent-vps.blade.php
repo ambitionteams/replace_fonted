@@ -12,9 +12,9 @@
     <x-product.hero-cta group="agent" label="See agent VPS plans" />
     <x-slot:aside>
         <figure class="mock" aria-label="Example: an agent workflow running on your own VPS">
-            <div class="mock-bar flex items-center justify-between gap-3 border-b border-line-sky bg-cloud px-4 py-3">
+            <div class="mock-bar">
                 <span class="flex items-center gap-2 text-sm font-semibold text-ink"><x-lucide name="server" class="size-4 text-cobalt" />{{ $copy['eyebrow'] }}</span>
-                <span class="pill-muted">Example</span>
+                <x-ui.badge variant="muted">Example</x-ui.badge>
             </div>
             <ol class="space-y-3 p-5" role="list">
                 @foreach ([
@@ -36,45 +36,46 @@
 </x-page-hero>
 
 {{-- Bring the tools you love --}}
-<section class="bg-paper py-20" aria-labelledby="agent-tools-title">
+<section class="bg-paper py-20 md:py-24" aria-labelledby="agent-tools-title">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 id="agent-tools-title" class="text-3xl font-bold md:text-4xl">{{ $copy['tools_title'] }}</h2>
-        <p class="mt-3 max-w-2xl text-lg">{{ $copy['tools_intro'] }}</p>
-        <ul class="mt-10 grid gap-5 md:grid-cols-3">
+        <x-section-heading id="agent-tools-title" :title="$copy['tools_title']" :intro="$copy['tools_intro']" />
+        <ul class="mt-12 grid gap-5 md:grid-cols-3">
             @foreach ($copy['tools'] as [$icon, $name, $text, $docs])
-                <li class="card flex flex-col p-6">
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt" aria-hidden="true"><x-lucide :name="$icon" /></span>
-                    <h3 class="mt-4 text-lg font-bold">{{ $name }}</h3>
-                    <p class="mt-1.5 flex-1">{{ $text }}</p>
-                    <a href="{{ $docs }}" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-1.5 font-semibold text-cobalt hover:underline">{{ $name }} documentation<x-lucide name="external-link" class="size-4" /><span class="sr-only"> (opens in a new tab)</span></a>
-                </li>
+                <x-feature-card :icon="$icon" :title="$name">
+                    {{ $text }}
+                    <x-slot:footer>
+                        <x-ui.button :href="$docs" variant="link" icon-right="external-link" class="[&_svg]:size-4" target="_blank" rel="noopener">{{ $name }} documentation<span class="sr-only"> (opens in a new tab)</span></x-ui.button>
+                    </x-slot:footer>
+                </x-feature-card>
             @endforeach
         </ul>
         @if ($bundle && $pricing->plan($bundle['from']))
-            <div class="mt-8 flex flex-col items-start justify-between gap-5 rounded-[var(--radius-panel)] border border-line-sky bg-cloud px-7 py-6 md:flex-row md:items-center">
-                <div class="max-w-2xl">
-                    <h3 class="flex items-center gap-2.5 text-xl font-bold"><x-lucide name="boxes" class="size-6 text-cobalt" />{{ $bundle['title'] }}</h3>
-                    <p class="mt-1.5">{{ $bundle['text'] }}</p>
+            <div class="mt-8 flex flex-col items-start justify-between gap-5 rounded-xl border border-cobalt/25 bg-cobalt-tint/60 px-6 py-6 sm:px-7 md:flex-row md:items-center">
+                <div class="flex max-w-2xl gap-4">
+                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-paper text-cobalt shadow-xs" aria-hidden="true"><x-lucide name="boxes" class="size-5" /></span>
+                    <div>
+                        <h3 class="font-display text-lg font-semibold text-ink">{{ $bundle['title'] }}</h3>
+                        <p class="mt-1 text-ink-strong">{{ $bundle['text'] }}</p>
+                    </div>
                 </div>
-                <p class="shrink-0">{{ $pricing->plan($bundle['from'])['name'] }} from <x-price :plan="$bundle['from']" class="font-display text-xl font-bold text-ink" />/mo <a href="#plans" class="ml-2 font-semibold text-cobalt hover:underline">See plans</a></p>
+                <div class="flex shrink-0 flex-wrap items-center gap-4">
+                    <p>{{ $pricing->plan($bundle['from'])['name'] }} from <x-price :plan="$bundle['from']" class="font-display text-xl font-bold text-ink" />/mo</p>
+                    <x-ui.button href="#plans" variant="outline" size="sm">See plans</x-ui.button>
+                </div>
             </div>
         @endif
     </div>
 </section>
 
-<x-product.plans group="agent" title="AI Agent VPS plans" :intro="$copy['plans_intro']" class="border-y border-line-sky" />
+<x-product.plans group="agent" title="AI Agent VPS plans" :intro="$copy['plans_intro']" />
 
 {{-- Built around your choices --}}
-<section class="bg-paper py-20" aria-labelledby="agent-choices-title">
+<section class="bg-paper py-20 md:py-24" aria-labelledby="agent-choices-title">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 id="agent-choices-title" class="text-3xl font-bold md:text-4xl">{{ $copy['choices_title'] }}</h2>
-        <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <x-section-heading id="agent-choices-title" :title="$copy['choices_title']" />
+        <ul class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ($copy['choices'] as [$icon, $name, $text])
-                <li class="card p-6">
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt" aria-hidden="true"><x-lucide :name="$icon" /></span>
-                    <h3 class="mt-4 text-lg font-bold">{{ $name }}</h3>
-                    <p class="mt-1.5">{{ $text }}</p>
-                </li>
+                <x-feature-card :icon="$icon" :title="$name">{{ $text }}</x-feature-card>
             @endforeach
         </ul>
     </div>
@@ -84,10 +85,12 @@
 
 <x-product.steps :steps="$copy['steps']" :title="$copy['steps_title']" :intro="$copy['steps_intro']" />
 
-<x-product.why-us set="vps" class="border-t border-line-sky" />
+<x-product.why-us set="vps" surface="bg-cloud" />
 
-<x-product.cross-sell :items="['vps', 'vps-managed', 'ai', 'domains']" title="More ways to run your stack" class="border-t border-line-sky" />
+<x-product.cross-sell :items="['vps', 'vps-managed', 'ai', 'domains']" title="More ways to run your stack" />
 
 <x-product.faq-section :items="$copy['faq']" title="AI Agent VPS questions" />
+
+<x-cta-band copy="agent" primary-href="#plans" :secondary-href="route('sales')" />
 <x-product.schema group="agent" :description="$copy['intro']" />
 @endsection

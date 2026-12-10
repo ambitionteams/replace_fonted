@@ -1,43 +1,75 @@
 @extends('layouts.admin', ['title' => 'Services'])
 
 @section('admin')
-<h1 class="text-3xl font-bold">Services</h1>
+<x-ui.page-header title="Services" description="Hosting, VPS and email services. Actions run the same automation as billing: the panel account or VM changes first, then the status here." />
+
 @include('admin.partials.search', ['placeholder' => 'Domain, username or client email', 'filters' => [
     'status' => ['Status', ['' => 'All', 'active' => 'Active', 'pending' => 'Pending', 'suspended' => 'Suspended', 'terminated' => 'Terminated', 'cancelled' => 'Cancelled']],
     'renewing' => ['Renewing', ['' => 'Any time', '10' => 'In the next 10 days', '30' => 'In the next 30 days']],
     'errors' => ['Problems', ['' => 'Any', '1' => 'Provisioning errors']],
 ]])
 
-<div class="mt-6 space-y-3">
-    @forelse ($services as $service)
-        <article class="card p-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="font-semibold text-ink"><a href="{{ route('admin.services.show', $service) }}" class="hover:text-cobalt hover:underline">#{{ $service->id }} {{ $service->name() }}</a> <span class="font-normal text-ink-soft">{{ $service->domain }}</span></h2>
-                    <p class="text-sm"><a href="{{ route('admin.clients.show', $service->user) }}" class="text-cobalt hover:underline">{{ $service->user->email }}</a>
-                        · @if ($service->isServer()){{ $service->vpsNode ? $service->vpsNode->name.' / VM '.$service->vm_id : 'No VM' }}{{ $service->ip_address ? ' · '.$service->ip_address : '' }}@else{{ $service->server ? $service->server->name.' / '.$service->username : 'No server account' }}@endif
-                        · next due {{ $service->next_due_at?->format('j M Y') ?? '—' }}
-                        @if ($service->pending_plan_slug) · downgrade to {{ $service->pending_plan_slug }} at renewal @endif</p>
-                    @if ($service->suspension_reason && $service->status === 'suspended')<p class="text-sm">Suspended: {{ $service->suspension_reason }}</p>@endif
-                    @if ($service->provisioning_error)<p class="mt-2 rounded-lg bg-danger-tint px-3 py-2 text-sm font-medium text-danger">{{ $service->provisioning_error }}</p>@endif
+<x-ui.table label="Services" :empty="$services->isEmpty()" empty-title="No services match" empty-icon="server">
+    <x-slot:head><th scope="col">Service</th><th scope="col">Client</th><th scope="col">Server / VM</th><th scope="col">Next due</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    @foreach ($services as $service)
+        @php
+            $canProvision = ($service->isServer() ? blank($service->vm_id) : ! $service->server_id) && in_array($service->status, ['active', 'pending'], true);
+            $form = 'svc-act-'.$service->id;
+        @endphp
+        <tr>
+            <td class="min-w-60">
+                <a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">#{{ $service->id }} {{ $service->name() }}</a>
+                @if ($service->domain)<span class="block break-all text-xs">{{ $service->domain }}</span>@endif
+                @if ($service->pending_plan_slug)<span class="block text-xs">Downgrade to {{ $service->pending_plan_slug }} at renewal</span>@endif
+                @if ($service->suspension_reason && $service->status === 'suspended')<span class="block text-xs">Suspended: {{ $service->suspension_reason }}</span>@endif
+                @if ($service->provisioning_error)<span class="mt-1.5 flex max-w-md items-start gap-1.5 rounded-md bg-danger-tint px-2 py-1 text-xs font-medium text-danger"><x-lucide name="circle-alert" class="mt-px size-3.5 shrink-0" />{{ \Illuminate\Support\Str::limit($service->provisioning_error, 160) }}</span>@endif
+            </td>
+            <td class="min-w-44"><a href="{{ route('admin.clients.show', $service->user) }}" class="break-all text-cobalt hover:underline">{{ $service->user->email }}</a></td>
+            <td class="text-sm">@if ($service->isServer()){{ $service->vpsNode ? $service->vpsNode->name.' / VM '.$service->vm_id : 'No VM' }}@if ($service->ip_address)<span class="block font-mono text-xs">{{ $service->ip_address }}</span>@endif @else{{ $service->server ? $service->server->name.' / '.$service->username : 'No server account' }}@endif</td>
+            <td class="whitespace-nowrap">{{ $service->next_due_at?->format('j M Y') ?? '—' }}</td>
+            <td><x-status :status="$service->status" /></td>
+            <td class="text-right">
+                <div class="flex items-center justify-end gap-1">
+                    <x-ui.button variant="outline" size="sm" :href="route('admin.services.show', $service)">{{ $service->hasVpsControl() ? 'Server control' : 'Manage' }}<span class="sr-only"> service {{ $service->id }}</span></x-ui.button>
+                    @if ($canProvision || in_array($service->status, ['active', 'suspended'], true))
+                        <form id="{{ $form }}" method="POST" action="{{ route('admin.services.action', $service) }}" class="hidden">@csrf</form>
+                        <x-ui.dropdown id="svc-menu-{{ $service->id }}" :label="'More actions for service '.$service->id">
+                            <x-slot:trigger><x-lucide name="ellipsis" class="size-4" /></x-slot:trigger>
+                            @if ($canProvision)
+                                <x-ui.dropdown.item type="submit" :form="$form" name="action" value="provision" icon="plus">{{ $service->provisioning_error ? 'Retry provisioning' : ($service->isServer() ? 'Create VM' : 'Create account') }}</x-ui.dropdown.item>
+                            @endif
+                            @if ($service->status === 'active')
+                                <x-ui.dropdown.item icon="circle-pause" data-dialog-open="svc-suspend-{{ $service->id }}">Suspend…</x-ui.dropdown.item>
+                            @endif
+                            @if ($service->status === 'suspended')
+                                <x-ui.dropdown.item type="submit" :form="$form" name="action" value="unsuspend" icon="circle-play">Unsuspend</x-ui.dropdown.item>
+                            @endif
+                            @if (in_array($service->status, ['active', 'suspended'], true))
+                                <x-ui.dropdown.separator />
+                                <x-ui.dropdown.item icon="trash-2" variant="destructive" data-dialog-open="svc-terminate-{{ $service->id }}">Terminate…</x-ui.dropdown.item>
+                            @endif
+                        </x-ui.dropdown>
+                    @endif
                 </div>
-                <x-status :status="$service->status" />
-            </div>
-            <form method="POST" action="{{ route('admin.services.action', $service) }}" class="mt-4 flex flex-wrap items-end gap-2">
-                @csrf
-                @if (($service->isServer() ? blank($service->vm_id) : ! $service->server_id) && in_array($service->status, ['active', 'pending'], true))<button name="action" value="provision" class="btn-soft px-3 py-1.5 text-sm">{{ $service->provisioning_error ? 'Retry provisioning' : ($service->isServer() ? 'Create VM' : 'Create account') }}</button>@endif
-                <a href="{{ route('admin.services.show', $service) }}" class="btn-outline px-3 py-1.5 text-sm">{{ $service->hasVpsControl() ? 'Server control' : 'Manage' }}</a>
                 @if ($service->status === 'active')
-                    <input name="reason" class="field w-56 py-1.5 text-sm" placeholder="Suspension reason" aria-label="Suspension reason for service {{ $service->id }}">
-                    <button name="action" value="suspend" class="btn-outline px-3 py-1.5 text-sm">Suspend</button>
+                    <x-ui.dialog.confirm id="svc-suspend-{{ $service->id }}" title="Suspend service #{{ $service->id }}?" :action="route('admin.services.action', $service)" confirm="Suspend service" icon="circle-pause">
+                        The {{ $service->isServer() ? 'virtual machine' : 'hosting account' }} is suspended at the panel and the client sees the reason.
+                        <x-slot:fields><input type="hidden" name="action" value="suspend"></x-slot:fields>
+                        <div class="mt-3 grid gap-1.5 text-left">
+                            <x-ui.label for="svc-reason-{{ $service->id }}">Suspension reason</x-ui.label>
+                            <x-ui.input id="svc-reason-{{ $service->id }}" name="reason" placeholder="Overdue invoice" />
+                        </div>
+                    </x-ui.dialog.confirm>
                 @endif
-                @if ($service->status === 'suspended')<button name="action" value="unsuspend" class="btn-soft px-3 py-1.5 text-sm">Unsuspend</button>@endif
-                @if (in_array($service->status, ['active', 'suspended'], true))<button name="action" value="terminate" class="btn-outline px-3 py-1.5 text-sm text-danger" data-confirm-click="Terminate service #{{ $service->id }}? The hosting account and its files are deleted.">Terminate</button>@endif
-            </form>
-        </article>
-    @empty
-        <p class="card p-6">No services match.</p>
-    @endforelse
-</div>
-{{ $services->links('admin.partials.pager') }}
+                @if (in_array($service->status, ['active', 'suspended'], true))
+                    <x-ui.dialog.confirm id="svc-terminate-{{ $service->id }}" title="Terminate service #{{ $service->id }}?" :action="route('admin.services.action', $service)" confirm="Terminate service">
+                        {{ $service->isServer() ? 'The virtual machine and its disks are deleted.' : 'The hosting account and its files are deleted.' }} This cannot be undone.
+                        <x-slot:fields><input type="hidden" name="action" value="terminate"></x-slot:fields>
+                    </x-ui.dialog.confirm>
+                @endif
+            </td>
+        </tr>
+    @endforeach
+</x-ui.table>
+<div class="mt-4">{{ $services->links('admin.partials.pager') }}</div>
 @endsection

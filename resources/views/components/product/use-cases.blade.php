@@ -1,17 +1,13 @@
 {{-- "Made for what you're building": items [[icon, title, text], ...] from config('ambition.products.{key}.use_cases'). --}}
-@props(['items' => [], 'title' => 'Made for what you are building', 'intro' => null])
+@props(['items' => [], 'title' => 'Made for what you are building', 'intro' => null, 'surface' => 'bg-cloud'])
 @if ($items)
-<section {{ $attributes->class('border-y border-line-sky bg-cloud py-20') }}>
+@php $ucId = 'uses-'.substr(md5($title), 0, 6); @endphp
+<section {{ $attributes->class(['py-20 md:py-24', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="{{ $ucId }}">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 class="text-3xl font-bold md:text-4xl">{{ $title }}</h2>
-        @if ($intro)<p class="mt-3 max-w-2xl text-lg">{{ $intro }}</p>@endif
-        <ul class="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <x-section-heading :id="$ucId" :title="$title" :intro="$intro" />
+        <ul class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ($items as [$icon, $name, $text])
-                <li class="rounded-[var(--radius-panel)] border border-line-sky bg-paper p-6">
-                    <span class="grid size-11 place-items-center rounded-xl bg-indigo-tint text-indigo" aria-hidden="true"><x-lucide :name="$icon" /></span>
-                    <h3 class="mt-4 text-lg font-bold">{{ $name }}</h3>
-                    <p class="mt-1.5">{{ $text }}</p>
-                </li>
+                <x-feature-card :icon="$icon" :title="$name" tone="indigo">{{ $text }}</x-feature-card>
             @endforeach
         </ul>
     </div>

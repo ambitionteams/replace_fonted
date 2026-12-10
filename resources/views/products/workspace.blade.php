@@ -28,22 +28,29 @@
 
 <x-product.plans group="workspace" title="Google Workspace business email" intro="Billed yearly per user. Our team sets up DNS and activation, and migrates your old email for free." />
 
-<section class="bg-paper py-20">
+<section class="bg-paper py-20 md:py-24" aria-labelledby="own-email-title">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 class="text-3xl font-bold md:text-4xl">Prefer our own business email?</h2>
-        <a href="{{ $pricing->groupUrl('email') }}" class="card group mt-8 block max-w-xl p-7 hover:border-cobalt">
-            <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="mail" /></span>
-            <h3 class="mt-5 text-2xl font-bold group-hover:text-cobalt">{{ $pricing->group('email')['name'] }}</h3>
-            <p class="mt-2">{{ config('ambition.products.email.menu') }}</p>
-            <p class="mt-4 text-sm">From <x-price :plan="$pricing->cheapestPlan('email')" class="font-bold text-ink" />/mo</p>
-        </a>
+        <x-section-heading id="own-email-title" title="Prefer our own business email?" />
+        <ul class="mt-10 grid max-w-xl">
+            <x-feature-card icon="mail" :title="$pricing->group('email')['name']" :href="$pricing->groupUrl('email')">
+                {{ config('ambition.products.email.menu') }}
+                <x-slot:footer>
+                    <p class="flex items-end justify-between gap-3 border-t border-line-sky pt-4 text-sm">
+                        <span>From <x-price :plan="$pricing->cheapestPlan('email')" class="font-display text-xl font-bold text-ink" />/mo</span>
+                        <span class="grid size-8 place-items-center rounded-full border border-line-sky text-cobalt transition-colors group-hover:border-cobalt group-hover:bg-cobalt-tint" aria-hidden="true"><x-lucide name="arrow-right" class="size-4" /></span>
+                    </p>
+                </x-slot:footer>
+            </x-feature-card>
+        </ul>
     </div>
 </section>
 
-<x-product.why-us set="email" class="border-t border-line-sky" />
+<x-product.why-us set="email" surface="bg-cloud" />
 
-<x-product.cross-sell :items="['domains', 'email', 'shared']" class="border-t border-line-sky" />
+<x-product.cross-sell :items="['domains', 'email', 'shared']" />
 
 <x-product.faq-section :items="$copy['faq']" title="Google Workspace questions" />
+
+<x-cta-band copy="workspace" primary-href="#plans" :secondary-href="route('sales')" />
 <x-product.schema group="workspace" :description="$copy['intro']" />
 @endsection

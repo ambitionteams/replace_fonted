@@ -6,101 +6,99 @@
 @endphp
 
 @section('admin')
-<h1 class="text-3xl font-bold">WHMCS import</h1>
-<p class="mt-1 max-w-3xl">Copies clients, services, domains, invoices, payments and tickets from the WHMCS database into this app. It only reads WHMCS.
-    Every row is matched on its WHMCS id, so running it again updates records instead of duplicating them. Start with a dry run.</p>
+<x-ui.page-header title="WHMCS import" description="Copies clients, services, domains, invoices, payments and tickets from the WHMCS database into this app. It only reads WHMCS. Every row is matched on its WHMCS id, so running it again updates records instead of duplicating them. Start with a dry run." />
 
-<div class="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
-    <section class="card p-6" aria-labelledby="h-source">
-        <h2 id="h-source" class="text-xl font-bold">Source database</h2>
-        <p class="mt-1 text-sm">Connection <span class="font-semibold text-ink">{{ config('whmcs.connection') }}</span>
-            ({{ $connection['driver'] ?? 'not set' }}{{ isset($connection['host']) ? ', '.$connection['host'] : '' }}{{ isset($connection['database']) ? ' / '.basename((string) $connection['database']) : '' }}).
-            Set <code class="font-mono text-sm">WHMCS_DB_*</code> in <code class="font-mono text-sm">.env</code>; a read-only database user is enough.</p>
-        @if ($check['ok'])
-            <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-                @foreach ($check['counts'] as $table => $count)
-                    <div><dt class="break-all">{{ $table }}</dt><dd class="price font-semibold text-ink">{{ $count === null ? 'missing' : number_format($count) }}</dd></div>
-                @endforeach
-            </dl>
-        @else
-            <p class="pill-bad mt-4 !inline-flex">Not connected</p>
-            <p class="mt-2 break-words text-sm">{{ $check['error'] }}</p>
-        @endif
-        <p class="mt-5 text-sm">Product mapping: {{ $mapped }} WHMCS {{ \Illuminate\Support\Str::plural('product', $mapped) }} mapped to plans
-            (<code class="font-mono text-sm">hosting_plans.legacy_whmcs_pid</code> or <code class="font-mono text-sm">WHMCS_PRODUCT_MAP</code>). Services of unmapped products are skipped and listed in the log.</p>
-    </section>
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
+    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-source" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-source">Source database</x-ui.card.title>
+            <x-ui.card.description>Connection <span class="font-semibold text-ink">{{ config('whmcs.connection') }}</span>
+                ({{ $connection['driver'] ?? 'not set' }}{{ isset($connection['host']) ? ', '.$connection['host'] : '' }}{{ isset($connection['database']) ? ' / '.basename((string) $connection['database']) : '' }}).
+                Set <code class="font-mono">WHMCS_DB_*</code> in <code class="font-mono">.env</code>; a read-only database user is enough.</x-ui.card.description>
+            <x-ui.card.action>@if ($check['ok'])<x-ui.badge variant="success" dot>Connected</x-ui.badge>@else<x-ui.badge variant="danger" dot>Not connected</x-ui.badge>@endif</x-ui.card.action>
+        </x-ui.card.header>
+        <div class="p-6">
+            @if ($check['ok'])
+                <dl class="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                    @foreach ($check['counts'] as $table => $count)
+                        <div class="min-w-0 rounded-lg bg-ice/70 px-3 py-2"><dt class="break-all font-mono text-xs">{{ $table }}</dt><dd class="price font-semibold text-ink">{{ $count === null ? 'missing' : number_format($count) }}</dd></div>
+                    @endforeach
+                </dl>
+            @else
+                <x-ui.alert variant="destructive" title="Not connected"><span class="break-words">{{ $check['error'] }}</span></x-ui.alert>
+            @endif
+            <p class="mt-5 text-sm">Product mapping: {{ $mapped }} WHMCS {{ \Illuminate\Support\Str::plural('product', $mapped) }} mapped to plans
+                (<code class="font-mono">hosting_plans.legacy_whmcs_pid</code> or <code class="font-mono">WHMCS_PRODUCT_MAP</code>). Services of unmapped products are skipped and listed in the log.</p>
+        </div>
+    </x-ui.card>
 
-    <section class="card p-6" aria-labelledby="h-run">
-        <h2 id="h-run" class="text-xl font-bold">Run</h2>
-        <form method="POST" action="{{ route('admin.migrate.store') }}" class="mt-4 space-y-4">
+    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-run" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-run">Run</x-ui.card.title>
+            <x-ui.card.description>Runs on the queue worker. For 10,000+ clients the command line is faster: <code class="break-all font-mono">php artisan whmcs:import --dry-run</code></x-ui.card.description>
+        </x-ui.card.header>
+        <form method="POST" action="{{ route('admin.migrate.store') }}" class="grid gap-5 p-6">
             @csrf
             <fieldset>
-                <legend class="field-label">Steps</legend>
-                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <legend class="mb-3 text-sm font-semibold text-ink">Steps</legend>
+                <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     @foreach ($steps as $step)
-                        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="steps[]" value="{{ $step }}" class="size-4 accent-cobalt" @checked(in_array($step, old('steps', $steps), true))> {{ $labels[$step] ?? $step }}</label>
+                        <x-ui.checkbox name="steps[]" :value="$step" :id="'step-'.$step" :label="$labels[$step] ?? $step" :checked="in_array($step, old('steps', $steps), true)" />
                     @endforeach
                 </div>
-                @error('steps')<p class="field-error">{{ $message }}</p>@enderror
+                @error('steps')<p class="mt-2 text-sm font-medium text-danger">{{ $message }}</p>@enderror
             </fieldset>
             <x-form.field name="chunk" label="Rows per batch" type="number" min="50" max="5000" :value="old('chunk', config('whmcs.chunk'))" class="max-w-40" />
-            <div class="flex flex-wrap gap-3">
-                <button name="mode" value="dry" class="btn-outline" @disabled(! $check['ok'])><x-lucide name="flask-conical" class="size-4" />Dry run</button>
-                <button name="mode" value="import" class="btn-primary" data-confirm-click="Import into the live database? Run a dry run first." @disabled(! $check['ok'])><x-lucide name="database" class="size-4" />Import</button>
+            <div class="flex flex-wrap gap-3 border-t border-line-sky pt-5">
+                <x-ui.button variant="outline" name="mode" value="dry" icon="flask-conical" :disabled="! $check['ok']">Dry run</x-ui.button>
+                <x-ui.button type="button" variant="primary" icon="database" data-dialog-open="import-live" :disabled="! $check['ok']">Import</x-ui.button>
             </div>
-            <p class="text-sm">Runs on the queue worker. For 10,000+ clients the command line is faster: <code class="break-all font-mono text-sm">php artisan whmcs:import --dry-run</code></p>
+            <x-ui.dialog id="import-live" title="Import into the live database?" description="Run a dry run first. Records are matched on their WHMCS ids, so a second run updates instead of duplicating." size="sm">
+                <x-slot:footer>
+                    <x-ui.button type="button" variant="outline" data-dialog-close>Cancel</x-ui.button>
+                    <x-ui.button variant="primary" name="mode" value="import" icon="database">Import now</x-ui.button>
+                </x-slot:footer>
+            </x-ui.dialog>
         </form>
-    </section>
+    </x-ui.card>
 </div>
 
 @if ($products)
     <section class="mt-8" aria-labelledby="h-products">
-        <h2 id="h-products" class="text-xl font-bold">Product mapping</h2>
-        <p class="mt-1 max-w-3xl text-sm">Every WHMCS product with services needs a plan here. Map it in <code class="font-mono text-sm">.env</code> as
-            <code class="break-all font-mono text-sm">WHMCS_PRODUCT_MAP="pid:plan-slug,pid:plan-slug"</code> (or set the plan's WHMCS product ID), then run the services step again.
-            Guide: <code class="font-mono text-sm">docs/WHMCS-MIGRATION.md</code>.</p>
-        <div class="card mt-4 overflow-x-auto p-2">
-            <table class="data-table w-full min-w-[36rem]">
-                <caption class="sr-only">WHMCS products</caption>
-                <thead><tr><th scope="col">WHMCS pid</th><th scope="col">Product</th><th scope="col">Services</th><th scope="col">Plan here</th></tr></thead>
-                <tbody>
-                    @foreach ($products as $p)
-                        <tr>
-                            <td class="price font-semibold text-ink">{{ $p['pid'] }}</td>
-                            <td>{{ $p['name'] }}@if ($p['group'])<span class="block text-sm">{{ $p['group'] }}</span>@endif</td>
-                            <td class="price">{{ number_format($p['services']) }}</td>
-                            <td>@if ($p['plan'])<span class="font-mono text-sm text-ink">{{ $p['plan'] }}</span>@elseif ($p['services'] > 0)<span class="pill-warn"><span class="pill-dot" aria-hidden="true"></span>Not mapped</span>@else<span class="text-sm">Not mapped (no services)</span>@endif</td>
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+        <h2 id="h-products" class="font-display text-xl font-semibold text-ink">Product mapping</h2>
+        <p class="mt-1 mb-4 max-w-3xl text-sm">Every WHMCS product with services needs a plan here. Map it in <code class="font-mono">.env</code> as
+            <code class="break-all font-mono">WHMCS_PRODUCT_MAP="pid:plan-slug,pid:plan-slug"</code> (or set the plan's WHMCS product ID), then run the services step again.
+            Guide: <code class="font-mono">docs/WHMCS-MIGRATION.md</code>.</p>
+        <x-ui.table label="WHMCS products">
+            <x-slot:head><th scope="col">WHMCS pid</th><th scope="col">Product</th><th scope="col" class="num">Services</th><th scope="col">Plan here</th></x-slot:head>
+            @foreach ($products as $p)
+                <tr>
+                    <td class="price font-semibold text-ink">{{ $p['pid'] }}</td>
+                    <td>{{ $p['name'] }}@if ($p['group'])<span class="block text-xs">{{ $p['group'] }}</span>@endif</td>
+                    <td class="num">{{ number_format($p['services']) }}</td>
+                    <td>@if ($p['plan'])<x-ui.badge variant="outline" class="font-mono">{{ $p['plan'] }}</x-ui.badge>@elseif ($p['services'] > 0)<x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>@else<span class="text-sm">Not mapped (no services)</span>@endif</td>
+                </tr>
+            @endforeach
+        </x-ui.table>
     </section>
 @endif
 
 <section class="mt-8" aria-labelledby="h-runs">
-    <h2 id="h-runs" class="text-xl font-bold">Runs</h2>
-    <div class="card mt-4 overflow-x-auto p-2">
-        <table class="data-table w-full min-w-[44rem]">
-            <caption class="sr-only">Import runs</caption>
-            <thead><tr><th scope="col">Run</th><th scope="col">Started</th><th scope="col">By</th><th scope="col">Status</th><th scope="col">Created / updated / skipped / errors</th><th scope="col"><span class="sr-only">Log</span></th></tr></thead>
-            <tbody>
-                @forelse ($runs as $run)
-                    @php $totals = array_values($run->totals()); @endphp
-                    <tr>
-                        <td class="font-semibold text-ink">#{{ $run->id }}</td>
-                        <td>{{ $run->started_at->format('j M Y, H:i') }}</td>
-                        <td>{{ $run->user?->name ?? 'Command line' }}</td>
-                        <td><x-status :status="$run->status" /></td>
-                        <td class="price">{{ number_format($totals[0]) }} / {{ number_format($totals[1]) }} / {{ number_format($totals[2]) }} / <span @class(['font-semibold text-danger' => $totals[3] > 0])>{{ number_format($totals[3]) }}</span></td>
-                        <td class="text-right"><a href="{{ route('admin.migrate.show', $run) }}" class="font-semibold text-cobalt hover:underline">Details<span class="sr-only"> of run {{ $run->id }}</span></a></td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6">No runs yet.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $runs->links('admin.partials.pager') }}
+    <h2 id="h-runs" class="mb-4 font-display text-xl font-semibold text-ink">Runs</h2>
+    <x-ui.table label="Import runs" :empty="$runs->isEmpty()" empty-title="No runs yet" empty-text="Start with a dry run above." empty-icon="database">
+        <x-slot:head><th scope="col">Run</th><th scope="col">Started</th><th scope="col">By</th><th scope="col">Status</th><th scope="col" class="num">Created / updated / skipped / errors</th><th scope="col"><span class="sr-only">Log</span></th></x-slot:head>
+        @foreach ($runs as $run)
+            @php $totals = array_values($run->totals()); @endphp
+            <tr>
+                <td class="font-semibold text-ink">#{{ $run->id }}</td>
+                <td class="whitespace-nowrap">{{ $run->started_at->format('j M Y, H:i') }}</td>
+                <td>{{ $run->user?->name ?? 'Command line' }}</td>
+                <td><x-status :status="$run->status" /></td>
+                <td class="num whitespace-nowrap">{{ number_format($totals[0]) }} / {{ number_format($totals[1]) }} / {{ number_format($totals[2]) }} / <span @class(['font-semibold text-danger' => $totals[3] > 0])>{{ number_format($totals[3]) }}</span></td>
+                <td class="text-right"><x-ui.button variant="ghost" size="sm" icon-right="arrow-right" :href="route('admin.migrate.show', $run)">Details<span class="sr-only"> of run {{ $run->id }}</span></x-ui.button></td>
+            </tr>
+        @endforeach
+    </x-ui.table>
+    <div class="mt-4">{{ $runs->links('admin.partials.pager') }}</div>
 </section>
 @endsection

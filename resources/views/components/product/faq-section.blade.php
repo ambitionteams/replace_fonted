@@ -1,11 +1,12 @@
-@props(['items', 'title'])
+{{-- FAQ band: heading + contact prompt on the left, accordion on the right, plus FAQPage JSON-LD. --}}
+@props(['items', 'title', 'surface' => 'bg-cloud'])
 @if ($items)
-<section {{ $attributes->class('border-t border-line-sky bg-cloud py-20') }}>
-    <div class="mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.6fr]">
-        <div>
-            <h2 class="text-3xl font-bold md:text-4xl">{{ $title }}</h2>
-            <p class="mt-4 text-lg">Still unsure? Our team answers in plain language.</p>
-            <a href="{{ route('contact') }}" class="btn-outline mt-6">Ask a question</a>
+@php $faqId = 'faq-'.substr(md5($title), 0, 6); @endphp
+<section {{ $attributes->class(['border-t border-line-sky py-20 md:py-24', $surface]) }} aria-labelledby="{{ $faqId }}">
+    <div class="mx-auto grid max-w-7xl gap-10 px-4 lg:grid-cols-[1fr_1.6fr] lg:gap-14 [&>*]:min-w-0">
+        <div class="lg:sticky lg:top-28 lg:self-start">
+            <x-section-heading :id="$faqId" :title="$title" intro="Still unsure? Our team answers in plain language." />
+            <x-ui.button :href="route('contact')" variant="outline" icon="message-circle" class="mt-6">Ask a question</x-ui.button>
         </div>
         <x-faq :items="$items" />
     </div>

@@ -23,59 +23,53 @@
 
 <x-product.plans group="vps-managed" title="VPS management plans" intro="Choose the level of care, then pick any VPS to run it on. Every management plan is valid on all our VPS servers." />
 
-<section class="bg-paper py-20" aria-labelledby="steps-title">
+<section class="bg-paper py-20 md:py-24" aria-labelledby="steps-title">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 id="steps-title" class="text-3xl font-bold md:text-4xl">Pick a server for your management plan</h2>
-        <div class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+        <x-section-heading id="steps-title" title="Pick a server for your management plan" />
+        <ul class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
             @foreach (config('ambition.products.vps.series') as $key => $sec)
-                <a href="{{ route('hosting.vps') }}#{{ $key }}" class="card group block p-7 hover:border-cobalt">
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$sec['icon']" /></span>
-                    <h3 class="mt-5 text-xl font-bold group-hover:text-cobalt">{{ $sec['title'] }}</h3>
-                    <p class="mt-2 text-sm">{{ $sec['intro'] }}</p>
-                </a>
+                <x-feature-card :icon="$sec['icon']" :title="$sec['title']" :href="route('hosting.vps').'#'.$key">{{ $sec['intro'] }}</x-feature-card>
             @endforeach
-        </div>
+        </ul>
     </div>
 </section>
 
-<section class="border-y border-line-sky bg-cloud py-20" aria-labelledby="includes-title">
+<section class="border-y border-line-sky bg-cloud py-20 md:py-24" aria-labelledby="includes-title">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 id="includes-title" class="text-3xl font-bold md:text-4xl">Your server, looked after</h2>
-        <ul class="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <x-section-heading id="includes-title" title="Your server, looked after" />
+        <ul class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             @foreach ($copy['includes'] as [$icon, $what, $note])
-                <li class="card p-6">
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
-                    <h3 class="mt-4 text-xl font-bold">{{ $what }}</h3>
-                    <p class="mt-2">{{ $note }}</p>
-                </li>
+                <x-feature-card :icon="$icon" :title="$what">{{ $note }}</x-feature-card>
             @endforeach
         </ul>
     </div>
 </section>
 
-<section class="bg-paper py-20" aria-labelledby="addons-title">
+<section class="bg-paper py-20 md:py-24" aria-labelledby="addons-title">
     <div class="mx-auto max-w-7xl px-4">
-        <h2 id="addons-title" class="text-3xl font-bold md:text-4xl">Optional add-ons</h2>
-        <p class="mt-3 max-w-2xl text-lg">Ask our sales team to add these to your managed VPS.</p>
-        <ul class="mt-10 grid gap-6 md:grid-cols-3">
+        <x-section-heading id="addons-title" title="Optional add-ons" intro="Ask our sales team to add these to your managed VPS." />
+        <ul class="mt-12 grid gap-5 md:grid-cols-3">
             @foreach (config('ambition_pricing.managed_addons') as [$name, $note, $from])
-                <li class="card flex flex-col p-6">
-                    <h3 class="text-xl font-bold">{{ $name }}</h3>
-                    <p class="mt-2 flex-1">{{ $note }}</p>
-                    <p class="mt-4 text-sm">Starting at <span class="price font-bold text-ink">{{ $pricing->format($from, 'INR') }}</span>/mo <x-tax-note /></p>
-                    <a href="{{ route('sales') }}" class="btn-outline mt-5">Contact sales</a>
-                </li>
+                <x-feature-card icon="puzzle" :title="$name">
+                    {{ $note }}
+                    <x-slot:footer>
+                        <p class="border-t border-line-sky pt-4 text-sm">Starting at <span class="price font-display text-xl font-bold text-ink">{{ $pricing->format($from, 'INR') }}</span>/mo <x-tax-note /></p>
+                        <x-ui.button :href="route('sales')" variant="outline" class="mt-4 w-full">Contact sales</x-ui.button>
+                    </x-slot:footer>
+                </x-feature-card>
             @endforeach
         </ul>
     </div>
 </section>
 
-<x-product.why-us set="managed" />
+<x-product.why-us set="managed" surface="bg-cloud" />
 
-<x-product.use-cases :items="$copy['use_cases'] ?? []" title="Who a managed VPS is for" />
+<x-product.use-cases :items="$copy['use_cases'] ?? []" title="Who a managed VPS is for" surface="bg-paper" />
 
-<x-product.steps :steps="config('ambition.migration.steps')" :title="config('ambition.migration.title')" :intro="config('ambition.migration.intro')" />
+<x-product.steps :steps="config('ambition.migration.steps')" :title="config('ambition.migration.title')" :intro="config('ambition.migration.intro')" surface="bg-cloud" />
 
-<x-product.faq-section :items="$copy['faq']" title="Managed VPS questions" />
+<x-product.faq-section :items="$copy['faq']" title="Managed VPS questions" surface="bg-paper" />
+
+<x-cta-band copy="vps-managed" primary-href="#plans" :secondary-href="route('sales')" />
 <x-product.schema group="vps-managed" :description="$copy['intro']" />
 @endsection

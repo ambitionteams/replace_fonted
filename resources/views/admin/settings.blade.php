@@ -1,56 +1,87 @@
 @extends('layouts.admin', ['title' => 'Brand'])
 
+@php
+    $staff = auth()->user();
+    $sections = array_filter([
+        'brand' => $staff->can('settings.brand') ? ['Brand', 'palette'] : null,
+        'admin-url' => $staff->can('settings.admin_path') ? ['Admin URL', 'link'] : null,
+        'order-alerts' => isset($alerts) && $staff->can('settings.notifications') ? ['Order alerts', 'bell'] : null,
+    ]);
+@endphp
+
 @section('admin')
-<h1 class="text-3xl font-bold">Brand</h1>
-<p class="mt-1 max-w-3xl">Your company details for the whole site, outgoing email and GST invoices. Saving applies them immediately; new invoices print the new legal name, address and GSTIN, issued invoices keep theirs.</p>
+<x-ui.page-header title="Brand & settings" description="Your company details for the whole site, outgoing email and GST invoices. Saving applies them immediately; new invoices print the new legal name, address and GSTIN, issued invoices keep theirs." />
 
-@can('settings.brand')
-<form method="POST" action="{{ route('admin.settings.update') }}" class="card mt-8 p-6 sm:p-8" novalidate>
-    @csrf @method('PUT')
-    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-        @foreach ($fields as $key => [$path, $label, $type])
-            @continue(in_array($type, ['admin_path', 'list'], true))
-            @if ($type === 'textarea')
-                <div class="md:col-span-2">
-                    <label for="s-{{ $key }}" class="field-label">{{ $label }}</label>
-                    <textarea id="s-{{ $key }}" name="{{ $key }}" rows="3" class="field">{{ old($key, $values[$key]) }}</textarea>
-                    @error($key)<p class="field-error">{{ $message }}</p>@enderror
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
+    @if (count($sections) > 1)
+        <nav aria-label="Settings sections" class="lg:sticky lg:top-24 lg:self-start">
+            <ul class="flex gap-1 overflow-x-auto lg:flex-col">
+                @foreach ($sections as $anchor => [$label, $icon])
+                    <li><a href="#{{ $anchor }}" class="flex h-9 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm font-medium text-ink-strong transition-colors hover:bg-paper hover:text-cobalt [&>svg]:size-4 [&>svg]:text-ink-soft"><x-lucide :name="$icon" />{{ $label }}</a></li>
+                @endforeach
+            </ul>
+        </nav>
+    @endif
+
+    <div @class(['grid min-w-0 gap-6', 'lg:col-span-2' => count($sections) <= 1])>
+        @can('settings.brand')
+        <form id="brand" method="POST" action="{{ route('admin.settings.update') }}" class="scroll-mt-24" novalidate>
+            @csrf @method('PUT')
+            <x-ui.card :padding="false">
+                <x-ui.card.header border>
+                    <x-ui.card.title>Brand</x-ui.card.title>
+                    <x-ui.card.description>Name, contact details, legal entity and GST details shown across the site, email and invoices.</x-ui.card.description>
+                </x-ui.card.header>
+                <div class="grid grid-cols-1 gap-5 p-6 md:grid-cols-2">
+                    @foreach ($fields as $key => [$path, $label, $type])
+                        @continue(in_array($type, ['admin_path', 'list'], true))
+                        @if ($type === 'textarea')
+                            <x-ui.field class="md:col-span-2" :name="$key" :id="'s-'.$key" :label="$label" type="textarea" rows="3" :value="$values[$key]" />
+                        @elseif ($type === 'theme')
+                            <div class="grid gap-2">
+                                <p class="text-sm font-semibold text-ink">{{ $label }}</p>
+                                <p class="flex h-9.5 flex-wrap items-center justify-between gap-3 rounded-lg border border-line-sky bg-cloud px-3 text-sm text-ink">
+                                    <span class="font-semibold">{{ $themes[$activeTheme] ?? $activeTheme }}</span>
+                                    <a href="{{ route('admin.themes') }}" class="font-semibold text-cobalt hover:underline">Change in Themes</a>
+                                </p>
+                                <p class="text-sm">Preview, activate or upload themes in the theme gallery; billing and APIs are unaffected.</p>
+                            </div>
+                        @else
+                            <x-form.field :name="$key" :id="'s-'.$key" :label="$label" :type="$type" :value="$values[$key]" :required="$key === 'brand_name'" />
+                        @endif
+                    @endforeach
                 </div>
-            @elseif ($type === 'theme')
-                <div>
-                    <p class="field-label">{{ $label }}</p>
-                    <p class="mt-1.5 flex flex-wrap items-center gap-3 rounded-[var(--radius-control)] border border-line-sky bg-cloud px-4 py-3 text-ink">
-                        <span class="font-semibold">{{ $themes[$activeTheme] ?? $activeTheme }}</span>
-                        <a href="{{ route('admin.themes') }}" class="font-semibold text-cobalt hover:underline">Change in Themes</a>
-                    </p>
-                    <p class="field-hint">Preview, activate or upload themes in the theme gallery; billing and APIs are unaffected.</p>
+                <x-ui.card.footer><x-ui.button variant="primary" icon="check">Save settings</x-ui.button></x-ui.card.footer>
+            </x-ui.card>
+        </form>
+        @endcan
+
+        @can('settings.admin_path')
+        <form id="admin-url" method="POST" action="{{ route('admin.settings.admin-path') }}" class="scroll-mt-24" novalidate>
+            @csrf @method('PUT')
+            <x-ui.card :padding="false">
+                <x-ui.card.header border>
+                    <x-ui.card.title>Admin URL</x-ui.card.title>
+                    <x-ui.card.description>The admin area and its staff login live under this path. Pick one that is hard to guess; after saving, the old address stops working (404) and you are taken to the new one. Bookmark it.</x-ui.card.description>
+                </x-ui.card.header>
+                <div class="grid gap-2 p-6">
+                    <x-ui.label for="s-admin-path" required>Admin URL path</x-ui.label>
+                    <div class="flex max-w-xl items-stretch">
+                        <span class="flex items-center truncate rounded-l-lg border border-r-0 border-input bg-ice px-3 text-sm text-ink-strong">{{ rtrim(url('/'), '/') }}/</span>
+                        <input id="s-admin-path" name="admin_path" value="{{ old('admin_path', $values['admin_path']) }}" autocomplete="off" spellcheck="false" required
+                               class="h-9.5 w-full min-w-0 rounded-r-lg border border-input bg-paper px-3 font-mono text-sm text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 aria-invalid:border-danger aria-invalid:ring-[3px] aria-invalid:ring-danger/15"
+                               @error('admin_path') aria-invalid="true" aria-describedby="s-admin-path-error" @else aria-describedby="s-admin-path-hint" @enderror>
+                    </div>
+                    @error('admin_path')<p id="s-admin-path-error" class="flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@else<p id="s-admin-path-hint" class="text-sm">3 to 40 lowercase letters, numbers and dashes. Staff login: <span class="break-all font-mono text-xs text-ink">{{ rtrim(url('/'), '/') }}/{{ $values['admin_path'] }}/login</span></p>@enderror
                 </div>
-            @else
-                <x-form.field :name="$key" :id="'s-'.$key" :label="$label" :type="$type" :value="$values[$key]" :required="$key === 'brand_name'" />
-            @endif
-        @endforeach
-    </div>
-    <button class="btn-primary mt-8">Save settings</button>
-</form>
-@endcan
+                <x-ui.card.footer><x-ui.button variant="outline" icon="link">Change admin URL</x-ui.button></x-ui.card.footer>
+            </x-ui.card>
+        </form>
+        @endcan
 
-@can('settings.admin_path')
-<form method="POST" action="{{ route('admin.settings.admin-path') }}" class="card mt-8 p-6 sm:p-8" novalidate>
-    @csrf @method('PUT')
-    <h2 class="text-xl font-bold">Admin URL</h2>
-    <p class="mt-1 max-w-3xl text-sm">The admin area and its staff login live under this path. Pick one that is hard to guess; after saving, the old address stops working (404) and you are taken to the new one. Bookmark it.</p>
-    <label for="s-admin-path" class="field-label mt-5">Admin URL path</label>
-    <div class="flex max-w-xl items-stretch">
-        <span class="flex items-center rounded-l-[var(--radius-control)] border border-r-0 border-line-strong bg-ice px-3 text-sm text-ink-strong">{{ rtrim(url('/'), '/') }}/</span>
-        <input id="s-admin-path" name="admin_path" value="{{ old('admin_path', $values['admin_path']) }}" class="field rounded-l-none font-mono" autocomplete="off" spellcheck="false" required
-               @error('admin_path') aria-invalid="true" aria-describedby="s-admin-path-error" @else aria-describedby="s-admin-path-hint" @enderror>
+        @if (isset($alerts) && auth()->user()->can('settings.notifications'))
+            @include('admin.partials.order-alerts')
+        @endif
     </div>
-    @error('admin_path')<p id="s-admin-path-error" class="field-error">{{ $message }}</p>@else<p id="s-admin-path-hint" class="field-hint">3 to 40 lowercase letters, numbers and dashes. Staff login: {{ rtrim(url('/'), '/') }}/{{ $values['admin_path'] }}/login</p>@enderror
-    <button class="btn-outline mt-6">Change admin URL</button>
-</form>
-@endcan
-
-@if (isset($alerts) && auth()->user()->can('settings.notifications'))
-    @include('admin.partials.order-alerts')
-@endif
+</div>
 @endsection

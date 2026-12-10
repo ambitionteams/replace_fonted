@@ -1,31 +1,25 @@
 @extends('layouts.admin', ['title' => 'Tickets'])
 
 @section('admin')
-<h1 class="text-3xl font-bold">Tickets</h1>
+<x-ui.page-header title="Tickets" description="The support queue. Waiting for us shows open tickets and new customer replies, oldest reply first." />
+
 @include('admin.partials.search', ['filters' => [
     'status' => ['Show', ['waiting' => 'Waiting for us', 'all' => 'All', 'answered' => 'Answered', 'closed' => 'Closed']],
     'department' => ['Department', ['' => 'All'] + \App\Services\Support\TicketService::departments()],
 ]])
 
-<div class="card mt-6 overflow-x-auto p-2">
-    <table class="data-table w-full min-w-[48rem]">
-        <caption class="sr-only">Tickets</caption>
-        <thead><tr><th scope="col">Ticket</th><th scope="col">Client</th><th scope="col">Department</th><th scope="col">Priority</th><th scope="col">Last reply</th><th scope="col">Status</th></tr></thead>
-        <tbody>
-            @forelse ($tickets as $ticket)
-                <tr>
-                    <td><a href="{{ route('admin.tickets.show', $ticket) }}" class="font-semibold text-cobalt hover:underline">#{{ $ticket->number }} {{ \Illuminate\Support\Str::limit($ticket->subject, 50) }}</a></td>
-                    <td class="break-all">{{ $ticket->user->email }}</td>
-                    <td>{{ $ticket->departmentName() }}</td>
-                    <td>{{ \App\Services\Support\TicketService::PRIORITIES[$ticket->priority] ?? $ticket->priority }}</td>
-                    <td>{{ $ticket->last_reply_at?->diffForHumans() }}</td>
-                    <td><x-status :status="$ticket->status" /></td>
-                </tr>
-            @empty
-                <tr><td colspan="6">No tickets here.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
-</div>
-{{ $tickets->links('admin.partials.pager') }}
+<x-ui.table label="Tickets" :empty="$tickets->isEmpty()" empty-title="No tickets here" empty-text="Nothing is waiting in this view." empty-icon="life-buoy">
+    <x-slot:head><th scope="col">Ticket</th><th scope="col">Client</th><th scope="col">Department</th><th scope="col">Priority</th><th scope="col">Last reply</th><th scope="col">Status</th></x-slot:head>
+    @foreach ($tickets as $ticket)
+        <tr>
+            <td class="min-w-56"><a href="{{ route('admin.tickets.show', $ticket) }}" class="font-semibold text-ink hover:text-cobalt hover:underline"><span class="text-cobalt">#{{ $ticket->number }}</span> {{ \Illuminate\Support\Str::limit($ticket->subject, 50) }}</a></td>
+            <td class="whitespace-nowrap">{{ $ticket->user->email }}</td>
+            <td>{{ $ticket->departmentName() }}</td>
+            <td>@php $prio = $ticket->priority; @endphp<x-ui.badge :variant="['high' => 'danger', 'urgent' => 'danger', 'medium' => 'warning'][$prio] ?? 'muted'">{{ \App\Services\Support\TicketService::PRIORITIES[$prio] ?? $prio }}</x-ui.badge></td>
+            <td class="whitespace-nowrap">{{ $ticket->last_reply_at?->diffForHumans() }}</td>
+            <td><x-status :status="$ticket->status" /></td>
+        </tr>
+    @endforeach
+</x-ui.table>
+<div class="mt-4">{{ $tickets->links('admin.partials.pager') }}</div>
 @endsection

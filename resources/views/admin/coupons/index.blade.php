@@ -1,38 +1,32 @@
 @extends('layouts.admin', ['title' => 'Coupons'])
 
 @section('admin')
-<div class="flex flex-wrap items-center justify-between gap-4">
-    <div>
-        <h1 class="text-3xl font-bold">Coupons</h1>
-        <p class="mt-1 max-w-3xl">Promo codes clients enter in the cart. A code takes money off the first invoice only, before GST; renewals bill at the normal rate.</p>
-    </div>
-    <a href="{{ route('admin.coupons.create') }}" class="btn-primary"><x-lucide name="plus" class="size-4" />New coupon</a>
-</div>
+<x-ui.page-header title="Coupons" description="Promo codes clients enter in the cart. A code takes money off the first invoice only, before GST; renewals bill at the normal rate.">
+    <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.coupons.create')">New coupon</x-ui.button></x-slot:actions>
+</x-ui.page-header>
 
-<div class="card relative mt-8 overflow-x-auto p-2">
-    <table class="data-table w-full min-w-[48rem]">
-        <caption class="sr-only">Coupons</caption>
-        <thead><tr><th scope="col">Code</th><th scope="col">Discount</th><th scope="col">Applies to</th><th scope="col">Used</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
-        <tbody>
-            @forelse ($coupons as $coupon)
-                @php
-                    $status = ! $coupon->is_active ? 'inactive'
-                        : ($coupon->expires_at?->isPast() ? 'expired'
-                        : ($coupon->max_uses !== null && $coupon->used_count >= $coupon->max_uses ? 'closed' : 'active'));
-                @endphp
-                <tr>
-                    <td><span class="font-mono font-semibold text-ink">{{ $coupon->code }}</span>@if ($coupon->description)<span class="block text-sm">{{ $coupon->description }}</span>@endif</td>
-                    <td>{{ $coupon->label() }}@if ($coupon->min_subtotal)<span class="block text-sm">Min. <x-money :amount="$coupon->min_subtotal" :currency="$coupon->currency" /></span>@endif</td>
-                    <td>{{ $coupon->applies_to ? implode(', ', $coupon->applies_to) : 'Whole cart' }}</td>
-                    <td>{{ $coupon->used_count }}{{ $coupon->max_uses !== null ? ' / '.$coupon->max_uses : '' }}</td>
-                    <td>{{ $coupon->expires_at?->format('j M Y') ?? 'Never' }}</td>
-                    <td><x-status :status="$status" /></td>
-                    <td><div class="flex justify-end"><a href="{{ route('admin.coupons.edit', $coupon) }}" class="btn-outline px-3 py-1.5 text-sm">Edit<span class="sr-only"> {{ $coupon->code }}</span></a></div></td>
-                </tr>
-            @empty
-                <tr><td colspan="7">No coupons yet.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
-</div>
+<x-ui.table label="Coupons" :empty="$coupons->isEmpty()" empty-title="No coupons yet" empty-text="Create a code for a sale or a partner." empty-icon="ticket-percent">
+    <x-slot:emptyState>
+        <x-ui.empty-state icon="ticket-percent" title="Start your first promotion" description="No coupons yet. Create a code for a sale or a partner." class="border-0 shadow-none">
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.coupons.create')">New coupon</x-ui.button>
+        </x-ui.empty-state>
+    </x-slot:emptyState>
+    <x-slot:head><th scope="col">Code</th><th scope="col">Discount</th><th scope="col">Applies to</th><th scope="col" class="num">Used</th><th scope="col">Expires</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    @foreach ($coupons as $coupon)
+        @php
+            $status = ! $coupon->is_active ? 'inactive'
+                : ($coupon->expires_at?->isPast() ? 'expired'
+                : ($coupon->max_uses !== null && $coupon->used_count >= $coupon->max_uses ? 'closed' : 'active'));
+        @endphp
+        <tr>
+            <td><x-ui.badge variant="outline" class="font-mono text-sm">{{ $coupon->code }}</x-ui.badge>@if ($coupon->description)<span class="mt-1 block text-xs">{{ $coupon->description }}</span>@endif</td>
+            <td><span class="font-semibold text-ink">{{ $coupon->label() }}</span>@if ($coupon->min_subtotal)<span class="block text-xs">Min. <x-money :amount="$coupon->min_subtotal" :currency="$coupon->currency" /></span>@endif</td>
+            <td class="text-sm">{{ $coupon->applies_to ? implode(', ', $coupon->applies_to) : 'Whole cart' }}</td>
+            <td class="num">{{ $coupon->used_count }}{{ $coupon->max_uses !== null ? ' / '.$coupon->max_uses : '' }}</td>
+            <td class="whitespace-nowrap">{{ $coupon->expires_at?->format('j M Y') ?? 'Never' }}</td>
+            <td><x-status :status="$status" /></td>
+            <td class="text-right"><x-ui.button variant="outline" size="sm" icon="pencil" :href="route('admin.coupons.edit', $coupon)">Edit<span class="sr-only"> {{ $coupon->code }}</span></x-ui.button></td>
+        </tr>
+    @endforeach
+</x-ui.table>
 @endsection

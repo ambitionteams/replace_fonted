@@ -35,12 +35,9 @@
 
 <x-product.plans group="shared" title="Premium hosting plans" intro="LiteSpeed, NVMe, CloudLinux, Imunify360 and free SSL on every plan. Pay monthly or yearly. Free domain on yearly Plus and Pro." />
 
-<section class="bg-paper py-24" aria-labelledby="panel-title">
+<section class="bg-paper py-20 md:py-24" aria-labelledby="panel-title">
     <div class="mx-auto max-w-7xl px-4">
-        <div class="max-w-2xl">
-            <h2 id="panel-title" class="text-4xl font-bold">cPanel, WordPress and a free move, included</h2>
-            <p class="mt-4 text-lg">Run everything from the cPanel you know, install WordPress in a click, and let our engineers move your existing site.</p>
-        </div>
+        <x-section-heading id="panel-title" title="cPanel, WordPress and a free move, included" intro="Run everything from the cPanel you know, install WordPress in a click, and let our engineers move your existing site." />
         <x-art.panel-showcase class="mt-12" selected="cpanel" id="shared-showcase" />
     </div>
 </section>
@@ -49,38 +46,22 @@
 
 <x-product.compare group="shared" :rows="$copy['compare']" />
 
-<section class="border-y border-line bg-paper py-20">
-    <div class="mx-auto max-w-7xl px-4">
-        <h2 class="text-3xl font-bold md:text-4xl">When to move beyond shared hosting</h2>
-        <div class="mt-10 grid gap-6 md:grid-cols-3">
-            @foreach ([
-                ['shared', 'You are here', 'Blogs, portfolios and business sites with up to tens of thousands of visits a month.', 'globe'],
-                ['cloud', 'Busy stores and portals', 'Guaranteed CPU and memory for traffic spikes, still fully managed with cPanel.', 'cloud'],
-                ['vps', 'Custom apps and full control', 'Root access for Node.js, Python, Docker, databases and bots.', 'server'],
-            ] as [$group, $when, $why, $icon])
-                <a href="{{ $group === 'shared' ? '#plans' : $pricing->groupUrl($group) }}" @class([
-                    'card group block p-7 hover:border-cobalt',
-                    'ring-2 ring-cobalt' => $group === 'shared',
-                ])>
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
-                    <p class="mt-5 text-sm font-semibold text-cobalt">{{ $when }}</p>
-                    <h3 class="mt-2 text-2xl font-bold group-hover:text-cobalt">{{ $pricing->group($group)['name'] }}</h3>
-                    <p class="mt-2">{{ $why }}</p>
-                    <p class="mt-4 text-sm">From <x-price :plan="$pricing->cheapestPlan($group)" class="font-bold text-ink" />/mo</p>
-                </a>
-            @endforeach
-        </div>
-    </div>
-</section>
+<x-product.ladder current="shared" title="When to move beyond shared hosting" surface="bg-cloud" :items="[
+    ['shared', 'You are here', 'Blogs, portfolios and business sites with up to tens of thousands of visits a month.', 'globe'],
+    ['cloud', 'Busy stores and portals', 'Guaranteed CPU and memory for traffic spikes, still fully managed with cPanel.', 'cloud'],
+    ['vps', 'Custom apps and full control', 'Root access for Node.js, Python, Docker, databases and bots.', 'server'],
+]" />
 
 <x-product.steps :steps="$copy['steps']" :title="$copy['steps_title']" />
 
-<x-product.why-us set="hosting" :stats="true" />
+<x-product.why-us set="hosting" :stats="true" surface="bg-cloud" />
 
-<x-product.use-cases :items="$copy['use_cases'] ?? []" />
+<x-product.use-cases :items="$copy['use_cases'] ?? []" surface="bg-paper" />
 
-<x-product.cross-sell :items="['domains', 'email', 'wordpress', 'cloud']" class="border-t border-line-sky" />
+<x-product.cross-sell :items="['domains', 'email', 'wordpress', 'cloud']" surface="bg-cloud" />
 
-<x-product.faq-section :items="$copy['faq']" title="Premium hosting questions" />
+<x-product.faq-section :items="$copy['faq']" title="Premium hosting questions" surface="bg-paper" />
+
+<x-cta-band copy="shared" primary-href="#plans" :secondary-href="route('sales')" />
 <x-product.schema group="shared" :description="$copy['intro']" />
 @endsection

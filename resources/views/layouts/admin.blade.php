@@ -59,12 +59,13 @@
     @include('layouts.partials.head', ['title' => ($title ?? 'Admin').' · Admin', 'noindex' => true])
     <script>try { if (localStorage.getItem('ah_sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar-collapsed', ''); } catch (e) {}</script>
 </head>
-<body class="min-h-screen bg-cloud font-sans text-ink-soft">
+<body class="min-h-screen bg-cloud font-sans text-ink-soft lg:grid lg:grid-cols-[var(--sb-w)_minmax(0,1fr)] lg:bg-[linear-gradient(90deg,var(--color-paper)_calc(var(--sb-w)-1px),var(--color-line-sky)_calc(var(--sb-w)-1px),var(--color-line-sky)_var(--sb-w),transparent_var(--sb-w))]">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-cobalt focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
 
     {{-- ============================== SIDEBAR (icon rail on lg, sheet below lg) ============================== --}}
     <div data-sidebar-overlay class="sb-overlay" aria-hidden="true"></div>
-    <aside id="admin-sidebar" data-sidebar aria-label="Admin navigation" class="sb">
+    {{-- lg: a sticky, full-viewport column in the page grid (nav scrolls inside it, footer stays pinned); below lg the fixed off-canvas sheet. --}}
+    <aside id="admin-sidebar" data-sidebar aria-label="Admin navigation" class="sb lg:sticky lg:top-0 lg:h-dvh lg:w-auto lg:self-start">
         <div class="sb-head">
             <a href="{{ route('admin.dashboard') }}" class="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-1 hover:bg-sidebar-accent" aria-label="Admin overview">
                 <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-linear-to-br from-cobalt to-indigo text-paper"><x-lucide name="layout-dashboard" class="size-4" /></span>
@@ -76,7 +77,7 @@
             <button type="button" data-sidebar-close class="grid size-8 place-items-center rounded-md text-ink-soft hover:bg-cloud hover:text-ink lg:hidden" aria-label="Close menu"><x-lucide name="x" class="size-4.5" /></button>
         </div>
 
-        <nav class="sb-nav" aria-label="Admin">
+        <nav class="sb-nav min-h-0 overscroll-contain [&_.sb-link]:h-8 [scrollbar-width:thin] [scrollbar-color:var(--color-line-strong)_transparent]" aria-label="Admin">
             @foreach ($groups as $heading => $items)
                 @if ($heading)<p class="sb-group">{{ $heading }}</p>@endif
                 <ul class="grid gap-0.5">
@@ -94,7 +95,7 @@
             @endforeach
         </nav>
 
-        <div class="sb-foot grid gap-1">
+        <div class="sb-foot grid shrink-0 gap-1">
             <div class="sb-hide flex items-center gap-2 px-2.5 py-1.5 text-sm">
                 @if ($alerts->isEmpty())<span class="status-dot" aria-hidden="true"></span><span class="font-semibold text-ink-strong">All clear</span>@else<span class="size-2.5 rounded-full bg-amber" aria-hidden="true"></span><button type="button" popovertarget="admin-notifications" class="font-semibold text-amber-strong hover:underline">{{ $alerts->count() }} {{ $alerts->count() === 1 ? 'item needs' : 'items need' }} attention</button>@endif
             </div>
@@ -103,7 +104,7 @@
         </div>
     </aside>
 
-    <div class="sb-main">
+    <div class="sb-main min-w-0 lg:pl-0">
         {{-- ============================== TOP BAR ============================== --}}
         <header class="topbar">
             <button type="button" data-sidebar-open class="icon-btn size-9 lg:hidden" aria-controls="admin-sidebar" aria-expanded="false" aria-label="Open menu"><x-lucide name="menu" class="size-4.5" /></button>

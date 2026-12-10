@@ -5,7 +5,7 @@
     On desktop the table is not a scroll container, so its header sticks under the site header while you read down.
     On small screens it scrolls sideways and the plan column labels stay in the first column.
 --}}
-@props(['group', 'rows' => [], 'title' => 'Compare plans in detail', 'intro' => null, 'id' => 'compare'])
+@props(['group', 'rows' => [], 'title' => 'Compare plans in detail', 'intro' => null, 'id' => 'compare', 'surface' => 'bg-paper'])
 @php
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $plans = $pricing->plans($group);
@@ -28,23 +28,22 @@
     $cols = count($plans) + 1;
 @endphp
 @if ($plans)
-<section id="{{ $id }}" {{ $attributes->class('mx-auto max-w-7xl scroll-mt-20 px-4 py-20') }}>
-    <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-            <h2 class="text-3xl font-bold md:text-4xl">{{ $title }}</h2>
-            @if ($intro)<p class="mt-3 max-w-2xl text-lg">{{ $intro }}</p>@endif
-        </div>
-        <p class="flex items-center gap-2 text-sm text-ink-soft"><x-lucide name="info" class="size-4 text-cobalt" />Prices per {{ $unit === '/yr' ? 'year' : 'month' }} at the longest term. <x-tax-note /></p>
-    </div>
-    <div class="relative mt-8 overflow-x-auto rounded-[var(--radius-panel)] border border-line bg-paper shadow-[var(--shadow-card)] lg:overflow-visible">
+<section id="{{ $id }}" {{ $attributes->class(['scroll-mt-20 py-20 md:py-24', $surface]) }} aria-labelledby="{{ $id }}-title">
+<div class="mx-auto max-w-7xl px-4">
+    <x-section-heading :id="$id.'-title'" :title="$title" :intro="$intro">
+        <x-slot:actions>
+            <p class="flex items-center gap-2 text-sm text-ink-soft"><x-lucide name="info" class="size-4 text-cobalt" />Prices per {{ $unit === '/yr' ? 'year' : 'month' }} at the longest term. <x-tax-note /></p>
+        </x-slot:actions>
+    </x-section-heading>
+    <div class="relative mt-10 overflow-x-auto rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-card)] lg:overflow-visible" role="region" aria-label="{{ $title }}" tabindex="0">
         <table class="w-full min-w-[720px] border-separate border-spacing-0 text-left">
             <caption class="sr-only">{{ $title }}: {{ $pricing->group($group)['name'] }} plans side by side</caption>
             <thead>
                 <tr>
-                    <th scope="col" class="compare-head w-[30%] rounded-tl-[var(--radius-panel)] px-5 py-4 align-bottom text-sm font-semibold text-ink-soft">Plan</th>
+                    <th scope="col" class="compare-head w-[30%] rounded-tl-xl px-5 py-4 align-bottom text-sm font-semibold text-ink-soft">Plan</th>
                     @foreach ($plans as $plan)
-                        <th scope="col" @class(['compare-head px-5 py-4 align-bottom', 'rounded-tr-[var(--radius-panel)]' => $loop->last])>
-                            @if ($plan['featured'])<span class="mb-1.5 inline-block rounded-full bg-emerald-strong px-2 py-0.5 text-[0.75rem] font-bold text-paper">Most popular</span>@endif
+                        <th scope="col" @class(['compare-head px-5 py-4 align-bottom', 'rounded-tr-xl' => $loop->last])>
+                            @if ($plan['featured'])<x-ui.badge variant="popular" icon="star" class="mb-1.5">Most popular</x-ui.badge>@endif
                             <span class="block font-display text-lg font-semibold text-ink">{{ $plan['name'] }}</span>
                             <span class="text-sm font-normal text-ink-soft"><x-price :plan="$plan['slug']" class="font-semibold text-ink" />{{ $unit }}</span>
                         </th>
@@ -83,9 +82,9 @@
                                 @php $v = $values[$i] ?? false; @endphp
                                 <td class="px-5 py-3.5">
                                     @if ($v === true)
-                                        <x-lucide name="circle-check" class="size-5 text-emerald" /><span class="sr-only">Included</span>
+                                        <span class="grid size-6 place-items-center rounded-full bg-emerald-tint text-emerald-strong"><x-lucide name="check" class="size-4" /></span><span class="sr-only">Included</span>
                                     @elseif ($v === false)
-                                        <x-lucide name="minus" class="size-5 text-ink-soft/50" /><span class="sr-only">Not included</span>
+                                        <span class="grid size-6 place-items-center rounded-full bg-ice text-ink-soft"><x-lucide name="minus" class="size-4" /></span><span class="sr-only">Not included</span>
                                     @else
                                         <span class="font-semibold text-ink">{{ $v }}</span>
                                     @endif
@@ -96,9 +95,9 @@
                 @endif
 
                 <tr>
-                    <td class="rounded-bl-[var(--radius-panel)] border-t border-line px-5 py-5"></td>
+                    <td class="rounded-bl-xl border-t border-line-sky bg-ice/60 px-5 py-5"></td>
                     @foreach ($plans as $plan)
-                        <td @class(['border-t border-line px-5 py-5', 'rounded-br-[var(--radius-panel)]' => $loop->last])>
+                        <td @class(['border-t border-line-sky bg-ice/60 px-5 py-5', 'rounded-br-xl' => $loop->last])>
                             <x-add-to-cart :plan="$plan['slug']" :variant="$plan['featured'] ? 'btn-primary' : 'btn-outline'" small>Get {{ $plan['name'] }}</x-add-to-cart>
                         </td>
                     @endforeach
@@ -106,5 +105,6 @@
             </tbody>
         </table>
     </div>
+</div>
 </section>
 @endif

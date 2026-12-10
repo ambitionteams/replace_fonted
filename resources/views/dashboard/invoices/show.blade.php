@@ -5,41 +5,50 @@
 --}}
 @extends('layouts.client', ['title' => $invoice->displayNumber()])
 
-
 @section('client')
-<div class="flex flex-wrap items-center justify-between gap-4 print:hidden">
-    <nav aria-label="Breadcrumb" class="text-sm"><a href="{{ route('dashboard.invoices') }}" class="font-semibold text-cobalt hover:underline">Invoices</a> <span aria-hidden="true">/</span> {{ $invoice->displayNumber() }}</nav>
-    <button type="button" class="btn-outline py-2 text-sm" data-print><x-lucide name="printer" class="size-4" />Print / save as PDF</button>
-</div>
+<x-ui.page-header :title="$invoice->displayNumber()" :breadcrumb="[['Invoices', route('dashboard.invoices')], [$invoice->displayNumber()]]" class="print:hidden">
+    <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
+        <x-status :status="$invoice->status" />
+        <span>{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
+    </p>
+    <x-slot:actions>
+        <x-ui.button type="button" variant="outline" icon="printer" data-print>Print / save as PDF</x-ui.button>
+    </x-slot:actions>
+</x-ui.page-header>
 
 @if ($invoice->status === 'unpaid')
-    <section class="card mt-6 p-6 print:hidden" aria-labelledby="h-pay">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <div>
-                <h2 id="h-pay" class="text-xl font-bold">Pay <x-money :amount="$invoice->total" :currency="$invoice->currency" /></h2>
-                <p class="text-sm">Due {{ $invoice->due_at->format('j M Y') }}. Services start as soon as payment clears.</p>
-            </div>
-        </div>
+    <x-ui.card as="section" class="print:hidden" aria-labelledby="h-pay">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-pay">Pay <x-money :amount="$invoice->total" :currency="$invoice->currency" /></x-ui.card.title>
+            <x-ui.card.description>Due {{ $invoice->due_at->format('j M Y') }}. Services start as soon as payment clears.</x-ui.card.description>
+            <x-ui.card.action><x-ui.badge variant="success" icon="shield-check">Secure payment</x-ui.badge></x-ui.card.action>
+        </x-ui.card.header>
         @if ($gateways || $walletCanPay)
-            <form method="POST" action="{{ route('invoices.pay', $invoice) }}" class="mt-5 flex flex-wrap items-end gap-3">
+            <form method="POST" action="{{ route('invoices.pay', $invoice) }}">
                 @csrf
-                <fieldset class="flex flex-1 flex-wrap gap-3">
-                    <legend class="sr-only">Payment method</legend>
-                    @foreach ($gateways as $key => $gateway)
-                        <label class="flex min-w-[14rem] flex-1 cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border border-line-strong px-4 py-3 has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint">
-                            <input type="radio" name="gateway" value="{{ $key }}" class="mt-1 size-4 accent-cobalt" @checked($loop->first)>
-                            <span><span class="block font-semibold text-ink">{{ $gateway->label() }}</span><span class="block text-sm">{{ $gateway->methods() }}</span></span>
-                        </label>
-                    @endforeach
-                    <x-wallet-option :can-pay="$walletCanPay" :checked="! $gateways" class="min-w-[14rem] flex-1" />
-                </fieldset>
-                <button class="btn-primary"><x-lucide name="lock" class="size-4" />Pay now</button>
+                <x-ui.card.content class="pt-5">
+                    <fieldset>
+                        <legend class="text-sm font-semibold text-ink">Payment method</legend>
+                        <div class="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                            @foreach ($gateways as $key => $gateway)
+                                <x-ui.radio variant="card" name="gateway" :value="$key" :id="'gw-'.$key" :label="$gateway->label()" :description="$gateway->methods()" :checked="$loop->first" />
+                            @endforeach
+                            <x-wallet-option :can-pay="$walletCanPay" :checked="! $gateways" />
+                        </div>
+                    </fieldset>
+                    @error('gateway')<p class="mt-3 flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
+                </x-ui.card.content>
+                <x-ui.card.footer class="justify-between">
+                    <p class="text-sm">Total to pay <x-money :amount="$invoice->total" :currency="$invoice->currency" class="font-semibold text-ink" /></p>
+                    <x-ui.button variant="primary" size="lg" icon="lock">Pay now</x-ui.button>
+                </x-ui.card.footer>
             </form>
-            @error('gateway')<p class="field-error">{{ $message }}</p>@enderror
         @else
-            <p class="mt-4 text-sm">Online payment isn't available for {{ $invoice->currency }} right now. Email <a href="mailto:{{ config('ambition.contact.billing_email') }}" class="font-semibold text-cobalt hover:underline">{{ config('ambition.contact.billing_email') }}</a> and we'll send bank transfer details.</p>
+            <x-ui.card.content class="pt-5">
+                <x-ui.alert variant="info">Online payment isn't available for {{ $invoice->currency }} right now. Email <a href="mailto:{{ config('ambition.contact.billing_email') }}">{{ config('ambition.contact.billing_email') }}</a> and we'll send bank transfer details.</x-ui.alert>
+            </x-ui.card.content>
         @endif
-    </section>
+    </x-ui.card>
 @endif
 
 @if ($invoice->isMassPay())

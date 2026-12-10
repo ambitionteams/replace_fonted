@@ -31,26 +31,11 @@
 
 <x-product.compare group="unlimited" :rows="$copy['compare']" />
 
-<section class="border-y border-line bg-paper py-20">
-    <div class="mx-auto max-w-7xl px-4">
-        <h2 class="text-3xl font-bold md:text-4xl">Need more speed?</h2>
-        <div class="mt-10 grid gap-6 md:grid-cols-3">
-            @foreach ([
-                ['unlimited', 'You are here', 'Personal sites, blogs and first business websites.', 'infinity'],
-                ['shared', 'NVMe and LiteSpeed', 'Faster storage, LiteSpeed and Imunify360 for business sites.', 'zap'],
-                ['cloud', 'Busy stores and portals', '4 GB of memory for traffic spikes, with a free domain.', 'cloud'],
-            ] as [$group, $when, $why, $icon])
-                <a href="{{ $group === 'unlimited' ? '#plans' : $pricing->groupUrl($group) }}" @class(['card group block p-7 hover:border-cobalt', 'ring-2 ring-cobalt' => $group === 'unlimited'])>
-                    <span class="grid size-11 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" /></span>
-                    <p class="mt-5 text-sm font-semibold text-cobalt">{{ $when }}</p>
-                    <h3 class="mt-2 text-2xl font-bold group-hover:text-cobalt">{{ $pricing->group($group)['name'] }}</h3>
-                    <p class="mt-2">{{ $why }}</p>
-                    <p class="mt-4 text-sm">From <x-price :plan="$pricing->cheapestPlan($group)" class="font-bold text-ink" />/mo</p>
-                </a>
-            @endforeach
-        </div>
-    </div>
-</section>
+<x-product.ladder current="unlimited" title="Need more speed?" surface="bg-cloud" :items="[
+    ['unlimited', 'You are here', 'Personal sites, blogs and first business websites.', 'infinity'],
+    ['shared', 'NVMe and LiteSpeed', 'Faster storage, LiteSpeed and Imunify360 for business sites.', 'zap'],
+    ['cloud', 'Busy stores and portals', '4 GB of memory for traffic spikes, with a free domain.', 'cloud'],
+]" />
 
 <x-product.why-us set="hosting" :stats="true" />
 
@@ -58,8 +43,10 @@
 
 <x-product.steps :steps="config('ambition.migration.steps')" :title="config('ambition.migration.title')" :intro="config('ambition.migration.intro')" />
 
-<x-product.cross-sell :items="['domains', 'email', 'shared']" class="border-t border-line-sky" />
+<x-product.cross-sell :items="['domains', 'email', 'shared']" surface="bg-cloud" />
 
-<x-product.faq-section :items="$copy['faq']" title="Unlimited hosting questions" />
+<x-product.faq-section :items="$copy['faq']" title="Unlimited hosting questions" surface="bg-paper" />
+
+<x-cta-band copy="unlimited" primary-href="#plans" :secondary-href="route('sales')" />
 <x-product.schema group="unlimited" :description="$copy['intro']" />
 @endsection

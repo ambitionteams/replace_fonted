@@ -31,7 +31,7 @@ class ThemeTest extends BillingTestCase
     protected function tearDown(): void
     {
         File::deleteDirectory($this->installRoot);
-        foreach (['acme-shop', 'acme-copy'] as $slug) {
+        foreach (['acme-shop', 'acme-copy', 'custom-starter'] as $slug) {
             File::deleteDirectory(public_path("themes/{$slug}"));
         }
         parent::tearDown();
@@ -250,5 +250,28 @@ class ThemeTest extends BillingTestCase
         $this->assertSame('cloud-pro', app(ThemeManager::class)->active());
         $this->artisan('theme:use', ['slug' => 'daylight'])->assertSuccessful(); // old name of the default theme
         $this->assertSame(ThemeManager::DEFAULT, app(ThemeManager::class)->active());
+    }
+
+    public function test_admin_can_download_starter_theme_kit_and_it_passes_installer(): void
+    {
+        $this->actingAs(User::factory()->create())->get(route('admin.themes.starter-kit'))->assertNotFound();
+        $this->actingAs(User::factory()->create(['role' => 'billing']))->get(route('admin.themes.starter-kit'))->assertForbidden();
+
+        $response = $this->actingAs($this->admin())->get(route('admin.themes.starter-kit'));
+        $response->assertOk();
+        $file = $response->getFile();
+        $this->assertNotFalse($file);
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file->getPathname()) === true);
+        $this->assertNotFalse($zip->locateName('custom-starter/theme.json'));
+        $this->assertNotFalse($zip->locateName('custom-starter/README.md'));
+        $this->assertNotFalse($zip->locateName('custom-starter/views/components/home/hero.blade.php'));
+        $zip->close();
+
+        $slug = app(ThemeInstaller::class)->install($file->getPathname());
+        $this->assertSame('custom-starter', $slug);
+        $this->get('/?preview_theme=custom-starter')->assertOk()->assertSee('data-theme="cloud-pro"', false);
+        @unlink($file->getPathname());
     }
 }

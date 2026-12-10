@@ -1,12 +1,16 @@
 @extends('layouts.admin', ['title' => 'Audit log'])
 
 @section('admin')
-<h1 class="text-3xl font-bold">Audit log</h1>
-<p class="mt-1">Sign-ins, security changes, staff actions, provisioning and registrar calls. Secrets are never recorded.</p>
-<form method="GET" class="mt-6 flex flex-wrap items-end gap-3">
-    <div><label for="a-action" class="field-label">Action starts with</label><input id="a-action" name="action" value="{{ $action }}" class="field py-2.5" placeholder="login, service., pricing."></div>
-    <button class="btn-outline">Filter</button>
+<x-ui.page-header title="Audit log" description="Sign-ins, security changes, staff actions, provisioning and registrar calls. Secrets are never recorded." />
+
+<form method="GET" class="mb-4 flex flex-wrap items-end gap-3" role="search">
+    <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-sm">
+        <x-ui.label for="a-action">Action starts with</x-ui.label>
+        <x-ui.input id="a-action" name="action" icon="search" :value="$action" placeholder="login, service., pricing." />
+    </div>
+    <x-ui.button variant="outline" icon="list-filter">Filter</x-ui.button>
+    @if (filled($action))<x-ui.button variant="ghost" :href="route('admin.audit')">Reset</x-ui.button>@endif
 </form>
-<div class="card mt-6 p-4">@include('admin.partials.audit-table', ['logs' => $logs])</div>
-{{ $logs->links('admin.partials.pager') }}
+@include('admin.partials.audit-table', ['logs' => $logs])
+<div class="mt-4">{{ $logs->links('admin.partials.pager') }}</div>
 @endsection

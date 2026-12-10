@@ -3,34 +3,31 @@
 @php $periodLabel = \App\Services\Reports\SalesReport::PERIODS[$period][0]; @endphp
 
 @section('admin')
-<div class="flex flex-wrap items-end justify-between gap-4">
-    <div>
-        <h1 class="text-3xl font-bold">Sales report</h1>
-        <p class="mt-1 max-w-2xl">Which plan and which domain extension sold, and how much renewed, from paid invoices. Amounts are before tax and kept per currency; INR, USD and EUR are never added together.</p>
-    </div>
-    <div class="flex flex-wrap items-center gap-2">
-        @include('admin.partials.period-switch', ['route' => 'admin.reports.sales'])
-        <form method="GET" action="{{ route('admin.reports.sales.export') }}"><input type="hidden" name="period" value="{{ $period }}"><button class="btn-outline px-3 py-2 text-sm"><x-lucide name="download" class="size-4" />Download CSV</button></form>
-    </div>
-</div>
+<x-ui.page-header title="Sales report" description="Which plan and which domain extension sold, and how much renewed, from paid invoices. Amounts are before tax and kept per currency; INR, USD and EUR are never added together.">
+    <x-slot:actions>
+        <form method="GET" action="{{ route('admin.reports.sales.export') }}" data-no-busy><input type="hidden" name="period" value="{{ $period }}"><x-ui.button variant="outline" icon="download">Download CSV</x-ui.button></form>
+    </x-slot:actions>
+</x-ui.page-header>
 
+<div class="mb-6">@include('admin.partials.period-switch', ['route' => 'admin.reports.sales'])</div>
+
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6">
 @foreach ($sales as $code => $data)
     @php $t = $data['totals']; @endphp
-    <section class="card mt-6 p-6" aria-labelledby="h-sales-{{ $code }}">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h2 id="h-sales-{{ $code }}" class="text-xl font-bold">{{ $code }} · {{ $periodLabel }}</h2>
-                <p class="text-sm">Since {{ \App\Services\Reports\SalesReport::since($period)->format('j M Y') }}</p>
-            </div>
-            <dl class="grid grid-cols-3 gap-4 text-sm">
-                <div><dt>New sales</dt><dd class="mt-0.5 font-semibold text-ink tabular-nums">{{ number_format($t['new_units']) }}</dd></div>
-                <div><dt>Renewals</dt><dd class="mt-0.5 font-semibold text-ink tabular-nums">{{ number_format($t['renewals']) }}</dd></div>
-                <div><dt>Total</dt><dd class="mt-0.5 font-semibold text-ink"><x-money :amount="$t['total']" :currency="$code" /></dd></div>
-            </dl>
-        </div>
-        <div class="mt-4">@include('admin.partials.sales-table', ['code' => $code, 'data' => $data, 'limit' => null, 'periodLabel' => $periodLabel])</div>
-    </section>
+    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-sales-{{ $code }}" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title as="h2" id="h-sales-{{ $code }}">{{ $code }} · {{ $periodLabel }}</x-ui.card.title>
+            <x-ui.card.description>Since {{ \App\Services\Reports\SalesReport::since($period)->format('j M Y') }}</x-ui.card.description>
+        </x-ui.card.header>
+        <dl class="grid grid-cols-3 divide-x divide-line-sky border-b border-line-sky">
+            <div class="px-4 py-4 sm:px-6"><dt class="text-xs font-semibold">New sales</dt><dd class="price mt-1 font-display text-xl font-bold text-ink">{{ number_format($t['new_units']) }}</dd></div>
+            <div class="px-4 py-4 sm:px-6"><dt class="text-xs font-semibold">Renewals</dt><dd class="price mt-1 font-display text-xl font-bold text-ink">{{ number_format($t['renewals']) }}</dd></div>
+            <div class="min-w-0 px-4 py-4 sm:px-6"><dt class="text-xs font-semibold">Total</dt><dd class="price mt-1 truncate font-display text-xl font-bold text-ink"><x-money :amount="$t['total']" :currency="$code" /></dd></div>
+        </dl>
+        @include('admin.partials.sales-table', ['code' => $code, 'data' => $data, 'limit' => null, 'periodLabel' => $periodLabel, 'flush' => true])
+    </x-ui.card>
 @endforeach
+</div>
 
 @include('admin.partials.status-report', ['status' => $status])
 @endsection

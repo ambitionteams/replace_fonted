@@ -1,26 +1,22 @@
 {{-- Order alerts: Telegram + team emails for new orders, reminders for paid orders not active yet. The bot token is write-only. --}}
 @php($fx = $alerts['effective'])
-<section id="order-alerts" class="card mt-8 scroll-mt-24 p-6 sm:p-8" aria-labelledby="h-order-alerts">
-    <div class="flex items-start gap-3">
-        <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="bell" class="size-5" /></span>
-        <div>
-            <h2 id="h-order-alerts" class="text-xl font-bold">Order alerts</h2>
-            <p class="mt-1 max-w-3xl text-sm">Every new order and every payment goes to the team on Telegram and by email to sales; orders with a domain also go to the domain team. While a paid order still has a service or domain that is not active, Telegram gets a reminder at the interval below. Unpaid orders get the first alert only.</p>
-        </div>
-    </div>
+<x-ui.card as="section" id="order-alerts" class="scroll-mt-24" aria-labelledby="h-order-alerts" :padding="false">
+    <x-ui.card.header border>
+        <x-ui.card.title id="h-order-alerts">Order alerts</x-ui.card.title>
+        <x-ui.card.description>Every new order and every payment goes to the team on Telegram and by email to sales; orders with a domain also go to the domain team. While a paid order still has a service or domain that is not active, Telegram gets a reminder at the interval below. Unpaid orders get the first alert only.</x-ui.card.description>
+        <x-ui.card.action><x-ui.badge :variant="$alerts['token_set'] && $fx['telegram_chat_ids'] ? 'success' : 'muted'" dot>{{ $alerts['token_set'] && $fx['telegram_chat_ids'] ? 'Telegram on' : 'Telegram off' }}</x-ui.badge></x-ui.card.action>
+    </x-ui.card.header>
 
-    <form method="POST" action="{{ route('admin.settings.alerts') }}" class="mt-6" novalidate>
+    <form method="POST" action="{{ route('admin.settings.alerts') }}" novalidate>
         @csrf @method('PUT')
-        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div class="md:col-span-2">
+        <div class="grid grid-cols-1 gap-5 p-6 md:grid-cols-2">
+            <div class="grid gap-3 md:col-span-2">
                 <x-form.field name="telegram_bot_token" id="a-token" type="password" bag="alerts" label="Telegram bot token"
                               autocomplete="new-password" spellcheck="false"
                               :placeholder="$alerts['token_set'] ? 'Saved. Leave blank to keep it' : '123456789:AA...'"
                               :hint="$alerts['token_set'] ? ($alerts['token_saved'] ? 'A token is saved (encrypted). Type a new one only to replace it.' : 'Using TELEGRAM_BOT_TOKEN from the server environment.') : 'Create a bot with @BotFather in Telegram and paste the token it gives you.'" />
                 @if ($alerts['token_saved'])
-                    <label class="mt-2 inline-flex items-center gap-2 text-sm text-ink-strong">
-                        <input type="checkbox" name="telegram_clear_token" value="1" class="size-4 rounded border-line-strong text-cobalt"> Remove the saved token
-                    </label>
+                    <x-ui.checkbox name="telegram_clear_token" value="1" id="a-clear" label="Remove the saved token" />
                 @endif
             </div>
             <x-form.field name="telegram_chat_ids" id="a-chats" bag="alerts" label="Team chat IDs" :value="$alerts['values']['telegram_chat_ids']"
@@ -35,14 +31,11 @@
                           :value="$alerts['values']['order_reminder_minutes'] ?: $fx['order_reminder_minutes']"
                           hint="How often a paid order that is not active yet is reminded about on Telegram. 5 to 1440." />
         </div>
-        <div class="mt-8 flex flex-wrap items-center gap-3">
-            <button class="btn-primary">Save order alerts</button>
-        </div>
+        <x-ui.card.footer>
+            <x-ui.button variant="primary" icon="check">Save order alerts</x-ui.button>
+            <x-ui.button variant="outline" icon="send" form="alerts-test" :disabled="! $alerts['token_set'] || ! $fx['telegram_chat_ids']">Send test message</x-ui.button>
+            <span class="text-sm">Add the bot to the group first, then save and send a test.</span>
+        </x-ui.card.footer>
     </form>
-
-    <form method="POST" action="{{ route('admin.settings.alerts.test') }}" class="mt-4 flex flex-wrap items-center gap-3 border-t border-line-sky pt-4">
-        @csrf
-        <button class="btn-outline" @disabled(! $alerts['token_set'] || ! $fx['telegram_chat_ids'])><x-lucide name="send" class="size-4" /> Send test message</button>
-        <span class="text-sm">Add the bot to the group first, then save and send a test.</span>
-    </form>
-</section>
+    <form id="alerts-test" method="POST" action="{{ route('admin.settings.alerts.test') }}" class="hidden">@csrf</form>
+</x-ui.card>

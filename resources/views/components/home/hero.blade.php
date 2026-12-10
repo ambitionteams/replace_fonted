@@ -30,12 +30,17 @@
                 <x-rating-badge />
             </div>
 
-            <h1 class="mt-7 text-[2.6rem] font-bold leading-[1.02] sm:text-6xl lg:text-[4.2rem]">Hosting built for speed in India.</h1>
+            <h1 class="mt-7 text-balance text-[2.6rem] font-bold leading-[1.02] tracking-tight sm:text-6xl lg:text-[4.2rem]">Hosting built for speed in India.</h1>
             <p class="mt-6 max-w-xl text-lg leading-relaxed text-ink-soft">
                 LiteSpeed Enterprise on NVMe Gen4 storage, in an {{ $trust['datacenter'] }}. Free SSL, Imunify360 security and free migration on every plan. Pay by UPI and get a GST invoice.
             </p>
 
             <x-domain-search id="hero-domain" class="mt-9 max-w-xl" />
+
+            <div class="mt-6 flex flex-wrap items-center gap-3">
+                <x-ui.button variant="primary" href="#plans" icon="rocket">View hosting plans</x-ui.button>
+                <x-ui.button variant="outline" :href="$pricing->groupUrl('vps')" icon="cpu">Explore KVM VPS</x-ui.button>
+            </div>
 
             <ul class="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-ink-soft">
                 <li><a href="{{ route('status') }}" class="inline-flex items-center gap-2 hover:text-cobalt"><span class="status-dot" aria-hidden="true"></span><span class="font-semibold text-ink">{{ config('ambition.status.uptime_30d') }}</span> uptime, last 30 days</a></li>
