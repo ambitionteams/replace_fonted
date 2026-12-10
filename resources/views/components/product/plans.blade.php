@@ -1,5 +1,7 @@
-{{-- Plan cards for one pricing group, with billing-cycle toggle. Everything priced through PricingService. --}}
-@props(['group', 'id' => 'plans', 'title' => null, 'intro' => null, 'specs' => true, 'surface' => 'bg-cloud'])
+{{-- Plan cards for one pricing group, with billing-cycle toggle. Everything priced through PricingService.
+     carousel: one swipeable row with previous / next arrows and a plan counter (ui.js initCarousels), like the live
+     ambitionhost.in/agent-hosting page; note: short text in the counter pill. --}}
+@props(['group', 'id' => 'plans', 'title' => null, 'intro' => null, 'specs' => true, 'surface' => 'bg-cloud', 'carousel' => false, 'note' => null])
 @php
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $plans = $pricing->plans($group);
@@ -19,11 +21,32 @@
                 </x-slot:actions>
             @endif
         </x-section-heading>
+        @if ($carousel)
+            <div data-carousel class="mt-10">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <p class="inline-flex items-center gap-2 rounded-full border border-line-sky bg-paper px-4 py-2 text-sm shadow-xs">
+                        <span class="font-semibold text-ink">{{ $count }} plans</span>@if ($note)<span aria-hidden="true">·</span><span>{{ $note }}</span>@endif
+                        <span aria-hidden="true">·</span><span class="tabular-nums" data-carousel-pos aria-live="polite"></span>
+                    </p>
+                    <div class="flex gap-2.5">
+                        <button type="button" data-carousel-prev class="grid size-12 place-items-center rounded-full border border-line-strong bg-paper text-ink shadow-xs transition-colors hover:border-cobalt hover:text-cobalt disabled:pointer-events-none disabled:opacity-40" aria-label="Previous plans" aria-controls="{{ $id }}-track"><x-lucide name="arrow-left" class="size-5" /></button>
+                        <button type="button" data-carousel-next class="grid size-12 place-items-center rounded-full border border-line-strong bg-paper text-ink shadow-xs transition-colors hover:border-cobalt hover:text-cobalt disabled:pointer-events-none disabled:opacity-40" aria-label="Next plans" aria-controls="{{ $id }}-track"><x-lucide name="arrow-right" class="size-5" /></button>
+                    </div>
+                </div>
+                <div id="{{ $id }}-track" data-carousel-track tabindex="0" aria-label="{{ $title ?? $pricing->group($group)['name'].' plans' }}, scroll sideways"
+                     class="relative -mx-4 mt-6 flex snap-x snap-mandatory scroll-px-4 gap-6 overflow-x-auto px-4 pb-6 pt-4 [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30 [&>*]:w-[85%] [&>*]:shrink-0 [&>*]:snap-start sm:[&>*]:w-[calc(50%-0.75rem)] lg:[&>*]:w-[calc(33.333%-1rem)] xl:[&>*]:w-[calc(25%-1.125rem)]">
+                    @foreach ($plans as $plan)
+                        <x-plan-card :plan="$plan" :cycle="$cycle" :specs="$specs" />
+                    @endforeach
+                </div>
+            </div>
+        @else
         <div @class(['mt-12 grid gap-6 [&>*]:min-w-0', 'lg:grid-cols-3' => $count === 3, 'md:grid-cols-2 xl:grid-cols-4' => $count >= 4, 'md:grid-cols-2' => $count < 3, 'mx-auto max-w-md' => $count === 1])>
             @foreach ($plans as $plan)
                 <x-plan-card :plan="$plan" :cycle="$cycle" :specs="$specs" />
             @endforeach
         </div>
+        @endif
         @if ($trust)
             <ul class="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-sm text-ink-soft" aria-label="Included with every order">
                 @foreach ($trust as [$tIcon, $tTitle])

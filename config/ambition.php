@@ -506,6 +506,7 @@ return [
             'headline' => 'Your agents. Your workflows. Your own VPS.',
             'intro' => 'Self-managed Linux VPS plans with full root access, sized for AI agents and automation tools like n8n, Hermes Agent and OpenClaw. Pick the CPU, memory and storage you need and install the stack you choose.',
             'plans_intro' => 'Ten self-managed plans, from 2 vCPU and 4 GB to 20 vCPU and 96 GB. Prices are per month.',
+            'plans_note' => 'Maple to Infinity, billed monthly',
             'tools_title' => 'Bring the tools you love',
             'tools_intro' => 'These open-source projects run well on a VPS like ours. Each is a separate project with its own documentation and license; we provide the server.',
             // [lucide icon, name, what it does, documentation URL]

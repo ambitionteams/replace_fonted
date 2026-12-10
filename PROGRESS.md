@@ -9,7 +9,9 @@ ambitionhost.in/agent-hosting) were in config but never in a seeded DB, so `/age
 `2026_12_16_000003_add_agent_vps_plans` inserts only missing agent plans (existing admin prices untouched). Each card now has
 "One-click setup on DeveloperJet" links like the live page (`components/product/setup-links`, map in `ambition.setup_links.agent`:
 n8n / Hermes (cli, workspace) / OpenClaw / AI Bundle per plan size, UTM `agent_vps`; Titan/Infinity: "See DeveloperJet plans").
-Our own "Get {plan}" add-to-cart stays. Footer: 5 balanced columns (Hosting, VPS + Email, Domains, Company, Legal).
+Our own "Get {plan}" add-to-cart stays. Agent plans render as a carousel like the live page (`x-product.plans carousel`,
+"10 plans · … · 01–04 / 10" pill + ←/→ buttons, `initCarousels` in `resources/js/ui.js`). Footer layout kept as before (owner: only links
+updated: Agency Hosting, AI Agent VPS, AI Hosting in the Hosting column).
 **Live server:** `php artisan migrate` (adds agency + agent plans).
 
 **2026-12-10 (owner): Agency hosting back in the top nav (in place of AI Hosting).** `/hosting/agency` (`hosting.agency`,

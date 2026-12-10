@@ -67,7 +67,7 @@
     </div>
 </section>
 
-<x-product.plans group="agent" title="AI Agent VPS plans" :intro="$copy['plans_intro']" />
+<x-product.plans group="agent" title="AI Agent VPS plans" :intro="$copy['plans_intro']" carousel :note="$copy['plans_note'] ?? null" />
 
 {{-- Built around your choices --}}
 <section class="bg-paper py-20 md:py-24" aria-labelledby="agent-choices-title">

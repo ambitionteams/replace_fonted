@@ -305,7 +305,43 @@ function initZoneEditor() {
     });
 }
 
+/* Plan carousels (components/product/plans carousel): arrows scroll one card, counter shows "01–04 / 10", keys work. */
+function initCarousels() {
+    document.querySelectorAll('[data-carousel]').forEach((root) => {
+        const track = root.querySelector('[data-carousel-track]');
+        const prev = root.querySelector('[data-carousel-prev]');
+        const next = root.querySelector('[data-carousel-next]');
+        const pos = root.querySelector('[data-carousel-pos]');
+        if (!track) return;
+        const cards = [...track.children];
+        const pad = (n) => String(n).padStart(2, '0');
+        const step = () => (cards[0]?.offsetWidth ?? 300) + parseFloat(getComputedStyle(track).columnGap || '24');
+        const update = () => {
+            const max = track.scrollWidth - track.clientWidth;
+            if (prev) prev.disabled = track.scrollLeft < 8;
+            if (next) next.disabled = track.scrollLeft >= max - 8;
+            if (pos && cards.length) {
+                const first = Math.min(cards.length - 1, Math.round(track.scrollLeft / step()));
+                const shown = Math.max(1, Math.floor((track.clientWidth + 8) / step()));
+                pos.textContent = `${pad(first + 1)}–${pad(Math.min(cards.length, first + shown))} / ${pad(cards.length)}`;
+            }
+        };
+        const go = (dir) => track.scrollBy({ left: dir * step(), behavior: reduceMotion() ? 'auto' : 'smooth' });
+        prev?.addEventListener('click', () => go(-1));
+        next?.addEventListener('click', () => go(1));
+        track.addEventListener('keydown', (e) => {
+            if (e.target !== track) return;
+            if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+        });
+        track.addEventListener('scroll', update, { passive: true });
+        window.addEventListener('resize', update);
+        update();
+    });
+}
+
 export function initUi() {
+    initCarousels();
     initZoneEditor();
     initCopy();
     initVpsStatus();
