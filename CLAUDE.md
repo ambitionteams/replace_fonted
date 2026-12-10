@@ -318,8 +318,9 @@ tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
 
 # Phase 7: live catalogue, VPS finder, cart + coupons
 config/ambition_pricing.php `$live()`      live monthly + yearly prices (ambitionhost.in); `$vpsSeries` = the 39 live VPS plans;
-                                  groups unlimited, shared (Premium), wordpress, cloud, vps, vps-managed, ai, email, workspace
-                                  (agency, reseller, optimised VPS, SSL are retired: seeder deactivates them, URLs 301 to cloud / vps);
+                                  groups unlimited, shared (Premium), wordpress, cloud, vps, vps-managed, agent, agency, ai, email, workspace
+                                  (reseller, optimised VPS, SSL are retired: seeder deactivates them, URLs 301 to cloud / vps;
+                                  agency is sold again since 2026-12-10 at /hosting/agency, top nav item in place of AI Hosting);
                                   managed_addons + domain_offers (sold via sales, shown on pages)
 config/ambition.php live_redirects         live-site *.php paths → route (+anchor), 301 (routes/web.php legacy.live.*)
 config/ambition.php server_location, group_icons, cart_trust   cart badge, item icons, trust strip

@@ -42,7 +42,7 @@
         <div class="relative mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 xl:gap-6">
             <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home" class="shrink-0"><x-logo /></a>
 
-            {{-- Primary nav, in this order: Domains, Hosting, VPS, AI Hosting, Email (one line from xl up). --}}
+            {{-- Primary nav, in this order: Domains, Hosting, VPS (incl. AI Agent VPS), Agency, Email (one line from xl up). AI Hosting is in the footer. --}}
             <nav aria-label="Primary" class="hidden xl:block">
                 <ul class="flex items-center gap-0.5 whitespace-nowrap text-base font-semibold text-ink">
                     <li data-menu-item>
@@ -83,8 +83,8 @@
                     </li>
                     @include('layouts.partials.menu-panels', ['keys' => ['hosting', 'cloud']])
                     <li>
-                        <a href="{{ route('hosting.ai') }}" @class(['flex h-9.5 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 transition-colors hover:bg-cloud hover:text-cobalt 2xl:px-3', 'text-cobalt' => request()->routeIs('hosting.ai')])>
-                            AI Hosting <x-ui.badge variant="success" class="px-2">New</x-ui.badge>
+                        <a href="{{ route('hosting.agency') }}" @class(['flex h-9.5 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 transition-colors hover:bg-cloud hover:text-cobalt 2xl:px-3', 'text-cobalt' => request()->routeIs('hosting.agency')]) @if (request()->routeIs('hosting.agency')) aria-current="page" @endif>
+                            Agency
                         </a>
                     </li>
                     @include('layouts.partials.menu-panels', ['keys' => ['security']])
@@ -118,7 +118,7 @@
             @foreach (['hosting', 'cloud', 'ai', 'security'] as $key)
                 @if ($key === 'ai')
                     <ul class="mt-4 grid gap-0.5 border-t border-line-sky pt-4">
-                        <li><a href="{{ route('hosting.ai') }}" class="flex h-11 items-center gap-2 rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">AI Hosting <x-ui.badge variant="success">New</x-ui.badge></a></li>
+                        <li><a href="{{ route('hosting.agency') }}" class="flex h-11 items-center gap-2 rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide name="briefcase" class="size-4" /></span>Agency</a></li>
                     </ul>
                     @continue
                 @endif
@@ -179,7 +179,7 @@
 
                 @php
                     $footerLinks = [
-                        ['Hosting', 'server', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'vps', 'vps-managed', 'agent'])
+                        ['Hosting', 'server', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'])
                             ->map(fn ($g) => [$pricing->group($g)['name'], $pricing->groupUrl($g)])->push(['AI Hosting', route('hosting.ai')])->all()],
                         ['Domains & Email', 'globe', [
                             ['Domain search', route('domains.index')], ['Domain pricing', route('domains.index').'#pricing'],

@@ -66,16 +66,15 @@ class CatalogueTest extends TestCase
             ->assertSeeInOrder(['data-vps-track="vps-biz-in-"', 'hidden'], false)
             ->assertSee('Want cPanel &amp; WHM on your VPS?', false)->assertSee('Standard Managed');
         $this->assertSame(39, substr_count($res->getContent(), '<article data-vps-card '));
-        $this->assertNull(app(PricingService::class)->group('agency'));
         $this->assertNull(app(PricingService::class)->group('reseller'));
     }
 
-    public function test_hosting_menu_lists_cloud_and_no_agency_or_reseller(): void
+    public function test_hosting_menu_lists_cloud_and_agency_but_no_reseller(): void
     {
-        $this->get('/')->assertOk()->assertSee(route('hosting.cloud'), false)
-            ->assertDontSee('Agency Hosting')->assertDontSee('WHM Reseller')->assertDontSee('Optimised VPS')->assertDontSee('SSL Certificates');
+        $this->get('/')->assertOk()->assertSee(route('hosting.cloud'), false)->assertSee(route('hosting.agency'), false)
+            ->assertDontSee('WHM Reseller')->assertDontSee('Optimised VPS')->assertDontSee('SSL Certificates');
         $this->get('/hosting/reseller')->assertStatus(301)->assertRedirect(route('hosting.cloud'));
-        $this->get('/hosting/agency')->assertStatus(301)->assertRedirect(route('hosting.cloud'));
+        $this->get('/agency.php')->assertStatus(301)->assertRedirect(route('hosting.agency'));
         $this->get('/hosting/optimised-vps')->assertStatus(301)->assertRedirect(route('hosting.vps').'#plans');
     }
     public function test_new_product_pages_render(): void
@@ -94,5 +93,19 @@ class CatalogueTest extends TestCase
         foreach (config('ambition.live_redirects') as [$path, $route, $anchor]) {
             $this->get($path)->assertStatus(301)->assertRedirect(route($route).($anchor ? "#{$anchor}" : ''));
         }
+    }
+
+    public function test_agency_page_sells_four_monthly_plans_at_the_owner_prices(): void
+    {
+        $pricing = app(PricingService::class);
+        $this->assertSame('Agency Hosting', $pricing->group('agency')['name']);
+        foreach (['agency-starter' => 2325, 'agency-growth' => 4650, 'agency-power' => 9300, 'agency-enterprise' => 18600] as $slug => $inr) {
+            $this->assertEquals($inr, $pricing->quote($slug, 'monthly', 'INR')['per_unit'], $slug);
+        }
+        $this->get(route('hosting.agency'))->assertOk()
+            ->assertSeeInOrder(['Starter', 'Growth', 'Power', 'Enterprise'])
+            ->assertSee('20 cPanel accounts')->assertSee('Paid upgrade to 2,000 total')->assertSee('2,325');
+        // Primary nav: Agency replaces AI Hosting; AI Agent VPS sits in the VPS menu; AI Hosting stays linked in the footer.
+        $this->get('/')->assertSeeInOrder([route('hosting.agent'), route('hosting.agency')], false)->assertSee(route('hosting.ai'), false);
     }
 }

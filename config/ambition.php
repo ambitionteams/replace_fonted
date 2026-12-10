@@ -39,7 +39,7 @@ return [
     // Lucide icon per product group (cart items, menus). Unknown groups fall back to "server".
     'group_icons' => [
         'unlimited' => 'infinity', 'shared' => 'zap', 'wordpress' => 'layout-template', 'cloud' => 'cloud',
-        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'workspace' => 'mail-check', 'ai' => 'brain', 'agent' => 'bot',
+        'vps' => 'terminal', 'vps-managed' => 'server-cog', 'workspace' => 'mail-check', 'ai' => 'brain', 'agent' => 'bot', 'agency' => 'briefcase',
         'email' => 'mail', 'ssl' => 'lock', 'domains' => 'globe',
     ],
 
@@ -185,8 +185,7 @@ return [
         ['/optimised-vps.php', 'hosting.vps', 'plans'],
         ['/hosting/optimised-vps', 'hosting.vps', 'plans'],
         ['/fully-managed-vps.php', 'hosting.managed-vps', null],
-        ['/agency.php', 'hosting.cloud', null],
-        ['/hosting/agency', 'hosting.cloud', null],
+        ['/agency.php', 'hosting.agency', null],
         ['/hosting/reseller', 'hosting.cloud', null],
         ['/ssl', 'home', null],
         ['/ssl-certificates', 'home', null],
@@ -453,6 +452,28 @@ return [
                 ['Can I upgrade without migrating?', 'Yes. Resize CPU, memory and storage from the client area; a reboot applies the change.'],
             ],
         ],
+        // /hosting/agency (owner, 2026-12-10): cPanel accounts for an agency's clients; plans + prices in ambition_pricing (group agency).
+        'agency' => [
+            'menu' => 'cPanel accounts for every client site',
+            'seo_title' => 'Agency Hosting: cPanel Accounts for Every Client, NVMe and Guaranteed Resources',
+            'headline' => 'Agency hosting for every client you take on.',
+            'intro' => 'Give each client their own cPanel account with guaranteed CPU and memory, on fast NVMe storage. Start with 20 to 160 accounts and add more as your agency grows.',
+            'plans_intro' => 'Every plan includes the cPanel accounts shown, with a paid upgrade up to the listed total. Billed monthly; prices update with the currency you choose.',
+            'features' => [
+                ['users', 'A cPanel account per client', 'Separate logins, files, email and databases for every client site.'],
+                ['gauge', 'Guaranteed resources', 'Each account gets its own CPU cores and memory, so one busy site cannot slow the others.'],
+                ['hard-drive', 'NVMe storage pool', 'Fast NVMe storage shared across your accounts the way you need it.'],
+                ['trending-up', 'Grow when you are ready', 'Add paid accounts up to your plan\'s total, or move to the next plan.'],
+                ['truck', 'Free migrations', 'Our team moves your client sites from any provider.'],
+                ['headset', '24/7 expert support', 'Hosting engineers by chat, ticket and WhatsApp.'],
+            ],
+            'faq' => [
+                ['How many client sites can I host?', 'Each plan includes a set number of cPanel accounts (20, 40, 80 or 160). You can buy more accounts up to the total shown on the plan, or move to a bigger plan.'],
+                ['Are resources really separate for each account?', 'Yes. Every cPanel account has its own CPU and memory allocation, so a traffic spike on one client site does not slow down the rest.'],
+                ['Can you move my existing client sites?', 'Yes. Migrations are free: share your current host details and our team moves the sites and email with no downtime.'],
+                ['Can I pay in USD or EUR?', 'Yes. Choose your currency at the top of the page; Indian customers are billed in INR with GST.'],
+            ],
+        ],
         // /agent-hosting (live: ambitionhost.in/agent-hosting). Self-managed VPS sized for AI agent and workflow tools.
         // The tools are independent open-source projects: their names show compatible use, not a partnership.
         'agent' => [
@@ -583,6 +604,7 @@ return [
         'cloud' => ['Room to grow, without running a server.', 'Guaranteed CPU and memory with cPanel, managed by our team. We move your site for free.', 'See cloud plans', 'Talk to sales'],
         'vps' => ['Your server, ready in minutes.', 'Pick a series and a location, choose your OS and get full root access. Add management whenever you like.', 'Find your VPS', 'Talk to sales'],
         'vps-managed' => ['Let our server team run your VPS.', 'cPanel & WHM installed, patched and monitored, with engineers on call for your server.', 'See management plans', 'Talk to sales'],
+        'agency' => ['Host every client site on one plan.', 'cPanel accounts for each client, guaranteed CPU and memory per account, and a free move from your current host.', 'See agency plans', 'Talk to sales'],
         'agent' => ['Run your agents on a server you control.', 'A self-managed Linux VPS with full root access for your agent and workflow tools.', 'See agent VPS plans', 'Talk to sales'],
         'ai' => ['Run your own AI, on servers in India.', 'Open models, n8n and a vector database, preinstalled. Your prompts and documents stay on your server.', 'See AI plans', 'Talk to an engineer'],
         'email' => ['Email that matches your brand.', 'Mailboxes on your domain, DNS set up for you and a free import from your old provider.', 'See email plans', 'Talk to sales'],

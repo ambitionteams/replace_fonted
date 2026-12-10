@@ -33,7 +33,8 @@ Route::view('/hosting/wordpress', 'hosting.wordpress')->name('hosting.wordpress'
 Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // 39 self-managed VPS plans (#plans) + managed tab (#managed)
 Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.managed-vps');
 Route::view('/ai-hosting', 'pages.ai-hosting')->name('hosting.ai');
-Route::view('/agent-hosting', 'hosting.agent-vps')->name('hosting.agent');   // AI Agent VPS (live URL kept: ambitionhost.in/agent-hosting)
+Route::view('/agent-hosting', 'hosting.agent-vps')->name('hosting.agent');
+Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency'); // Agency hosting (owner, 2026-12-10; was retired, now sold again)   // AI Agent VPS (live URL kept: ambitionhost.in/agent-hosting)
 Route::view('/email', 'products.email')->name('email');
 Route::view('/email/google-workspace', 'products.workspace')->name('email.workspace');
 Route::view('/offers', 'pages.offers')->name('offers');

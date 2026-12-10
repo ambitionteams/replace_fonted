@@ -203,6 +203,7 @@ return [
         'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.managed-vps', 'legacy_path' => '/managed-vps'],
         'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
         'agent' => ['name' => 'AI Agent VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agent'],
+        'agency' => ['name' => 'Agency Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agency', 'legacy_path' => '/agency.php'],
         'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/business-email'],
         'workspace' => ['name' => 'Business Gmail', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'email.workspace'],
     ],
@@ -424,6 +425,23 @@ return [
 
         // Live: https://www.ambitionhost.in/agent-hosting (10 self-managed VPS plans for AI agents; see $agentPlans above).
         'agent' => $agentPlans,
+
+        // Agency plans (owner, 2026-12-10): cPanel accounts included (paid upgrade up to a cap), NVMe pool, per-account CPU / RAM, monthly.
+        // Yearly = 12 x monthly, like the AI Agent VPS. USD / EUR follow currencies.exchange_rate until staff set them in /admin/pricing.
+        'agency' => array_map(fn ($p) => [
+            'slug' => $p[0], 'name' => $p[1], 'featured' => $p[7],
+            'tagline' => "{$p[2]} cPanel accounts for your clients, upgradable to {$p[3]}.",
+            'specs' => ['accounts' => "{$p[2]} cPanel accounts", 'upgrade' => 'Paid upgrade to '.number_format($p[3]).' total', 'storage' => number_format($p[4]).' GB NVMe', 'cpu' => "{$p[5]} per account", 'bandwidth' => 'Unmetered'],
+            'features' => ['Free SSL on every site', 'Daily automated backups', 'Free migration of client sites', '24/7 expert support'],
+            'resources' => ['storage' => number_format($p[4]).' GB NVMe', 'cpu' => explode(' / ', $p[5])[0].' per account', 'ram' => explode(' / ', $p[5])[1].' per account', 'backups' => 'Daily automated'],
+            'rates' => $live($p[6]),
+        ], [
+            // slug, name, cPanel accounts included, upgrade cap, NVMe GB, CPU / RAM per account, monthly INR, featured
+            ['agency-starter', 'Starter', 20, 250, 250, '2 cores / 4 GB', 2325, false],
+            ['agency-growth', 'Growth', 40, 500, 500, '2 cores / 4 GB', 4650, true],
+            ['agency-power', 'Power', 80, 1000, 1000, '4 cores / 8 GB', 9300, false],
+            ['agency-enterprise', 'Enterprise', 160, 2000, 2000, '4 cores / 8 GB', 18600, false],
+        ]),
 
         // Live: https://www.ambitionhost.in/business-email.php. Per mailbox; yearly is 40% off the first year, then 12 x monthly.
         'email' => [

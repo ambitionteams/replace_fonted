@@ -4,6 +4,13 @@
 
 ## Current status
 
+**2026-12-10 (owner): Agency hosting back in the top nav (in place of AI Hosting).** `/hosting/agency` (`hosting.agency`,
+`hosting/agency.blade.php`, copy `ambition.products.agency`, CTA `ambition.cta.agency`), group `agency` in `ambition_pricing.php`:
+Starter ₹2,325 / Growth ₹4,650 (popular) / Power ₹9,300 / Enterprise ₹18,600 a month (20 / 40 / 80 / 160 cPanel accounts, paid
+upgrade to 250 / 500 / 1,000 / 2,000, 250–2,000 GB NVMe, 2c/4GB or 4c/8GB per account); yearly = 12 × monthly; USD/EUR auto-converted
+(owner may set explicit prices in /admin/pricing). Migration `2026_12_16_000002_add_agency_plans` adds/updates only the agency plans on a
+seeded DB (no other admin price touched); `/agency.php` 301s to the page. AI Agent VPS stays in the VPS menu; AI Hosting moved to the footer only.
+
 **2026-12-10 (admin layout pass): Every admin page reorganized with full-width tables & unified toolbars.**
 - **Full-width data tables (no side-card squeeze):** Reworked `admin/clients/index.blade.php` (moved `Verify a caller` inline beside Search/Role inside a unified top toolbar card; full-width 8-column table with email truncation + `Open` action), `admin/clients/show.blade.php` (full-width record tabs with domain links above a balanced `Details / Wallet / Access` grid), `admin/dns/providers.blade.php` (full-width providers table above a 2-column Nameservers + Setup guide grid), `admin/staff/index.blade.php` (full-width staff table above a 4-column Add staff card), and `admin/orders/show.blade.php` (`2xl:grid-cols-[minmax(0,1fr)_21rem]` so order items get full width at 1280px–1440px).
 - **Consistent toolbars, truncation & pagination:** Wrapped `admin/partials/search.blade.php`, `admin/wallet/index.blade.php`, `admin/dns/index.blade.php`, and `admin/audit.blade.php` in matching `bg-paper border-line-sky rounded-xl shadow-xs` toolbar cards; added cell truncation (`title` tooltip) to `admin/invoices/index.blade.php`, `admin/tickets/index.blade.php`, and `admin/vps-nodes/index.blade.php`; standardized `admin.partials.pager` across Wallet & DNS Manager.
