@@ -17,14 +17,14 @@
             $form = 'svc-act-'.$service->id;
         @endphp
         <tr>
-            <td class="min-w-60">
+            <td class="min-w-52 max-w-[19rem]">
                 <a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">#{{ $service->id }} {{ $service->name() }}</a>
-                @if ($service->domain)<span class="block break-all text-xs">{{ $service->domain }}</span>@endif
+                @if ($service->domain)<span class="block truncate text-xs">{{ $service->domain }}</span>@endif
                 @if ($service->pending_plan_slug)<span class="block text-xs">Downgrade to {{ $service->pending_plan_slug }} at renewal</span>@endif
                 @if ($service->suspension_reason && $service->status === 'suspended')<span class="block text-xs">Suspended: {{ $service->suspension_reason }}</span>@endif
                 @if ($service->provisioning_error)<span class="mt-1.5 flex max-w-md items-start gap-1.5 rounded-md bg-danger-tint px-2 py-1 text-xs font-medium text-danger"><x-lucide name="circle-alert" class="mt-px size-3.5 shrink-0" />{{ \Illuminate\Support\Str::limit($service->provisioning_error, 160) }}</span>@endif
             </td>
-            <td class="min-w-44"><a href="{{ route('admin.clients.show', $service->user) }}" class="break-all text-cobalt hover:underline">{{ $service->user->email }}</a></td>
+            <td class="max-w-[13rem]"><a href="{{ route('admin.clients.show', $service->user) }}" title="{{ $service->user->email }}" class="block truncate text-cobalt hover:underline">{{ $service->user->email }}</a></td>
             <td class="text-sm">@if ($service->isServer()){{ $service->vpsNode ? $service->vpsNode->name.' / VM '.$service->vm_id : 'No VM' }}@if ($service->ip_address)<span class="block font-mono text-xs">{{ $service->ip_address }}</span>@endif @else{{ $service->server ? $service->server->name.' / '.$service->username : 'No server account' }}@endif</td>
             <td class="whitespace-nowrap">{{ $service->next_due_at?->format('j M Y') ?? '—' }}</td>
             <td><x-status :status="$service->status" /></td>

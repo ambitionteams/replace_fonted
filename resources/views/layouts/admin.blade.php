@@ -59,7 +59,7 @@
     @include('layouts.partials.head', ['title' => ($title ?? 'Admin').' · Admin', 'noindex' => true])
     <script>try { if (localStorage.getItem('ah_sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar-collapsed', ''); } catch (e) {}</script>
 </head>
-<body class="min-h-screen bg-cloud font-sans text-ink-soft lg:grid lg:grid-cols-[var(--sb-w)_minmax(0,1fr)] lg:bg-[linear-gradient(90deg,var(--color-paper)_calc(var(--sb-w)-1px),var(--color-line-sky)_calc(var(--sb-w)-1px),var(--color-line-sky)_var(--sb-w),transparent_var(--sb-w))]">
+<body class="adm min-h-screen bg-cloud font-sans text-ink-soft lg:grid lg:grid-cols-[var(--sb-w)_minmax(0,1fr)] lg:bg-[linear-gradient(90deg,var(--color-paper)_calc(var(--sb-w)-1px),var(--color-line-sky)_calc(var(--sb-w)-1px),var(--color-line-sky)_var(--sb-w),transparent_var(--sb-w))]">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[70] focus:rounded-md focus:bg-cobalt focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
 
     {{-- ============================== SIDEBAR (icon rail on lg, sheet below lg) ============================== --}}
@@ -180,7 +180,7 @@
             </form>
         </div>
 
-        <main id="main" class="overflow-x-clip px-4 py-8 lg:px-8">
+        <main id="main" class="overflow-x-clip px-4 py-7 lg:px-6 xl:px-8">
             <div class="adm-enter mx-auto max-w-[90rem]">
                 @yield('admin')
             </div>

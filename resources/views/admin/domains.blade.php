@@ -44,7 +44,7 @@
 
 {{-- Clear labeled filter bar --}}
 <form method="GET" action="{{ route('admin.domains') }}" class="mb-4 rounded-xl border border-line-sky bg-paper p-4 shadow-xs" role="search">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[minmax(0,1.5fr)_repeat(6,minmax(0,1fr))]">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(0,1.5fr)_repeat(6,minmax(0,1fr))]">
         <div class="grid gap-1.5">
             <x-ui.label for="f-q">Search domain or client</x-ui.label>
             <x-ui.input id="f-q" name="q" type="search" icon="search" :value="$q" placeholder="Domain, email, name or #" />
@@ -224,8 +224,7 @@
         <th scope="col">Registrar</th>
         <th scope="col">Expiry</th>
         <th scope="col" class="num">Recurring</th>
-        <th scope="col">Auto-renew</th>
-        <th scope="col">Lock</th>
+        <th scope="col">Auto-renew · Lock</th>
         <th scope="col">Status</th>
         <th scope="col" class="text-right">Actions</th>
     </x-slot:head>
@@ -240,9 +239,9 @@
                 <input type="checkbox" name="ids[]" value="{{ $domain->id }}" form="domains-bulk-form"
                        aria-label="Select {{ $domain->name }}" class="domain-row-check size-4 rounded border-line-strong text-cobalt focus:ring-cobalt">
             </td>
-            <td class="min-w-48">
-                <a href="{{ route('admin.domains.show', $domain) }}" class="block font-semibold text-ink hover:text-cobalt hover:underline">{{ $domain->name }}</a>
-                <span class="block text-xs text-ink-soft">
+            <td class="min-w-48 max-w-[17rem]">
+                <a href="{{ route('admin.domains.show', $domain) }}" class="block truncate font-semibold text-ink hover:text-cobalt hover:underline">{{ $domain->name }}</a>
+                <span class="block truncate text-xs text-ink-soft" title="{{ $domain->user->email }}">
                     <a href="{{ route('admin.clients.show', $domain->user) }}" class="hover:text-cobalt hover:underline">{{ $domain->user->email }}</a>
                     @if ($domain->user->client_number) · #{{ $domain->user->client_number }}@endif
                 </span>
@@ -259,28 +258,28 @@
             <td class="num whitespace-nowrap font-semibold text-ink">
                 <x-money :amount="$domain->recurring_amount" :currency="$domain->currency" />/yr
             </td>
-            <td>
-                <form method="POST" action="{{ route('admin.domains.action', $domain) }}">
-                    @csrf
-                    <x-ui.button type="submit" name="action" value="toggle_auto_renew" size="sm" :variant="$domain->auto_renew ? 'secondary' : 'outline'">
-                        {{ $domain->auto_renew ? 'On' : 'Off' }}
-                    </x-ui.button>
-                </form>
-            </td>
-            <td>
-                <form method="POST" action="{{ route('admin.domains.action', $domain) }}">
-                    @csrf
-                    <x-ui.button type="submit" name="action" value="toggle_lock" size="sm" :icon="$domain->registrar_lock ? 'lock' : 'lock-open'" :variant="$domain->registrar_lock ? 'secondary' : 'outline'">
-                        {{ $domain->registrar_lock ? 'Locked' : 'Unlocked' }}
-                    </x-ui.button>
-                </form>
+            <td class="whitespace-nowrap">
+                <div class="flex items-center gap-1.5">
+                    <form method="POST" action="{{ route('admin.domains.action', $domain) }}">
+                        @csrf
+                        <x-ui.button type="submit" name="action" value="toggle_auto_renew" size="sm" icon="refresh-cw" class="h-7 px-2 text-xs" :variant="$domain->auto_renew ? 'secondary' : 'outline'" :title="'Auto-renew '.($domain->auto_renew ? 'on: click to turn off' : 'off: click to turn on')">
+                            {{ $domain->auto_renew ? 'On' : 'Off' }}<span class="sr-only"> auto-renew for {{ $domain->name }}</span>
+                        </x-ui.button>
+                    </form>
+                    <form method="POST" action="{{ route('admin.domains.action', $domain) }}">
+                        @csrf
+                        <x-ui.button type="submit" name="action" value="toggle_lock" size="sm" class="h-7 px-2 text-xs" :icon="$domain->registrar_lock ? 'lock' : 'lock-open'" :variant="$domain->registrar_lock ? 'secondary' : 'outline'" :title="$domain->registrar_lock ? 'Registrar lock on: click to unlock' : 'Unlocked: click to lock'">
+                            {{ $domain->registrar_lock ? 'Locked' : 'Unlocked' }}
+                        </x-ui.button>
+                    </form>
+                </div>
             </td>
             <td><x-status :status="$domain->status" /></td>
             <td class="whitespace-nowrap text-right">
-                <div class="flex justify-end gap-1.5">
+                <div class="flex items-center justify-end gap-1">
                     <x-ui.button variant="outline" size="sm" :href="route('admin.domains.show', $domain)">Manage</x-ui.button>
                     @if (auth()->user()->hasPermission('dns.view'))
-                        <x-ui.button variant="ghost" size="sm" :href="route('admin.dns.show', $domain)">DNS</x-ui.button>
+                        <x-ui.button variant="ghost" size="icon-sm" icon="network" :href="route('admin.dns.show', $domain)" title="DNS zone"><span class="sr-only">DNS for {{ $domain->name }}</span></x-ui.button>
                     @endif
                 </div>
             </td>

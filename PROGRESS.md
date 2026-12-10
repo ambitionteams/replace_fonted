@@ -4,6 +4,12 @@
 
 ## Current status
 
+**2026-12-10 (admin UI polish, owner request "premium"):** `layouts/admin` body has class `adm`; `app.css` admin block: 16px base
+(public site stays 17px), 15rem sidebar with a cobalt→indigo active marker, page headers with a hairline, denser tables
+(`.adm .ui-table`), button depth. Lists fit 1280px without sideways scroll (orders, services, client page, servers, staff,
+audit, domains): long emails/domains truncate with a title tooltip, server Test / Load packages moved into the ⋯ menu,
+domain auto-renew + lock in one column, DNS as an icon button. Pricing grid still scrolls by design; on phones tables scroll inside their card.
+
 **2026-12-10 (performance pass): Admin load latency & DB scalability optimizations complete.**
 - **Zero-scan `ThemeManager` boot path (`app/Services/Brand/ThemeManager.php`):** Added `resolveThemeDir()` so `exists()`, `assets()`, `stylesheets()`, and `use()` short-circuit for the `default` theme and check the exact theme directory without scanning every theme folder (`glob()` / `File::allFiles()`) or flushing the Blade view finder needlessly on every HTTP request.
 - **`StaffNotifications` query aggregation + 20s cache (`app/Services/Admin/StaffNotifications.php`, `app/Providers/AppServiceProvider.php`):** Registered `StaffNotifications` as a singleton, consolidated 15–18 uncached admin sidebar/bell SQL queries (including duplicate `badges()` calls and the N+1 `CronRun` check) down to 6 compact aggregate queries, and added per-request memoization + 20-second `Cache::remember` in production (bypassed cleanly in `runningUnitTests()`).

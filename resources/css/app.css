@@ -474,6 +474,24 @@
     .sb-overlay[data-open] { @apply pointer-events-auto opacity-100; }
     .sb-main { @apply transition-[padding] duration-200 ease-out lg:pl-[var(--sb-w)]; }
     .topbar { @apply sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line-sky bg-paper/85 px-4 backdrop-blur-xl backdrop-saturate-150 sm:gap-3 lg:px-6; }
+
+    /* Admin panel polish (layouts/admin: <body class="adm">): a slimmer sidebar with an active marker, a denser data
+       density (WHMCS-class lists that fit 1280 px), page headers with a hairline and refined button depth. */
+    html:has(> body.adm) { font-size: 100%; } /* the marketing site reads at 17px; the admin is a dense work tool */
+    .adm { --sb-w: 15rem; }
+    [data-sidebar-collapsed] .adm { --sb-w: var(--sb-rail); }
+    .adm .sb-link[aria-current='page']::before { content: ''; @apply absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-linear-to-b from-cobalt to-indigo; }
+    .adm .sb-group { @apply text-[0.6875rem] tracking-wide text-ink-soft/90; }
+    .adm [data-slot='page-header'] { @apply mb-6 border-b border-line-sky pb-5; }
+    .adm [data-slot='page-header'] h1 { @apply text-2xl tracking-tight md:text-[1.625rem]; }
+    .adm .ui-table th { @apply h-9 px-3 text-[0.75rem]; }
+    .adm .ui-table td { @apply px-3 py-2.5; }
+    .adm .ui-table th:first-child, .adm .ui-table td:first-child { @apply pl-4; }
+    .adm .ui-table th:last-child, .adm .ui-table td:last-child { @apply pr-4; }
+    .adm .ui-table td { overflow-wrap: normal; word-break: normal; }
+    .adm .ui-table tbody tr:hover { @apply bg-cobalt-tint/40; }
+    .adm [data-slot='button']:is(.bg-cobalt, .from-cobalt) { box-shadow: inset 0 1px 0 rgb(255 255 255 / .18), 0 1px 2px rgb(15 23 42 / .08), 0 6px 16px -8px rgb(37 99 235 / .55); }
+    .adm [data-slot='button'].border-line-strong { box-shadow: inset 0 -1px 0 rgb(15 23 42 / .04), 0 1px 2px rgb(15 23 42 / .05); }
 }
 
 /* Printing an invoice: only the document, on plain white. */

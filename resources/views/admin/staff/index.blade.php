@@ -5,19 +5,19 @@
     <x-slot:actions><x-ui.button variant="outline" icon="shield-check" :href="route('admin.staff.roles')">Roles & permissions</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 
-<div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+<div class="grid grid-cols-[minmax(0,1fr)] gap-6 2xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="min-w-0">
         <x-ui.table label="Staff members" :empty="$staff->isEmpty()" empty-title="No staff yet" empty-icon="user-cog">
             <x-slot:head><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Two-factor</th><th scope="col">Access</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
             @foreach ($staff as $member)
                 @php $self = $member->is(auth()->user()); @endphp
                 <tr>
-                    <td class="min-w-56">
+                    <td class="min-w-52 max-w-[16rem]">
                         <div class="flex items-center gap-3">
                             <x-ui.avatar :name="$member->name" size="sm" />
                             <span class="min-w-0">
                                 <span class="block font-semibold text-ink">{{ $member->name }}@if ($self) <span class="font-normal text-ink-soft">(you)</span>@endif</span>
-                                <span class="block break-all text-xs">{{ $member->email }}</span>
+                                <span class="block truncate text-xs" title="{{ $member->email }}">{{ $member->email }}</span>
                             </span>
                         </div>
                     </td>

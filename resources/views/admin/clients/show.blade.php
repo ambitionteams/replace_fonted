@@ -32,11 +32,10 @@
         <x-ui.tabs id="client" :tabs="$tabs" hash label="Client records">
             <x-ui.tabs.panel name="services">
                 <x-ui.table label="Services" :empty="$client->services->isEmpty()" empty-title="No services" empty-icon="server">
-                    <x-slot:head><th scope="col">Service</th><th scope="col">Domain</th><th scope="col">Registered</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring</th><th scope="col">Cycle</th><th scope="col">Next due</th><th scope="col">Status</th></x-slot:head>
+                    <x-slot:head><th scope="col">Service</th><th scope="col">Registered</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring</th><th scope="col">Cycle</th><th scope="col">Next due</th><th scope="col">Status</th></x-slot:head>
                     @foreach ($client->services as $service)
                         <tr>
-                            <td class="min-w-44"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->legacy_whmcs_service_id)<span class="block text-xs">WHMCS #{{ $service->legacy_whmcs_service_id }}</span>@endif</td>
-                            <td class="whitespace-nowrap">{{ $service->domain }}</td>
+                            <td class="min-w-44"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block max-w-[16rem] truncate text-xs">{{ $service->domain }}</span>@endif @if ($service->legacy_whmcs_service_id)<span class="block text-xs">WHMCS #{{ $service->legacy_whmcs_service_id }}</span>@endif</td>
                             <td class="whitespace-nowrap">{{ $service->created_at?->format('j M Y') }}</td>
                             <td class="num whitespace-nowrap">@if ($service->first_payment_amount !== null)<x-money :amount="$service->first_payment_amount" :currency="$service->currency" />@else – @endif</td>
                             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></td>
