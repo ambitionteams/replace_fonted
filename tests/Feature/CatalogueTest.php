@@ -95,6 +95,23 @@ class CatalogueTest extends TestCase
         }
     }
 
+    public function test_agent_vps_cards_link_each_plan_size_to_developerjet_like_the_live_page(): void
+    {
+        $utm = 'utm_source=ambitionhost&amp;utm_medium=referral&amp;utm_campaign=agent_vps';
+        $res = $this->get(route('hosting.agent'))->assertOk()
+            ->assertSeeInOrder(['Maple', 'Aurora', 'Edge', 'Rise', 'Boost', 'Prime', 'Power', 'Ultra', 'Titan', 'Infinity'])
+            ->assertSee('https://developerjet.com/n8n?'.$utm.'&amp;utm_content=n8n-maple&amp;plan=n8n-maple#plan-n8n-maple', false)
+            ->assertSee('https://developerjet.com/hermes-cli?'.$utm.'&amp;utm_content=hermes-maple&amp;plan=hermes-cli-maple', false)
+            ->assertSee('https://developerjet.com/hermes-workspace?'.$utm.'&amp;utm_content=hermes-prime&amp;plan=hermes-workspace-prime', false)
+            ->assertSee('https://developerjet.com/ai-complete-bundle?'.$utm.'&amp;utm_content=ai-bundle-power&amp;plan=ai-complete-bundle#plan-ai-complete-bundle', false)
+            ->assertSee('https://developerjet.com/plans?'.$utm.'&amp;utm_content=titan', false);
+        $this->assertSame(10, substr_count($res->getContent(), 'data-setup-links'));
+        $this->assertEquals(799, app(PricingService::class)->quote('agent-maple', 'monthly', 'INR')['per_unit']);
+        $this->assertEquals(16549, app(PricingService::class)->quote('agent-infinity', 'monthly', 'INR')['per_unit']);
+        // Other plan cards carry no partner links.
+        $this->get(route('hosting.agency'))->assertOk()->assertDontSee('data-setup-links', false);
+    }
+
     public function test_agency_page_sells_four_monthly_plans_at_the_owner_prices(): void
     {
         $pricing = app(PricingService::class);

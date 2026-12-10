@@ -60,6 +60,7 @@
         <x-add-to-cart :plan="$slug" :cycle="$cycle" :variant="$featured ? 'primary' : 'outline'" class="mt-6">
             Get {{ $plan['name'] }}
         </x-add-to-cart>
+        <x-product.setup-links :plan="$plan" />
     </div>
 
     <div class="flex flex-1 flex-col p-6 pt-0 sm:p-7 sm:pt-0">

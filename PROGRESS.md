@@ -4,6 +4,14 @@
 
 ## Current status
 
+**2026-12-10 (owner): AI Agent VPS plans live + DeveloperJet setup links + footer.** The 10 agent plans (Maple ₹799 … Infinity ₹16,549, same as
+ambitionhost.in/agent-hosting) were in config but never in a seeded DB, so `/agent-hosting` showed no cards: migration
+`2026_12_16_000003_add_agent_vps_plans` inserts only missing agent plans (existing admin prices untouched). Each card now has
+"One-click setup on DeveloperJet" links like the live page (`components/product/setup-links`, map in `ambition.setup_links.agent`:
+n8n / Hermes (cli, workspace) / OpenClaw / AI Bundle per plan size, UTM `agent_vps`; Titan/Infinity: "See DeveloperJet plans").
+Our own "Get {plan}" add-to-cart stays. Footer: 5 balanced columns (Hosting, VPS + Email, Domains, Company, Legal).
+**Live server:** `php artisan migrate` (adds agency + agent plans).
+
 **2026-12-10 (owner): Agency hosting back in the top nav (in place of AI Hosting).** `/hosting/agency` (`hosting.agency`,
 `hosting/agency.blade.php`, copy `ambition.products.agency`, CTA `ambition.cta.agency`), group `agency` in `ambition_pricing.php`:
 Starter ₹2,325 / Growth ₹4,650 (popular) / Power ₹9,300 / Enterprise ₹18,600 a month (20 / 40 / 80 / 160 cPanel accounts, paid

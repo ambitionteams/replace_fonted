@@ -55,7 +55,7 @@ class AgentVpsTest extends TestCase
             ->assertSee('https://docs.openclaw.ai', false)->assertSee('rel="noopener"', false)
             ->assertSee('Am I buying an AI agent or a VPS?')->assertSee('"@type":"FAQPage"', false)
             ->assertSee('"@type":"Product"', false)
-            ->assertDontSee('developerjet', false)->assertDontSee('DeveloperJet');
+            ->assertSee('One-click setup on DeveloperJet'); // owner, 2026-12-10: setup links like the live page (CatalogueTest checks the URLs)
 
         foreach (['Maple', 'Aurora', 'Edge', 'Rise', 'Boost', 'Prime', 'Power', 'Ultra', 'Titan', 'Infinity'] as $name) {
             $res->assertSee('Get '.$name);

@@ -37,6 +37,29 @@ return [
     'server_location' => env('AMBITION_SERVER_LOCATION', 'Mumbai, India'),
 
     // Lucide icon per product group (cart items, menus). Unknown groups fall back to "server".
+    /*
+    | One-click app setup links on plan cards, per pricing group (live: ambitionhost.in/agent-hosting, read 2026-12-10).
+    | The AI Agent VPS cards link each plan size to DeveloperJet, where the app is installed for the client and
+    | DeveloperJet's own price, billing and terms apply. size = plan slug without the `prefix`. apps: label => [[path, sizes, anchors?]].
+    | Link: {base}/{path}?{utm}&utm_content={app}-{size}&plan={anchor or path-size}#plan-{same}.
+    */
+    'setup_links' => [
+        'agent' => [
+            'partner' => 'DeveloperJet',
+            'base' => 'https://developerjet.com',
+            'utm' => 'utm_source=ambitionhost&utm_medium=referral&utm_campaign=agent_vps',
+            'prefix' => 'agent-',
+            'note' => 'One-click setup on DeveloperJet; their price, billing and terms apply.',
+            'apps' => [
+                'n8n' => [['n8n', ['maple', 'aurora', 'edge', 'rise', 'boost', 'prime', 'power']]],
+                'Hermes' => [['hermes-cli', ['maple', 'aurora', 'edge', 'rise', 'boost']], ['hermes-workspace', ['aurora', 'edge', 'rise', 'boost', 'prime', 'power']]],
+                'OpenClaw' => [['openclaw', ['maple', 'aurora', 'edge', 'rise', 'boost', 'prime']]],
+                'AI Bundle' => [['ai-complete-bundle', ['prime', 'power', 'ultra'], ['prime' => 'ai-complete-bundle-prime', 'power' => 'ai-complete-bundle', 'ultra' => 'ai-complete-bundle-ultra']]],
+            ],
+            'fallback' => ['See DeveloperJet plans', '/plans'],
+        ],
+    ],
+
     'group_icons' => [
         'unlimited' => 'infinity', 'shared' => 'zap', 'wordpress' => 'layout-template', 'cloud' => 'cloud',
         'vps' => 'terminal', 'vps-managed' => 'server-cog', 'workspace' => 'mail-check', 'ai' => 'brain', 'agent' => 'bot', 'agency' => 'briefcase',

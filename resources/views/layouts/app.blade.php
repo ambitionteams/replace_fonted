@@ -168,7 +168,7 @@
                 @endforeach
             </ul>
 
-            <div class="mt-14 grid gap-12 lg:grid-cols-[1.4fr_2.6fr]">
+            <div class="mt-14 grid gap-12 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] lg:gap-14">
                 <div class="max-w-sm">
                     <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home"><x-logo /></a>
                     <p class="mt-4">{{ config('ambition.tagline') }}</p>
@@ -178,36 +178,42 @@
                 </div>
 
                 @php
-                    $footerLinks = [
-                        ['Hosting', 'server', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'])
-                            ->map(fn ($g) => [$pricing->group($g)['name'], $pricing->groupUrl($g)])->push(['AI Hosting', route('hosting.ai')])->all()],
-                        ['Domains & Email', 'globe', [
+                    // Five balanced columns; a column may hold two short sections (VPS + Email). Product names/URLs come from PricingService.
+                    $groupLinks = fn (array $groups) => collect($groups)->filter(fn ($g) => $pricing->group($g))
+                        ->map(fn ($g) => [$pricing->group($g)['name'], $pricing->groupUrl($g)])->values()->all();
+                    $footerColumns = [
+                        [['Hosting', 'server', [...$groupLinks(['shared', 'unlimited', 'wordpress', 'cloud', 'agency']), ['AI Hosting', route('hosting.ai')]]]],
+                        [['VPS', 'cpu', $groupLinks(['vps', 'vps-managed', 'agent'])], ['Email', 'mail', $groupLinks(['email', 'workspace'])]],
+                        [['Domains', 'globe', [
                             ['Domain search', route('domains.index')], ['Domain pricing', route('domains.index').'#pricing'],
                             ['Domain transfer', route('domains.transfer')], ['Domain offers', route('offers')],
-                            ['Business Email', route('email')], ['Business Gmail', route('email.workspace')],
-                        ]],
-                        ['Company', 'building-2', [
+                        ]]],
+                        [['Company', 'building-2', [
                             ['About us', route('about')], ['Contact', route('contact')], ['Sales team', route('sales')],
                             ['Service status', route('status')], [auth()->check() ? 'Client area' : 'Client login', $clientArea],
-                        ]],
-                        ['Legal', 'scale', [
+                        ]]],
+                        [['Legal', 'scale', [
                             ['Terms of service', route('legal.terms')], ['Privacy policy', route('legal.privacy')],
                             ['Refund policy', route('legal.refund')], ['Acceptable use', route('legal.aup')],
-                        ]],
+                        ]]],
                     ];
                 @endphp
-                <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
-                    @foreach ($footerLinks as [$heading, $icon, $links])
-                        <nav aria-label="{{ $heading }}">
-                            <p class="flex items-center gap-2 whitespace-nowrap font-display font-semibold text-ink">
-                                <span class="grid size-7 place-items-center rounded-lg bg-paper text-cobalt"><x-lucide :name="$icon" class="size-4" /></span>{{ $heading }}
-                            </p>
-                            <ul class="mt-4 space-y-3 text-[0.9375rem] text-ink-strong">
-                                @foreach ($links as [$label, $url])
-                                    <li><a class="hover:text-cobalt hover:underline" href="{{ $url }}">{{ $label }}</a></li>
-                                @endforeach
-                            </ul>
-                        </nav>
+                <div class="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 xl:grid-cols-5">
+                    @foreach ($footerColumns as $sections)
+                        <div class="grid content-start gap-8">
+                            @foreach ($sections as [$heading, $icon, $links])
+                                <nav aria-label="{{ $heading }}">
+                                    <p class="flex items-center gap-2 whitespace-nowrap font-display font-semibold text-ink">
+                                        <span class="grid size-7 place-items-center rounded-lg bg-paper text-cobalt"><x-lucide :name="$icon" class="size-4" /></span>{{ $heading }}
+                                    </p>
+                                    <ul class="mt-4 space-y-2.5 text-[0.9375rem] text-ink-strong">
+                                        @foreach ($links as [$label, $url])
+                                            <li><a class="rounded-sm hover:text-cobalt hover:underline" href="{{ $url }}">{{ $label }}</a></li>
+                                        @endforeach
+                                    </ul>
+                                </nav>
+                            @endforeach
+                        </div>
                     @endforeach
                 </div>
             </div>
