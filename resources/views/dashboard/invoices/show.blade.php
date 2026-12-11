@@ -49,6 +49,40 @@
             </x-ui.card.content>
         @endif
     </x-ui.card>
+
+    @php $offline = app(\App\Services\Payments\PaymentGatewaySettings::class)->offlineDetails(); @endphp
+    @if ($offline['enabled'])
+        <x-ui.card as="section" class="mt-6 print:hidden" :title="$offline['title']" description="Pay directly via bank transfer or UPI, then reply on a ticket with your UTR / transaction reference for activation.">
+            <dl class="grid gap-3 text-sm sm:grid-cols-2">
+                <div>
+                    <dt class="text-xs font-medium text-ink-soft">Invoice reference</dt>
+                    <dd class="mt-0.5 font-mono font-semibold text-ink">{{ $invoice->displayNumber() }}</dd>
+                </div>
+                <div>
+                    <dt class="text-xs font-medium text-ink-soft">Amount due</dt>
+                    <dd class="mt-0.5 font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></dd>
+                </div>
+                @if ($offline['upi_id'])
+                    <div class="sm:col-span-2">
+                        <dt class="text-xs font-medium text-ink-soft">UPI ID</dt>
+                        <dd class="mt-0.5 font-mono text-sm font-semibold text-ink">{{ $offline['upi_id'] }}</dd>
+                    </div>
+                @endif
+                @if ($offline['bank_details'])
+                    <div class="sm:col-span-2">
+                        <dt class="text-xs font-medium text-ink-soft">Bank account details</dt>
+                        <dd class="mt-1 whitespace-pre-line rounded-lg border border-line-sky bg-ice/60 p-3 font-mono text-xs text-ink">{{ $offline['bank_details'] }}</dd>
+                    </div>
+                @endif
+                @if ($offline['instructions'])
+                    <div class="sm:col-span-2">
+                        <dt class="text-xs font-medium text-ink-soft">Payment instructions</dt>
+                        <dd class="mt-0.5 whitespace-pre-line text-ink-strong">{{ $offline['instructions'] }}</dd>
+                    </div>
+                @endif
+            </dl>
+        </x-ui.card>
+    @endif
 @endif
 
 @if ($invoice->isMassPay())

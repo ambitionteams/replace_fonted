@@ -124,6 +124,38 @@ class InvoiceController extends Controller
         return $this->paid($invoice);
     }
 
+    /** Dodo Payments sends the customer back here; the payment is re-read from Dodo via API. */
+    public function dodoReturn(Request $request, Invoice $invoice): RedirectResponse
+    {
+        $this->own($invoice);
+        abort_unless(Payment::where(['invoice_id' => $invoice->id, 'gateway' => 'dodo'])->exists(), 404);
+
+        $paymentId = (string) ($request->query('payment_id') ?: $request->query('session_id'));
+        if ($paymentId !== '' && ! $invoice->isPaid()) {
+            try {
+                $payment = $this->gateways->dodo()->payment($paymentId);
+                if (($payment['status'] ?? null) === 'succeeded'
+                    && (string) ($payment['metadata']['invoice_id'] ?? '') === (string) $invoice->id) {
+                    $amountMinor = (float) ($payment['total_amount'] ?? $payment['amount'] ?? 0);
+                    $invoice = $this->billing->markPaid(
+                        $invoice,
+                        'dodo',
+                        (string) ($payment['payment_id'] ?? $paymentId),
+                        $amountMinor / 100,
+                        strtoupper((string) ($payment['currency'] ?? $invoice->currency)),
+                        $payment['checkout_session_id'] ?? null,
+                        ['payment_id' => $paymentId]
+                    );
+                }
+            } catch (Throwable) {
+                return redirect()->route('dashboard.invoices.show', $invoice)
+                    ->with('error', 'We are confirming your payment with Dodo Payments. Refresh this page in a minute.');
+            }
+        }
+
+        return $this->paid($invoice);
+    }
+
     /** Test-mode simulator: never reachable when APP_ENV=production. */
     public function testComplete(Request $request, Invoice $invoice): RedirectResponse
     {

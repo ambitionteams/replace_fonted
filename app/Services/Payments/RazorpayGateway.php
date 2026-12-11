@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Razorpay Standard Checkout (INR: UPI, RuPay, cards, net banking, wallets).
@@ -15,6 +16,8 @@ use Symfony\Component\HttpFoundation\Response;
 class RazorpayGateway implements PaymentGateway
 {
     private const API = 'https://api.razorpay.com/v1';
+
+    public function __construct(private readonly PaymentGatewaySettings $settings) {}
 
     public function key(): string
     {
@@ -33,17 +36,22 @@ class RazorpayGateway implements PaymentGateway
 
     public function available(): bool
     {
-        return filled(config('services.razorpay.key_id')) && filled(config('services.razorpay.key_secret'));
+        return $this->settings->isEnabled('razorpay')
+            && filled($this->settings->razorpayKeyId())
+            && filled($this->settings->razorpayKeySecret());
     }
 
     public function supports(string $currency): bool
     {
-        return $currency === 'INR';
+        return strtoupper($currency) === 'INR';
     }
 
     public function begin(Invoice $invoice): Response
     {
-        $order = Http::withBasicAuth(config('services.razorpay.key_id'), config('services.razorpay.key_secret'))
+        $keyId = (string) $this->settings->razorpayKeyId();
+        $keySecret = (string) $this->settings->razorpayKeySecret();
+
+        $order = Http::withBasicAuth($keyId, $keySecret)
             ->timeout(15)
             ->post(self::API.'/orders', [
                 'amount' => self::minor($invoice->total),
@@ -60,7 +68,7 @@ class RazorpayGateway implements PaymentGateway
         return response()->view('billing.pay-razorpay', [
             'invoice' => $invoice,
             'options' => [
-                'key' => config('services.razorpay.key_id'),
+                'key' => $keyId,
                 'order_id' => $order['id'],
                 'amount' => $order['amount'],
                 'currency' => $order['currency'],
@@ -75,7 +83,7 @@ class RazorpayGateway implements PaymentGateway
     /** Checkout handler signature: HMAC-SHA256 of "order_id|payment_id" with the key secret. */
     public function verifyPayment(string $orderId, string $paymentId, string $signature): bool
     {
-        $expected = hash_hmac('sha256', $orderId.'|'.$paymentId, (string) config('services.razorpay.key_secret'));
+        $expected = hash_hmac('sha256', $orderId.'|'.$paymentId, (string) $this->settings->razorpayKeySecret());
 
         return hash_equals($expected, $signature);
     }
@@ -83,9 +91,30 @@ class RazorpayGateway implements PaymentGateway
     /** X-Razorpay-Signature: HMAC-SHA256 of the raw body with the webhook secret. */
     public function verifyWebhook(string $body, string $signature): bool
     {
-        $secret = (string) config('services.razorpay.webhook_secret');
+        $secret = (string) $this->settings->razorpayWebhookSecret();
 
         return $secret !== '' && hash_equals(hash_hmac('sha256', $body, $secret), $signature);
+    }
+
+    /** @return array{ok:bool, message:string} */
+    public function testConnection(): array
+    {
+        $keyId = $this->settings->razorpayKeyId();
+        $keySecret = $this->settings->razorpayKeySecret();
+        if (! $keyId || ! $keySecret) {
+            return ['ok' => false, 'message' => 'Save Razorpay Key ID and Key Secret first.'];
+        }
+
+        try {
+            $res = Http::withBasicAuth($keyId, $keySecret)->timeout(10)->get(self::API.'/orders', ['count' => 1]);
+            if ($res->successful()) {
+                return ['ok' => true, 'message' => 'Razorpay API credentials verified (HTTP '.$res->status().').'];
+            }
+
+            return ['ok' => false, 'message' => 'Razorpay returned HTTP '.$res->status().': '.$res->json('error.description', 'Check Key ID and Key Secret.')];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Could not reach Razorpay: '.$e->getMessage()];
+        }
     }
 
     public static function minor(float|string $amount): int

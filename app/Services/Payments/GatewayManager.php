@@ -2,15 +2,26 @@
 
 namespace App\Services\Payments;
 
-/** Picks the gateways that can take a payment in a currency: preferred first, simulator last. */
+/** Picks the gateways that can take a payment in a currency: preferred first, offline/simulator last. */
 class GatewayManager
 {
     /** @var array<string, PaymentGateway> */
     private array $gateways;
 
-    public function __construct(RazorpayGateway $razorpay, StripeGateway $stripe, TestGateway $test)
-    {
-        $this->gateways = ['razorpay' => $razorpay, 'stripe' => $stripe, 'test' => $test];
+    public function __construct(
+        RazorpayGateway $razorpay,
+        StripeGateway $stripe,
+        DodoGateway $dodo,
+        OfflineGateway $offline,
+        TestGateway $test,
+    ) {
+        $this->gateways = [
+            'razorpay' => $razorpay,
+            'stripe' => $stripe,
+            'dodo' => $dodo,
+            'offline' => $offline,
+            'test' => $test,
+        ];
     }
 
     /** @return array<string, PaymentGateway> */
@@ -20,7 +31,7 @@ class GatewayManager
         $map = (array) config('billing.payments.preferred');
         $preferred = $map[$currency] ?? $map['*'] ?? null;
 
-        uksort($usable, fn ($a, $b) => [$a !== $preferred, $a === 'test'] <=> [$b !== $preferred, $b === 'test']);
+        uksort($usable, fn ($a, $b) => [$a !== $preferred, $a === 'offline', $a === 'test'] <=> [$b !== $preferred, $b === 'offline', $b === 'test']);
 
         return $usable;
     }
@@ -38,5 +49,15 @@ class GatewayManager
     public function stripe(): StripeGateway
     {
         return $this->gateways['stripe'];
+    }
+
+    public function dodo(): DodoGateway
+    {
+        return $this->gateways['dodo'];
+    }
+
+    public function offline(): OfflineGateway
+    {
+        return $this->gateways['offline'];
     }
 }

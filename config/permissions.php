@@ -70,6 +70,7 @@ return [
             'settings.brand' => 'Brand, company and contact details',
             'settings.admin_path' => 'Change the admin URL',
             'settings.notifications' => 'Order alerts and notifications',
+            'gateways.manage' => 'Configure payment gateways (Razorpay, Stripe, Dodo, Offline)',
             'themes.manage' => 'Install, preview and activate themes',
         ],
         'System' => [
@@ -194,6 +195,7 @@ return [
         'admin.registrars' => 'registrars.view',
         'admin.registrars.*' => 'registrars.manage',
 
+        'admin.gateways*' => 'gateways.manage',
         'admin.settings' => ['settings.brand', 'settings.admin_path', 'settings.notifications'],
         'admin.settings.update' => 'settings.brand',
         'admin.settings.admin-path' => 'settings.admin_path',

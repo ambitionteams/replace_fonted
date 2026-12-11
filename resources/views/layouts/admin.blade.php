@@ -37,6 +37,7 @@
             ['admin.vps-nodes', 'VPS nodes', 'cpu', 'admin.vps-nodes*', ['vps_nodes.view'], null],
         ],
         'Settings' => [
+            ['admin.gateways', 'Payment gateways', 'credit-card', 'admin.gateways*', ['gateways.manage'], null],
             ['admin.settings', 'Brand & admin URL', 'palette', 'admin.settings*', ['settings.brand', 'settings.admin_path', 'settings.notifications'], null],
             ['admin.themes', 'Themes', 'layout-template', 'admin.themes*', ['themes.manage'], null],
             ['admin.migrate', 'WHMCS import', 'database', 'admin.migrate*', ['import.whmcs'], null],

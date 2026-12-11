@@ -40,6 +40,13 @@ return [
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
     ],
 
+    'dodo' => [
+        'api_key' => env('DODO_API_KEY'),
+        'webhook_secret' => env('DODO_WEBHOOK_SECRET'),
+        'product_id' => env('DODO_PRODUCT_ID'),
+        'test_mode' => (bool) env('DODO_TEST_MODE', false),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

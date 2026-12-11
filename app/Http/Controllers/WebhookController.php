@@ -53,4 +53,40 @@ class WebhookController extends Controller
 
         return response()->json(['ok' => true]);
     }
+
+    public function dodo(Request $request): JsonResponse
+    {
+        $verified = $this->gateways->dodo()->verifyWebhook(
+            $request->getContent(),
+            (string) $request->header('webhook-id'),
+            (string) $request->header('webhook-timestamp'),
+            (string) $request->header('webhook-signature')
+        );
+        if (! $verified) {
+            return response()->json(['error' => 'invalid signature'], 400);
+        }
+
+        $event = $request->json()->all();
+        $data = $event['data'] ?? [];
+
+        if (($event['type'] ?? null) === 'payment.succeeded'
+            && ($data['status'] ?? 'succeeded') === 'succeeded'
+            && ($invoice = Invoice::find($data['metadata']['invoice_id'] ?? null))) {
+            $amountMinor = (float) ($data['total_amount'] ?? $data['amount'] ?? 0);
+            $paymentId = (string) ($data['payment_id'] ?? $data['id'] ?? '');
+            if ($paymentId !== '') {
+                $this->billing->markPaid(
+                    $invoice,
+                    'dodo',
+                    $paymentId,
+                    $amountMinor / 100,
+                    strtoupper((string) ($data['currency'] ?? $invoice->currency)),
+                    $data['checkout_session_id'] ?? null,
+                    ['event' => 'payment.succeeded']
+                );
+            }
+        }
+
+        return response()->json(['ok' => true]);
+    }
 }

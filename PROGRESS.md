@@ -4,6 +4,11 @@
 
 ## Current status
 
+**2026-12-11: Module 2 — Payment Gateways Admin UI (`/admin/gateways`) + Dodo Payments + Offline Bank/UPI complete.**
+- **Admin Payment Gateways UI (`admin.gateways`, `admin.gateways.update`, `admin.gateways.test`):** Added `Payment gateways` under Settings in `layouts/admin.blade.php` with `gateways.manage` RBAC permission (`config/permissions.php`). Admins can enable/disable **Razorpay**, **Stripe**, **Dodo Payments**, and **Offline Bank / UPI**, store encrypted write-only API & webhook secrets in `site_settings` (`App\Services\Payments\PaymentGatewaySettings`), copy exact webhook URLs, toggle Dodo Test/Live mode, and test API connectivity with 1 click without editing `.env`.
+- **Dodo Payments & Offline Drivers (`DodoGateway`, `OfflineGateway`, `GatewayManager`):** Implemented Dodo hosted Checkouts (`live.dodopayments.com` / `test.dodopayments.com`), server-side return verification (`invoices.dodo.return`), and Standard Webhooks verification (`webhooks.dodo`); added Offline Bank Transfer / UPI option that displays saved UPI ID, NEFT/IMPS/RTGS details, and instructions directly on unpaid client invoices (`dashboard/invoices/show.blade.php`).
+- **Verified & built:** Rebuilt Vite bundle (`npm run build`), warmed Blade cache (`php artisan view:cache`), and passed **51 targeted tests (866 assertions)** across `PaymentGatewaysAdminTest` (6), `PaymentGatewayTest` (5), `CheckoutTest` (9), `BillingBlueprintTest` (7), `AdminTest` (10), `StaffRolesTest` (9), `LightThemeTest` (4), and `RouteAuditTest` (1).
+
 **2026-12-10 (owner): Admin Pricing & TLDs shows only what is sold.** `PricingController::index` lists only plans in the catalogue
 (`CatalogCompiler::fromConfig()`, 77 plans in 11 groups) and notes how many old plans are hidden. Migration
 `2026_12_16_000004_remove_retired_plans` deletes retired plans (old VPS/managed/optimised, reseller, SSL, old cloud/email/shared) with

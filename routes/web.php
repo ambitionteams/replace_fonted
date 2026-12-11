@@ -177,6 +177,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/dashboard/invoices/{invoice}/pay', [Client\InvoiceController::class, 'pay'])->middleware('throttle:10,1,invoices.pay')->name('invoices.pay');
     Route::post('/dashboard/invoices/{invoice}/razorpay', [Client\InvoiceController::class, 'razorpayCallback'])->name('invoices.razorpay.callback');
     Route::get('/dashboard/invoices/{invoice}/stripe', [Client\InvoiceController::class, 'stripeReturn'])->name('invoices.stripe.return');
+    Route::get('/dashboard/invoices/{invoice}/dodo', [Client\InvoiceController::class, 'dodoReturn'])->name('invoices.dodo.return');
     Route::post('/dashboard/invoices/{invoice}/test-payment', [Client\InvoiceController::class, 'testComplete'])->name('invoices.test.complete');
 });
 
@@ -301,6 +302,10 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/themes/{slug}/activate', [Admin\ThemeController::class, 'activate'])->name('themes.activate');
         Route::delete('/themes/{slug}', [Admin\ThemeController::class, 'destroy'])->name('themes.destroy');
 
+        Route::get('/gateways', [Admin\GatewayController::class, 'index'])->name('gateways');
+        Route::put('/gateways/{gateway}', [Admin\GatewayController::class, 'update'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo', 'offline'])->name('gateways.update');
+        Route::post('/gateways/{gateway}/test', [Admin\GatewayController::class, 'test'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo'])->middleware('throttle:10,1,admin.gateways.test')->name('gateways.test');
+
         Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('settings');
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
@@ -356,3 +361,4 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
 // Gateway webhooks: CSRF-exempt (bootstrap/app.php), verified by signature.
 Route::post('/webhooks/razorpay', [WebhookController::class, 'razorpay'])->name('webhooks.razorpay');
 Route::post('/webhooks/stripe', [WebhookController::class, 'stripe'])->name('webhooks.stripe');
+Route::post('/webhooks/dodo', [WebhookController::class, 'dodo'])->name('webhooks.dodo');

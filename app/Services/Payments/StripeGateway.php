@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * Stripe Checkout (USD / EUR cards for international customers: every active currency except INR, which is Razorpay's). begin() opens a hosted Checkout Session; the
@@ -18,6 +19,8 @@ class StripeGateway implements PaymentGateway
 
     /** Seconds a webhook timestamp may be old. */
     private const TOLERANCE = 300;
+
+    public function __construct(private readonly PaymentGatewaySettings $settings) {}
 
     public function key(): string
     {
@@ -36,7 +39,7 @@ class StripeGateway implements PaymentGateway
 
     public function available(): bool
     {
-        return filled(config('services.stripe.secret'));
+        return $this->settings->isEnabled('stripe') && filled($this->settings->stripeSecret());
     }
 
     public function supports(string $currency): bool
@@ -46,7 +49,7 @@ class StripeGateway implements PaymentGateway
 
     public function begin(Invoice $invoice): Response
     {
-        $session = Http::withToken(config('services.stripe.secret'))->asForm()->timeout(15)
+        $session = Http::withToken((string) $this->settings->stripeSecret())->asForm()->timeout(15)
             ->post(self::API.'/checkout/sessions', [
                 'mode' => 'payment',
                 'client_reference_id' => (string) $invoice->id,
@@ -74,14 +77,14 @@ class StripeGateway implements PaymentGateway
 
     public function session(string $id): array
     {
-        return Http::withToken(config('services.stripe.secret'))->timeout(15)
+        return Http::withToken((string) $this->settings->stripeSecret())->timeout(15)
             ->get(self::API.'/checkout/sessions/'.rawurlencode($id))->throw()->json();
     }
 
     /** Stripe-Signature: "t=<unix>,v1=<hmac>"; HMAC-SHA256 of "<t>.<raw body>" with the endpoint secret. */
     public function verifyWebhook(string $body, string $header): bool
     {
-        $secret = (string) config('services.stripe.webhook_secret');
+        $secret = (string) $this->settings->stripeWebhookSecret();
         $parts = [];
         foreach (explode(',', $header) as $pair) {
             [$k, $v] = array_pad(explode('=', trim($pair), 2), 2, '');
@@ -100,5 +103,25 @@ class StripeGateway implements PaymentGateway
         }
 
         return false;
+    }
+
+    /** @return array{ok:bool, message:string} */
+    public function testConnection(): array
+    {
+        $secret = $this->settings->stripeSecret();
+        if (! $secret) {
+            return ['ok' => false, 'message' => 'Save your Stripe Secret Key first.'];
+        }
+
+        try {
+            $res = Http::withToken($secret)->timeout(10)->get(self::API.'/balance');
+            if ($res->successful()) {
+                return ['ok' => true, 'message' => 'Stripe API credentials verified (HTTP '.$res->status().').'];
+            }
+
+            return ['ok' => false, 'message' => 'Stripe returned HTTP '.$res->status().': '.$res->json('error.message', 'Check your Secret Key.')];
+        } catch (Throwable $e) {
+            return ['ok' => false, 'message' => 'Could not reach Stripe: '.$e->getMessage()];
+        }
     }
 }
