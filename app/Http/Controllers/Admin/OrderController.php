@@ -12,6 +12,8 @@ use App\Models\User;
 use App\Services\Billing\BillingService;
 use App\Services\Orders\OrderManager;
 use App\Services\Pricing\PricingService;
+use App\Support\AdminTable;
+use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * WHMCS-style Orders: list (status filter + search), order detail, Accept / Cancel / Fraud / Pending / Delete, and
@@ -32,21 +35,106 @@ class OrderController extends Controller
 
     public function index(Request $request): View
     {
+        $perPage = AdminTable::perPage($request);
+
+        return view('admin.orders.index', [
+            'q' => trim((string) $request->query('q')),
+            'perPage' => $perPage,
+            'perPageOptions' => AdminTable::perPageOptions(),
+            'orders' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $query = $this->filteredQuery($request);
+        Audit::log('order.exported', null, ['filters' => $request->only(['q', 'status'])]);
+
+        return AdminTable::streamCsv(
+            'orders-'.now()->format('Y-m-d').'.csv',
+            [
+                'ID', 'Order #', 'Date', 'Client #', 'Client Name', 'Client Email',
+                'Items', 'Total', 'Currency', 'Payment Status', 'Order Status', 'IP Address',
+            ],
+            function () use ($query) {
+                foreach ($query->cursor() as $order) {
+                    $invoice = $order->firstInvoice();
+                    $items = $invoice?->items
+                        ->reject(fn ($i) => $i->kind === 'discount' || ($i->meta['setup'] ?? false))
+                        ->pluck('description')
+                        ->implode('; ') ?? '';
+                    yield [
+                        $order->id,
+                        $order->number,
+                        $order->created_at?->format('Y-m-d H:i') ?? '',
+                        $order->user?->client_number ? '#'.$order->user->client_number : '',
+                        $order->user?->name ?? '',
+                        $order->user?->email ?? '',
+                        $items,
+                        number_format((float) ($invoice?->total ?? $order->total), 2, '.', ''),
+                        $order->currency,
+                        $order->paymentStatus(),
+                        $order->orderStatus(),
+                        $order->ip_address ?? '',
+                    ];
+                }
+            }
+        );
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'bulk_action' => ['required', Rule::in(['accept', 'cancel', 'fraud'])],
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer'],
+        ], [
+            'ids.required' => 'Select at least one order first.',
+        ]);
+
+        $orders = Order::whereIn('id', $data['ids'])->get();
+        $okCount = 0;
+        $failCount = 0;
+
+        foreach ($orders as $order) {
+            if ($data['bulk_action'] === 'accept') {
+                [$ok] = $this->orders->accept($order, $request->user());
+                $ok ? $okCount++ : $failCount++;
+            } else {
+                $this->orders->cancel($order, $data['bulk_action']);
+                $okCount++;
+            }
+        }
+
+        Audit::log('order.bulk_action', null, [
+            'action' => $data['bulk_action'],
+            'selected' => $orders->count(),
+            'succeeded' => $okCount,
+            'failed' => $failCount,
+        ]);
+
+        $msg = "Processed {$okCount} ".str('order')->plural($okCount).'.';
+        if ($failCount > 0) {
+            $msg .= " {$failCount} could not be accepted (unpaid or provisioning failed).";
+        }
+
+        return back()->with($okCount > 0 ? 'status' : 'error', $msg);
+    }
+
+    private function filteredQuery(Request $request): Builder
+    {
         $status = (string) $request->query('status');
         $q = trim((string) $request->query('q'));
 
-        return view('admin.orders.index', [
-            'q' => $q,
-            'orders' => Order::with(['user', 'invoices' => fn ($i) => $i->billable()->with('items')])
-                ->when(isset(Order::FILTERS[$status]), fn (Builder $query) => $query->whereIn('status', Order::FILTERS[$status]))
-                ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
-                    ->where('number', 'like', "%{$q}%")
-                    ->orWhere('id', ctype_digit($q) ? (int) $q : -1)
-                    ->orWhereHas('user', fn (Builder $u) => $u->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"))
-                    ->orWhereHas('domains', fn (Builder $d) => $d->where('name', 'like', "%{$q}%"))
-                    ->orWhereHas('services', fn (Builder $s) => $s->where('domain', 'like', "%{$q}%"))))
-                ->latest('id')->paginate(50)->withQueryString(),
-        ]);
+        return Order::with(['user', 'invoices' => fn ($i) => $i->billable()->with('items')])
+            ->when(isset(Order::FILTERS[$status]), fn (Builder $query) => $query->whereIn('status', Order::FILTERS[$status]))
+            ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
+                ->where('number', 'like', "%{$q}%")
+                ->orWhere('id', ctype_digit($q) ? (int) $q : -1)
+                ->orWhereHas('user', fn (Builder $u) => $u->where('name', 'like', "%{$q}%")->orWhere('email', 'like', "%{$q}%"))
+                ->orWhereHas('domains', fn (Builder $d) => $d->where('name', 'like', "%{$q}%"))
+                ->orWhereHas('services', fn (Builder $s) => $s->where('domain', 'like', "%{$q}%"))))
+            ->latest('id');
     }
 
     public function show(Order $order): View

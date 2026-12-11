@@ -4,25 +4,114 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AdminTable;
 use App\Support\Audit;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ClientController extends Controller
 {
     public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q'));
+        $perPage = AdminTable::perPage($request);
 
         return view('admin.clients.index', [
-            'q' => $q,
-            'clients' => User::search($q) // name, email, company, GSTIN, phone, domain, client number, support PIN
-                ->when($request->query('role'), fn ($query, $role) => $query->where('role', $role))
-                ->withCount(['services' => fn ($s) => $s->where('status', 'active'), 'domains' => fn ($d) => $d->where('status', 'active')])
-                ->latest('id')->paginate(50)->withQueryString(),
+            'q' => trim((string) $request->query('q')),
+            'perPage' => $perPage,
+            'perPageOptions' => AdminTable::perPageOptions(),
+            'clients' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $query = $this->filteredQuery($request);
+        Audit::log('client.exported', null, ['filters' => $request->only(['q', 'role'])]);
+
+        // Never export passwords, 2FA secrets, or support PINs in CSV spreadsheets.
+        return AdminTable::streamCsv(
+            'clients-'.now()->format('Y-m-d').'.csv',
+            [
+                'Client #', 'Name', 'Email', 'Company', 'Phone', 'Account Type', 'GSTIN',
+                'Location', 'Role', 'Status', 'Active Services', 'Active Domains',
+                'Wallet Balance', 'Wallet Currency', 'Joined',
+            ],
+            function () use ($query) {
+                foreach ($query->cursor() as $client) {
+                    yield [
+                        $client->client_number ? '#'.$client->client_number : '',
+                        $client->name,
+                        $client->email,
+                        $client->company ?? '',
+                        $client->phone ?? '',
+                        User::ACCOUNT_TYPES[$client->account_type] ?? 'Personal',
+                        $client->gstin ?? '',
+                        $client->stateName() ?? $client->country ?? '',
+                        $client->staffRoleName(),
+                        $client->status,
+                        (int) $client->services_count,
+                        (int) $client->domains_count,
+                        number_format((float) ($client->wallet_balance ?? 0), 2, '.', ''),
+                        $client->wallet_currency ?? '',
+                        $client->created_at?->toDateString() ?? '',
+                    ];
+                }
+            }
+        );
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'bulk_action' => ['required', Rule::in(['activate', 'deactivate', 'close'])],
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer'],
+        ], [
+            'ids.required' => 'Select at least one client first.',
+        ]);
+
+        $targetStatus = match ($data['bulk_action']) {
+            'activate' => 'active',
+            'deactivate' => 'inactive',
+            'close' => 'closed',
+        };
+
+        $users = User::whereIn('id', $data['ids'])->get();
+        $updated = 0;
+        $skipped = 0;
+
+        foreach ($users as $client) {
+            if ($client->is($request->user())) {
+                $skipped++;
+                continue;
+            }
+            if ($client->isAdministrator() && $targetStatus !== 'active' && User::activeAdministrators()->count() <= 1) {
+                $skipped++;
+                continue;
+            }
+            if ($client->status !== $targetStatus) {
+                $client->forceFill(['status' => $targetStatus])->save();
+            }
+            $updated++;
+        }
+
+        Audit::log('client.bulk_action', null, [
+            'action' => $data['bulk_action'],
+            'selected' => $users->count(),
+            'updated' => $updated,
+            'skipped' => $skipped,
+        ]);
+
+        $msg = "Updated {$updated} ".str('account')->plural($updated)." to {$targetStatus}.";
+        if ($skipped > 0) {
+            $msg .= " {$skipped} skipped (self or last active administrator protected).";
+        }
+
+        return back()->with($updated > 0 ? 'status' : 'error', $msg);
     }
 
     /**
@@ -76,5 +165,15 @@ class ClientController extends Controller
         Audit::log('user.updated', $user, $data);
 
         return back()->with('status', 'Account updated.');
+    }
+
+    private function filteredQuery(Request $request): Builder
+    {
+        $q = trim((string) $request->query('q'));
+
+        return User::search($q) // name, email, company, GSTIN, phone, domain, client number, support PIN
+            ->when($request->query('role'), fn ($query, $role) => $query->where('role', $role))
+            ->withCount(['services' => fn ($s) => $s->where('status', 'active'), 'domains' => fn ($d) => $d->where('status', 'active')])
+            ->latest('id');
     }
 }

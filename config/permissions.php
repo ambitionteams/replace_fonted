@@ -141,25 +141,30 @@ return [
         'admin.staff*' => 'staff.manage',
 
         'admin.clients' => 'clients.view',
+        'admin.clients.export' => 'clients.view',
         'admin.clients.show' => 'clients.view',
         'admin.clients.pin' => 'clients.view',
+        'admin.clients.bulk' => 'clients.edit',
         'admin.clients.update' => 'clients.edit',
         'admin.clients.wallet' => 'wallet.topup',
 
         'admin.orders' => 'orders.view',
+        'admin.orders.export' => 'orders.view',
         'admin.orders.show' => 'orders.view',
-        'admin.orders.*' => 'orders.manage',               // create, store, status (accept / cancel / fraud / pending), destroy; mark paid also needs invoices.mark_paid
+        'admin.orders.*' => 'orders.manage',               // create, store, bulk, status (accept / cancel / fraud / pending), destroy; mark paid also needs invoices.mark_paid
 
         'admin.invoices' => 'invoices.view',
+        'admin.invoices.export' => 'invoices.view',
         'admin.invoices.show' => 'invoices.view',
         'admin.invoices.paid' => 'invoices.mark_paid',
         'admin.invoices.refund*' => 'invoices.refund',
         'admin.invoices.*' => 'invoices.manage',
-        'admin.wallet' => 'wallet.view',
+        'admin.wallet*' => 'wallet.view',
         'admin.coupons' => 'coupons.view',
         'admin.coupons.*' => 'coupons.manage',
 
         'admin.services' => 'services.view',
+        'admin.services.export' => 'services.view',
         'admin.services.show' => 'services.view',
         'admin.services.vps.reinstall' => 'vps.reinstall',
         'admin.services.vps.*' => 'vps.control',

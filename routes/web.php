@@ -198,13 +198,17 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
 
     Route::middleware('staff:support,billing')->group(function () {
         Route::get('/clients', [Admin\ClientController::class, 'index'])->name('clients');
-        Route::get('/clients/{user}', [Admin\ClientController::class, 'show'])->name('clients.show');
+        Route::get('/clients/export', [Admin\ClientController::class, 'export'])->name('clients.export');
+        Route::get('/clients/{user}', [Admin\ClientController::class, 'show'])->whereNumber('user')->name('clients.show');
         Route::post('/clients/verify-pin', [Admin\ClientController::class, 'pin'])->middleware('throttle:20,1,admin.clients.pin')->name('clients.pin');
     });
-    Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->name('clients.update');
+    Route::post('/clients/bulk', [Admin\ClientController::class, 'bulk'])->middleware(['staff:admin', 'throttle:30,1,admin.clients.bulk'])->name('clients.bulk');
+    Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->whereNumber('user')->name('clients.update');
 
     Route::middleware('staff:billing')->group(function () {
         Route::get('/services', [Admin\ServiceController::class, 'index'])->name('services');
+        Route::get('/services/export', [Admin\ServiceController::class, 'export'])->name('services.export');
+        Route::post('/services/bulk', [Admin\ServiceController::class, 'bulk'])->middleware('throttle:30,1,admin.services.bulk')->name('services.bulk');
         Route::post('/services/{service}/action', [Admin\ServiceController::class, 'action'])->name('services.action');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/export', [Admin\DomainController::class, 'export'])->name('domains.export');
@@ -214,11 +218,14 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/domains/{domain}/action', [Admin\DomainController::class, 'action'])->name('domains.action');
         Route::post('/domains/{domain}/epp', [Admin\DomainController::class, 'epp'])->middleware('throttle:20,1,admin.domains.epp')->name('domains.epp');
         Route::get('/invoices', [Admin\InvoiceController::class, 'index'])->name('invoices');
-        Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->name('invoices.show');
+        Route::get('/invoices/export', [Admin\InvoiceController::class, 'export'])->name('invoices.export');
+        Route::post('/invoices/bulk', [Admin\InvoiceController::class, 'bulk'])->middleware('throttle:30,1,admin.invoices.bulk')->name('invoices.bulk');
+        Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
         Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
 
         Route::get('/wallet', [Admin\WalletController::class, 'index'])->name('wallet');
+        Route::get('/wallet/export', [Admin\WalletController::class, 'export'])->name('wallet.export');
         Route::post('/clients/{user}/wallet', [Admin\WalletController::class, 'store'])->middleware('throttle:30,1,admin.clients.wallet')->name('clients.wallet');
 
         Route::get('/coupons', [Admin\CouponController::class, 'index'])->name('coupons');
@@ -233,6 +240,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     // Guarded by config/permissions.php: admin.orders + admin.orders.show = orders.view, the rest orders.manage.
     Route::prefix('orders')->name('orders')->group(function () {
         Route::get('/', [Admin\OrderController::class, 'index'])->name('');
+        Route::get('/export', [Admin\OrderController::class, 'export'])->name('.export');
+        Route::post('/bulk', [Admin\OrderController::class, 'bulk'])->middleware('throttle:30,1,admin.orders.bulk')->name('.bulk');
         Route::get('/new', [Admin\OrderController::class, 'create'])->name('.create');
         Route::post('/', [Admin\OrderController::class, 'store'])->middleware('throttle:30,1,admin.orders.store')->name('.store');
         Route::get('/{order}', [Admin\OrderController::class, 'show'])->whereNumber('order')->name('.show');

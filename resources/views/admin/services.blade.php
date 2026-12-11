@@ -1,22 +1,70 @@
 @extends('layouts.admin', ['title' => 'Services'])
 
-@section('admin')
-<x-ui.page-header title="Services" description="Hosting, VPS and email services. Actions run the same automation as billing: the panel account or VM changes first, then the status here." />
+@php $canManage = auth()->user()->hasPermission('services.manage'); @endphp
 
-@include('admin.partials.search', ['placeholder' => 'Domain, username or client email', 'filters' => [
-    'status' => ['Status', ['' => 'All', 'active' => 'Active', 'pending' => 'Pending', 'suspended' => 'Suspended', 'terminated' => 'Terminated', 'cancelled' => 'Cancelled']],
-    'renewing' => ['Renewing', ['' => 'Any time', '10' => 'In the next 10 days', '30' => 'In the next 30 days']],
-    'errors' => ['Problems', ['' => 'Any', '1' => 'Provisioning errors']],
-]])
+@section('admin')
+<x-ui.page-header title="Services" description="Hosting, VPS and email services. Actions run the same automation as billing: the panel account or VM changes first, then the status here.">
+    <x-slot:actions>
+        <form method="GET" action="{{ route('admin.services.export') }}" class="inline-flex">
+            @foreach (request()->only(['q', 'status', 'renewing', 'errors']) as $k => $v)
+                @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
+            @endforeach
+            <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
+        </form>
+    </x-slot:actions>
+</x-ui.page-header>
+
+@include('admin.partials.search', [
+    'placeholder' => 'Domain, username, IP or client email',
+    'selected' => ['per_page' => (string) $perPage],
+    'filters' => [
+        'status' => ['Status', ['' => 'All', 'active' => 'Active', 'pending' => 'Pending', 'suspended' => 'Suspended', 'terminated' => 'Terminated', 'cancelled' => 'Cancelled']],
+        'renewing' => ['Renewing', ['' => 'Any time', '10' => 'In the next 10 days', '30' => 'In the next 30 days']],
+        'errors' => ['Problems', ['' => 'Any', '1' => 'Provisioning errors']],
+        'per_page' => ['Rows', $perPageOptions],
+    ],
+])
+
+@if ($canManage)
+    @include('admin.partials.bulk-bar', [
+        'formId' => 'services-bulk-form',
+        'action' => route('admin.services.bulk'),
+        'options' => [
+            'suspend' => 'Suspend services',
+            'unsuspend' => 'Unsuspend services',
+            'provision' => 'Provision / Retry create',
+        ],
+        'paginator' => $services,
+        'noun' => 'services',
+        'selectAllId' => 'services-select-all',
+        'rowClass' => 'service-row-check',
+    ])
+@endif
 
 <x-ui.table label="Services" :empty="$services->isEmpty()" empty-title="No services match" empty-icon="server">
-    <x-slot:head><th scope="col">Service</th><th scope="col">Client</th><th scope="col">Server / VM</th><th scope="col">Next due</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    <x-slot:head>
+        @if ($canManage)
+            <th scope="col" class="w-10"><input type="checkbox" id="services-select-all" aria-label="Select all services on this page" class="size-4 rounded border-line-strong text-cobalt focus:ring-cobalt"></th>
+        @endif
+        <th scope="col">Service</th>
+        <th scope="col">Client</th>
+        <th scope="col">Server / VM</th>
+        <th scope="col">Next due</th>
+        <th scope="col">Status</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
+    </x-slot:head>
     @foreach ($services as $service)
         @php
             $canProvision = ($service->isServer() ? blank($service->vm_id) : ! $service->server_id) && in_array($service->status, ['active', 'pending'], true);
             $form = 'svc-act-'.$service->id;
         @endphp
         <tr>
+            @if ($canManage)
+                <td>
+                    <input type="checkbox" name="ids[]" value="{{ $service->id }}" form="services-bulk-form"
+                           aria-label="Select service #{{ $service->id }}" class="service-row-check size-4 rounded border-line-strong text-cobalt focus:ring-cobalt">
+                </td>
+            @endif
             <td class="min-w-52 max-w-[19rem]">
                 <a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">#{{ $service->id }} {{ $service->name() }}</a>
                 @if ($service->domain)<span class="block truncate text-xs">{{ $service->domain }}</span>@endif
@@ -71,5 +119,12 @@
         </tr>
     @endforeach
 </x-ui.table>
-<div class="mt-4">{{ $services->links('admin.partials.pager') }}</div>
+
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-ink-soft">
+        Showing <span class="font-semibold text-ink">{{ $services->firstItem() ?? 0 }}–{{ $services->lastItem() ?? 0 }}</span>
+        of <span class="font-semibold text-ink">{{ number_format($services->total()) }}</span> services
+    </p>
+    <div>{{ $services->links('admin.partials.pager') }}</div>
+</div>
 @endsection

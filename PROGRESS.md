@@ -4,6 +4,16 @@
 
 ## Current status
 
+**2026-12-11: Module 3 — High-Scale Admin Operations (CSV Export, `25/50/100/250` Pagination, Bulk Actions) complete.**
+- **Shared High-Scale Helper (`App\Support\AdminTable`, `resources/views/admin/partials/bulk-bar.blade.php`, `search.blade.php`):** Added `AdminTable::perPage()` (`25/50/100/250`, defaulting to `50`) and `AdminTable::streamCsv()` (UTF-8 BOM, cursor-streamed row-by-row for low memory, `csvSafe()` Excel formula-injection protection) plus reusable bulk-action bar with select-all JS.
+- **5 Admin Modules Upgraded (Services, Clients, Invoices, Orders, Wallet):**
+  - **Services (`admin.services.export`, `admin.services.bulk`):** Filtered CSV export, selectable rows/page, bulk `suspend / unsuspend / provision` (`services.manage`).
+  - **Clients (`admin.clients.export`, `admin.clients.bulk`):** Filtered CSV export (never leaks `support_pin` or passwords), selectable rows/page, bulk `activate / deactivate / close` (`clients.edit`) with self & last-admin protection.
+  - **Invoices (`admin.invoices.export`, `admin.invoices.bulk`):** Filtered CSV export, selectable rows/page, bulk `remind` (queues `InvoiceReminder`) & `cancel` (`invoices.manage`, skips paid invoices).
+  - **Orders (`admin.orders.export`, `admin.orders.bulk`):** Filtered CSV export, selectable rows/page, bulk `accept / cancel / fraud` (`orders.manage`).
+  - **Wallet (`admin.wallet.export`):** Filtered transaction ledger CSV export & selectable rows/page.
+- **Verified & built:** Rebuilt Vite assets (`npm run build`), warmed Blade views (`php artisan view:cache`), and passed **HighScaleAdminOpsTest** (3/3, 63 assertions), **AdminTest** (10/10, 247 assertions), **StaffRolesTest** (9/9, 236 assertions), **LightThemeTest** (4/4, 17 assertions), and **RouteAuditTest** (1/1, 52 assertions) after final edit (plus `AdminDomainsTest`, `OrdersTest`, `ClientIdentityTest`, `WalletTest` earlier on identical backend).
+
 **2026-12-11: Module 2 — Payment Gateways Admin UI (`/admin/gateways`) + Dodo Payments + Offline Bank/UPI complete.**
 - **Admin Payment Gateways UI (`admin.gateways`, `admin.gateways.update`, `admin.gateways.test`):** Added `Payment gateways` under Settings in `layouts/admin.blade.php` with `gateways.manage` RBAC permission (`config/permissions.php`). Admins can enable/disable **Razorpay**, **Stripe**, **Dodo Payments**, and **Offline Bank / UPI**, store encrypted write-only API & webhook secrets in `site_settings` (`App\Services\Payments\PaymentGatewaySettings`), copy exact webhook URLs, toggle Dodo Test/Live mode, and test API connectivity with 1 click without editing `.env`.
 - **Dodo Payments & Offline Drivers (`DodoGateway`, `OfflineGateway`, `GatewayManager`):** Implemented Dodo hosted Checkouts (`live.dodopayments.com` / `test.dodopayments.com`), server-side return verification (`invoices.dodo.return`), and Standard Webhooks verification (`webhooks.dodo`); added Offline Bank Transfer / UPI option that displays saved UPI ID, NEFT/IMPS/RTGS details, and instructions directly on unpaid client invoices (`dashboard/invoices/show.blade.php`).

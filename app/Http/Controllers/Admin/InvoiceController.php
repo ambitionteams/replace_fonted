@@ -3,30 +3,116 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\InvoiceReminder;
 use App\Models\Invoice;
 use App\Services\Billing\BillingService;
+use App\Support\AdminTable;
 use App\Support\Audit;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class InvoiceController extends Controller
 {
     public function index(Request $request): View
     {
-        $status = $request->query('status');
-        $q = trim((string) $request->query('q'));
+        $perPage = AdminTable::perPage($request);
 
         return view('admin.invoices.index', [
-            'q' => $q,
-            'invoices' => Invoice::with('user')
-                ->when($status === 'overdue', fn ($query) => $query->where('status', 'unpaid')->whereDate('due_at', '<', today()))
-                ->when($status && $status !== 'overdue', fn ($query) => $query->where('status', $status))
-                ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('id', ctype_digit($q) ? (int) $q : -1)
-                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%"))))
-                ->latest('id')->paginate(50)->withQueryString(),
+            'q' => trim((string) $request->query('q')),
+            'perPage' => $perPage,
+            'perPageOptions' => AdminTable::perPageOptions(),
+            'invoices' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
         ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $query = $this->filteredQuery($request);
+        Audit::log('invoice.exported', null, ['filters' => $request->only(['q', 'status'])]);
+
+        return AdminTable::streamCsv(
+            'invoices-'.now()->format('Y-m-d').'.csv',
+            [
+                'ID', 'Invoice #', 'Type', 'Client #', 'Client Name', 'Client Email',
+                'Date', 'Due Date', 'Paid Date', 'Subtotal', 'CGST', 'SGST', 'IGST', 'Total', 'Currency', 'Status',
+            ],
+            function () use ($query) {
+                foreach ($query->cursor() as $invoice) {
+                    $status = $invoice->status === 'unpaid' && $invoice->due_at?->lt(today()) ? 'overdue' : $invoice->status;
+                    yield [
+                        $invoice->id,
+                        $invoice->displayNumber(),
+                        $invoice->type,
+                        $invoice->user?->client_number ? '#'.$invoice->user->client_number : '',
+                        $invoice->user?->name ?? '',
+                        $invoice->user?->email ?? '',
+                        $invoice->created_at?->toDateString() ?? '',
+                        $invoice->due_at?->toDateString() ?? '',
+                        $invoice->paid_at?->toDateString() ?? '',
+                        number_format((float) $invoice->subtotal, 2, '.', ''),
+                        number_format((float) $invoice->cgst, 2, '.', ''),
+                        number_format((float) $invoice->sgst, 2, '.', ''),
+                        number_format((float) $invoice->igst, 2, '.', ''),
+                        number_format((float) $invoice->total, 2, '.', ''),
+                        $invoice->currency,
+                        $status,
+                    ];
+                }
+            }
+        );
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'bulk_action' => ['required', Rule::in(['remind', 'cancel'])],
+            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids.*' => ['integer'],
+        ], [
+            'ids.required' => 'Select at least one invoice first.',
+        ]);
+
+        $invoices = Invoice::with('user')->whereIn('id', $data['ids'])->get();
+        $processed = 0;
+        $skipped = 0;
+
+        foreach ($invoices as $invoice) {
+            if ($invoice->status !== 'unpaid') {
+                $skipped++;
+                continue;
+            }
+
+            if ($data['bulk_action'] === 'cancel') {
+                $invoice->update(['status' => 'cancelled']);
+                Audit::log('invoice.cancelled', $invoice);
+            } else {
+                $isOverdue = $invoice->due_at?->lt(today()) ?? false;
+                $kind = $isOverdue ? 'overdue' : 'reminder';
+                $days = $isOverdue ? 0 : max(0, (int) today()->diffInDays($invoice->due_at, false));
+                Mail::to($invoice->user)->send(new InvoiceReminder($invoice, $kind, $days));
+            }
+            $processed++;
+        }
+
+        Audit::log('invoice.bulk_action', null, [
+            'action' => $data['bulk_action'],
+            'selected' => $invoices->count(),
+            'processed' => $processed,
+            'skipped' => $skipped,
+        ]);
+
+        $verb = $data['bulk_action'] === 'cancel' ? 'Cancelled' : 'Sent reminders for';
+        $msg = "{$verb} {$processed} ".str('invoice')->plural($processed).'.';
+        if ($skipped > 0) {
+            $msg .= " {$skipped} skipped (only unpaid invoices apply).";
+        }
+
+        return back()->with($processed > 0 ? 'status' : 'error', $msg);
     }
 
     public function show(Invoice $invoice): View
@@ -56,5 +142,18 @@ class InvoiceController extends Controller
         Audit::log('invoice.cancelled', $invoice);
 
         return back()->with('status', 'Invoice cancelled.');
+    }
+
+    private function filteredQuery(Request $request): Builder
+    {
+        $status = $request->query('status');
+        $q = trim((string) $request->query('q'));
+
+        return Invoice::with('user')
+            ->when($status === 'overdue', fn ($query) => $query->where('status', 'unpaid')->whereDate('due_at', '<', today()))
+            ->when($status && $status !== 'overdue', fn ($query) => $query->where('status', $status))
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('id', ctype_digit($q) ? (int) $q : -1)
+                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%"))))
+            ->latest('id');
     }
 }

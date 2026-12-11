@@ -1,4 +1,4 @@
-{{-- GET filter bar (toolbar above a table). $filters: [name => [label, options]] selects; $placeholder: shows the search box; $q: search text. --}}
+{{-- GET filter bar (toolbar above a table). $filters: [name => [label, options]] selects; $selected: [name => value]; $placeholder: search box; $q: search text. --}}
 <form method="GET" class="mb-4 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs" role="search">
     <div class="flex flex-wrap items-end gap-3">
         @isset($placeholder)
@@ -10,11 +10,11 @@
         @foreach ($filters ?? [] as $name => [$label, $options])
             <div class="grid min-w-[9.5rem] gap-1.5">
                 <x-ui.label :for="'f-'.$name">{{ $label }}</x-ui.label>
-                <x-ui.select :id="'f-'.$name" :name="$name" :options="$options" :selected="request($name, array_key_first($options))" />
+                <x-ui.select :id="'f-'.$name" :name="$name" :options="$options" :selected="$selected[$name] ?? request($name, array_key_first($options))" />
             </div>
         @endforeach
         <x-ui.button variant="outline" icon="list-filter">Filter</x-ui.button>
-        @if (collect(array_keys($filters ?? []))->push('q')->contains(fn ($k) => filled(request($k))))
+        @if (collect(array_keys($filters ?? []))->reject(fn ($k) => $k === 'per_page')->push('q')->contains(fn ($k) => filled(request($k))))
             <x-ui.button variant="ghost" :href="url()->current()">Reset</x-ui.button>
         @endif
     </div>
