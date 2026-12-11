@@ -71,6 +71,7 @@ return [
             'settings.admin_path' => 'Change the admin URL',
             'settings.notifications' => 'Order alerts and notifications',
             'gateways.manage' => 'Configure payment gateways (Razorpay, Stripe, Dodo, Offline)',
+            'mail.templates' => 'Edit email templates and send mass mail',
             'themes.manage' => 'Install, preview and activate themes',
         ],
         'System' => [
@@ -142,6 +143,7 @@ return [
 
         'admin.clients' => 'clients.view',
         'admin.clients.export' => 'clients.view',
+        'admin.clients.emails.resend' => ['clients.edit', 'tickets.reply'],
         'admin.clients.show' => 'clients.view',
         'admin.clients.pin' => 'clients.view',
         'admin.clients.bulk' => 'clients.edit',
@@ -155,6 +157,7 @@ return [
 
         'admin.invoices' => 'invoices.view',
         'admin.invoices.export' => 'invoices.view',
+        'admin.invoices.pdf' => 'invoices.view',
         'admin.invoices.show' => 'invoices.view',
         'admin.invoices.paid' => 'invoices.mark_paid',
         'admin.invoices.refund*' => 'invoices.refund',
@@ -201,6 +204,8 @@ return [
         'admin.registrars.*' => 'registrars.manage',
 
         'admin.gateways*' => 'gateways.manage',
+        'admin.email-templates*' => 'mail.templates',
+        'admin.mass-mail*' => 'mail.templates',
         'admin.settings' => ['settings.brand', 'settings.admin_path', 'settings.notifications'],
         'admin.settings.update' => 'settings.brand',
         'admin.settings.admin-path' => 'settings.admin_path',

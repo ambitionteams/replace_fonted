@@ -7,6 +7,8 @@
         'domains' => ['Domains', 'globe', $client->domains->count()],
         'invoices' => ['Invoices', 'receipt-indian-rupee', $invoices->count()],
         'tickets' => ['Tickets', 'life-buoy', $tickets->count()],
+        'emails' => ['Emails', 'mail', $emailLogs->count()],
+        'activity' => ['Activity', 'history', $activityLogs->count()],
     ];
 @endphp
 
@@ -92,6 +94,48 @@
                         <tr>
                             <td><a href="{{ route('admin.tickets.show', $ticket) }}" class="font-semibold text-ink hover:text-cobalt hover:underline"><span class="text-cobalt">#{{ $ticket->number }}</span> {{ $ticket->subject }}</a></td>
                             <td class="w-32"><x-status :status="$ticket->status" /></td>
+                        </tr>
+                    @endforeach
+                </x-ui.table>
+            </x-ui.tabs.panel>
+
+            <x-ui.tabs.panel name="emails">
+                <x-ui.table label="Emails sent" :empty="$emailLogs->isEmpty()" empty-title="No emails logged yet" empty-text="Invoices, order confirmations, ticket replies, and mass mail sent to this client appear here." empty-icon="mail">
+                    <x-slot:head><th scope="col">Date</th><th scope="col">Subject &amp; message</th><th scope="col">Type</th><th scope="col">By</th>@if ($staff->hasAnyPermission('clients.edit', 'tickets.reply'))<th scope="col"><span class="sr-only">Actions</span></th>@endif</x-slot:head>
+                    @foreach ($emailLogs as $log)
+                        <tr>
+                            <td class="whitespace-nowrap">{{ $log->created_at?->format('j M Y, H:i') }}</td>
+                            <td class="min-w-60 max-w-[26rem]">
+                                <span class="block font-semibold text-ink">{{ $log->subject }}</span>
+                                <details class="mt-1">
+                                    <summary class="cursor-pointer text-xs text-cobalt hover:underline">Preview body</summary>
+                                    <pre class="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-lg border border-line-sky bg-ice/60 p-3 font-sans text-xs text-ink-strong">{{ $log->body }}</pre>
+                                </details>
+                            </td>
+                            <td class="whitespace-nowrap text-xs font-mono">{{ $log->mailable ?: 'System' }}</td>
+                            <td class="whitespace-nowrap text-sm">{{ $log->sentBy?->name ?? 'System' }}</td>
+                            @if ($staff->hasAnyPermission('clients.edit', 'tickets.reply'))
+                                <td class="text-right whitespace-nowrap">
+                                    <form method="POST" action="{{ route('admin.clients.emails.resend', [$client, $log]) }}">
+                                        @csrf
+                                        <x-ui.button type="submit" variant="outline" size="sm" icon="send">Resend<span class="sr-only"> {{ $log->subject }}</span></x-ui.button>
+                                    </form>
+                                </td>
+                            @endif
+                        </tr>
+                    @endforeach
+                </x-ui.table>
+            </x-ui.tabs.panel>
+
+            <x-ui.tabs.panel name="activity">
+                <x-ui.table label="Client activity log" :empty="$activityLogs->isEmpty()" empty-title="No activity recorded yet" empty-icon="history">
+                    <x-slot:head><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">IP</th></x-slot:head>
+                    @foreach ($activityLogs as $entry)
+                        <tr>
+                            <td class="whitespace-nowrap">{{ $entry->created_at?->format('j M Y, H:i') }}</td>
+                            <td class="font-mono text-xs text-ink">{{ $entry->action }}</td>
+                            <td class="whitespace-nowrap text-sm">{{ $entry->user?->name ?? 'System' }}</td>
+                            <td class="whitespace-nowrap font-mono text-xs">{{ $entry->ip ?? '—' }}</td>
                         </tr>
                     @endforeach
                 </x-ui.table>

@@ -151,6 +151,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/invoices', [Client\InvoiceController::class, 'index'])->name('invoices');
         Route::post('/invoices/pay-all', [Client\InvoiceController::class, 'payAll'])->middleware('throttle:10,1,dashboard.invoices.pay-all')->name('invoices.pay-all');
         Route::get('/invoices/{invoice}', [Client\InvoiceController::class, 'show'])->name('invoices.show');
+        Route::get('/invoices/{invoice}/pdf', [Client\InvoiceController::class, 'pdf'])->name('invoices.pdf');
 
         Route::get('/tickets', [Client\TicketController::class, 'index'])->name('tickets');
         Route::get('/tickets/new', [Client\TicketController::class, 'create'])->name('tickets.create');
@@ -200,6 +201,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/clients', [Admin\ClientController::class, 'index'])->name('clients');
         Route::get('/clients/export', [Admin\ClientController::class, 'export'])->name('clients.export');
         Route::get('/clients/{user}', [Admin\ClientController::class, 'show'])->whereNumber('user')->name('clients.show');
+        Route::post('/clients/{user}/emails/{emailLog}/resend', [Admin\ClientController::class, 'resendEmail'])->whereNumber(['user', 'emailLog'])->middleware('throttle:20,1,admin.clients.emails.resend')->name('clients.emails.resend');
         Route::post('/clients/verify-pin', [Admin\ClientController::class, 'pin'])->middleware('throttle:20,1,admin.clients.pin')->name('clients.pin');
     });
     Route::post('/clients/bulk', [Admin\ClientController::class, 'bulk'])->middleware(['staff:admin', 'throttle:30,1,admin.clients.bulk'])->name('clients.bulk');
@@ -221,6 +223,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/invoices/export', [Admin\InvoiceController::class, 'export'])->name('invoices.export');
         Route::post('/invoices/bulk', [Admin\InvoiceController::class, 'bulk'])->middleware('throttle:30,1,admin.invoices.bulk')->name('invoices.bulk');
         Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
+        Route::get('/invoices/{invoice}/pdf', [Admin\InvoiceController::class, 'pdf'])->whereNumber('invoice')->name('invoices.pdf');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
         Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
 
@@ -314,6 +317,15 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/gateways', [Admin\GatewayController::class, 'index'])->name('gateways');
         Route::put('/gateways/{gateway}', [Admin\GatewayController::class, 'update'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo', 'offline'])->name('gateways.update');
         Route::post('/gateways/{gateway}/test', [Admin\GatewayController::class, 'test'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo'])->middleware('throttle:10,1,admin.gateways.test')->name('gateways.test');
+
+        Route::get('/email-templates', [Admin\EmailTemplateController::class, 'index'])->name('email-templates');
+        Route::get('/email-templates/{slug}', [Admin\EmailTemplateController::class, 'edit'])->name('email-templates.edit');
+        Route::put('/email-templates/{slug}', [Admin\EmailTemplateController::class, 'update'])->name('email-templates.update');
+        Route::post('/email-templates/{slug}/reset', [Admin\EmailTemplateController::class, 'reset'])->name('email-templates.reset');
+        Route::post('/email-templates/{slug}/test', [Admin\EmailTemplateController::class, 'test'])->middleware('throttle:10,1,admin.email-templates.test')->name('email-templates.test');
+
+        Route::get('/mass-mail', [Admin\MassMailController::class, 'index'])->name('mass-mail');
+        Route::post('/mass-mail', [Admin\MassMailController::class, 'send'])->middleware('throttle:5,1,admin.mass-mail.send')->name('mass-mail.send');
 
         Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('settings');
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');

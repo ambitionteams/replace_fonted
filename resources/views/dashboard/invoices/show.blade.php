@@ -12,6 +12,9 @@
         <span>{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
     </p>
     <x-slot:actions>
+        @if (! $invoice->isMassPay())
+            <x-ui.button variant="outline" icon="download" :href="route('dashboard.invoices.pdf', $invoice)">Download PDF</x-ui.button>
+        @endif
         <x-ui.button type="button" variant="outline" icon="printer" data-print>Print / save as PDF</x-ui.button>
     </x-slot:actions>
 </x-ui.page-header>

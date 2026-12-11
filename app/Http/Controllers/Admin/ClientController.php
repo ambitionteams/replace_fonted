@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\MassMailMessage;
+use App\Models\AuditLog;
+use App\Models\EmailLog;
 use App\Models\User;
 use App\Support\AdminTable;
 use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -135,13 +139,52 @@ class ClientController extends Controller
 
     public function show(User $user): View
     {
+        $emailLogs = $user->emailLogs()->with('sentBy:id,name')->latest('id')->limit(30)->get();
+        $activityLogs = AuditLog::with('user:id,name')
+            ->where(fn ($q) => $q->where('user_id', $user->id)
+                ->orWhere(fn ($s) => $s->where('subject_type', (new User)->getMorphClass())->where('subject_id', $user->id)))
+            ->latest('id')
+            ->limit(30)
+            ->get();
+
         return view('admin.clients.show', [
             'client' => $user->load(['services' => fn ($q) => $q->latest(), 'domains' => fn ($q) => $q->latest()]),
             'invoices' => $user->invoices()->latest('id')->limit(20)->get(),
             'tickets' => $user->tickets()->latest('id')->limit(10)->get(),
+            'emailLogs' => $emailLogs,
+            'activityLogs' => $activityLogs,
             'walletLines' => $user->walletTransactions()->limit(5)->get(),
             'walletCurrency' => $user->wallet_currency ?? app(\App\Services\Billing\BillingService::class)->currencyFor($user),
         ]);
+    }
+
+    public function resendEmail(Request $request, User $user, EmailLog $emailLog): RedirectResponse
+    {
+        abort_unless($emailLog->user_id === $user->id || strcasecmp($emailLog->to_email, $user->email) === 0, 404);
+
+        $staff = $request->user();
+        Mail::to($user->email)->send(new MassMailMessage(
+            $emailLog->subject,
+            $emailLog->body,
+            $staff->id,
+            'ResentEmail'
+        ));
+
+        EmailLog::create([
+            'user_id' => $user->id,
+            'to_email' => strtolower($user->email),
+            'subject' => $emailLog->subject,
+            'body' => $emailLog->body,
+            'mailable' => 'ResentEmail',
+            'status' => 'queued',
+            'sent_by_id' => $staff->id,
+            'created_at' => now(),
+        ]);
+
+        Audit::log('client.email_resent', $user, ['email_log_id' => $emailLog->id, 'subject' => $emailLog->subject]);
+
+        return redirect()->to(route('admin.clients.show', $user).'#emails')
+            ->with('status', 'Email queued to resend to '.$user->email.'.');
     }
 
     /** Account status (clients.edit) and, with staff.manage, the role. */

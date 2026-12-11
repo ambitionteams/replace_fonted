@@ -4,6 +4,13 @@
 
 ## Current status
 
+**2026-12-11: Milestone 3A — Client Email/Activity Logs, Email Template Editor, Mass Mail & Direct PDF GST Invoices complete.**
+- **Automatic Email Log + Client Profile Tabs (`database/migrations/2026_12_17_000001`, `App\Listeners\LogSentEmail`, `EmailLog`, `admin/clients/show.blade.php`):** Automatically logs every outgoing mail via `MessageSent` (redacting 6-digit OTPs and passwords), adds full-width **Emails** (preview body + 1-click Resend via `admin.clients.emails.resend`) and **Activity** tabs to `/admin/clients/{user}`.
+- **Admin Email Template Editor (`App\Services\Mail\EmailTemplateManager`, `EmailTemplateController`, `/admin/email-templates`):** Manages 6 built-in templates (`order_confirmation`, `invoice_reminder`, `invoice_overdue`, `ticket_replied`, `vps_ready`, `welcome_client`) with DB overrides, safe literal `strtr()` token rendering, rendered preview, send-test to staff, and reset-to-default (`mail.templates` RBAC).
+- **Admin Mass Mail (`MassMailController`, `MassMailMessage`, `/admin/mass-mail`):** Filter clients by account status, service status, product group, or billing currency; preview live recipient count; queue personalized emails (`{{client_name}}`, `{{client_email}}`, `{{client_number}}`, `{{brand}}`) with `EmailLog` & `AuditLog` tracking.
+- **Direct Downloadable PDF GST Invoices (`App\Services\Billing\InvoicePdf`):** Zero-dependency pure-PHP A4 `%PDF-1.4` generator with seller/client GSTIN, Place of Supply, SAC, CGST/SGST/IGST breakdown, LUT export note, and captured payments, wired to **Download PDF** on both Client (`dashboard.invoices.pdf`) and Admin (`admin.invoices.pdf`).
+- **Verified & built:** Migrated DB (`59.40ms`), rebuilt Vite bundle (`npm run build`), warmed Blade views (`php artisan view:cache`), and passed **51 tests (934 assertions)** across `Milestone3CommunicationAndPdfTest` (5), `ClientIdentityTest` (6), `BillingBlueprintTest` (7), `CheckoutTest` (9), `AdminTest` (10), `StaffRolesTest` (9), `LightThemeTest` (4), and `RouteAuditTest` (1).
+
 **2026-12-11: Module 3 — High-Scale Admin Operations (CSV Export, `25/50/100/250` Pagination, Bulk Actions) complete.**
 - **Shared High-Scale Helper (`App\Support\AdminTable`, `resources/views/admin/partials/bulk-bar.blade.php`, `search.blade.php`):** Added `AdminTable::perPage()` (`25/50/100/250`, defaulting to `50`) and `AdminTable::streamCsv()` (UTF-8 BOM, cursor-streamed row-by-row for low memory, `csvSafe()` Excel formula-injection protection) plus reusable bulk-action bar with select-all JS.
 - **5 Admin Modules Upgraded (Services, Clients, Invoices, Orders, Wallet):**

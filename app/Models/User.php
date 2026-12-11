@@ -305,6 +305,11 @@ class User extends Authenticatable
         return $this->hasMany(Ticket::class);
     }
 
+    public function emailLogs(): HasMany
+    {
+        return $this->hasMany(EmailLog::class);
+    }
+
     /** Active, enabled Administrators (at least one must always remain). */
     public static function activeAdministrators(): \Illuminate\Database\Eloquent\Builder
     {

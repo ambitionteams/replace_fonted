@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\WalletService;
 use App\Services\Payments\GatewayManager;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,18 @@ class InvoiceController extends Controller
             'invoice' => $invoice,
             'gateways' => $invoice->status === 'unpaid' ? $this->gateways->forCurrency($invoice->currency) : [],
             'walletCanPay' => $invoice->status === 'unpaid' && app(WalletService::class)->canPay($invoice->user, (float) $invoice->total, $invoice->currency),
+        ]);
+    }
+
+    public function pdf(Invoice $invoice, InvoicePdf $pdf): Response
+    {
+        $this->own($invoice);
+        abort_if($invoice->isMassPay(), 404);
+
+        return response($pdf->render($invoice), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$pdf->filename($invoice).'"',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

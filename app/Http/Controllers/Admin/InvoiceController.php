@@ -6,11 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Mail\InvoiceReminder;
 use App\Models\Invoice;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\InvoicePdf;
 use App\Support\AdminTable;
 use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -118,6 +120,17 @@ class InvoiceController extends Controller
     public function show(Invoice $invoice): View
     {
         return view('admin.invoices.show', ['invoice' => $invoice->load('items', 'payments', 'user')]);
+    }
+
+    public function pdf(Invoice $invoice, InvoicePdf $pdf): Response
+    {
+        abort_if($invoice->isMassPay(), 404);
+
+        return response($pdf->render($invoice), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$pdf->filename($invoice).'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     /** Records an offline payment (bank transfer, cheque, cash) through the same idempotent path as the gateways. */

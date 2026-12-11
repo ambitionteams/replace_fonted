@@ -8,6 +8,11 @@
         <span>Client: <a href="{{ route('admin.clients.show', $invoice->user) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->user->name }} ({{ $invoice->user->email }})</a></span>
     </div>
     <x-slot:actions>
+        @if (! $invoice->isMassPay())
+            <form method="GET" action="{{ route('admin.invoices.pdf', $invoice) }}" class="inline-flex">
+                <x-ui.button type="submit" variant="outline" icon="download">Download PDF</x-ui.button>
+            </form>
+        @endif
         <x-ui.button type="button" variant="outline" icon="printer" data-print>Print / save as PDF</x-ui.button>
         @if ($invoice->status === 'unpaid')
             <x-ui.button type="button" variant="destructive-outline" icon="ban" data-dialog-open="inv-cancel">Cancel invoice</x-ui.button>
