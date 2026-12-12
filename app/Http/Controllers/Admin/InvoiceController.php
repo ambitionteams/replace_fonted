@@ -160,14 +160,18 @@ class InvoiceController extends Controller
             'reference.required_unless' => 'Enter the gateway refund ID or bank/UPI reference (leave empty only when crediting wallet).',
         ]);
 
-        $note = $refunds->issue(
-            $invoice,
-            $request->user(),
-            (float) $data['amount'],
-            $data['method'],
-            $data['reason'],
-            $data['reference'] ?? null
-        );
+        try {
+            $note = $refunds->issue(
+                $invoice,
+                $request->user(),
+                (float) $data['amount'],
+                $data['method'],
+                $data['reason'],
+                $data['reference'] ?? null
+            );
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e->errorBag('refund'); // show it in the refund form, like the request validation above
+        }
 
         return back()->with('status', "Issued credit note {$note->number} for {$note->currency} ".number_format((float) $note->total, 2).'.');
     }

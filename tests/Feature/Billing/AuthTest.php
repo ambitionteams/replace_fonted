@@ -73,6 +73,29 @@ class AuthTest extends BillingTestCase
         $this->get(route('checkout'))->assertOk()->assertSee('Billing address'); // address is asked at checkout
     }
 
+    public function test_the_client_area_opens_only_after_the_email_code(): void
+    {
+        Mail::fake();
+        $this->post(route('register.store'), $this->details())->assertRedirect(route('verify-email'));
+        $user = User::sole();
+
+        $code = null;
+        Mail::assertSent(EmailVerificationCode::class, function (EmailVerificationCode $mail) use (&$code) {
+            $code = $mail->code;
+
+            return true;
+        });
+
+        // Dashboard and every client page wait for the code.
+        $this->get(route('dashboard'))->assertRedirect(route('verify-email'));
+        $this->get(route('dashboard.services'))->assertRedirect(route('verify-email'));
+        $this->get(route('dashboard.invoices'))->assertRedirect(route('verify-email'));
+
+        $this->post(route('verify-email.check'), ['code' => $code])->assertRedirect(route('dashboard.invoices'));
+        $this->assertNotNull($user->fresh()->email_verified_at);
+        $this->get(route('dashboard'))->assertOk();
+    }
+
     public function test_a_code_expires_and_a_new_one_can_be_sent(): void
     {
         Mail::fake();

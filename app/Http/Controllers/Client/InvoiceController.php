@@ -55,6 +55,7 @@ class InvoiceController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$pdf->filename($invoice).'"',
             'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex',
         ]);
     }
 
@@ -67,6 +68,7 @@ class InvoiceController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$pdf->filename($creditNote).'"',
             'X-Content-Type-Options' => 'nosniff',
+            'X-Robots-Tag' => 'noindex',
         ]);
     }
 

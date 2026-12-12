@@ -114,7 +114,8 @@ Route::middleware('auth')->group(function () {
     });
 
     // Client area
-    Route::prefix('dashboard')->name('dashboard.')->group(function () {
+    // Client area: only after the 6-digit email code is confirmed (owner, 2026-12-12).
+    Route::middleware('email.code')->prefix('dashboard')->name('dashboard.')->group(function () {
         Route::get('/services', [Client\ServiceController::class, 'index'])->name('services');
         Route::get('/services/{service}', [Client\ServiceController::class, 'show'])->name('services.show');
         Route::post('/services/{service}/renew', [Client\ServiceController::class, 'renew'])->name('services.renew');
@@ -179,7 +180,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/security/two-factor/recovery-codes', [Client\SecurityController::class, 'recovery'])->middleware('throttle:5,1,security.recovery')->name('security.recovery');
         Route::delete('/security/two-factor', [Client\SecurityController::class, 'disable'])->middleware('throttle:5,1,security.disable')->name('security.disable');
     });
-    Route::get('/dashboard', Client\DashboardController::class)->name('dashboard');
+    Route::get('/dashboard', Client\DashboardController::class)->middleware('email.code')->name('dashboard');
 
     // Paying an invoice (gateway start + return URLs)
     Route::post('/dashboard/invoices/{invoice}/pay', [Client\InvoiceController::class, 'pay'])->middleware('throttle:10,1,invoices.pay')->name('invoices.pay');

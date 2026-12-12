@@ -4,6 +4,14 @@
 
 ## Current status
 
+**2026-12-12 (owner): login page + email code for the client area.** `x-auth-shell` puts the brand panel left and the form
+right (aurora, colour strip, gradient chips) for login/register/reset. The `email.code` middleware now guards `/dashboard` and every
+`dashboard.*` route, not only checkout: a new account opens its client area only after the 6-digit code (`EmailCode`, sent at
+sign-up; imported WHMCS clients and staff are pre-verified). Test: `AuthTest::test_the_client_area_opens_only_after_the_email_code`.
+Production needs real SMTP in `.env` (`MAIL_MAILER=smtp`, …; test from /admin/settings), locally codes go to the log.
+Also fixed: client invoice/credit-note PDFs send `X-Robots-Tag: noindex`; refund over-limit errors land in the `refund` bag.
+Full suite: 313 passed.
+
 **2026-12-12 (owner): header like the live site.** Offer utility bar above the header (`ambition.offer_bar`, prices from
 `ambition_pricing.domain_offers`, links to `/offers#special-offers`); primary nav Domains, Hosting, VPS, **AI VPS** (`hosting.agent`),
 Email; Agency only in the footer; AI Hosting retired (`/ai-hosting` 301 → AI Agent VPS, removed from footer and sitemap; the `ai`

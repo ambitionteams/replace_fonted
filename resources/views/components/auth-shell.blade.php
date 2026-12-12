@@ -6,20 +6,22 @@
 --}}
 @props(['title', 'description' => null, 'icon' => null, 'iconTone' => 'cobalt', 'size' => 'sm', 'aside' => true, 'center' => false])
 @php
-    $chip = ['cobalt' => 'bg-cobalt-tint text-cobalt ring-cobalt/10', 'amber' => 'bg-amber-tint text-amber-strong ring-amber/20', 'emerald' => 'bg-emerald-tint text-emerald-strong ring-emerald/15'][$iconTone] ?? 'bg-cobalt-tint text-cobalt ring-cobalt/10';
+    $chip = ['cobalt' => 'var(--color-cobalt)', 'amber' => 'var(--color-amber-strong)', 'emerald' => 'var(--color-emerald-strong)'][$iconTone] ?? 'var(--color-cobalt)';
 @endphp
 <section class="hero-light relative overflow-hidden px-4 py-12 sm:py-20">
+    <div aria-hidden="true" class="aurora"><span></span><span></span><span></span><span></span></div>
     <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
     <div @class([
         'relative mx-auto grid items-start gap-8',
-        'max-w-5xl lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]' => $aside,
+        'max-w-5xl lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-center' => $aside, // brand panel left, form right
         'max-w-md' => ! $aside && $size === 'sm',
         'max-w-xl' => ! $aside && $size === 'lg',
     ])>
-        <div @class(['w-full rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-lift)]', 'mx-auto max-w-md' => $aside && $size === 'sm', 'mx-auto max-w-xl' => $aside && $size === 'lg', 'text-center' => $center])>
+        <div @class(['relative w-full rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-lift)]', 'mx-auto max-w-md' => $aside && $size === 'sm', 'mx-auto max-w-xl' => $aside && $size === 'lg', 'text-center' => $center])>
+            <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1.5 rounded-t-xl bg-linear-to-r from-cobalt via-violet to-rose"></span>
             <div class="p-6 sm:p-8">
                 @if ($icon)
-                    <span @class(['grid size-11 place-items-center rounded-xl ring-1 ring-inset', $chip, 'mx-auto' => $center]) aria-hidden="true"><x-lucide :name="$icon" class="size-5.5" /></span>
+                    <span @class(['tile-chip size-11 rounded-xl', 'mx-auto' => $center]) style="--tile: {{ $chip }}" aria-hidden="true"><x-lucide :name="$icon" class="size-5.5" /></span>
                 @endif
                 <h1 @class(['text-balance text-[1.75rem] font-bold leading-tight tracking-tight sm:text-3xl', 'mt-5' => $icon])>{{ $title }}</h1>
                 @if ($description)<p class="mt-2 text-pretty text-ink-soft">{{ $description }}</p>@endif
@@ -31,13 +33,13 @@
         </div>
 
         @if ($aside)
-            <aside class="hidden rounded-xl border border-line-sky bg-paper/70 p-7 shadow-[var(--shadow-card)] backdrop-blur lg:block" aria-label="Why {{ config('ambition.brand') }}">
+            <aside class="tile tile-wash hidden p-7 backdrop-blur lg:order-first lg:block" style="--tile: var(--color-indigo)" aria-label="Why {{ config('ambition.brand') }}">
                 <x-logo />
                 <p class="mt-4 text-[0.9375rem]">{{ config('ambition.tagline') }}</p>
                 <ul class="mt-6 space-y-4">
                     @foreach (config('ambition.cart_trust', []) as [$tIcon, $tTitle, $tNote])
-                        <li class="flex gap-3">
-                            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-tint text-emerald-strong" aria-hidden="true"><x-lucide :name="$tIcon" class="size-4.5" /></span>
+                        <li class="feature-tile flex gap-3">
+                            <span class="tile-chip size-9" aria-hidden="true"><x-lucide :name="$tIcon" class="size-4.5" /></span>
                             <span class="min-w-0 text-sm"><span class="block font-semibold text-ink">{{ $tTitle }}</span>{{ $tNote }}</span>
                         </li>
                     @endforeach
