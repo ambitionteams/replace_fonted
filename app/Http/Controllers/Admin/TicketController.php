@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
+use App\Models\User;
 use App\Services\Support\TicketService;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +32,45 @@ class TicketController extends Controller
         ]);
     }
 
-    public function show(Ticket $ticket): View
+    /** "Open ticket" for a client: find them by name, email, client ID, domain or support PIN, then write the first message. */
+    public function create(Request $request): View
+    {
+        $find = trim((string) $request->query('find'));
+        $client = $request->filled('client') ? User::where('role', 'client')->find($request->integer('client')) : null;
+
+        return view('admin.tickets.create', [
+            'find' => $find,
+            'client' => $client,
+            'matches' => $client || $find === '' ? collect() : User::where('role', 'client')->search($find)
+                ->orderBy('name')->limit(20)->get(['id', 'name', 'email', 'company', 'client_number']),
+            'services' => $client ? $client->services()->whereNotIn('status', ['cancelled', 'terminated'])->latest('id')->limit(200)->get() : collect(),
+        ]);
+    }
+
+    public function store(Request $request, TicketService $tickets): RedirectResponse
+    {
+        $data = $request->validate([
+            'user_id' => ['required', 'integer', Rule::exists('users', 'id')->where('role', 'client')],
+            'department' => ['required', Rule::in(array_keys(TicketService::departments()))],
+            'service_id' => ['nullable', 'integer', Rule::exists('services', 'id')->where('user_id', (int) $request->input('user_id'))],
+            'priority' => ['required', Rule::in(array_keys(TicketService::PRIORITIES))],
+            'subject' => ['required', 'string', 'max:150'],
+            'body' => ['required', 'string', 'max:20000'],
+            'status' => ['required', Rule::in(['answered', 'open', 'closed'])],
+            'send_email' => ['boolean'],
+        ] + TicketService::attachmentRules(), [], ['body' => 'message', 'service_id' => 'service', 'attachments.*' => 'attachment']);
+
+        $client = User::findOrFail($data['user_id']);
+        $ticket = $tickets->openForClient($client, $request->user(), $data['department'], $data['subject'], $data['body'],
+            $data['service_id'] ?? null, $data['priority'], $request->file('attachments', []), $data['status'], $request->boolean('send_email'));
+        Audit::log('ticket.staff_opened', $ticket, ['client' => $client->id, 'emailed' => $request->boolean('send_email')]);
+
+        return redirect()->route('admin.tickets.show', $ticket)
+            ->with('status', 'Ticket #'.$ticket->number.' opened for '.$client->name.($request->boolean('send_email') ? ' and emailed to them.' : '.'));
+    }
+
+    public function show(
+Ticket $ticket): View
     {
         return view('admin.tickets.show', ['ticket' => $ticket->load('messages.attachments', 'user', 'service')]);
     }

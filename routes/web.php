@@ -337,6 +337,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
 
     Route::middleware('staff:support')->group(function () {
         Route::get('/tickets', [Admin\TicketController::class, 'index'])->name('tickets');
+        Route::get('/tickets/new', [Admin\TicketController::class, 'create'])->name('tickets.create');
+        Route::post('/tickets', [Admin\TicketController::class, 'store'])->middleware('throttle:30,1,admin.tickets.store')->name('tickets.store');
         Route::get('/tickets/{ticket}', [Admin\TicketController::class, 'show'])->name('tickets.show');
         Route::post('/tickets/{ticket}/reply', [Admin\TicketController::class, 'reply'])->name('tickets.reply');
         Route::put('/tickets/{ticket}', [Admin\TicketController::class, 'update'])->name('tickets.update');

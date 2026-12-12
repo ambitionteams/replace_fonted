@@ -10,12 +10,12 @@ use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
-/** Tells a client that support answered their ticket. Reply-To is the support desk. */
+/** Tells a client that support answered their ticket (or opened one for them: $opened). Reply-To is the support desk. */
 class TicketReplied extends Mailable
 {
     use Queueable;
 
-    public function __construct(public Ticket $ticket, public TicketMessage $reply) {}
+    public function __construct(public Ticket $ticket, public TicketMessage $reply, public bool $opened = false) {}
 
     public function envelope(): Envelope
     {

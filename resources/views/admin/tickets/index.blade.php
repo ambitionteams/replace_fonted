@@ -1,7 +1,13 @@
 @extends('layouts.admin', ['title' => 'Tickets'])
 
 @section('admin')
-<x-ui.page-header icon="life-buoy" tone="rose" title="Tickets" description="The support queue. Waiting for us shows open tickets and new customer replies, oldest reply first." />
+<x-ui.page-header icon="life-buoy" tone="rose" title="Tickets" description="The support queue. Waiting for us shows open tickets and new customer replies, oldest reply first.">
+    <x-slot:actions>
+        @can('tickets.reply')
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.tickets.create')">Open ticket</x-ui.button>
+        @endcan
+    </x-slot:actions>
+</x-ui.page-header>
 
 @include('admin.partials.search', ['filters' => [
     'status' => ['Show', ['waiting' => 'Waiting for us', 'all' => 'All', 'answered' => 'Answered', 'closed' => 'Closed']],

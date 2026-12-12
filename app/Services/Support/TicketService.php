@@ -57,8 +57,43 @@ class TicketService
         return $ticket;
     }
 
+    /**
+     * Staff open a ticket for a client (WHMCS "Open ticket" in the admin): the first message is from staff,
+     * the client gets the usual ticket email with a link, and it waits for the client (status answered by default).
+     *
+     * @param list<UploadedFile> $files
+     */
+    public function openForClient(User $client, User $staff, string $department, string $subject, string $body, ?int $serviceId = null, string $priority = 'normal', array $files = [], string $status = 'answered', bool $email = true): Ticket
+    {
+        [$ticket, $message] = DB::transaction(function () use ($client, $staff, $department, $subject, $body, $serviceId, $priority, $files, $status) {
+            $ticket = Ticket::create([
+                'user_id' => $client->id,
+                'service_id' => $serviceId,
+                'number' => $this->number(),
+                'department' => $department,
+                'subject' => $subject,
+                'priority' => $priority,
+                'status' => $status,
+                'last_reply_at' => now(),
+            ]);
+
+            return [$ticket, $this->message($ticket, $staff, $body, staff: true, files: $files)];
+        });
+
+        if ($email) {
+            try {
+                Mail::to($client->email)->send(new TicketReplied($ticket->fresh(['user']), $message, opened: true));
+            } catch (Throwable $e) {
+                Log::error('Ticket opened email failed.', ['ticket' => $ticket->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $ticket;
+    }
+
     /** @param list<UploadedFile> $files */
-    public function reply(Ticket $ticket, User $user, string $body, array $files = []): TicketMessage
+    public function reply(
+Ticket $ticket, User $user, string $body, array $files = []): TicketMessage
     {
         $message = DB::transaction(fn () => $this->message($ticket, $user, $body, files: $files));
         $ticket->update(['status' => 'customer_reply', 'last_reply_at' => now()]);

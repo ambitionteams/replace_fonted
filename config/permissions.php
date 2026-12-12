@@ -203,6 +203,8 @@ return [
         'admin.tickets.show' => 'tickets.view',
         'admin.tickets.attachment' => 'tickets.view',
         'admin.tickets.reply' => 'tickets.reply',
+        'admin.tickets.create' => 'tickets.reply',
+        'admin.tickets.store' => 'tickets.reply',
         'admin.tickets.*' => 'tickets.manage',
 
         'admin.pricing' => 'pricing.view',

@@ -4,6 +4,10 @@
 
 ## Current status
 
+- Admin "Open ticket" (owner, 2026-12-12, WHMCS Open Ticket): `/{admin}/tickets/new` (`admin.tickets.create` / `admin.tickets.store`, permission `tickets.reply`), button on Tickets and on the client page. Find the client by email, name, client ID (#N), domain or support PIN (`User::search`), pick department, priority, related service (only that client's), subject, message, up to 5 attachments (5 MB each, `billing.attachments`), status after (default Answered) and "Email the client" (`TicketReplied` with `opened`). `TicketService::openForClient()`, audited `ticket.staff_opened`. Clients already attach files when opening and replying. Tests: `tests/Feature/Admin/AdminOpenTicketTest.php`.
+- Scale: `User::search` matches domains/services with one IN subquery each instead of a correlated EXISTS per client; migration `2026_12_19_000002` indexes tickets (status, last_reply_at) and users (role, status), (role, created_at).
+- Next step: owner to decide on the simpler WHMCS-style pricing screens (proposal in chat: Products list + per-plan pricing page; domain pricing table with one-row edit, auto-convert USD/EUR, bulk margin). Run `php artisan migrate --force` on the server.
+
 - ResellerClub fixes (owner, 2026-12-12): a refused call (HTTP 403 HTML, the usual "IP not on the allow-list") now says so in plain words and shows the IP this server really connects from (`EmailProviderSettingsController::outgoingIp()`, `email_providers.ip_echo_url`), never the HTML. Customer ID is optional: blank = each client gets their own ResellerClub customer (looked up by email via `customers/details.json`, else `customers/v2/signup.json` from their billing details; saved in `provider_data.customer_id`), like ordering in the panel. Requests send repeated keys for lists (`ResellerClubClient::query()`).
 - Domain search: new source "ResellerClub" (`Lookup\ResellerClubLookup`, `domains/available.json`, uses the Email provider account). Registrar API option now adds/updates the registrar right there (pick ConnectReseller / Namecheap / GoDaddy, enter its fields, sandbox; saved to Registrars and switched on), or picks a saved account.
 

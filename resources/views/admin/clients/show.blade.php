@@ -25,6 +25,7 @@
     </div>
     <x-slot:actions>
         @if ($staff->hasPermission('wallet.topup'))<x-ui.button variant="outline" icon="wallet" href="#wallet">Wallet</x-ui.button>@endif
+        @if ($staff->hasPermission('tickets.reply') && $client->role === 'client')<x-ui.button variant="outline" icon="life-buoy" :href="route('admin.tickets.create', ['client' => $client->id])">Open ticket</x-ui.button>@endif
         @if ($staff->hasPermission('orders.manage') && $client->role === 'client')
             <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create', ['client' => $client->id])">Add new order</x-ui.button>
         @endif

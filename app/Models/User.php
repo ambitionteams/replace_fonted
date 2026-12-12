@@ -255,8 +255,9 @@ class User extends Authenticatable
         return $query->where(function (Builder $w) use ($term, $like, $number) {
             $w->where('email', 'like', $like)->orWhere('name', 'like', $like)->orWhere('company', 'like', $like)
                 ->orWhere('gstin', 'like', $like)->orWhere('phone', 'like', $like)
-                ->orWhereHas('domains', fn (Builder $d) => $d->where('name', 'like', $like))
-                ->orWhereHas('services', fn (Builder $s) => $s->where('domain', 'like', $like));
+                // One pass over each table (IN subquery), not a correlated EXISTS per client row: stays fast at 50k+ services.
+                ->orWhereIn('id', Domain::query()->select('user_id')->where('name', 'like', $like))
+                ->orWhereIn('id', Service::query()->select('user_id')->whereNotNull('domain')->where('domain', 'like', $like));
             if ($number !== null) {
                 $w->orWhere('client_number', $number)->orWhere('legacy_whmcs_client_id', $number);
             }
