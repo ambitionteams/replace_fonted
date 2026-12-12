@@ -360,7 +360,7 @@ tests/Feature/Dns/DnsManagerTest.php
 
 ## 8. Workflow & handoff rule
 
-- Work on the assigned `claude/*` branch; commit with clear messages; run `php artisan test` and `npm run build` before committing.
+- **One branch only: `main`** (owner, 2026-12-12). Commit and push straight to `main`; never create `claude/*` or feature branches; commit with clear messages; run `php artisan test` and `npm run build` before committing.
 - Setup from a fresh clone: `composer install && npm install && cp .env.example .env && php artisan key:generate && touch database/database.sqlite && php artisan migrate --seed && npm run build`.
 - **After EVERY completed task or prompt, update `PROGRESS.md`** with: (a) completed files & routes,
   (b) current architecture notes, (c) the exact next step to execute. Then commit.
