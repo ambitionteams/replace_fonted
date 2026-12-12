@@ -293,6 +293,17 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### ▶ Resume here (session paused 2026-12-12, owner: "बाकी कल करते हैं")
+Done today (all on `main`, 350 tests green): AmbitionHost-to-AmbitionHost transfers with recipient code (49cfc4e), admin SMTP
+(49cfc4e), offers follow the currency switcher (0ea5f22), branded no-link emails + welcome mail + password reset by code (86a51d3,
+needs `artisan migrate --force` on the server for `welcome_sent_at`), wallet add funds + `/admin/transactions` + one-use transaction
+IDs + new logo (edd107b), logo line over the A removed (290826e).
+Open with the owner before building anything new:
+- Owner to fill Settings → Outgoing email (SMTP) and send a test; then switch on the sign-up email code and `ADMIN_REQUIRE_2FA`.
+- Owner to verify ResellerClub email with a test order; optionally send the original logo file for an exact match.
+- The WHMCS-style pricing UI proposal is still unanswered: do not build it without the owner's yes.
+- Then continue with the list below.
+
 ### ▶ Exact next step to execute (owner, 2026-12-10)
 1. **Next Module — Payment Gateways Admin UI (`/admin/gateways`) & Scalable Tables Rollout:**
    - Admin Payment Gateways settings UI to configure/enable/disable **Razorpay**, **Stripe**, **Dodo Payments**, and Offline UPI/Bank (encrypted keys, test mode toggle, webhook URLs).
