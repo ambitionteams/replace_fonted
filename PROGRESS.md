@@ -4,6 +4,9 @@
 
 ## Current status
 
+- Contact form: on desktop the message box grows to the card height, so no blank space under "Send message" (form `lg:flex-col`, field `lg:flex-1`).
+
+
 **2026-12-12 (owner): colourful inner-page heroes, contact numbers, Workspace page.** Hero illustrations (`components/art/`):
 `legal-doc` (legal pages via `layouts/document` `$art`: points tick in, stamp, note; hero `top` alignment + "Our policies" chips),
 `about-network` (brand + locations from `ambition.about.locations`), `sales-chat` (Example chat, `ambition.sales.chat`),

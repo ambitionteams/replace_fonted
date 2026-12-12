@@ -21,7 +21,7 @@
 
     <div class="grid gap-8 lg:grid-cols-[1.5fr_1fr] [&>*]:min-w-0">
         {{-- Enquiry form --}}
-        <form method="POST" action="{{ route('contact.store') }}" class="ring-spin relative rounded-xl border border-transparent bg-paper p-6 shadow-[var(--shadow-lift)] sm:p-8" novalidate>
+        <form method="POST" action="{{ route('contact.store') }}" class="ring-spin relative rounded-xl border border-transparent bg-paper p-6 shadow-[var(--shadow-lift)] sm:p-8 lg:flex lg:flex-col" novalidate>
             @csrf
             <h2 class="text-2xl font-bold tracking-tight">Send us a message</h2>
             <p class="mt-1 text-sm">{{ $c['reply_time'] }}</p>
@@ -52,7 +52,7 @@
                 <x-ui.field name="subject" id="c-subject" label="Subject" required />
             </div>
 
-            <x-ui.field name="message" id="c-message" label="Message" type="textarea" rows="6" required class="mt-5"
+            <x-ui.field name="message" id="c-message" label="Message" type="textarea" rows="6" required class="mt-5 lg:flex-1 lg:grid-rows-[auto_1fr]"
                         placeholder="Tell us about your website, traffic or the problem you're seeing." />
 
             {{-- Honeypot: hidden from people and screen readers; bots fill it. --}}
