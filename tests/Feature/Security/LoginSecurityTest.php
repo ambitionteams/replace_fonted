@@ -56,7 +56,9 @@ class LoginSecurityTest extends TestCase
     public function test_two_factor_setup_challenge_and_recovery_code(): void
     {
         $totp = app(Totp::class);
-        $user = User::factory()->create(['email' => 'tfa@client.in', 'password' => 'Password123']);
+        // Authenticator apps are for staff (clients use the emailed code, TransferAndTwoStepTest).
+        config(['admin.require_two_factor' => false]);
+        $user = User::factory()->create(['email' => 'tfa@client.in', 'password' => 'Password123', 'role' => 'billing']);
 
         $this->actingAs($user)->post(route('dashboard.security.start'))->assertRedirect(route('dashboard.security'));
         $this->get(route('dashboard.security'))->assertOk()->assertSee('<svg', false)->assertSee('Turn on');
@@ -78,7 +80,7 @@ class LoginSecurityTest extends TestCase
         $this->assertGuest();
 
         // A recovery code works once.
-        $this->post(route('two-factor.verify'), ['code' => strtoupper($codes[0])])->assertRedirect(route('dashboard'));
+        $this->post(route('two-factor.verify'), ['code' => strtoupper($codes[0])])->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->assertCount(7, $user->refresh()->two_factor_recovery_codes);
 

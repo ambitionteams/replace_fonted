@@ -10,7 +10,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header title="Brand & settings" description="Your company details for the whole site, outgoing email and GST invoices. Saving applies them immediately; new invoices print the new legal name, address and GSTIN, issued invoices keep theirs." />
+<x-ui.page-header icon="palette" tone="rose" title="Brand & settings" description="Your company details for the whole site, outgoing email and GST invoices. Saving applies them immediately; new invoices print the new legal name, address and GSTIN, issued invoices keep theirs." />
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
     @if (count($sections) > 1)

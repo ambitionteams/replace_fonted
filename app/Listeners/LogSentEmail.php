@@ -25,6 +25,7 @@ class LogSentEmail
                 ?: trim(preg_replace('/\s+/', ' ', strip_tags((string) $event->message->getHtmlBody())) ?? '');
 
             $body = $this->redact($subject, (string) $rawBody);
+            $subject = $this->redact($subject, $subject); // "123456 is your verification code"
             $mailable = isset($event->data['__laravel_notification'])
                 ? class_basename((string) $event->data['__laravel_notification'])
                 : ($event->data['mailableName'] ?? null);

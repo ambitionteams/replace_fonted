@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Invoices'])
 
 @section('client')
-<x-ui.page-header title="Invoices" description="GST tax invoices for every payment. Open one to print it or save it as a PDF.">
+<x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="GST tax invoices for every payment. Open one to print it or save it as a PDF.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="wallet" :href="route('dashboard.wallet')">Wallet</x-ui.button>
     </x-slot:actions>

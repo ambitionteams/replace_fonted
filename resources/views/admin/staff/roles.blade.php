@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Roles & permissions'])
 
 @section('admin')
-<x-ui.page-header title="Roles & permissions" :breadcrumb="[['Staff', route('admin.staff')], ['Roles']]"
+<x-ui.page-header icon="shield-check" tone="violet" title="Roles & permissions" :breadcrumb="[['Staff', route('admin.staff')], ['Roles']]"
     description="Each role is a checklist of what its staff can open and change. Built-in roles can be adjusted but not deleted; the Administrator role always has full access.">
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.staff.roles.create')">New role</x-ui.button></x-slot:actions>
 </x-ui.page-header>

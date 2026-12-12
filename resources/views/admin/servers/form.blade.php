@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => $server->exists ? $server->name : 'Add server'])
 
 @section('admin')
-<x-ui.page-header :title="$server->exists ? 'Edit '.$server->name : 'Add a server'" :breadcrumb="[['Servers', route('admin.servers')], [$server->exists ? $server->name : 'Add']]"
+<x-ui.page-header icon="hard-drive" tone="cyan" :title="$server->exists ? 'Edit '.$server->name : 'Add a server'" :breadcrumb="[['Servers', route('admin.servers')], [$server->exists ? $server->name : 'Add']]"
     description="API access to a cPanel/WHM or DirectAdmin server. Credentials are stored encrypted and never shown again.">
     @if ($server->exists)
         <x-slot:actions><x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="del-server">Remove this server</x-ui.button></x-slot:actions>

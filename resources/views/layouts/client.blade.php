@@ -12,6 +12,7 @@
     $badges = [
         'invoices' => $user->invoices()->billable()->where('status', 'unpaid')->count(),
         'tickets' => $user->tickets()->where('status', 'answered')->count(),
+        'transfers' => \App\Models\ServiceTransfer::open()->where('to_user_id', $user->id)->count(),
     ];
     $nav = [
         ['dashboard', 'Dashboard overview', 'layout-dashboard', 'dashboard', null],
@@ -21,6 +22,7 @@
         ['dashboard.invoices', 'Billing & GST invoices', 'receipt-indian-rupee', 'dashboard.invoices*', 'invoices'],
         ['dashboard.quotes', 'Quotes', 'file-text', 'dashboard.quotes*', null],
         ['dashboard.wallet', 'Wallet', 'wallet', 'dashboard.wallet*', null],
+        ['dashboard.transfers', 'Transfers', 'arrow-right-left', 'dashboard.transfers*', 'transfers'],
         ['dashboard.tickets', 'Support tickets', 'life-buoy', 'dashboard.tickets*', 'tickets'],
         ['dashboard.security', 'Security & 2FA', 'shield-check', 'dashboard.security*', null],
         ['dashboard.account', 'Account profile', 'user-round', 'dashboard.account*', null],

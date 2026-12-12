@@ -6,7 +6,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header title="Pricing & TLDs" :description="'Every price on the site, the cart and invoices comes from here. Enter amounts per month (per year for yearly products) before tax. Leave a '.$currencies->where('is_default', false)->pluck('code')->implode('/').' price empty to convert it from '.$defaultCurrency.' with the exchange rate.'" />
+<x-ui.page-header icon="tags" tone="rose" title="Pricing & TLDs" :description="'Every price on the site, the cart and invoices comes from here. Enter amounts per month (per year for yearly products) before tax. Leave a '.$currencies->where('is_default', false)->pluck('code')->implode('/').' price empty to convert it from '.$defaultCurrency.' with the exchange rate.'" />
 
 @if ($hiddenRetired)
     <x-ui.alert variant="info" icon="archive" class="mb-4">{{ $hiddenRetired }} old {{ \Illuminate\Support\Str::plural('plan', $hiddenRetired) }} no longer sold {{ $hiddenRetired === 1 ? 'is' : 'are' }} hidden here: existing client services still renew on {{ $hiddenRetired === 1 ? 'it' : 'them' }} at their own recurring amount.</x-ui.alert>

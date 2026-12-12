@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Quotes'])
 
 @section('client')
-<x-ui.page-header title="Quotes" description="Custom proposals prepared for your account. Accept a quote to generate a payable GST invoice immediately." />
+<x-ui.page-header icon="file-text" tone="violet" title="Quotes" description="Custom proposals prepared for your account. Accept a quote to generate a payable GST invoice immediately." />
 
 <x-ui.table label="Your quotes" :empty="$quotes->isEmpty()" empty-title="No quotes yet" empty-text="Custom quotes sent by our sales team will show up here." empty-icon="file-text">
     <x-slot:head><th scope="col">Quote #</th><th scope="col">Subject</th><th scope="col">Valid until</th><th scope="col" class="num">Total</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></x-slot:head>

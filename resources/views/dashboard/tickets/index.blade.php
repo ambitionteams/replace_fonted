@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Support tickets'])
 
 @section('client')
-<x-ui.page-header title="Support tickets" :description="config('ambition.contact.hours')">
+<x-ui.page-header icon="life-buoy" tone="rose" title="Support tickets" :description="config('ambition.contact.hours')">
     <x-slot:actions>
         <x-ui.button variant="primary" icon="message-square-plus" :href="route('dashboard.tickets.create')">Open a ticket</x-ui.button>
     </x-slot:actions>

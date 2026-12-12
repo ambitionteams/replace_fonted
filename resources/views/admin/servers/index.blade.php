@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Servers'])
 
 @section('admin')
-<x-ui.page-header title="Servers" description="cPanel/WHM and DirectAdmin servers that hosting accounts are created on. New accounts go to the least-full active server of the plan's type.">
+<x-ui.page-header icon="hard-drive" tone="cyan" title="Servers" description="cPanel/WHM and DirectAdmin servers that hosting accounts are created on. New accounts go to the least-full active server of the plan's type.">
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.servers.create')">Add server</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 

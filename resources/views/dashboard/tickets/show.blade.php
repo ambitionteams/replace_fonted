@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Ticket #'.$ticket->number])
 
 @section('client')
-<x-ui.page-header :title="$ticket->subject" :breadcrumb="[['Support tickets', route('dashboard.tickets')], ['#'.$ticket->number]]" class="[&_h1]:break-words">
+<x-ui.page-header icon="life-buoy" tone="rose" :title="$ticket->subject" :breadcrumb="[['Support tickets', route('dashboard.tickets')], ['#'.$ticket->number]]" class="[&_h1]:break-words">
     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$ticket->status" />
         <span>#{{ $ticket->number }} · {{ $ticket->departmentName() }} · {{ \App\Services\Support\TicketService::PRIORITIES[$ticket->priority] ?? ucfirst($ticket->priority) }} priority</span>

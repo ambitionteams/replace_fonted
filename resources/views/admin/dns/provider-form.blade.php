@@ -8,7 +8,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header :title="$provider->exists ? 'Edit '.$provider->name : 'Add '.$info['label']" :breadcrumb="[['DNS providers', route('admin.dns.providers')], [$provider->exists ? $provider->name : 'Add']]">
+<x-ui.page-header icon="network" tone="cyan" :title="$provider->exists ? 'Edit '.$provider->name : 'Add '.$info['label']" :breadcrumb="[['DNS providers', route('admin.dns.providers')], [$provider->exists ? $provider->name : 'Add']]">
     @if ($provider->exists)
         <x-slot:actions><x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="del-provider">Remove this provider</x-ui.button></x-slot:actions>
     @endif

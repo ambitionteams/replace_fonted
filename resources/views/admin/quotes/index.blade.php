@@ -3,7 +3,7 @@
 @php $canManage = auth()->user()->hasPermission('quotes.manage'); @endphp
 
 @section('admin')
-<x-ui.page-header title="Quotes" description="Custom sales quotes with automatic GST / export tax calculation. Clients accept in one click to raise a payable invoice.">
+<x-ui.page-header icon="file-text" tone="violet" title="Quotes" description="Custom sales quotes with automatic GST / export tax calculation. Clients accept in one click to raise a payable invoice.">
     @if ($canManage)
         <x-slot:actions>
             <x-ui.button variant="primary" icon="plus" :href="route('admin.quotes.create')">New quote</x-ui.button>

@@ -3,7 +3,7 @@
 @php $canManage = auth()->user()->hasPermission('quotes.manage'); @endphp
 
 @section('admin')
-<x-ui.page-header :title="$quote->number.' · '.$quote->subject" :breadcrumb="[['Quotes', route('admin.quotes')], [$quote->number]]">
+<x-ui.page-header icon="file-text" tone="violet" :title="$quote->number.' · '.$quote->subject" :breadcrumb="[['Quotes', route('admin.quotes')], [$quote->number]]">
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$quote->isExpired() ? 'expired' : $quote->status" />
         <span>Client: <a href="{{ route('admin.clients.show', $quote->user) }}" class="font-semibold text-cobalt hover:underline">{{ $quote->user->name }} ({{ $quote->user->email }})</a></span>

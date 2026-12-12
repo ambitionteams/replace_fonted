@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Domains'])
 
 @section('admin')
-<x-ui.page-header title="Domains" description="Manage 10,000+ client domains in one compact table: registrar assignments, auto-renew, lock, expiry, nameservers, EPP requests, bulk updates and Excel/CSV export.">
+<x-ui.page-header icon="globe" tone="emerald-strong" title="Domains" description="Manage 10,000+ client domains in one compact table: registrar assignments, auto-renew, lock, expiry, nameservers, EPP requests, bulk updates and Excel/CSV export.">
     <x-slot:actions>
         @if (auth()->user()->hasPermission('registrars.view'))
             <x-ui.button variant="outline" icon="globe-lock" :href="route('admin.registrars')">Registrars API</x-ui.button>

@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Account'])
 
 @section('client')
-<x-ui.page-header title="Account" description="Your login, contact and billing details." />
+<x-ui.page-header icon="user-round" tone="cobalt" title="Account" description="Your login, contact and billing details." />
 
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="min-w-0 space-y-6">
@@ -13,7 +13,15 @@
                     <x-ui.card.description>New invoices use these details. Invoices already issued keep the address they were issued to.</x-ui.card.description>
                 </x-ui.card.header>
                 <x-ui.card.content class="space-y-5 pt-6">
-                    <x-ui.field name="email" label="Email" type="email" :value="$user->email" autocomplete="email" required />
+                    <div class="tile tile-wash flex flex-col gap-3 p-4 sm:flex-row sm:items-center" style="--tile: var(--color-cobalt)">
+                        <span class="tile-chip"><x-lucide name="mail-check" class="size-5" /></span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-ink">Login email</p>
+                            <p class="truncate font-medium text-ink-strong">{{ $user->email }}</p>
+                            <p class="mt-0.5 text-sm">For your security only our team can change it. Open a ticket with your support PIN to change it.</p>
+                        </div>
+                        <x-ui.button size="sm" variant="outline" icon="life-buoy" :href="route('dashboard.tickets.create')">Ask support</x-ui.button>
+                    </div>
                     <x-form.billing-fields :user="$user" />
                 </x-ui.card.content>
                 <x-ui.card.footer class="justify-end">

@@ -3,7 +3,7 @@
 @php $periodLabel = \App\Services\Reports\SalesReport::PERIODS[$period][0]; @endphp
 
 @section('admin')
-<x-ui.page-header title="Sales report" description="Which plan and which domain extension sold, and how much renewed, from paid invoices. Amounts are before tax and kept per currency; INR, USD and EUR are never added together.">
+<x-ui.page-header icon="chart-column" tone="violet" title="Sales report" description="Which plan and which domain extension sold, and how much renewed, from paid invoices. Amounts are before tax and kept per currency; INR, USD and EUR are never added together.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.reports.sales.export') }}" data-no-busy><input type="hidden" name="period" value="{{ $period }}"><x-ui.button variant="outline" icon="download">Download CSV</x-ui.button></form>
     </x-slot:actions>

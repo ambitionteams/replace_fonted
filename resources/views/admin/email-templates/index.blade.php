@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Email templates'])
 
 @section('admin')
-<x-ui.page-header title="Email templates" description="Customize subjects and message copy for billing, order, ticket, and provisioning emails. Variables use safe &#123;&#123;token&#125;&#125; placeholders.">
+<x-ui.page-header icon="mail" tone="violet" title="Email templates" description="Customize subjects and message copy for billing, order, ticket, and provisioning emails. Variables use safe &#123;&#123;token&#125;&#125; placeholders.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="send" :href="route('admin.mass-mail')">Mass mail</x-ui.button>
     </x-slot:actions>

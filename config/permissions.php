@@ -150,6 +150,9 @@ return [
         'admin.clients.pin' => 'clients.view',
         'admin.clients.bulk' => 'clients.edit',
         'admin.clients.update' => 'clients.edit',
+        'admin.clients.email' => 'clients.edit',
+        'admin.clients.two-factor' => 'clients.edit',
+        'admin.transfers' => 'clients.view',
         'admin.clients.wallet' => 'wallet.topup',
 
         'admin.orders' => 'orders.view',

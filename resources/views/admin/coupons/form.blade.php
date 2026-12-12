@@ -3,7 +3,7 @@
 @php $selected = old('applies_to', $coupon->applies_to ?? []); @endphp
 
 @section('admin')
-<x-ui.page-header :title="$coupon->exists ? 'Edit '.$coupon->code : 'New coupon'" description="A code takes money off the first invoice only, before GST."
+<x-ui.page-header icon="ticket-percent" tone="rose" :title="$coupon->exists ? 'Edit '.$coupon->code : 'New coupon'" description="A code takes money off the first invoice only, before GST."
     :breadcrumb="[['Coupons', route('admin.coupons')], [$coupon->exists ? $coupon->code : 'New']]">
     @if ($coupon->exists)
         <x-slot:actions>

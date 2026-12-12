@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Coupons'])
 
 @section('admin')
-<x-ui.page-header title="Coupons" description="Promo codes clients enter in the cart. A code takes money off the first invoice only, before GST; renewals bill at the normal rate.">
+<x-ui.page-header icon="ticket-percent" tone="rose" title="Coupons" description="Promo codes clients enter in the cart. A code takes money off the first invoice only, before GST; renewals bill at the normal rate.">
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.coupons.create')">New coupon</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 

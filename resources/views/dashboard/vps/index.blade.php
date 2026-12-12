@@ -6,7 +6,7 @@
 @endphp
 
 @section('client')
-<x-ui.page-header title="VPS & cloud servers" description="Power, console, reinstall and live usage for your virtual servers.">
+<x-ui.page-header icon="cloud" tone="cyan" title="VPS & cloud servers" description="Power, console, reinstall and live usage for your virtual servers.">
     <x-slot:actions><x-ui.button variant="outline" icon="plus" :href="$vpsUrl">Add a server</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 

@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'New quote'])
 
 @section('admin')
-<x-ui.page-header title="New quote" :breadcrumb="[['Quotes', route('admin.quotes')], ['New']]"
+<x-ui.page-header icon="file-text" tone="violet" title="New quote" :breadcrumb="[['Quotes', route('admin.quotes')], ['New']]"
     description="Prepare a custom proposal for a client. GST or 0% export tax is computed automatically from their billing address." />
 
 <x-ui.card as="section" class="mb-6" title="1. Find client (optional search)" description="Search if the client is not in the recent list below.">

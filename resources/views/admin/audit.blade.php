@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Audit log'])
 
 @section('admin')
-<x-ui.page-header title="Audit log" description="Sign-ins, security changes, staff actions, provisioning and registrar calls. Secrets are never recorded." />
+<x-ui.page-header icon="scroll-text" tone="violet" title="Audit log" description="Sign-ins, security changes, staff actions, provisioning and registrar calls. Secrets are never recorded." />
 
 <form method="GET" class="mb-4 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs" role="search">
     <div class="flex flex-wrap items-end gap-3">

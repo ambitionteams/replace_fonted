@@ -3,7 +3,7 @@
 @php $canManage = auth()->user()->hasPermission('invoices.manage'); @endphp
 
 @section('admin')
-<x-ui.page-header title="Invoices" description="Every GST invoice, paid or due. Open one to record an offline payment or cancel it.">
+<x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="Every GST invoice, paid or due. Open one to record an offline payment or cancel it.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.invoices.export') }}" class="inline-flex">
             @foreach (request()->only(['q', 'status']) as $k => $v)

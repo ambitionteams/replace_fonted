@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\OneTimeCode;
 use App\Services\Auth\TwoFactor;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
@@ -15,7 +16,8 @@ use Illuminate\View\View;
 
 /**
  * Client and staff sign-in. Passwords are checked by App\Auth\LegacyAwareUserProvider (bcrypt, or an imported
- * WHMCS hash that is upgraded on success). Accounts with two-factor go through a code step before the session starts.
+ * WHMCS hash that is upgraded on success). Accounts with two-factor go through a code step before the session starts:
+ * an authenticator app (staff) or a 6-digit code emailed at every login (clients who switched on email two-step).
  */
 class LoginController extends Controller
 {
@@ -69,11 +71,16 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['email' => 'This account is closed. Contact support if you need it reopened.']);
         }
 
-        if ($user->hasTwoFactor()) {
+        if ($user->hasTwoFactor() || $user->hasEmailTwoFactor()) {
+            $method = $user->hasTwoFactor() ? 'app' : 'email';
+            if ($method === 'email') {
+                app(OneTimeCode::class)->send($user, 'login');
+            }
             $request->session()->put(self::CHALLENGE, [
                 'id' => $user->id,
                 'remember' => $request->boolean('remember'),
                 'admin' => $staffOnly,
+                'method' => $method,
                 'expires' => now()->addMinutes(10)->timestamp,
             ]);
 
@@ -85,10 +92,45 @@ class LoginController extends Controller
 
     public function challenge(Request $request): View|RedirectResponse
     {
-        return $this->pending($request) ? view('auth.two-factor') : redirect()->route('login');
+        $pending = $this->pending($request);
+        if (! $pending) {
+            return redirect()->route('login');
+        }
+        $method = $pending['method'] ?? 'app';
+        $user = User::find($pending['id']);
+
+        return view('auth.two-factor', [
+            'method' => $method,
+            'maskedEmail' => $user ? self::mask($user->email) : null,
+            'wait' => $user && $method === 'email' ? app(OneTimeCode::class)->waitSeconds($user, 'login') : 0,
+        ]);
     }
 
-    public function verify(Request $request, TwoFactor $twoFactor): RedirectResponse
+    /** Emails a new sign-in code (email two-step only), at most once a minute. */
+    public function resend(Request $request, OneTimeCode $codes): RedirectResponse
+    {
+        $pending = $this->pending($request);
+        $user = $pending ? User::find($pending['id']) : null;
+        if (! $user || ($pending['method'] ?? 'app') !== 'email') {
+            return redirect()->route('login');
+        }
+        if ($wait = $codes->waitSeconds($user, 'login')) {
+            return back()->with('error', "Please wait {$wait} seconds before asking for another code.");
+        }
+        $codes->send($user, 'login');
+
+        return back()->with('status', 'We sent a new code. Check your inbox (and spam folder).');
+    }
+
+    /** r***l@gmail.com */
+    private static function mask(string $email): string
+    {
+        [$name, $domain] = array_pad(explode('@', $email, 2), 2, '');
+
+        return mb_substr($name, 0, 1).str_repeat('*', max(1, min(6, mb_strlen($name) - 2))).(mb_strlen($name) > 1 ? mb_substr($name, -1) : '').'@'.$domain;
+    }
+
+    public function verify(Request $request, TwoFactor $twoFactor, OneTimeCode $codes): RedirectResponse
     {
         $pending = $this->pending($request);
         if (! $pending) {
@@ -97,7 +139,13 @@ class LoginController extends Controller
         $data = $request->validate(['code' => ['required', 'string', 'max:20']]);
         $user = User::find($pending['id']);
 
-        if (! $user || ! $twoFactor->verify($user, $data['code'])) {
+        if (($pending['method'] ?? 'app') === 'email') {
+            $error = $user ? $codes->verify($user, 'login', $data['code']) : 'Your sign-in timed out. Please log in again.';
+            if ($error) {
+                Audit::log('login.email_code_failed', $user, [], $user?->id);
+                throw ValidationException::withMessages(['code' => $error]);
+            }
+        } elseif (! $user || ! $twoFactor->verify($user, $data['code'])) {
             Audit::log('login.two_factor_failed', $user, [], $user?->id);
             throw ValidationException::withMessages(['code' => 'That code didn\'t work. Use the current code from your app, or a recovery code.']);
         }

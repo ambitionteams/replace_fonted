@@ -90,6 +90,7 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:10,1,login.store')->name('login.store');
     Route::get('/login/two-factor', [LoginController::class, 'challenge'])->name('two-factor.challenge');
     Route::post('/login/two-factor', [LoginController::class, 'verify'])->middleware('throttle:6,1,two-factor.verify')->name('two-factor.verify');
+    Route::post('/login/two-factor/resend', [LoginController::class, 'resend'])->middleware('throttle:5,10,two-factor.resend')->name('two-factor.resend');
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:6,1,register.store')->name('register.store');
     Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
@@ -179,6 +180,17 @@ Route::middleware('auth')->group(function () {
         Route::post('/security/two-factor/confirm', [Client\SecurityController::class, 'confirm'])->middleware('throttle:10,1,security.confirm')->name('security.confirm');
         Route::post('/security/two-factor/recovery-codes', [Client\SecurityController::class, 'recovery'])->middleware('throttle:5,1,security.recovery')->name('security.recovery');
         Route::delete('/security/two-factor', [Client\SecurityController::class, 'disable'])->middleware('throttle:5,1,security.disable')->name('security.disable');
+        Route::put('/security/email-code', [Client\SecurityController::class, 'emailCode'])->middleware('throttle:10,1,security.email')->name('security.email');
+
+        // Transfers: move a service / domain to another registered account (owner code, recipient accepts, logged for good).
+        Route::get('/transfers', [Client\TransferController::class, 'index'])->name('transfers');
+        Route::post('/transfers', [Client\TransferController::class, 'store'])->middleware('throttle:10,10,dashboard.transfers.store')->name('transfers.store');
+        Route::post('/transfers/confirm', [Client\TransferController::class, 'confirm'])->middleware('throttle:10,1,dashboard.transfers.confirm')->name('transfers.confirm');
+        Route::post('/transfers/resend', [Client\TransferController::class, 'resend'])->middleware('throttle:5,10,dashboard.transfers.resend')->name('transfers.resend');
+        Route::post('/transfers/discard', [Client\TransferController::class, 'discard'])->name('transfers.discard');
+        Route::post('/transfers/{transfer}/accept', [Client\TransferController::class, 'accept'])->whereNumber('transfer')->middleware('throttle:10,1,dashboard.transfers.accept')->name('transfers.accept');
+        Route::post('/transfers/{transfer}/decline', [Client\TransferController::class, 'decline'])->whereNumber('transfer')->name('transfers.decline');
+        Route::post('/transfers/{transfer}/cancel', [Client\TransferController::class, 'cancel'])->whereNumber('transfer')->name('transfers.cancel');
     });
     Route::get('/dashboard', Client\DashboardController::class)->middleware('email.code')->name('dashboard');
 
@@ -214,6 +226,11 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     });
     Route::post('/clients/bulk', [Admin\ClientController::class, 'bulk'])->middleware(['staff:admin', 'throttle:30,1,admin.clients.bulk'])->name('clients.bulk');
     Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->whereNumber('user')->name('clients.update');
+    // Only staff change a client's login email or switch their two-step sign-in (owner rule 2026-12-12; audited).
+    Route::put('/clients/{user}/email', [Admin\ClientController::class, 'email'])->middleware(['staff:admin', 'throttle:20,1,admin.clients.email'])->whereNumber('user')->name('clients.email');
+    Route::put('/clients/{user}/two-factor', [Admin\ClientController::class, 'twoFactor'])->middleware(['staff:admin', 'throttle:20,1,admin.clients.two-factor'])->whereNumber('user')->name('clients.two-factor');
+    // Permanent log of service / domain transfers between client accounts (read-only).
+    Route::get('/transfers', [Admin\TransferController::class, 'index'])->middleware('staff:support,billing')->name('transfers');
 
     Route::middleware('staff:billing')->group(function () {
         Route::get('/services', [Admin\ServiceController::class, 'index'])->name('services');

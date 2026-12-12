@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Payment gateways'])
 
 @section('admin')
-<x-ui.page-header title="Payment gateways" description="Configure and toggle Razorpay (INR), Stripe (USD/EUR), Dodo Payments (Global), and Offline Bank / UPI without editing .env. All secrets are stored encrypted and write-only.">
+<x-ui.page-header icon="credit-card" tone="emerald-strong" title="Payment gateways" description="Configure and toggle Razorpay (INR), Stripe (USD/EUR), Dodo Payments (Global), and Offline Bank / UPI without editing .env. All secrets are stored encrypted and write-only.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="receipt-indian-rupee" :href="route('admin.invoices')">Invoices</x-ui.button>
         <x-ui.button variant="outline" icon="scroll-text" :href="route('admin.audit', ['action' => 'settings.gateway_'])">Audit log</x-ui.button>

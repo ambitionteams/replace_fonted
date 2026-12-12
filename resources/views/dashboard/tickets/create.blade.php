@@ -8,7 +8,7 @@
 @endphp
 
 @section('client')
-<x-ui.page-header title="Open a ticket" :breadcrumb="[['Support tickets', route('dashboard.tickets')], ['New']]"
+<x-ui.page-header icon="life-buoy" tone="rose" title="Open a ticket" :breadcrumb="[['Support tickets', route('dashboard.tickets')], ['New']]"
                   description="Tell us what you see and what you expected. Screenshots or error messages help us fix it faster." />
 
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_18rem]">

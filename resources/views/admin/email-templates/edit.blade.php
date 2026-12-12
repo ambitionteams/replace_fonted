@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => $template['name']])
 
 @section('admin')
-<x-ui.page-header :title="$template['name']" :breadcrumb="[['Email templates', route('admin.email-templates')], [$template['name']]]"
+<x-ui.page-header icon="mail" tone="violet" :title="$template['name']" :breadcrumb="[['Email templates', route('admin.email-templates')], [$template['name']]]"
     description="Customize subject and plain-text body. Placeholders like &#123;&#123;client_name&#125;&#125; are replaced safely when emails are rendered.">
     <x-slot:actions>
         <form method="POST" action="{{ route('admin.email-templates.test', $template['slug']) }}" class="inline-flex">

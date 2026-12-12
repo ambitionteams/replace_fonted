@@ -10,7 +10,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header :title="'Order '.$order->number" :breadcrumb="[['Orders', route('admin.orders')], [$order->number]]"
+<x-ui.page-header icon="shopping-cart" tone="cobalt" :title="'Order '.$order->number" :breadcrumb="[['Orders', route('admin.orders')], [$order->number]]"
     :description="'Placed '.$order->created_at->format('j M Y, H:i').($order->placedBy ? ' by staff: '.$order->placedBy->name : '').($order->accepted_at ? ' · accepted '.$order->accepted_at->format('j M Y, H:i').($order->acceptedBy ? ' by '.$order->acceptedBy->name : '') : '')">
     <div class="mt-2 flex flex-wrap items-center gap-2"><x-status :status="$status" /><x-status :status="$payment" /></div>
     @if ($manage)

@@ -81,6 +81,12 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **Sign-up** is short: account type (personal / business + company + GSTIN or VAT/tax ID), name, email, phone with country code
   (`config/dial_codes.php`), password (8+, letters + numbers). The address is asked at checkout. A 6-digit email code
   (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
+- **Login email & two-step (owner, 2026-12-12):** clients never change their own login email (only staff, `admin.clients.email`, audited
+  with old/new + reason). Clients' two-step = a 6-digit code emailed at every login (`OneTimeCode` purpose `login`, toggle at
+  `/dashboard/security`, staff can switch it at `admin.clients.two-factor`); authenticator apps are for staff.
+- **Transfers:** a service/domain moves to another *registered* client account only via `ServiceTransfers` (owner confirms with an
+  emailed code, recipient accepts; unpaid invoice / open transfer / other currency blocks it; past invoices stay with the old owner).
+  `service_transfers` rows are a permanent log: never delete them. Staff view: `/admin/transfers` + the client page Transfers tab.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
 
 ## 4b. White-label, security and automation rules (Phase 5)

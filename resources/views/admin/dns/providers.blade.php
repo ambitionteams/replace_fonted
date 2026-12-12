@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'DNS providers'])
 
 @section('admin')
-<x-ui.page-header title="Providers & nameservers" :breadcrumb="[['DNS manager', route('admin.dns')], ['Providers']]"
+<x-ui.page-header icon="network" tone="cyan" title="Providers & nameservers" :breadcrumb="[['DNS manager', route('admin.dns')], ['Providers']]"
     description="Choose where client DNS zones live: WHM/cPanel Zone-Only DNS (no cPanel accounts created), Cloudflare API, or PowerDNS on your own 2GB VPS.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="shield-check" :href="route('admin.dns.providers.create', ['driver' => 'whm_dns'])">Add WHM/cPanel DNS</x-ui.button>

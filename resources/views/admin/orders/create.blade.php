@@ -9,7 +9,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header title="Add new order" :breadcrumb="[['Orders', route('admin.orders')], ['Add new order']]"
+<x-ui.page-header icon="shopping-cart" tone="cobalt" title="Add new order" :breadcrumb="[['Orders', route('admin.orders')], ['Add new order']]"
     description="Place an order for a client, like WHMCS Add New Order. Prices, promo codes and GST are worked out exactly as at checkout; the currency follows the client's billing country." />
 
 <section class="card p-6" aria-labelledby="h-client">

@@ -6,7 +6,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header title="WHMCS import" description="Copies clients, services, domains, invoices, payments and tickets from the WHMCS database into this app. It only reads WHMCS. Every row is matched on its WHMCS id, so running it again updates records instead of duplicating them. Start with a dry run." />
+<x-ui.page-header icon="database" tone="cyan" title="WHMCS import" description="Copies clients, services, domains, invoices, payments and tickets from the WHMCS database into this app. It only reads WHMCS. Every row is matched on its WHMCS id, so running it again updates records instead of duplicating them. Start with a dry run." />
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
     <x-ui.card as="section" class="min-w-0" aria-labelledby="h-source" :padding="false">

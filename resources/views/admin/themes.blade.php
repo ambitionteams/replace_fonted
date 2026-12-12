@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Themes'])
 
 @section('admin')
-<x-ui.page-header title="Themes" description="Each theme changes only how the public site and client area look. Prices, cart, billing, GST invoices and provisioning stay the same whichever theme is live. Preview a theme on the real site before you activate it; only staff see a preview.">
+<x-ui.page-header icon="layout-template" tone="rose" title="Themes" description="Each theme changes only how the public site and client area look. Prices, cart, billing, GST invoices and provisioning stay the same whichever theme is live. Preview a theme on the real site before you activate it; only staff see a preview.">
     <x-slot:actions>
         @if (auth()->user()->hasPermission('pricing.view'))
             <x-ui.button variant="secondary" icon="indian-rupee" :href="route('admin.pricing')">Manage pricing</x-ui.button>

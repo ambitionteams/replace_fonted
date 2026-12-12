@@ -3,11 +3,39 @@
 @php $disableError = $errors->getBag('twoFactor')->has('current_password') && old('_intent') === 'disable'; @endphp
 
 @section('client')
-<x-ui.page-header title="Security" description="Protect your account with a second step at sign-in." />
+<x-ui.page-header title="Security" icon="shield-check" description="Protect your account with a second step at sign-in." />
 
+@php $emailOn = $user->hasEmailTwoFactor(); @endphp
+<x-ui.card as="section" aria-labelledby="email-2fa-heading" class="mb-6">
+    <x-ui.card.header border>
+        <x-ui.card.title id="email-2fa-heading" class="flex items-center gap-3">
+            <span class="tile-chip" style="--tile: var(--color-violet)"><x-lucide name="mail-check" class="size-5" /></span>Two-step sign-in with an email code
+        </x-ui.card.title>
+        <x-ui.card.description class="max-w-xl">When it is on, every login asks for a 6-digit code that we email to <strong class="text-ink-strong">{{ $user->email }}</strong>. Someone who learns your password still cannot get in.</x-ui.card.description>
+        <x-ui.card.action><x-status :status="$emailOn ? 'on' : 'off'" /></x-ui.card.action>
+    </x-ui.card.header>
+    <x-ui.card.content class="pt-6">
+        <form method="POST" action="{{ route('dashboard.security.email') }}" class="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:items-end" novalidate>
+            @csrf @method('PUT')
+            <input type="hidden" name="enabled" value="0">
+            <div class="tile tile-wash p-4" style="--tile: var(--color-violet)">
+                <x-ui.switch name="enabled" value="1" :checked="old('enabled', $emailOn ? '1' : '0') === '1'"
+                    label="Ask for an email code at every login"
+                    :description="$emailOn ? 'On since '.$user->email_two_factor_at->format('j M Y').'. Switch off and save to turn it off.' : 'Switch on and save to turn it on.'" />
+            </div>
+            <div class="grid gap-3">
+                <x-ui.field name="current_password" id="f-email-2fa-password" label="Current password" type="password" autocomplete="current-password" bag="emailCode" required />
+                <x-ui.button variant="primary" icon="save" class="w-full">Save</x-ui.button>
+            </div>
+        </form>
+        <p class="mt-4 flex items-start gap-2 text-sm"><x-lucide name="info" class="mt-0.5 size-4 shrink-0 text-cobalt" />Lost access to this mailbox? Contact support with your support PIN: our team can switch two-step off and change your login email after checking it is you.</p>
+    </x-ui.card.content>
+</x-ui.card>
+
+@if ($user->isStaff() || $user->hasTwoFactor())
 <x-ui.card as="section" aria-labelledby="tfa-heading">
     <x-ui.card.header border>
-        <x-ui.card.title id="tfa-heading" class="flex items-center gap-2"><x-lucide name="smartphone" class="size-5 text-cobalt" />Two-factor sign-in</x-ui.card.title>
+        <x-ui.card.title id="tfa-heading" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-cobalt)"><x-lucide name="smartphone" class="size-5" /></span>Authenticator app</x-ui.card.title>
         <x-ui.card.description class="max-w-xl">After your password, we ask for a code from an authenticator app such as Google Authenticator, Microsoft Authenticator or 1Password.</x-ui.card.description>
         <x-ui.card.action><x-status :status="$user->hasTwoFactor() ? 'on' : 'off'" /></x-ui.card.action>
     </x-ui.card.header>
@@ -86,4 +114,5 @@
         @endif
     </x-ui.card.content>
 </x-ui.card>
+@endif
 @endsection

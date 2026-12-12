@@ -20,7 +20,7 @@ class AccountController extends Controller
 
     public function update(AccountRequest $request): RedirectResponse
     {
-        $request->user()->update($request->billingDetails() + ['email' => strtolower($request->validated('email'))]);
+        $request->user()->update($request->billingDetails()); // never the email: only staff change it
 
         return back()->with('status', 'Details saved. New invoices use this address; past invoices keep the address they were issued to.');
     }

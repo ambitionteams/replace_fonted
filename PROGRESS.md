@@ -4,6 +4,23 @@
 
 ## Current status
 
+**2026-12-12 (owner): email two-step, staff-only email change, service/domain transfers, colourful portals.**
+- Email two-step sign-in (clients): `users.email_two_factor_at`; toggle + password at `dashboard.security.email`; login sends a
+  6-digit code (`App\Services\Auth\OneTimeCode`: cache array, hashed, 10 min, 5 tries, resend once a minute, `OneTimeCodeMail`,
+  code never in the subject; `LogSentEmail` now also redacts subjects). Challenge view handles `method` app|email, resend route
+  `two-factor.resend`. Authenticator apps are staff-only now (`security.start` 404 for clients; a client's old TOTP still works and can be turned off).
+- Clients can no longer change their login email (`AccountRequest` has no email; account page shows it read-only + "Ask support").
+  Staff: `admin.clients.email` (email + reason, audited old/new) and `admin.clients.two-factor` (on/off, also clears a client's old TOTP),
+  "Login email & two-step" card on the client page (clients.edit; staff accounts need staff.manage).
+- Transfers: `service_transfers` table (never deleted, email snapshots, IPs), `App\Models\ServiceTransfer`,
+  `App\Services\Transfers\ServiceTransfers` (check/request/accept/decline/cancel/expireStale), `ServiceTransferMail`.
+  Client `/dashboard/transfers`: pick an active service/domain + the recipient's registered email -> code emailed to the owner ->
+  recipient accepts in their client area (7 days). Blocked by an unpaid invoice, an open transfer, staff/closed/self recipient or a
+  different billing currency. Old invoices stay with the old owner. Admin: `/admin/transfers` log (clients.view) + Transfers tab on the client page.
+- Portal colour: `x-ui.page-header` is a colour banner (`.page-banner`, `icon` + `tone` props, all admin/client headers have icons);
+  cards get a cycling colour top strip and table heads a cobalt tint inside `.portal-glow`.
+- Tests: `tests/Feature/Billing/TransferAndTwoStepTest.php`; TOTP test uses a staff user. Suite: 317 passed.
+- Next step: set real SMTP in production `.env` (codes are emailed); optionally restyle the hand-built filter bars in admin lists.
 **2026-12-12 (owner): login page + email code for the client area.** `x-auth-shell` puts the brand panel left and the form
 right (aurora, colour strip, gradient chips) for login/register/reset. The `email.code` middleware now guards `/dashboard` and every
 `dashboard.*` route, not only checkout: a new account opens its client area only after the 6-digit code (`EmailCode`, sent at

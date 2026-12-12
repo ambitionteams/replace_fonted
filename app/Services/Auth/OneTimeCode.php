@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Services\Auth;
+
+use App\Mail\OneTimeCodeMail;
+use App\Models\User;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+
+/**
+ * 6-digit codes emailed for one purpose at a time: "login" (client two-step sign-in) and "transfer" (confirm a
+ * service/domain transfer). Kept in the cache as an array (hash, expiry, tries, sent at): 10 minutes, 5 tries,
+ * a new code once a minute. The plain code exists only in the email.
+ */
+class OneTimeCode
+{
+    public const TTL_MINUTES = 10;
+
+    public const MAX_ATTEMPTS = 5;
+
+    public const RESEND_SECONDS = 60;
+
+    public const PURPOSES = [
+        'login' => 'sign-in',
+        'transfer' => 'transfer confirmation',
+    ];
+
+    public function send(User $user, string $purpose): void
+    {
+        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        Cache::put($this->key($user, $purpose), [
+            'hash' => Hash::make($code),
+            'expires' => now()->addMinutes(self::TTL_MINUTES)->timestamp,
+            'attempts' => 0,
+            'sent' => now()->timestamp,
+        ], now()->addMinutes(self::TTL_MINUTES + 1));
+
+        Mail::to($user->email)->send(new OneTimeCodeMail($user, $code, $purpose));
+    }
+
+    /** Seconds until another code may be sent (0 = now). */
+    public function waitSeconds(User $user, string $purpose): int
+    {
+        $entry = Cache::get($this->key($user, $purpose));
+
+        return is_array($entry) ? max(0, self::RESEND_SECONDS - (now()->timestamp - (int) $entry['sent'])) : 0;
+    }
+
+    /** @return string|null an error message, or null when the code is right (it is then used up) */
+    public function verify(User $user, string $purpose, string $code): ?string
+    {
+        $key = $this->key($user, $purpose);
+        $entry = Cache::get($key);
+        if (! is_array($entry) || $entry['expires'] < now()->timestamp) {
+            return 'This code has expired. Send a new one.';
+        }
+        if ($entry['attempts'] >= self::MAX_ATTEMPTS) {
+            return 'Too many wrong tries. Send a new code.';
+        }
+        if (! Hash::check(preg_replace('/\D/', '', $code), $entry['hash'])) {
+            $entry['attempts']++;
+            Cache::put($key, $entry, now()->addMinutes(self::TTL_MINUTES + 1));
+
+            return 'That code is not right. Check the latest email from us and try again.';
+        }
+        Cache::forget($key);
+
+        return null;
+    }
+
+    public function forget(User $user, string $purpose): void
+    {
+        Cache::forget($this->key($user, $purpose));
+    }
+
+    private function key(User $user, string $purpose): string
+    {
+        return "otc:{$purpose}:{$user->id}";
+    }
+}

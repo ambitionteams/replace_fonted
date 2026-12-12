@@ -154,6 +154,7 @@ class ClientController extends Controller
             'emailLogs' => $emailLogs,
             'activityLogs' => $activityLogs,
             'walletLines' => $user->walletTransactions()->limit(5)->get(),
+            'transfers' => \App\Models\ServiceTransfer::involving($user)->latest('id')->limit(20)->get(),
             'walletCurrency' => $user->wallet_currency ?? app(\App\Services\Billing\BillingService::class)->currencyFor($user),
         ]);
     }
@@ -210,6 +211,42 @@ class ClientController extends Controller
         return back()->with('status', 'Account updated.');
     }
 
+    /**
+     * Change a client's login email. Clients cannot do this themselves (owner rule): staff check identity first
+     * (support PIN), then change it here. The old and new address stay in the audit log.
+     */
+    public function email(Request $request, User $user): RedirectResponse
+    {
+        abort_if($user->isStaff() && ! $request->user()->hasPermission('staff.manage'), 403, 'Your role cannot change a staff email.');
+        $data = $request->validateWithBag('clientEmail', [
+            'email' => ['required', 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
+            'reason' => ['required', 'string', 'max:300'],
+        ]);
+        $old = $user->email;
+        $new = strtolower(trim($data['email']));
+        if ($new === $old) {
+            return back()->with('status', 'The email is unchanged.');
+        }
+        $user->forceFill(['email' => $new, 'email_verified_at' => now()])->save();
+        Audit::log('client.email_changed', $user, ['old_email' => $old, 'new_email' => $new, 'reason' => $data['reason']]);
+
+        return redirect()->to(route('admin.clients.show', $user).'#security')->with('status', "Login email changed from {$old} to {$new}.");
+    }
+
+    /** Switch a client's email two-step sign-in on or off (e.g. the client lost access to the mailbox). */
+    public function twoFactor(Request $request, User $user, \App\Services\Auth\TwoFactor $twoFactor): RedirectResponse
+    {
+        abort_if($user->isStaff() && ! $request->user()->hasPermission('staff.manage'), 403, 'Your role cannot change staff sign-in.');
+        $data = $request->validate(['enabled' => ['required', 'boolean'], 'reason' => ['nullable', 'string', 'max:300']]);
+        $on = (bool) $data['enabled'];
+        $user->forceFill(['email_two_factor_at' => $on ? ($user->email_two_factor_at ?? now()) : null])->save();
+        if (! $on && ! $user->isStaff() && $user->hasTwoFactor()) {
+            $twoFactor->disable($user); // an old authenticator-app setup would otherwise still lock the client out
+        }
+        Audit::log($on ? 'two_factor.email_enabled_by_staff' : 'two_factor.email_disabled_by_staff', $user, ['reason' => $data['reason'] ?? null]);
+
+        return redirect()->to(route('admin.clients.show', $user).'#security')->with('status', $on ? 'Two-step sign-in switched on for this client.' : 'Two-step sign-in switched off for this client.');
+    }
     private function filteredQuery(Request $request): Builder
     {
         $q = trim((string) $request->query('q'));

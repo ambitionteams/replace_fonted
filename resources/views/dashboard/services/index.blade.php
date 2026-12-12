@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'My services'])
 
 @section('client')
-<x-ui.page-header title="My services" description="Shared, WordPress, VPS, cloud and AI hosting on your account.">
+<x-ui.page-header icon="server" tone="cobalt" title="My services" description="Shared, WordPress, VPS, cloud and AI hosting on your account.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="plus" :href="route('dashboard.order')">Add a service</x-ui.button>
     </x-slot:actions>

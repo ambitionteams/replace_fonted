@@ -3,7 +3,7 @@
 @php $drivers = \App\Models\VpsNode::drivers(); $current = old('driver', $node->driver); @endphp
 
 @section('admin')
-<x-ui.page-header :title="$node->exists ? 'Edit '.$node->name : 'Add a VPS node'" :breadcrumb="[['VPS nodes', route('admin.vps-nodes')], [$node->exists ? $node->name : 'Add']]"
+<x-ui.page-header icon="cpu" tone="cyan" :title="$node->exists ? 'Edit '.$node->name : 'Add a VPS node'" :breadcrumb="[['VPS nodes', route('admin.vps-nodes')], [$node->exists ? $node->name : 'Add']]"
     description="A virtualization panel that client VPS services run on.">
     @if ($node->exists)
         <x-slot:actions><x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="del-node">Remove this node</x-ui.button></x-slot:actions>

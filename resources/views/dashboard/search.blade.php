@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Search'])
 
 @section('client')
-<x-ui.page-header title="Search your account" description="Find a service, domain, invoice or ticket." />
+<x-ui.page-header icon="search" tone="cobalt" title="Search your account" description="Find a service, domain, invoice or ticket." />
 
 <form role="search" method="GET" action="{{ route('dashboard.search') }}" class="flex max-w-2xl flex-col gap-2 sm:flex-row">
     <label for="search-q" class="sr-only">Search services, domains, invoices and tickets</label>

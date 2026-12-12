@@ -544,6 +544,16 @@
     .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; background: linear-gradient(90deg, var(--color-cobalt), var(--color-cyan-bright), var(--color-violet), var(--color-rose)); background-size: 200% 100%; animation: grad-move 12s ease-in-out infinite alternate; opacity: .85; }
     /* Portal canvas: a soft colour glow behind the content (admin + client). */
     .portal-glow { background: radial-gradient(60rem 28rem at 100% 0%, rgb(99 102 241 / .10), transparent 70%), radial-gradient(40rem 24rem at 0% 30%, rgb(6 182 212 / .08), transparent 70%), var(--color-cloud); }
+    /* Portal colour (owner 2026-12-12): page banners, a coloured top strip on every card (cycling by position) and tinted table heads. */
+    .page-banner { @apply relative overflow-hidden rounded-2xl border border-line-sky px-5 py-5 md:px-6; box-shadow: var(--shadow-card); background: radial-gradient(30rem 12rem at 100% 0%, color-mix(in srgb, var(--color-violet) 11%, transparent), transparent 70%), radial-gradient(26rem 12rem at 0% 100%, color-mix(in srgb, var(--color-cyan-bright) 10%, transparent), transparent 70%), linear-gradient(120deg, var(--color-paper), color-mix(in srgb, var(--color-cobalt-tint) 75%, white)); }
+    .page-banner::before { content: ''; position: absolute; inset: 0 0 auto; height: 3px; pointer-events: none; background: linear-gradient(90deg, var(--color-cobalt), var(--color-cyan-bright), var(--color-violet), var(--color-rose), var(--color-cobalt)); background-size: 200% 100%; animation: grad-move 12s ease-in-out infinite alternate; }
+    .portal-glow [data-slot='card'], .portal-glow [data-slot='table'].shadow-\[var\(--shadow-card\)\] { background-image: var(--strip, linear-gradient(90deg, var(--color-cobalt), var(--color-indigo))); background-size: 100% 3px; background-repeat: no-repeat; background-position: top; }
+    .portal-glow [data-slot='card']:nth-child(4n+2) { --strip: linear-gradient(90deg, var(--color-violet), var(--color-rose)); }
+    .portal-glow [data-slot='card']:nth-child(4n+3) { --strip: linear-gradient(90deg, var(--color-emerald-bright), var(--color-cyan-bright)); }
+    .portal-glow [data-slot='card']:nth-child(4n+4) { --strip: linear-gradient(90deg, var(--color-amber), var(--color-rose)); }
+    .portal-glow [data-slot='card'] [data-slot='card-title'] > svg:first-child { color: var(--color-violet); }
+    .portal-glow .ui-table th { background: linear-gradient(180deg, color-mix(in srgb, var(--color-cobalt) 7%, white), color-mix(in srgb, var(--color-indigo) 4%, white)); @apply text-ink-strong; }
+    .portal-glow .ui-table tbody tr:hover { background: color-mix(in srgb, var(--color-cobalt) 4%, white); }
 
     /* Admin panel polish (layouts/admin: <body class="adm">): a slimmer sidebar with an active marker, a denser data
        density (WHMCS-class lists that fit 1280 px), page headers with a hairline and refined button depth. */

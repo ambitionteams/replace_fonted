@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Tickets'])
 
 @section('admin')
-<x-ui.page-header title="Tickets" description="The support queue. Waiting for us shows open tickets and new customer replies, oldest reply first." />
+<x-ui.page-header icon="life-buoy" tone="rose" title="Tickets" description="The support queue. Waiting for us shows open tickets and new customer replies, oldest reply first." />
 
 @include('admin.partials.search', ['filters' => [
     'status' => ['Show', ['waiting' => 'Waiting for us', 'all' => 'All', 'answered' => 'Answered', 'closed' => 'Closed']],

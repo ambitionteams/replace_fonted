@@ -8,16 +8,18 @@
         'invoices' => ['Invoices', 'receipt-indian-rupee', $invoices->count()],
         'tickets' => ['Tickets', 'life-buoy', $tickets->count()],
         'emails' => ['Emails', 'mail', $emailLogs->count()],
+        'transfers' => ['Transfers', 'arrow-right-left', $transfers->count()],
         'activity' => ['Activity', 'history', $activityLogs->count()],
     ];
 @endphp
 
 @section('admin')
-<x-ui.page-header :title="$client->name" :breadcrumb="[['Clients', route('admin.clients')], [$client->name]]">
+<x-ui.page-header icon="user-round" tone="violet" :title="$client->name" :breadcrumb="[['Clients', route('admin.clients')], [$client->name]]">
     <div class="mt-2 flex flex-wrap items-center gap-2">
         @if ($client->clientLabel())<x-ui.badge variant="outline" class="price">{{ $client->clientLabel() }}</x-ui.badge>@endif
         <x-status :status="$client->status" />
         @if ($client->hasTwoFactor())<x-ui.badge variant="success" dot>2FA on</x-ui.badge>@endif
+        @if ($client->hasEmailTwoFactor())<x-ui.badge variant="success" dot>Email 2-step on</x-ui.badge>@endif
         @if ($client->role !== 'client')<x-ui.badge variant="info" dot>{{ $client->staffRoleName() }}</x-ui.badge>@endif
         <span class="text-sm">{{ $client->email }} · joined {{ $client->created_at->format('j M Y') }}</span>
     </div>
@@ -127,6 +129,23 @@
                 </x-ui.table>
             </x-ui.tabs.panel>
 
+            <x-ui.tabs.panel name="transfers">
+                <x-ui.table label="Service and domain transfers" :empty="$transfers->isEmpty()" empty-title="No transfers" empty-text="Services or domains this client sent to, or received from, another account appear here for good." empty-icon="arrow-right-left">
+                    <x-slot:head><th scope="col">Requested</th><th scope="col">Item</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Status</th><th scope="col">Decided</th></x-slot:head>
+                    @foreach ($transfers as $t)
+                        <tr>
+                            <td class="whitespace-nowrap">{{ $t->created_at->format('j M Y, H:i') }}</td>
+                            <td class="font-semibold text-ink">{{ $t->item_label }}</td>
+                            <td class="break-all">{{ $t->from_email }}</td>
+                            <td class="break-all">{{ $t->to_email }}</td>
+                            <td><x-status :status="$t->displayStatus()" /></td>
+                            <td class="whitespace-nowrap">{{ $t->decided_at?->format('j M Y, H:i') ?? '—' }}</td>
+                        </tr>
+                    @endforeach
+                </x-ui.table>
+                @if ($staff->hasPermission('clients.view'))<x-ui.button variant="link" :href="route('admin.transfers', ['q' => $client->email])" class="mt-2">Full transfer log</x-ui.button>@endif
+            </x-ui.tabs.panel>
+
             <x-ui.tabs.panel name="activity">
                 <x-ui.table label="Client activity log" :empty="$activityLogs->isEmpty()" empty-title="No activity recorded yet" empty-icon="history">
                     <x-slot:head><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">IP</th></x-slot:head>
@@ -209,6 +228,25 @@
                 </form>
             @endif
         </x-ui.card>
+
+        @if ($staff->hasPermission('clients.edit') && (! $client->isStaff() || $staff->hasPermission('staff.manage')))
+            <x-ui.card as="section" id="security" class="scroll-mt-24" title="Login email & two-step" description="Clients cannot change their login email: only staff do it here, after checking the support PIN.">
+                <form method="POST" action="{{ route('admin.clients.email', $client) }}" class="grid gap-4" novalidate>
+                    @csrf @method('PUT')
+                    <x-ui.field name="email" id="c-email" label="Login email" type="email" :value="$client->email" bag="clientEmail" required autocomplete="off" />
+                    <x-ui.field name="reason" id="c-email-reason" label="Reason" bag="clientEmail" required maxlength="300" placeholder="e.g. Lost mailbox, PIN checked on ticket #123" hint="Saved in the audit log with the old and new email." />
+                    <x-ui.button variant="outline" icon="mail" class="w-fit">Change email</x-ui.button>
+                </form>
+                <form method="POST" action="{{ route('admin.clients.two-factor', $client) }}" class="mt-5 grid gap-3 border-t border-line-sky pt-5" novalidate>
+                    @csrf @method('PUT')
+                    <input type="hidden" name="enabled" value="0">
+                    <x-ui.switch name="enabled" value="1" id="c-2fa" :checked="$client->hasEmailTwoFactor()" label="Email code at every login"
+                        :description="$client->hasEmailTwoFactor() ? 'On since '.$client->email_two_factor_at->format('j M Y').'.' : 'Off: password only.'" />
+                    <x-ui.field name="reason" id="c-2fa-reason" label="Reason (optional)" maxlength="300" />
+                    <x-ui.button variant="outline" icon="shield-check" class="w-fit">Save two-step</x-ui.button>
+                </form>
+            </x-ui.card>
+        @endif
 
         @if ($staff->hasPermission('clients.edit'))
             <x-ui.card as="section" title="Access" description="Role and whether the account can sign in.">

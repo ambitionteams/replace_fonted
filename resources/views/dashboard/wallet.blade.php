@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Wallet'])
 
 @section('client')
-<x-ui.page-header title="Wallet" description="Keep a balance with us and pay orders and renewals in one click at checkout.">
+<x-ui.page-header icon="wallet" tone="emerald-strong" title="Wallet" description="Keep a balance with us and pay orders and renewals in one click at checkout.">
     <x-slot:actions>
         @if ($whatsappUrl)
             <x-ui.button variant="primary" icon="message-circle" :href="$whatsappUrl" rel="noopener" target="_blank">Add funds on WhatsApp</x-ui.button>

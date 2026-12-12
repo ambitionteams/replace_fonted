@@ -3,7 +3,7 @@
 @php $canEdit = auth()->user()->hasPermission('clients.edit'); @endphp
 
 @section('admin')
-<x-ui.page-header title="Clients" description="Every account: clients and staff. Search by name, email, company, domain, client number or support PIN.">
+<x-ui.page-header icon="users" tone="cobalt" title="Clients" description="Every account: clients and staff. Search by name, email, company, domain, client number or support PIN.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.clients.export') }}" class="inline-flex">
             @foreach (request()->only(['q', 'role']) as $k => $v)

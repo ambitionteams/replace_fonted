@@ -9,7 +9,7 @@
 @endphp
 
 @section('client')
-<x-ui.page-header :title="$service->name()" :breadcrumb="[['My services', route('dashboard.services')], [$service->name()]]">
+<x-ui.page-header icon="server" tone="cobalt" :title="$service->name()" :breadcrumb="[['My services', route('dashboard.services')], [$service->name()]]">
     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm"><x-status :status="$service->status" /> <span class="truncate">{{ $service->domain ?: 'No domain set' }}</span> <span aria-hidden="true">·</span> <span>Service #{{ $service->id }}</span></p>
     <x-slot:actions>
         <x-ui.button variant="outline" icon="life-buoy" :href="route('dashboard.tickets.create', ['service' => $service->id])">Get help with this</x-ui.button>

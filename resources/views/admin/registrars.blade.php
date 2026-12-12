@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Registrars'])
 
 @section('admin')
-<x-ui.page-header title="Registrars" description="Domains go to the registrar whose TLD list includes them, otherwise to the default. API keys are stored encrypted and never shown again; leave a key empty to keep it." />
+<x-ui.page-header icon="globe-lock" tone="emerald-strong" title="Registrars" description="Domains go to the registrar whose TLD list includes them, otherwise to the default. API keys are stored encrypted and never shown again; leave a key empty to keep it." />
 
 <x-ui.alert variant="info" class="mb-6">
     Buying (register, transfer, renew) is always done by hand: staff place the order at the registrar and press Mark active in <a href="{{ route('admin.domains') }}">Domains</a>.

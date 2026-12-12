@@ -3,7 +3,7 @@
 @php $granted = old('permissions', $role->exists ? $role->grants() : ($role->permissions ?? [])); @endphp
 
 @section('admin')
-<x-ui.page-header :title="$role->exists ? 'Edit '.$role->name : 'New role'" :breadcrumb="[['Roles', route('admin.staff.roles')], [$role->exists ? $role->name : 'New']]"
+<x-ui.page-header icon="shield-check" tone="violet" :title="$role->exists ? 'Edit '.$role->name : 'New role'" :breadcrumb="[['Roles', route('admin.staff.roles')], [$role->exists ? $role->name : 'New']]"
     description="Tick what staff on this role can open and change. Anything not ticked returns not allowed and is hidden from their menu.">
     <x-slot:actions>
         <x-ui.button type="button" variant="outline" size="sm" icon="check-check" data-perm-every="1">Select everything</x-ui.button>

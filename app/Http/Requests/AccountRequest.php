@@ -2,14 +2,8 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Validation\Rule;
-
-class AccountRequest extends BillingDetailsRequest
-{
-    public function rules(): array
-    {
-        return parent::rules() + [
-            'email' => ['required', 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($this->user()->id)],
-        ];
-    }
-}
+/**
+ * Client profile + billing address. The login email is not here on purpose: only staff change a client's email
+ * (admin.clients.email, owner rule 2026-12-12), so a stolen session cannot take over the account.
+ */
+class AccountRequest extends BillingDetailsRequest {}

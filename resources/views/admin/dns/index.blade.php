@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'DNS manager'])
 
 @section('admin')
-<x-ui.page-header title="DNS manager" description="Every client domain and its DNS zone. Zones live at a provider (Cloudflare or our PowerDNS server); records are edited here and published instantly.">
+<x-ui.page-header icon="network" tone="cyan" title="DNS manager" description="Every client domain and its DNS zone. Zones live at a provider (Cloudflare or our PowerDNS server); records are edited here and published instantly.">
     @if (auth()->user()->hasPermission('dns.providers'))
         <x-slot:actions><x-ui.button variant="outline" icon="settings-2" :href="route('admin.dns.providers')">Providers & nameservers</x-ui.button></x-slot:actions>
     @endif

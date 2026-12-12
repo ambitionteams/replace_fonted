@@ -48,11 +48,18 @@ class User extends Authenticatable
             'two_factor_secret' => 'encrypted',
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
+            'email_two_factor_at' => 'datetime',
             'wallet_balance' => 'decimal:2',
             'email_code_expires_at' => 'datetime',
             'email_code_sent_at' => 'datetime',
             'staff_disabled_at' => 'datetime',
         ];
+    }
+
+    /** Two-step sign-in with a 6-digit code emailed at every login (clients; admin can switch it on or off). */
+    public function hasEmailTwoFactor(): bool
+    {
+        return $this->email_two_factor_at !== null;
     }
 
     public function hasTwoFactor(): bool

@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => $quote->number])
 
 @section('client')
-<x-ui.page-header :title="$quote->number.' · '.$quote->subject" :breadcrumb="[['Quotes', route('dashboard.quotes')], [$quote->number]]">
+<x-ui.page-header icon="file-text" tone="violet" :title="$quote->number.' · '.$quote->subject" :breadcrumb="[['Quotes', route('dashboard.quotes')], [$quote->number]]">
     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$quote->isExpired() ? 'expired' : $quote->status" />
         <span>Valid until {{ $quote->valid_until?->format('j M Y') }}</span>

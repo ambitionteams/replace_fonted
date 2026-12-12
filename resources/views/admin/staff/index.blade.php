@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Staff'])
 
 @section('admin')
-<x-ui.page-header title="Staff" description="Everyone who can open the admin area. A role decides exactly which pages and actions each person can use.">
+<x-ui.page-header icon="user-cog" tone="violet" title="Staff" description="Everyone who can open the admin area. A role decides exactly which pages and actions each person can use.">
     <x-slot:actions><x-ui.button variant="outline" icon="shield-check" :href="route('admin.staff.roles')">Roles & permissions</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 

@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'VPS nodes'])
 
 @section('admin')
-<x-ui.page-header title="VPS nodes" description="KVM (License-Free), Virtualizor, Proxmox VE and SolusVM panels. Link a client's VPS service to its virtual machine and they get power, console, reinstall and usage in their dashboard.">
+<x-ui.page-header icon="cpu" tone="cyan" title="VPS nodes" description="KVM (License-Free), Virtualizor, Proxmox VE and SolusVM panels. Link a client's VPS service to its virtual machine and they get power, console, reinstall and usage in their dashboard.">
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.vps-nodes.create')">Add VPS node</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 

@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Mass mail'])
 
 @section('admin')
-<x-ui.page-header title="Mass mail" description="Send announcements, maintenance notices, or renewal reminders to filtered clients. Every email is queued and logged in each client's Email tab.">
+<x-ui.page-header icon="send" tone="rose" title="Mass mail" description="Send announcements, maintenance notices, or renewal reminders to filtered clients. Every email is queued and logged in each client's Email tab.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="mail" :href="route('admin.email-templates')">Email templates</x-ui.button>
     </x-slot:actions>

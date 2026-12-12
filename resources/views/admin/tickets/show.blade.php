@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Ticket #'.$ticket->number])
 
 @section('admin')
-<x-ui.page-header :title="$ticket->subject" :breadcrumb="[['Tickets', route('admin.tickets')], ['#'.$ticket->number]]">
+<x-ui.page-header icon="life-buoy" tone="rose" :title="$ticket->subject" :breadcrumb="[['Tickets', route('admin.tickets')], ['#'.$ticket->number]]">
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$ticket->status" />
         <x-ui.badge variant="outline">#{{ $ticket->number }}</x-ui.badge>

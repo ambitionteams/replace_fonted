@@ -11,7 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\View\View;
 
-/** Two-factor sign-in: set up with an authenticator app, recovery codes, turn off (password required). */
+/**
+ * Two-step sign-in. Clients: a 6-digit code emailed at every login, switched on/off with the password (owner, 2026-12-12).
+ * Staff (and clients who set it up before): an authenticator app with recovery codes.
+ */
 class SecurityController extends Controller
 {
     private const PENDING = 'two_factor.pending_secret';
@@ -36,8 +39,26 @@ class SecurityController extends Controller
         ]);
     }
 
+    /** Email two-step on/off (password required). Staff can also switch it for a client at admin.clients.two-factor. */
+    public function emailCode(Request $request): RedirectResponse
+    {
+        $data = $request->validateWithBag('emailCode', [
+            'enabled' => ['required', 'boolean'],
+            'current_password' => ['required', 'current_password'],
+        ]);
+        $on = (bool) $data['enabled'];
+        $request->user()->forceFill(['email_two_factor_at' => $on ? now() : null])->save();
+        Audit::log($on ? 'two_factor.email_enabled' : 'two_factor.email_disabled', $request->user());
+
+        return redirect()->route('dashboard.security')->with('status', $on
+            ? 'Two-step sign-in is on. From your next login we will email you a 6-digit code.'
+            : 'Two-step sign-in is off. Your account now needs only your password.');
+    }
+
+    /** Authenticator apps are for staff accounts; clients use the emailed code. */
     public function start(Request $request): RedirectResponse
     {
+        abort_unless($request->user()->isStaff(), 404);
         $request->session()->put(self::PENDING, Crypt::encryptString($this->totp->generateSecret()));
 
         return redirect()->route('dashboard.security');

@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Wallet'])
 
 @section('admin')
-<x-ui.page-header title="Wallet" description="Every wallet movement across all clients. To add funds, open the client and use Wallet on their page; a top-up always needs the payment's transaction ID.">
+<x-ui.page-header icon="wallet" tone="emerald-strong" title="Wallet" description="Every wallet movement across all clients. To add funds, open the client and use Wallet on their page; a top-up always needs the payment's transaction ID.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.wallet.export') }}" class="inline-flex">
             @foreach (request()->only(['q', 'source']) as $k => $v)

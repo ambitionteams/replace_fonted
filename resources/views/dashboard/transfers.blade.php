@@ -1,0 +1,127 @@
+@extends('layouts.client', ['title' => 'Transfers'])
+
+@section('client')
+<x-ui.page-header title="Transfers" icon="arrow-right-left" description="Move a service or domain to another account. The other person must already have an account with us, and they accept it from their own client area." />
+
+@if ($incoming->isNotEmpty())
+    <section aria-labelledby="h-incoming" class="mb-6">
+        <h2 id="h-incoming" class="mb-3 flex items-center gap-2 font-display text-lg font-semibold text-ink"><x-lucide name="inbox" class="size-5 text-emerald" />Waiting for you to accept</h2>
+        <ul class="grid gap-3">
+            @foreach ($incoming as $t)
+                <li class="tile flex flex-col gap-4 p-5 md:flex-row md:items-center" style="--tile: var(--color-emerald-strong)">
+                    <span class="tile-chip"><x-lucide :name="$t->item_type === 'domain' ? 'globe' : 'server'" class="size-5" /></span>
+                    <div class="min-w-0 flex-1">
+                        <p class="font-semibold text-ink">{{ $t->item_label }}</p>
+                        <p class="text-sm">From <strong class="text-ink-strong">{{ $t->from_email }}</strong> · expires {{ $t->expires_at->format('j M Y') }}</p>
+                        @if ($t->note)<p class="mt-1 text-sm italic">“{{ $t->note }}”</p>@endif
+                        <p class="mt-1 text-sm">After you accept, the next renewal invoices for it come to you.</p>
+                    </div>
+                    <div class="flex shrink-0 gap-2">
+                        <form method="POST" action="{{ route('dashboard.transfers.decline', $t) }}">@csrf<x-ui.button variant="outline" icon="x">Decline</x-ui.button></form>
+                        <form method="POST" action="{{ route('dashboard.transfers.accept', $t) }}">@csrf<x-ui.button variant="primary" icon="check">Accept</x-ui.button></form>
+                    </div>
+                </li>
+            @endforeach
+        </ul>
+    </section>
+@endif
+
+<div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="min-w-0 space-y-6">
+        @if ($confirm)
+            <x-ui.card as="section" id="confirm" aria-labelledby="h-confirm" class="scroll-mt-24">
+                <x-ui.card.header border>
+                    <x-ui.card.title id="h-confirm" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-violet)"><x-lucide name="mail-check" class="size-5" /></span>Confirm with the code we emailed you</x-ui.card.title>
+                    <x-ui.card.description>We sent a 6-digit code to {{ auth()->user()->email }}. It works for {{ \App\Services\Auth\OneTimeCode::TTL_MINUTES }} minutes.</x-ui.card.description>
+                </x-ui.card.header>
+                <x-ui.card.content class="space-y-5 pt-6">
+                    <dl class="grid gap-3 rounded-xl border border-line-sky bg-ice/60 p-4 text-sm sm:grid-cols-2">
+                        <div><dt class="font-semibold text-ink">Transfer</dt><dd>{{ $confirm['label'] }}</dd></div>
+                        <div><dt class="font-semibold text-ink">To account</dt><dd>{{ $confirm['email'] }}</dd></div>
+                    </dl>
+                    <form method="POST" action="{{ route('dashboard.transfers.confirm') }}" class="flex flex-wrap items-end gap-3" novalidate>
+                        @csrf
+                        <x-ui.field class="w-48" name="code" label="6-digit code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus input-class="price text-center text-lg tracking-[0.35em]" />
+                        <x-ui.button variant="primary" icon="send">Send transfer</x-ui.button>
+                    </form>
+                    <div class="flex flex-wrap gap-4 text-sm">
+                        <form method="POST" action="{{ route('dashboard.transfers.resend') }}">@csrf
+                            <button class="font-semibold text-cobalt hover:underline disabled:cursor-not-allowed disabled:text-ink-soft disabled:no-underline" @disabled($wait > 0)>{{ $wait > 0 ? "Send a new code in {$wait}s" : 'Send a new code' }}</button>
+                        </form>
+                        <form method="POST" action="{{ route('dashboard.transfers.discard') }}">@csrf<button class="font-semibold text-ink-soft hover:text-danger hover:underline">Cancel this request</button></form>
+                    </div>
+                </x-ui.card.content>
+            </x-ui.card>
+        @endif
+
+        <form method="POST" action="{{ route('dashboard.transfers.store') }}" novalidate>
+            @csrf
+            <x-ui.card as="section" aria-labelledby="h-new">
+                <x-ui.card.header border>
+                    <x-ui.card.title id="h-new" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-cobalt)"><x-lucide name="send" class="size-5" /></span>Send a service or domain</x-ui.card.title>
+                    <x-ui.card.description>Enter the email the other person uses to log in to {{ config('ambition.brand') }}. We email you a code to confirm it is you.</x-ui.card.description>
+                </x-ui.card.header>
+                <x-ui.card.content class="space-y-5 pt-6">
+                    @if ($items->isEmpty())
+                        <x-ui.empty-state icon="package" title="Nothing to transfer yet" description="Only active services and domains can be transferred." />
+                    @else
+                        <x-ui.field name="item" label="What to transfer" type="select" :options="['' => 'Choose a service or domain'] + $items->all()" required />
+                        <x-ui.field name="email" label="Their registered email" type="email" autocomplete="off" placeholder="name@example.com" required hint="They must already have an account with us." />
+                        <x-ui.field name="note" label="Note for them (optional)" type="textarea" rows="2" maxlength="500" />
+                    @endif
+                </x-ui.card.content>
+                @if ($items->isNotEmpty())
+                    <x-ui.card.footer class="justify-end"><x-ui.button variant="primary" icon="mail">Email me a code</x-ui.button></x-ui.card.footer>
+                @endif
+            </x-ui.card>
+        </form>
+
+        @if ($outgoing->isNotEmpty())
+            <x-ui.card as="section" aria-labelledby="h-out" :padding="false">
+                <x-ui.card.header border><x-ui.card.title id="h-out">Sent, waiting for the other person</x-ui.card.title></x-ui.card.header>
+                <x-ui.table flush label="Sent transfers">
+                    <x-slot:head><th>Item</th><th>To</th><th>Expires</th><th class="num"><span class="sr-only">Action</span></th></x-slot:head>
+                    @foreach ($outgoing as $t)
+                        <tr>
+                            <td class="font-medium text-ink">{{ $t->item_label }}</td>
+                            <td>{{ $t->to_email }}</td>
+                            <td>{{ $t->expires_at->format('j M Y') }}</td>
+                            <td class="num"><form method="POST" action="{{ route('dashboard.transfers.cancel', $t) }}">@csrf<x-ui.button size="sm" variant="outline" icon="x">Cancel</x-ui.button></form></td>
+                        </tr>
+                    @endforeach
+                </x-ui.table>
+            </x-ui.card>
+        @endif
+
+        <x-ui.card as="section" aria-labelledby="h-history" :padding="false">
+            <x-ui.card.header border><x-ui.card.title id="h-history">Transfer history</x-ui.card.title></x-ui.card.header>
+            <x-ui.table flush label="Transfer history" :empty="$history->isEmpty()" empty-title="No transfers yet" empty-icon="arrow-right-left">
+                <x-slot:head><th>Date</th><th>Item</th><th>From</th><th>To</th><th>Status</th></x-slot:head>
+                @foreach ($history as $t)
+                    <tr>
+                        <td class="whitespace-nowrap">{{ ($t->decided_at ?? $t->created_at)->format('j M Y') }}</td>
+                        <td class="font-medium text-ink">{{ $t->item_label }}</td>
+                        <td>{{ $t->from_email }}</td>
+                        <td>{{ $t->to_email }}</td>
+                        <td><x-status :status="$t->displayStatus()" /></td>
+                    </tr>
+                @endforeach
+            </x-ui.table>
+        </x-ui.card>
+    </div>
+
+    <aside class="space-y-4" aria-label="How transfers work">
+        @foreach ([
+            ['user-check', 'Registered email only', 'The service or domain can only go to an account that already exists with us.', 'var(--color-cobalt)'],
+            ['mail-check', 'Confirmed by code', 'We email you a 6-digit code, so nobody can send your services away without access to your mailbox.', 'var(--color-violet)'],
+            ['hand', 'They accept it', 'Nothing moves until the other person accepts. Requests expire after '.\App\Models\ServiceTransfer::EXPIRES_DAYS.' days.', 'var(--color-emerald-strong)'],
+            ['receipt-indian-rupee', 'Invoices', 'Invoices already issued stay with you. Pay any unpaid invoice before you transfer.', 'var(--color-amber-strong)'],
+        ] as [$icon, $title, $text, $tone])
+            <div class="tile flex gap-3 p-4" style="--tile: {{ $tone }}">
+                <span class="tile-chip"><x-lucide :name="$icon" class="size-5" /></span>
+                <div><p class="font-semibold text-ink">{{ $title }}</p><p class="mt-0.5 text-sm">{{ $text }}</p></div>
+            </div>
+        @endforeach
+    </aside>
+</div>
+@endsection

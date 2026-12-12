@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'My domains'])
 
 @section('client')
-<x-ui.page-header title="My domains" description="Nameservers, DNS records, transfer codes, auto-renew and renewals.">
+<x-ui.page-header icon="globe" tone="emerald-strong" title="My domains" description="Nameservers, DNS records, transfer codes, auto-renew and renewals.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="arrow-right-left" :href="route('domains.transfer')">Transfer in</x-ui.button>
         <x-ui.button variant="primary" icon="search" :href="route('domains.index')">Register a domain</x-ui.button>

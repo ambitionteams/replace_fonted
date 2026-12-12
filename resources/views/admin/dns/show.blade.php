@@ -6,7 +6,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header :title="$domain->name" :breadcrumb="[['DNS manager', route('admin.dns')], [$domain->name]]">
+<x-ui.page-header icon="network" tone="cyan" :title="$domain->name" :breadcrumb="[['DNS manager', route('admin.dns')], [$domain->name]]">
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$domain->status" />
         <span>Client <a href="{{ route('admin.clients.show', $domain->user) }}" class="font-semibold text-cobalt hover:underline">{{ $domain->user?->name }}</a>

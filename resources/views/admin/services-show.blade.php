@@ -15,7 +15,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header :title="'#'.$service->id.' '.$service->name()" :breadcrumb="[$crumb, ['#'.$service->id]]">
+<x-ui.page-header icon="server" tone="cobalt" :title="'#'.$service->id.' '.$service->name()" :breadcrumb="[$crumb, ['#'.$service->id]]">
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$service->status" />
         @if ($panel)

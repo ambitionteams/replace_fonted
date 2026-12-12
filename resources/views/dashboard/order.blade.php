@@ -8,7 +8,7 @@
 @endphp
 
 @section('client')
-<x-ui.page-header title="Order a new service" description="Pick a product to compare plans. Prices follow the currency switch at the top; GST is added at checkout for Indian billing addresses.">
+<x-ui.page-header icon="shopping-bag" tone="cobalt" title="Order a new service" description="Pick a product to compare plans. Prices follow the currency switch at the top; GST is added at checkout for Indian billing addresses.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="shopping-cart" :href="route('cart.index')">View cart</x-ui.button>
     </x-slot:actions>

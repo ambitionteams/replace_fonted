@@ -3,7 +3,7 @@
 @php $canManage = auth()->user()->hasPermission('orders.manage'); @endphp
 
 @section('admin')
-<x-ui.page-header title="Orders" description="Every order from the cart and from staff, with its payment and activation status.">
+<x-ui.page-header icon="shopping-cart" tone="cobalt" title="Orders" description="Every order from the cart and from staff, with its payment and activation status.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.orders.export') }}" class="inline-flex">
             @foreach (request()->only(['q', 'status']) as $k => $v)

@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature\Billing;
+
+use App\Mail\OneTimeCodeMail;
+use App\Mail\ServiceTransferMail;
+use App\Models\AuditLog;
+use App\Models\Domain;
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Models\Service;
+use App\Models\ServiceTransfer;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
+use Tests\TestCase;
+
+/** Email two-step sign-in, staff-only email changes, and service/domain transfers between accounts (owner, 2026-12-12). */
+class TransferAndTwoStepTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function lastCode(string $purpose): string
+    {
+        $code = null;
+        Mail::assertSent(OneTimeCodeMail::class, function (OneTimeCodeMail $m) use ($purpose, &$code) {
+            if ($m->purpose === $purpose) {
+                $code = $m->code;
+            }
+
+            return true;
+        });
+
+        return (string) $code;
+    }
+
+    private function service(User $user): Service
+    {
+        return Service::create([
+            'user_id' => $user->id, 'plan_slug' => 'shared-starter', 'group' => 'shared', 'cycle' => 'annually',
+            'domain' => 'myshop.in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 999,
+            'activated_at' => now()->subMonth(), 'next_due_at' => now()->addMonths(11),
+        ]);
+    }
+
+    public function test_email_two_step_asks_for_a_mailed_code_at_login(): void
+    {
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'two@client.in', 'password' => 'Password123']);
+
+        $this->actingAs($user)->put(route('dashboard.security.email'), ['enabled' => '1', 'current_password' => 'nope'])
+            ->assertSessionHasErrorsIn('emailCode', 'current_password');
+        $this->put(route('dashboard.security.email'), ['enabled' => '1', 'current_password' => 'Password123'])->assertSessionHas('status');
+        $this->assertTrue($user->fresh()->hasEmailTwoFactor());
+        // Clients get the email code, not the authenticator-app set-up.
+        $this->get(route('dashboard.security'))->assertOk()->assertSee('Two-step sign-in with an email code')->assertDontSee('Authenticator app');
+        $this->post(route('dashboard.security.start'))->assertNotFound();
+
+        auth()->logout();
+        $this->post(route('login.store'), ['email' => 'two@client.in', 'password' => 'Password123'])->assertRedirect(route('two-factor.challenge'));
+        $this->assertGuest();
+        $this->get(route('two-factor.challenge'))->assertOk()->assertSee('t*o@client.in', false);
+        $code = $this->lastCode('login');
+        $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
+
+        $wrong = $code === '000000' ? '111111' : '000000';
+        $this->post(route('two-factor.verify'), ['code' => $wrong])->assertSessionHasErrors('code');
+        $this->assertGuest();
+        $this->post(route('two-factor.verify'), ['code' => $code])->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+
+        // The code is used up and the logged email never holds it.
+        $this->assertDatabaseMissing('email_logs', ['body' => $code]);
+    }
+
+    public function test_clients_cannot_change_their_email_but_staff_can(): void
+    {
+        $user = User::factory()->billedIn()->create(['email' => 'keep@client.in']);
+        $this->actingAs($user)->put(route('dashboard.account.update'), [
+            'email' => 'hijack@evil.test', 'name' => 'Same', 'phone' => '+91 90000 00000', 'address_line1' => '1 Park St',
+            'city' => 'Kolkata', 'country' => 'IN', 'state' => '19', 'postcode' => '700016',
+        ])->assertSessionHas('status');
+        $this->assertSame('keep@client.in', $user->fresh()->email);
+        $this->get(route('dashboard.account'))->assertOk()->assertSee('only our team can change it');
+
+        $user->forceFill(['email_two_factor_at' => now()])->save();
+        $admin = User::factory()->create(['role' => 'admin']);
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs($admin)->put(route('admin.clients.email', $user), ['email' => 'new@client.in', 'reason' => ''])
+            ->assertSessionHasErrorsIn('clientEmail', 'reason');
+        $this->put(route('admin.clients.email', $user), ['email' => 'New@Client.in', 'reason' => 'Lost mailbox, PIN checked'])->assertSessionHas('status');
+        $this->assertSame('new@client.in', $user->fresh()->email);
+        $log = AuditLog::where('action', 'client.email_changed')->firstOrFail();
+        $this->assertSame(['keep@client.in', 'new@client.in'], [$log->meta['old_email'], $log->meta['new_email']]);
+
+        $this->put(route('admin.clients.two-factor', $user), ['enabled' => '0'])->assertSessionHas('status');
+        $this->assertFalse($user->fresh()->hasEmailTwoFactor());
+        $this->get(route('admin.clients.show', $user))->assertOk()->assertSee('Login email &amp; two-step', false);
+
+        $support = User::factory()->create(['role' => 'support']);
+        $this->actingAs($support)->put(route('admin.clients.email', $user), ['email' => 'x@client.in', 'reason' => 'x'])->assertForbidden();
+    }
+
+    public function test_a_service_moves_only_after_the_owner_code_and_the_recipient_accepts(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->billedIn()->create();
+        $buyer = User::factory()->billedIn()->create(['email' => 'buyer@client.in']);
+        $service = $this->service($owner);
+
+        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Send a service or domain');
+        $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'nobody@client.in'])->assertSessionHasErrors('email');
+        $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => $owner->email])->assertSessionHasErrors('email');
+
+        $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'BUYER@client.in', 'note' => 'Sold the shop'])
+            ->assertRedirect(route('dashboard.transfers').'#confirm');
+        $this->assertSame(0, ServiceTransfer::count());
+        $this->post(route('dashboard.transfers.confirm'), ['code' => 'abc'])->assertSessionHasErrors('code');
+        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer')])->assertSessionHas('status');
+
+        $transfer = ServiceTransfer::sole();
+        $this->assertSame(['pending', 'buyer@client.in', $owner->id], [$transfer->status, $transfer->to_email, $service->fresh()->user_id]);
+        Mail::assertSent(ServiceTransferMail::class, fn ($m) => $m->event === 'requested' && $m->hasTo('buyer@client.in'));
+
+        // A second request for the same service is refused while one is open.
+        $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'buyer@client.in'])->assertSessionHasErrors('item');
+        // Only the recipient can accept.
+        $this->post(route('dashboard.transfers.accept', $transfer))->assertNotFound();
+
+        $this->actingAs($buyer)->get(route('dashboard.transfers'))->assertOk()->assertSee('Waiting for you to accept')->assertSee('Sold the shop');
+        $this->post(route('dashboard.transfers.accept', $transfer))->assertSessionHas('status');
+        $this->assertSame($buyer->id, $service->fresh()->user_id);
+        $this->assertSame('accepted', $transfer->fresh()->status);
+        $this->assertTrue(AuditLog::where('action', 'transfer.accepted')->exists());
+
+        // Staff see it in the permanent log and on both client pages.
+        config(['admin.require_two_factor' => false]);
+        $support = User::factory()->create(['role' => 'support']);
+        $this->actingAs($support)->get(route('admin.transfers'))->assertOk()->assertSee('buyer@client.in')->assertSee('Accepted');
+        $this->get(route('admin.clients.show', $owner))->assertOk()->assertSee('Transfers')->assertSee('buyer@client.in');
+    }
+
+    public function test_unpaid_invoices_block_a_domain_transfer_and_decline_changes_nothing(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->billedIn()->create();
+        $buyer = User::factory()->billedIn()->create();
+        $domain = Domain::create(['user_id' => $owner->id, 'name' => 'myshop.in', 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 699]);
+        $invoice = Invoice::create([
+            'user_id' => $owner->id, 'type' => 'tax', 'status' => 'unpaid', 'currency' => 'INR', 'tax_type' => 'intra', 'tax_rate' => 18,
+            'subtotal' => 699, 'cgst' => 0, 'sgst' => 0, 'igst' => 0, 'total' => 699, 'billing' => [], 'due_at' => now(),
+        ]);
+        InvoiceItem::create(['invoice_id' => $invoice->id, 'kind' => 'domain_renewal', 'domain_id' => $domain->id, 'description' => 'Renew myshop.in', 'amount' => 699]);
+
+        $this->actingAs($owner)->post(route('dashboard.transfers.store'), ['item' => 'domain:'.$domain->id, 'email' => $buyer->email])
+            ->assertSessionHasErrors('item');
+
+        $invoice->forceFill(['status' => 'paid'])->save();
+        $this->post(route('dashboard.transfers.store'), ['item' => 'domain:'.$domain->id, 'email' => $buyer->email])->assertSessionHasNoErrors();
+        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer')]);
+        $transfer = ServiceTransfer::sole();
+
+        $this->actingAs($buyer)->post(route('dashboard.transfers.decline', $transfer))->assertSessionHas('status');
+        $this->assertSame([$owner->id, 'declined'], [$domain->fresh()->user_id, $transfer->fresh()->status]);
+        $this->post(route('dashboard.transfers.accept', $transfer))->assertSessionHas('error');
+        $this->assertSame($owner->id, $domain->fresh()->user_id);
+    }
+}

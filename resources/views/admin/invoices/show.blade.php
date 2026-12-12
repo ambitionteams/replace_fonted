@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => $invoice->displayNumber()])
 
 @section('admin')
-<x-ui.page-header :title="$invoice->displayNumber()" :breadcrumb="[['Invoices', route('admin.invoices')], [$invoice->displayNumber()]]" class="print:hidden">
+<x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" :title="$invoice->displayNumber()" :breadcrumb="[['Invoices', route('admin.invoices')], [$invoice->displayNumber()]]" class="print:hidden">
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$invoice->status === 'unpaid' && $invoice->due_at->lt(today()) ? 'overdue' : $invoice->status" />
         @if ($invoice->legacy_whmcs_invoice_id)<x-ui.badge variant="muted">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</x-ui.badge>@endif

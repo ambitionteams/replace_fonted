@@ -3,7 +3,7 @@
 @php $canManage = auth()->user()->hasPermission('services.manage'); @endphp
 
 @section('admin')
-<x-ui.page-header title="Services" description="Hosting, VPS and email services. Actions run the same automation as billing: the panel account or VM changes first, then the status here.">
+<x-ui.page-header icon="server" tone="cobalt" title="Services" description="Hosting, VPS and email services. Actions run the same automation as billing: the panel account or VM changes first, then the status here.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.services.export') }}" class="inline-flex">
             @foreach (request()->only(['q', 'status', 'renewing', 'errors']) as $k => $v)
