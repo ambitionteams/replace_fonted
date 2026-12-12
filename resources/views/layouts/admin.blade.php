@@ -26,7 +26,7 @@
             ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'admin.invoices*', ['invoices.view'], 'overdue'],
             ['admin.quotes', 'Quotes', 'file-text', 'admin.quotes*', ['quotes.view'], null],
             ['admin.wallet', 'Wallet', 'wallet', 'admin.wallet*', ['wallet.view'], null],
-            ['admin.transfers', 'Transfers', 'arrow-right-left', 'admin.transfers*', ['clients.view'], null],
+            ['admin.transfers', 'Transfers', 'arrow-right-left', 'admin.transfers*', ['clients.view'], 'transfers'],
             ['admin.coupons', 'Coupons', 'ticket-percent', 'admin.coupons*', ['coupons.view'], null],
         ],
         'Support' => [

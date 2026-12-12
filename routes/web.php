@@ -231,6 +231,9 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     Route::put('/clients/{user}/two-factor', [Admin\ClientController::class, 'twoFactor'])->middleware(['staff:admin', 'throttle:20,1,admin.clients.two-factor'])->whereNumber('user')->name('clients.two-factor');
     // Permanent log of service / domain transfers between client accounts (read-only).
     Route::get('/transfers', [Admin\TransferController::class, 'index'])->middleware('staff:support,billing')->name('transfers');
+    Route::get('/transfers/{transfer}', [Admin\TransferController::class, 'show'])->middleware('staff:support,billing')->whereNumber('transfer')->name('transfers.show');
+    Route::post('/transfers/{transfer}/approve', [Admin\TransferController::class, 'approve'])->middleware(['staff:billing', 'throttle:20,1,admin.transfers.approve'])->whereNumber('transfer')->name('transfers.approve');
+    Route::post('/transfers/{transfer}/reject', [Admin\TransferController::class, 'reject'])->middleware(['staff:billing', 'throttle:20,1,admin.transfers.reject'])->whereNumber('transfer')->name('transfers.reject');
 
     Route::middleware('staff:billing')->group(function () {
         Route::get('/services', [Admin\ServiceController::class, 'index'])->name('services');

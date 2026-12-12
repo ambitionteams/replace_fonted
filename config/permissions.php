@@ -153,6 +153,9 @@ return [
         'admin.clients.email' => 'clients.edit',
         'admin.clients.two-factor' => 'clients.edit',
         'admin.transfers' => 'clients.view',
+        'admin.transfers.show' => 'clients.view',
+        'admin.transfers.approve' => 'clients.edit',   // completes a different-currency transfer (new currency + renewal price)
+        'admin.transfers.reject' => 'clients.edit',
         'admin.clients.wallet' => 'wallet.topup',
 
         'admin.orders' => 'orders.view',

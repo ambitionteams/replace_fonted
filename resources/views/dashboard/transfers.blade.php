@@ -14,7 +14,7 @@
                         <p class="font-semibold text-ink">{{ $t->item_label }}</p>
                         <p class="text-sm">From <strong class="text-ink-strong">{{ $t->from_email }}</strong> · expires {{ $t->expires_at->format('j M Y') }}</p>
                         @if ($t->note)<p class="mt-1 text-sm italic">“{{ $t->note }}”</p>@endif
-                        <p class="mt-1 text-sm">After you accept, the next renewal invoices for it come to you.</p>
+                        <p class="mt-1 text-sm">After you accept, the next renewal invoices for it come to you.@if ($t->needs_admin) It is billed in {{ $t->old_currency }}, so our team then sets the {{ $t->new_currency }} renewal price and completes it.@endif</p>
                     </div>
                     <div class="flex shrink-0 gap-2">
                         <form method="POST" action="{{ route('dashboard.transfers.decline', $t) }}">@csrf<x-ui.button variant="outline" icon="x">Decline</x-ui.button></form>
@@ -25,6 +25,12 @@
         </ul>
     </section>
 @endif
+
+@foreach ($awaiting as $t)
+    <x-ui.alert variant="info" icon="hourglass" class="mb-4" :title="'Accepted: '.$t->item_label">
+        You accepted this from {{ $t->from_email }}. Our team is setting the {{ $t->new_currency }} renewal price and will complete the move; we will email you.
+    </x-ui.alert>
+@endforeach
 
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="min-w-0 space-y-6">
@@ -54,6 +60,27 @@
             </x-ui.card>
         @endif
 
+        @if ($needsAdmin)
+            <section id="needs-admin" class="tile tile-wash scroll-mt-24 p-5" style="--tile: var(--color-amber-strong)" aria-labelledby="h-needs-admin">
+                <div class="flex flex-col gap-4 sm:flex-row sm:items-start">
+                    <span class="tile-chip"><x-lucide name="arrow-left-right" class="size-5" /></span>
+                    <div class="min-w-0 flex-1">
+                        <h2 id="h-needs-admin" class="font-display text-lg font-semibold text-ink">This transfer needs our team</h2>
+                        <p class="mt-1 text-sm"><strong class="text-ink-strong">{{ $needsAdmin['label'] }}</strong> is billed in <strong class="text-ink-strong">{{ $needsAdmin['from'] }}</strong>, but {{ $needsAdmin['email'] }} is billed in <strong class="text-ink-strong">{{ $needsAdmin['to'] }}</strong>. Transfers between currencies are done by our team: send it as a request, the other person accepts it, then our team sets the {{ $needsAdmin['to'] }} renewal price and completes it. A billing ticket is opened for you.</p>
+                        <form method="POST" action="{{ route('dashboard.transfers.store') }}" class="mt-4 flex flex-wrap gap-2">
+                            @csrf
+                            <input type="hidden" name="item" value="{{ $needsAdmin['item'] }}">
+                            <input type="hidden" name="email" value="{{ $needsAdmin['email'] }}">
+                            <input type="hidden" name="note" value="{{ $needsAdmin['note'] }}">
+                            <input type="hidden" name="admin_review" value="1">
+                            <x-ui.button variant="primary" icon="send">Send request to our team</x-ui.button>
+                            <x-ui.button variant="outline" :href="route('dashboard.transfers')">Cancel</x-ui.button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        @endif
+
         <form method="POST" action="{{ route('dashboard.transfers.store') }}" novalidate>
             @csrf
             <x-ui.card as="section" aria-labelledby="h-new">
@@ -80,13 +107,14 @@
             <x-ui.card as="section" aria-labelledby="h-out" :padding="false">
                 <x-ui.card.header border><x-ui.card.title id="h-out">Sent, waiting for the other person</x-ui.card.title></x-ui.card.header>
                 <x-ui.table flush label="Sent transfers">
-                    <x-slot:head><th>Item</th><th>To</th><th>Expires</th><th class="num"><span class="sr-only">Action</span></th></x-slot:head>
+                    <x-slot:head><th>Item</th><th>To</th><th>Status</th><th>Expires</th><th class="num"><span class="sr-only">Action</span></th></x-slot:head>
                     @foreach ($outgoing as $t)
                         <tr>
-                            <td class="font-medium text-ink">{{ $t->item_label }}</td>
+                            <td class="font-medium text-ink">{{ $t->item_label }}@if ($t->needs_admin)<span class="block text-xs">{{ $t->old_currency }} → {{ $t->new_currency }}, completed by our team</span>@endif</td>
                             <td>{{ $t->to_email }}</td>
-                            <td>{{ $t->expires_at->format('j M Y') }}</td>
-                            <td class="num"><form method="POST" action="{{ route('dashboard.transfers.cancel', $t) }}">@csrf<x-ui.button size="sm" variant="outline" icon="x">Cancel</x-ui.button></form></td>
+                            <td><x-status :status="$t->displayStatus()" /></td>
+                            <td>{{ $t->status === 'pending' ? $t->expires_at->format('j M Y') : '—' }}</td>
+                            <td class="num">@if ($t->isOpen())<form method="POST" action="{{ route('dashboard.transfers.cancel', $t) }}">@csrf<x-ui.button size="sm" variant="outline" icon="x">Cancel</x-ui.button></form>@endif</td>
                         </tr>
                     @endforeach
                 </x-ui.table>

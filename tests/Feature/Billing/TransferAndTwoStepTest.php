@@ -165,4 +165,48 @@ class TransferAndTwoStepTest extends TestCase
         $this->post(route('dashboard.transfers.accept', $transfer))->assertSessionHas('error');
         $this->assertSame($owner->id, $domain->fresh()->user_id);
     }
+    public function test_a_transfer_to_another_currency_goes_through_staff_with_a_ticket(): void
+    {
+        Mail::fake();
+        $owner = User::factory()->billedIn()->create();
+        $buyer = User::factory()->billedAbroad()->create(['email' => 'usa@client.com']); // billed in USD
+        $service = $this->service($owner); // INR
+
+        // The client is told it needs our team, and nothing is sent yet.
+        $this->actingAs($owner)->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'usa@client.com'])
+            ->assertRedirect(route('dashboard.transfers'))->assertSessionHas('transfer_needs_admin');
+        Mail::assertNotSent(\App\Mail\OneTimeCodeMail::class);
+        $this->get(route('dashboard.transfers'))->assertSee('This transfer needs our team')->assertSee('Send request to our team');
+
+        $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'usa@client.com', 'admin_review' => '1'])
+            ->assertRedirect(route('dashboard.transfers').'#confirm');
+        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer')])->assertSessionHas('status');
+
+        $transfer = ServiceTransfer::sole();
+        $this->assertTrue($transfer->needs_admin);
+        $this->assertSame(['INR', 'USD'], [$transfer->old_currency, $transfer->new_currency]);
+        $this->assertNotNull($transfer->ticket_id);
+        $this->assertSame('billing', \App\Models\Ticket::find($transfer->ticket_id)->department);
+
+        // The recipient accepts: nothing moves yet, staff are alerted.
+        $this->actingAs($buyer)->post(route('dashboard.transfers.accept', $transfer))->assertSessionHas('status');
+        $this->assertSame(['awaiting_admin', $owner->id], [$transfer->fresh()->status, $service->fresh()->user_id]);
+
+        config(['admin.require_two_factor' => false]);
+        $support = User::factory()->create(['role' => 'support']);
+        $this->actingAs($support)->get(route('admin.transfers.show', $transfer))->assertOk()->assertDontSee('Complete transfer');
+        $this->post(route('admin.transfers.approve', $transfer), ['currency' => 'USD', 'amount' => 30])->assertForbidden();
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.transfers', ['status' => 'awaiting_admin']))->assertOk()->assertSee('INR → USD', false);
+        $this->get(route('admin.transfers.show', $transfer))->assertOk()->assertSee('Complete transfer');
+        $this->post(route('admin.transfers.approve', $transfer), ['currency' => 'USD', 'amount' => '29.99', 'note' => 'USD price list'])->assertSessionHas('status');
+
+        $service->refresh();
+        $this->assertSame([$buyer->id, 'USD', '29.99'], [$service->user_id, $service->currency, (string) $service->recurring_amount]);
+        $this->assertSame('accepted', $transfer->fresh()->status);
+        $this->assertSame('closed', \App\Models\Ticket::find($transfer->ticket_id)->status);
+        $log = AuditLog::where('action', 'transfer.approved_by_staff')->firstOrFail();
+        $this->assertSame(['INR', 'USD'], [$log->meta['old_currency'], $log->meta['new_currency']]);
+    }
 }

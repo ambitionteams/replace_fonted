@@ -29,8 +29,11 @@ class TransferController extends Controller
         return view('dashboard.transfers', [
             'items' => $this->transfers->transferable($user),
             'incoming' => ServiceTransfer::open()->where('to_user_id', $user->id)->latest('id')->get(),
-            'outgoing' => ServiceTransfer::open()->where('from_user_id', $user->id)->latest('id')->get(),
-            'history' => ServiceTransfer::involving($user)->where('status', '!=', 'pending')->latest('id')->limit(30)->get(),
+            'outgoing' => ServiceTransfer::where('from_user_id', $user->id)
+                ->where(fn ($q) => $q->where('status', 'awaiting_admin')->orWhere(fn ($p) => $p->open()))->latest('id')->get(),
+            'awaiting' => ServiceTransfer::where('to_user_id', $user->id)->where('status', 'awaiting_admin')->latest('id')->get(),
+            'history' => ServiceTransfer::involving($user)->whereNotIn('status', ['pending', 'awaiting_admin'])->latest('id')->limit(30)->get(),
+            'needsAdmin' => session('transfer_needs_admin'),
             'confirm' => $pending,
             'wait' => $pending ? $this->codes->waitSeconds($user, 'transfer') : 0,
         ]);
@@ -43,9 +46,17 @@ class TransferController extends Controller
             'item' => ['required', 'string', 'max:40'],
             'email' => ['required', 'string', 'email', 'max:190'],
             'note' => ['nullable', 'string', 'max:500'],
+            'admin_review' => ['nullable', 'boolean'],
         ]);
         $user = $request->user();
-        [$item, $to] = $this->transfers->check($user, $data['item'], $data['email']);
+        [$item, $to, $needsAdmin] = $this->transfers->check($user, $data['item'], $data['email']);
+        if ($needsAdmin && ! $request->boolean('admin_review')) {
+            // Different billing currency: explain, and offer to send it to our team instead (owner, 2026-12-12).
+            return redirect()->route('dashboard.transfers')->withInput()->with('transfer_needs_admin', [
+                'item' => $data['item'], 'email' => $to->email, 'note' => $data['note'] ?? null,
+                'label' => $this->transfers->label($item), 'from' => $item->currency, 'to' => app(\App\Services\Billing\BillingService::class)->currencyFor($to),
+            ]);
+        }
 
         $this->codes->send($user, 'transfer');
         $request->session()->put(self::PENDING, [
@@ -53,6 +64,7 @@ class TransferController extends Controller
             'label' => $this->transfers->label($item),
             'email' => $to->email,
             'note' => $data['note'] ?? null,
+            'admin_review' => $needsAdmin,
             'expires' => now()->addMinutes(OneTimeCode::TTL_MINUTES)->timestamp,
         ]);
 
@@ -72,9 +84,11 @@ class TransferController extends Controller
             return redirect()->to(route('dashboard.transfers').'#confirm')->withErrors(['code' => $error]);
         }
         $request->session()->forget(self::PENDING);
-        $transfer = $this->transfers->request($user, $pending['item'], $pending['email'], $pending['note']);
+        $transfer = $this->transfers->request($user, $pending['item'], $pending['email'], $pending['note'], (bool) ($pending['admin_review'] ?? false));
 
-        return redirect()->route('dashboard.transfers')->with('status', "Transfer sent. {$transfer->to_email} has ".ServiceTransfer::EXPIRES_DAYS.' days to accept it in their client area.');
+        return redirect()->route('dashboard.transfers')->with('status', $transfer->needs_admin
+            ? "Request sent to our team (ticket opened). {$transfer->to_email} accepts it first, then our team sets the {$transfer->new_currency} renewal price and completes it."
+            : "Transfer sent. {$transfer->to_email} has ".ServiceTransfer::EXPIRES_DAYS.' days to accept it in their client area.');
     }
 
     public function resend(Request $request): RedirectResponse

@@ -11,6 +11,7 @@ return [
     'arrow-down' => '<path d="M12 5v14" /><path d="m19 12-7 7-7-7" />',
     'arrow-down-up' => '<path d="m3 16 4 4 4-4" /><path d="M7 20V4" /><path d="m21 8-4-4-4 4" /><path d="M17 4v16" />',
     'arrow-left' => '<path d="m12 19-7-7 7-7" /><path d="M19 12H5" />',
+    'arrow-left-right' => '<path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" />',
     'arrow-right' => '<path d="M5 12h14" /><path d="m12 5 7 7-7 7" />',
     'arrow-right-left' => '<path d="m16 3 4 4-4 4" /><path d="M20 7H4" /><path d="m8 21-4-4 4-4" /><path d="M4 17h16" />',
     'arrow-up' => '<path d="m5 12 7-7 7 7" /><path d="M12 19V5" />',

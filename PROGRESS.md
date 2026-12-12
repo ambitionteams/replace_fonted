@@ -4,6 +4,14 @@
 
 ## Current status
 
+**2026-12-12 (owner): transfers between currencies go through staff.** When the recipient bills in another currency (INR
+service -> USD account), `ServiceTransfers::check()` returns `needsAdmin` instead of refusing: the client sees "This transfer
+needs our team" + "Send request to our team" (`admin_review=1`), confirms with the emailed code, a **billing ticket** is opened
+(`service_transfers.ticket_id`), the recipient accepts (status `awaiting_admin`, nothing moves), then staff (clients.edit) open
+`/admin/transfers/{id}`, set currency + renewal amount (prefilled from the catalogue: plan quote / TLD renew price) and
+**Complete transfer** (`approve()`: moves the item, sets `currency` + `recurring_amount`, audits old/new, closes the ticket, emails both)
+or **Reject** with a reason. Migration `2026_12_18_000002` (needs_admin, ticket_id, old/new currency + amount, admin_note); staff
+sidebar badge + bell alert for transfers waiting for staff. Test added; suite 318 passed.
 **2026-12-12 (owner): email two-step, staff-only email change, service/domain transfers, colourful portals.**
 - Email two-step sign-in (clients): `users.email_two_factor_at`; toggle + password at `dashboard.security.email`; login sends a
   6-digit code (`App\Services\Auth\OneTimeCode`: cache array, hashed, 10 min, 5 tries, resend once a minute, `OneTimeCodeMail`,

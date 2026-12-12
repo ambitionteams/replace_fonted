@@ -22,7 +22,7 @@ class ServiceTransfer extends Model
 
     protected function casts(): array
     {
-        return ['expires_at' => 'datetime', 'decided_at' => 'datetime'];
+        return ['expires_at' => 'datetime', 'decided_at' => 'datetime', 'needs_admin' => 'boolean', 'old_recurring_amount' => 'decimal:2', 'new_recurring_amount' => 'decimal:2'];
     }
 
     public function fromUser(): BelongsTo
@@ -33,6 +33,11 @@ class ServiceTransfer extends Model
     public function toUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'to_user_id');
+    }
+
+    public function ticket(): BelongsTo
+    {
+        return $this->belongsTo(Ticket::class);
     }
 
     public function decidedBy(): BelongsTo

@@ -13,6 +13,7 @@ final class Status
         'pending' => ['Pending', 'pill-warn'],
         'unpaid' => ['Unpaid', 'pill-warn'],
         'pending_transfer' => ['Transfer in progress', 'pill-info'],
+        'awaiting_admin' => ['Waiting for our team', 'pill-info'],
         'open' => ['Open', 'pill-info'],
         'customer_reply' => ['Awaiting our reply', 'pill-warn'],
         'suspended' => ['Suspended', 'pill-bad'],

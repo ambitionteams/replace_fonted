@@ -9,7 +9,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
-/** Service / domain transfer notices: requested (to the recipient), accepted, received, declined, cancelled. */
+/** Service / domain transfer notices: requested, accepted, received, declined, cancelled, review (staff finishing), rejected (by staff). */
 class ServiceTransferMail extends Mailable
 {
     use Queueable;
@@ -20,6 +20,8 @@ class ServiceTransferMail extends Mailable
         'received' => 'A service was moved to your account',
         'declined' => 'Your transfer was declined',
         'cancelled' => 'A transfer to you was cancelled',
+        'review' => 'Transfer accepted, our team is completing it',
+        'rejected' => 'Transfer could not be completed',
     ];
 
     public function __construct(public ServiceTransfer $transfer, public string $event, public User $recipient) {}

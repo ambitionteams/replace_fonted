@@ -42,6 +42,7 @@ class StaffNotifications
             'tickets' => $staff->hasPermission('tickets.view') ? $counts['tickets'] : 0,
             'overdue' => $staff->hasPermission('invoices.view') ? $counts['overdue'] : 0,
             'orders' => $staff->hasPermission('orders.view') ? $counts['orders'] : 0,
+            'transfers' => $staff->hasPermission('clients.edit') ? ($counts['transfers'] ?? 0) : 0,
         ];
     }
 
@@ -88,6 +89,11 @@ class StaffNotifications
                 $alerts->push(['icon' => 'globe-lock', 'tone' => 'bad', 'url' => route('admin.domains', ['errors' => 1]),
                     'text' => $n.' '.str('domain')->plural($n).' with a registrar error']);
             }
+        }
+        // Transfers between currencies: the recipient accepted, staff set the new renewal price and complete them.
+        if ($staff->hasPermission('clients.edit') && ($n = $counts['transfers'] ?? 0)) {
+            $alerts->push(['icon' => 'arrow-right-left', 'tone' => 'info', 'url' => route('admin.transfers', ['status' => 'awaiting_admin']),
+                'text' => $n.' '.str('transfer')->plural($n).' waiting for staff (currency change)']);
         }
         if ($staff->hasRole('admin') && ($late = $counts['cron_late'])) {
             $alerts->push(['icon' => 'timer-off', 'tone' => 'warn', 'url' => route('admin.dashboard').'#automation',
@@ -164,6 +170,7 @@ class StaffNotifications
             'domain_epp' => (int) ($dom->epp ?? 0),
             'domain_errors' => (int) ($dom->errors ?? 0),
             'cron_late' => max(0, count($commands) - $ran),
+            'transfers' => (int) \App\Models\ServiceTransfer::where('status', 'awaiting_admin')->count(),
         ];
     }
 }

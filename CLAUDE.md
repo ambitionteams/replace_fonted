@@ -85,7 +85,9 @@ nullable `legacy_whmcs_*` column used by that importer.
   with old/new + reason). Clients' two-step = a 6-digit code emailed at every login (`OneTimeCode` purpose `login`, toggle at
   `/dashboard/security`, staff can switch it at `admin.clients.two-factor`); authenticator apps are for staff.
 - **Transfers:** a service/domain moves to another *registered* client account only via `ServiceTransfers` (owner confirms with an
-  emailed code, recipient accepts; unpaid invoice / open transfer / other currency blocks it; past invoices stay with the old owner).
+  emailed code, recipient accepts; unpaid invoice / open transfer blocks it; past invoices stay with the old owner). Another billing
+  currency: the client sends it to staff (billing ticket), recipient accepts (`awaiting_admin`), staff set currency + renewal price and
+  complete it at `/admin/transfers/{id}` (`approve()` / `reject()`).
   `service_transfers` rows are a permanent log: never delete them. Staff view: `/admin/transfers` + the client page Transfers tab.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
 
