@@ -1,0 +1,89 @@
+{
+  "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-500-normal.woff": {
+    "file": "assets/familjen-grotesk-latin-500-normal-BJWE1t8Q.woff",
+    "src": "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-500-normal.woff"
+  },
+  "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-500-normal.woff2": {
+    "file": "assets/familjen-grotesk-latin-500-normal-BASv1Bog.woff2",
+    "src": "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-500-normal.woff2"
+  },
+  "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-600-normal.woff": {
+    "file": "assets/familjen-grotesk-latin-600-normal-Cchso0CV.woff",
+    "src": "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-600-normal.woff"
+  },
+  "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-600-normal.woff2": {
+    "file": "assets/familjen-grotesk-latin-600-normal-DR8FYmV8.woff2",
+    "src": "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-600-normal.woff2"
+  },
+  "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-700-normal.woff": {
+    "file": "assets/familjen-grotesk-latin-700-normal-Cqh4U_Q6.woff",
+    "src": "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-700-normal.woff"
+  },
+  "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-700-normal.woff2": {
+    "file": "assets/familjen-grotesk-latin-700-normal-DP3KK2u2.woff2",
+    "src": "node_modules/@fontsource/familjen-grotesk/files/familjen-grotesk-latin-700-normal.woff2"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff": {
+    "file": "assets/hanken-grotesk-latin-400-normal-CjyVwvJV.woff",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2": {
+    "file": "assets/hanken-grotesk-latin-400-normal-BG6hkEXj.woff2",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-500-normal.woff": {
+    "file": "assets/hanken-grotesk-latin-500-normal-Bo-NxEKf.woff",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-500-normal.woff"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-500-normal.woff2": {
+    "file": "assets/hanken-grotesk-latin-500-normal-DrDcrrxK.woff2",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-500-normal.woff2"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff": {
+    "file": "assets/hanken-grotesk-latin-600-normal-NEn2C4Q3.woff",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff2": {
+    "file": "assets/hanken-grotesk-latin-600-normal-CIXX6EOa.woff2",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-600-normal.woff2"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff": {
+    "file": "assets/hanken-grotesk-latin-700-normal-6IGCzoPh.woff",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff"
+  },
+  "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2": {
+    "file": "assets/hanken-grotesk-latin-700-normal-CeQ8H3UY.woff2",
+    "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2"
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-D9xlXMdu.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true,
+    "assets": [
+      "assets/hanken-grotesk-latin-400-normal-BG6hkEXj.woff2",
+      "assets/hanken-grotesk-latin-400-normal-CjyVwvJV.woff",
+      "assets/hanken-grotesk-latin-500-normal-DrDcrrxK.woff2",
+      "assets/hanken-grotesk-latin-500-normal-Bo-NxEKf.woff",
+      "assets/hanken-grotesk-latin-600-normal-CIXX6EOa.woff2",
+      "assets/hanken-grotesk-latin-600-normal-NEn2C4Q3.woff",
+      "assets/hanken-grotesk-latin-700-normal-CeQ8H3UY.woff2",
+      "assets/hanken-grotesk-latin-700-normal-6IGCzoPh.woff",
+      "assets/familjen-grotesk-latin-500-normal-BASv1Bog.woff2",
+      "assets/familjen-grotesk-latin-500-normal-BJWE1t8Q.woff",
+      "assets/familjen-grotesk-latin-600-normal-DR8FYmV8.woff2",
+      "assets/familjen-grotesk-latin-600-normal-Cchso0CV.woff",
+      "assets/familjen-grotesk-latin-700-normal-DP3KK2u2.woff2",
+      "assets/familjen-grotesk-latin-700-normal-Cqh4U_Q6.woff"
+    ]
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-C_53ah1k.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true
+  }
+}
