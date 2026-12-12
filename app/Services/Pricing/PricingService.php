@@ -338,7 +338,6 @@ class PricingService
                 'symbol' => $c['symbol'],
                 'locale' => str_replace('_', '-', $c['locale']),
                 'decimals' => $c['decimals'],
-                'taxLabel' => $c['tax_label'],
             ], $this->currencies()),
         ];
     }

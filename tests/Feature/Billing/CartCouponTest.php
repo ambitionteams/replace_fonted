@@ -30,7 +30,7 @@ class CartCouponTest extends BillingTestCase
             ->assertSee(config('ambition.server_location'))
             ->assertSee('1 month')->assertSee('12 months')->assertDontSee('36 months')
             ->assertSee('Add a domain to your hosting')
-            ->assertSee('Estimated GST (18%)')
+            ->assertDontSee('GST')->assertSee('Any tax is added at checkout from your billing address.')
             ->assertSee('Continue to checkout')
             ->assertSee('30-day money-back guarantee')
             ->assertSee($pricing->format($pricing->quote('shared-plus', 'monthly', 'INR')['price'], 'INR', 2));

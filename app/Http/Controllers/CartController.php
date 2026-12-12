@@ -22,7 +22,6 @@ class CartController extends Controller
     {
         $currency = $this->pricing->currency();
         $summary = $this->cart->summary($currency, $request->user());
-        $gstRate = $currency === app(\App\Services\Billing\TaxCalculator::class)->domesticCurrency() ? (float) config('billing.gst_rate') : 0.0;
 
         // Per plan line: the billing periods it offers with their savings, so the cart can switch cycles in place.
         $cycles = [];
@@ -39,8 +38,6 @@ class CartController extends Controller
         return view('cart.index', $summary + [
             'currency' => $currency,
             'cycles' => $cycles,
-            'gstRate' => $gstRate,
-            'gst' => round(($summary['total']) * $gstRate / 100, 2),
             'needsDomain' => $hasPlan && ! $hasDomain,
             // A VPS without a management plan: offer cPanel & WHM + our server team as an add-on.
             'offerManagement' => array_intersect(\App\Models\Service::VPS_GROUPS, array_column($summary['lines'], 'group')) && ! in_array('vps-managed', array_column($summary['lines'], 'group'), true)
@@ -155,7 +152,7 @@ class CartController extends Controller
         }
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => $message, 'count' => $this->cart->count(), 'cart_url' => route('cart.index')]);
+            return response()->json(['message' => $message, 'count' => $this->cart->count(), 'cart_url' => route('cart.index'), 'checkout_url' => route('checkout')]);
         }
 
         return redirect()->route('cart.index')->with('status', $message);

@@ -7,7 +7,7 @@
  *                                                          -> price per cycle, follows nearest [data-cycle-scope]
  *   [data-cycle-text='{"monthly":"..","annually":".."}']   -> text that changes with the cycle
  *   [data-currency-option="USD"]                           -> switcher option (an <a> with no-JS fallback href)
- *   [data-currency-show="INR"]                             -> only visible in that currency (e.g. GST note)
+ *   [data-currency-show="INR"]                             -> only visible in that currency
  *   [data-reload-on-currency]                              -> page reloads on switch (cart/checkout totals)
  *   [data-cycle-scope] input[data-cycle-option]            -> cycle radio group; updates input[name=cycle] in scope
  *

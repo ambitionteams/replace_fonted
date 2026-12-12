@@ -4,6 +4,9 @@
 
 ## Current status
 
+- Domain search "Buy now" (owner, 2026-12-12): every available result has "Buy now" (outline, zap icon) beside "Add to cart"; it adds the domain (same `cart.add` JSON) and goes straight to `checkout_url` (guests log in first, then land on checkout).
+- GST only at sign-up and billing (owner, 2026-12-12): public pages, the cart and the footer no longer mention GST (`<x-tax-note>` prints nothing, `taxLabel` dropped from the JS config, copy in `config/ambition.php` and views reworded, contact page GSTIN field + footer GSTIN removed). The cart shows Subtotal/Total without tax and "Any tax is added at checkout from your billing address". GST stays on registration (business GSTIN), the checkout billing address/review, invoices, the client area and admin. Guarded by `CurrencyAndCartTest::test_gst_is_mentioned_only_at_sign_up`.
+
 - Namecheap errors explain the fix (owner, 2026-12-12): "API Key is invalid" with Sandbox on says the sandbox is a separate account and to switch Sandbox off for the live key; without sandbox it points at API user / username (login name, not email); IP errors point at the whitelist + "Whitelisted server IP" field (`NamecheapDriver::hint()`). Sandbox checkbox label says "leave off for your live API key".
 
 - Admin "Open ticket" (owner, 2026-12-12, WHMCS Open Ticket): `/{admin}/tickets/new` (`admin.tickets.create` / `admin.tickets.store`, permission `tickets.reply`), button on Tickets and on the client page. Find the client by email, name, client ID (#N), domain or support PIN (`User::search`), pick department, priority, related service (only that client's), subject, message, up to 5 attachments (5 MB each, `billing.attachments`), status after (default Answered) and "Email the client" (`TicketReplied` with `opened`). `TicketService::openForClient()`, audited `ticket.staff_opened`. Clients already attach files when opening and replying. Tests: `tests/Feature/Admin/AdminOpenTicketTest.php`.

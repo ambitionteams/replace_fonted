@@ -90,7 +90,7 @@ class CurrencyTest extends BillingTestCase
 
         $this->get(route('cart.index'))->assertOk()
             ->assertSee(app(PricingService::class)->format($quote['price'], 'EUR', 2))
-            ->assertSee('data-currency="EUR"', false)->assertSee('GST (0%, export of services)');
+            ->assertSee('data-currency="EUR"', false)->assertDontSee('GST');
     }
 
     public function test_eur_checkout_from_abroad_raises_a_zero_rated_eur_invoice_paid_with_stripe(): void

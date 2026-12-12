@@ -1,9 +1,2 @@
-{{-- Shows each currency's tax label (e.g. "+18% GST" for INR) only while that currency is active. --}}
-@php
-    $pricing = app(\App\Services\Pricing\PricingService::class);
-@endphp
-@foreach ($pricing->currencies() as $code => $c)
-    @if ($c['tax_label'])
-        <span {{ $attributes }} data-currency-show="{{ $code }}" @if ($code !== $pricing->currency()) hidden @endif>{{ $c['tax_label'] }}</span>
-    @endif
-@endforeach
+{{-- Tax note beside prices. Owner (2026-12-12): GST is mentioned only at sign-up and on the billing address / checkout,
+     so public pages print nothing here. Kept as a component so themes that use <x-tax-note /> still render. --}}

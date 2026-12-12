@@ -45,7 +45,7 @@
     <div class="float-y float-y-late absolute -left-1 bottom-0 sm:-left-4" style="--tile: var(--color-cobalt)">
         <span class="flex items-center gap-2 rounded-xl border border-line-sky bg-paper px-3 py-2 shadow-[var(--shadow-card)]">
             <span class="tile-chip size-8 rounded-lg"><x-lucide name="receipt-indian-rupee" class="size-4" /></span>
-            <span class="text-sm font-semibold text-ink">GST invoice</span>
+            <span class="text-sm font-semibold text-ink">Instant invoice</span>
         </span>
     </div>
 </div>

@@ -17,7 +17,7 @@ return [
     'gstin' => env('AMBITION_GSTIN', ''),
 
     'seo' => [
-        'description' => 'Fast LiteSpeed NVMe web, cloud and AI hosting from an Indian data center. Free SSL, Imunify360 security, UPI payments and GST invoices.',
+        'description' => 'Fast LiteSpeed NVMe web, cloud and AI hosting from an Indian data center. Free SSL, Imunify360 security, UPI payments and simple invoices.',
         'og_image' => 'images/og-default.png',   // 1200x630, relative to /public
         'twitter' => env('AMBITION_TWITTER', ''), // e.g. @ambitionhost
         'same_as' => array_values(array_filter(explode(',', (string) env('AMBITION_SOCIAL_URLS', '')))), // comma-separated profile URLs
@@ -107,7 +107,7 @@ return [
         'chat' => [
             ['you', 'Hi, I need hosting for 3 business websites.'],
             ['team', 'Happy to help! Cloud hosting fits that well. Monthly or yearly?'],
-            ['you', 'Yearly, with a GST invoice please.'],
+            ['you', 'Yearly, with an invoice please.'],
             ['team', 'Sure. I will share your offer and payment link here.'],
         ],
     ],
@@ -168,7 +168,7 @@ return [
         // Where new contact-form enquiries are emailed (they are always stored in the `inquiries` table).
         'inquiry_recipient' => env('AMBITION_INQUIRY_EMAIL', env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.in')),
         'languages' => 'Hindi and English',
-        'departments' => ['sales' => 'Sales & plan advice', 'support' => 'Technical support', 'billing' => 'Billing & GST invoices', 'partnership' => 'Reseller & partnerships'],
+        'departments' => ['sales' => 'Sales & plan advice', 'support' => 'Technical support', 'billing' => 'Billing & invoices', 'partnership' => 'Reseller & partnerships'],
     ],
 
     'domains' => [
@@ -315,7 +315,7 @@ return [
             ],
             'faq' => [
                 ['Can you move my site from another host?', 'Yes. Our team migrates websites, databases and email for free on every plan. Most moves finish within 24 hours.'],
-                ['Is there a setup fee?', 'No. You pay the plan price shown and nothing else. GST is added at checkout for Indian customers.'],
+                ['Is there a setup fee?', 'No. You pay the plan price shown and nothing else.'],
                 ['What does "unmetered bandwidth" mean?', 'We do not charge for traffic. Normal website use is covered; see our acceptable use policy for fair-use limits on CPU and memory.'],
                 ['Can I upgrade later?', 'Yes, upgrade from the client area at any time. You only pay the difference for the rest of your billing period.'],
             ],
@@ -386,7 +386,7 @@ return [
                 ['What does "unlimited" cover?', 'Storage and bandwidth are not metered for normal website use. Fair-use limits on CPU and memory keep every site on the server fast; see our acceptable use policy.'],
                 ['Which plan includes a free domain?', 'Apex includes a free .com domain when you pay yearly.'],
                 ['Can I move up to Premium or Cloud hosting later?', 'Yes. Upgrade from the client area at any time and pay only the difference for the rest of your term.'],
-                ['Is there a setup fee?', 'No. You pay the plan price shown and nothing else. GST is added at checkout for Indian customers.'],
+                ['Is there a setup fee?', 'No. You pay the plan price shown and nothing else.'],
             ],
         ],
         'cloud' => [
@@ -467,7 +467,7 @@ return [
             'steps_title' => 'Set up for you in three steps',
             'steps_intro' => 'You place the order; we do the technical work.',
             'steps' => [
-                ['Order your users', 'Choose how many mailboxes you need and pay with UPI, cards or net banking. GST invoice included.', 'shopping-cart'],
+                ['Order your users', 'Choose how many mailboxes you need and pay with UPI, cards or net banking. Invoice included.', 'shopping-cart'],
                 ['We connect your domain', 'Our team verifies your domain and sets the MX, SPF and DKIM records, then activates Workspace.', 'globe'],
                 ['Move your old email', 'We migrate your existing mailbox for free, so nothing is lost when you switch.', 'mail-check'],
             ],
@@ -480,7 +480,7 @@ return [
                 ['Admin console for your team', 'No', 'Yes'],
                 ['Accounts owned by the business', 'No', 'Yes'],
                 ['Setup and migration by our team', 'No', 'Yes, free'],
-                ['GST invoice', 'No', 'Yes'],
+                ['Invoice for your business', 'No', 'Yes'],
             ],
             'faq' => [
                 ['What is Google Workspace?', 'Google\'s business email and productivity suite, with Gmail, Meet, Drive, Docs and more.'],
@@ -583,7 +583,7 @@ return [
                 ['How many client sites can I host?', 'Each plan includes a set number of cPanel accounts (20, 40, 80 or 160). You can buy more accounts up to the total shown on the plan, or move to a bigger plan.'],
                 ['Are resources really separate for each account?', 'Yes. Every cPanel account has its own CPU and memory allocation, so a traffic spike on one client site does not slow down the rest.'],
                 ['Can you move my existing client sites?', 'Yes. Migrations are free: share your current host details and our team moves the sites and email with no downtime.'],
-                ['Can I pay in USD or EUR?', 'Yes. Choose your currency at the top of the page; Indian customers are billed in INR with GST.'],
+                ['Can I pay in USD or EUR?', 'Yes. Choose your currency at the top of the page; Indian customers are billed in INR.'],
             ],
         ],
         // /agent-hosting (live: ambitionhost.in/agent-hosting). Self-managed VPS sized for AI agent and workflow tools.
@@ -637,7 +637,7 @@ return [
                 ['Which plan should I choose?', 'Start from what your tools need. A single workflow tool runs on the smaller plans; running an agent and n8n together, or many workflows at once, is more comfortable on Prime or above. You can move to a larger plan later.'],
                 ['Can these plans run local AI models?', 'They have no GPU. Small models can run on the CPU, but local inference may be slow. Most agents call a hosted model API instead.'],
                 ['Is every tool open source and free?', 'Each tool has its own license, so check it before you use it commercially. For example, self-hosted n8n uses the Sustainable Use License.'],
-                ['Are prices monthly and is GST included?', 'Prices are per month and shown without tax. GST is added at checkout for billing addresses in India, and you get a GST invoice.'],
+                ['Are prices monthly?', 'Yes, prices are per month. Any tax is worked out at checkout from your billing address, and you get an invoice for every payment.'],
             ],
         ],
         'email' => [
@@ -710,7 +710,7 @@ return [
     | key => [title, text, primary button, secondary button]. Links are set by the page; prices never go here.
     */
     'cta' => [
-        'home' => ['Launch your website today.', 'Free migration from your current host, a 30-day money-back guarantee and a GST invoice with every payment.', 'See hosting plans', 'Talk to sales'],
+        'home' => ['Launch your website today.', 'Free migration from your current host, a 30-day money-back guarantee and an invoice with every payment.', 'See hosting plans', 'Talk to sales'],
         'shared' => ['Move your site to faster hosting today.', 'Our engineers migrate your site for free. Every plan has a 30-day money-back guarantee.', 'See premium plans', 'Talk to sales'],
         'unlimited' => ['Get your first website online today.', 'Pick a plan, add a domain and start building. Upgrade to premium hosting any time.', 'See unlimited plans', 'Talk to sales'],
         'wordpress' => ['Give your WordPress site a faster home.', 'LiteSpeed Cache, staging and daily backups from day one, and a free move from your current host.', 'See WordPress plans', 'Talk to sales'],
@@ -767,7 +767,7 @@ return [
                 ['globe', 'Four regions', 'Run your server in India, the USA, Canada or Europe, close to the people who use it.'],
                 ['terminal', 'Full root access', 'Your own kernel and root SSH. Install any stack, panel or tool your project needs.'],
                 ['hard-drive', 'NVMe storage', 'Fast NVMe drives on almost every plan, on a listed 1 Gbps network port.'],
-                ['indian-rupee', 'Pay in INR with GST invoice', 'UPI, RuPay, cards or net banking, with a proper GST invoice. For USD, talk to our sales team.'],
+                ['indian-rupee', 'Pay in INR', 'UPI, RuPay, cards or net banking, with a proper invoice. For USD, talk to our sales team.'],
                 ['wrench', 'Management when you want it', 'Add cPanel & WHM and our server team to any VPS, now or later.'],
             ],
         ],
@@ -791,7 +791,7 @@ return [
                 ['shield-check', 'Spam and virus filtering', 'Incoming mail is scanned, and SPF, DKIM and DMARC are set so your mail lands in the inbox.'],
                 ['smartphone', 'Works on every device', 'Use webmail, or add your mailbox to Gmail, Outlook or the mail app on your phone.'],
                 ['truck', 'Free email migration', 'We move your old mailboxes for you, so no message gets left behind.'],
-                ['receipt-indian-rupee', 'GST invoice, INR billing', 'Pay with UPI, RuPay or cards and get a proper GST invoice for your books.'],
+                ['receipt-indian-rupee', 'INR billing', 'Pay with UPI, RuPay or cards and get a proper invoice for your books.'],
                 ['headset', 'Support 24/7', 'Our team helps with DNS, setup on devices and delivery questions at any hour.'],
             ],
         ],
@@ -880,7 +880,7 @@ return [
 
     'home_faq' => [
         ['Where are your servers located?', 'In an Indian data center, so your visitors in India get lower latency and your data stays in the country.'],
-        ['Which payment methods do you accept?', 'UPI, RuPay, Visa, Mastercard and net banking for INR payments, and international cards for USD. Every Indian payment comes with a GST invoice.'],
+        ['Which payment methods do you accept?', 'UPI, RuPay, Visa, Mastercard and net banking for INR payments, and international cards for USD. Every payment comes with an invoice.'],
         ['Do you migrate websites for free?', 'Yes. Our team moves your files, databases and email from your current host at no cost on every hosting plan.'],
         ['Is there a money-back guarantee?', 'Yes. Hosting plans come with a 30-day money-back guarantee. Domain registrations are non-refundable once registered. See our refund policy for details.'],
         ['Can I pay in US dollars?', 'Yes. Use the currency switch at the top of any page and every price updates to USD.'],

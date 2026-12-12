@@ -39,7 +39,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   - `<x-price plan="..." cycle="annually" field="renewal_per_unit" />` (fields: `per_unit`, `price`, `renewal`, `renewal_per_unit`, `list_per_unit`, `list`)
   - `<x-price plan="..." all-cycles />` inside `[data-cycle-scope]` to follow a `<x-cycle-toggle>`
   - `<x-tld-price tld="co.in" action="register|renew|transfer" />`
-  - `<x-currency-switcher />`, `<x-cycle-toggle>`, `<x-tax-note />` (e.g. "+18% GST" only while INR is active)
+  - `<x-currency-switcher />`, `<x-cycle-toggle>`, `<x-tax-note />` (prints nothing: **GST is mentioned only at sign-up and on the billing address / checkout**, owner 2026-12-12; never on public pages or the cart, `CurrencyAndCartTest` guards it)
   - `<x-add-to-cart plan="..." cycle="..." />` posts to the internal cart.
 - DB stores **cycle totals** (e.g. triennial ₹69/mo is stored as `price = 2484.00`); `PricingService::quote()` derives per-month figures.
   A currency with no explicit price row is auto-converted from the default currency with `currencies.exchange_rate`.

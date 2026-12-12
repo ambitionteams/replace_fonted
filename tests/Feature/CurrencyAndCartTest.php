@@ -27,7 +27,7 @@ class CurrencyAndCartTest extends TestCase
             ->assertOk()
             ->assertSee('data-currency="INR"', false)
             ->assertSee($inr)              // cheapest premium plan, per month
-            ->assertSee('+18% GST');
+            ->assertDontSee('GST'); // owner: GST only at sign-up and billing address / checkout
     }
 
     public function test_cookie_switches_currency_server_side(): void
@@ -69,10 +69,19 @@ class CurrencyAndCartTest extends TestCase
         $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'workspace-business', 'cycle' => 'monthly'])->assertSessionHasErrors('cycle');
     }
 
+    public function test_gst_is_mentioned_only_at_sign_up(): void
+    {
+        foreach (\App\Http\Controllers\SeoController::publicRoutes() as $name) {
+            $html = $this->get(route($name))->getContent();
+            $this->assertStringNotContainsString('GST', strip_tags($html), $name.' mentions GST');
+        }
+        $this->get(route('register'))->assertSee('GSTIN');
+    }
+
     public function test_add_domain_to_cart(): void
     {
         $this->postJson(route('cart.add'), ['type' => 'domain', 'domain' => 'https://www.MyBrand.co.in/', 'years' => 2])
-            ->assertOk()->assertJson(['count' => 1]);
+            ->assertOk()->assertJson(['count' => 1, 'cart_url' => route('cart.index'), 'checkout_url' => route('checkout')]); // Buy now goes to checkout_url
 
         $this->get(route('cart.index'))->assertSee('mybrand.co.in')->assertSee('₹1,248'); // 599 + 649 (live .co.in register + renew)
     }

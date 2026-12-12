@@ -3,7 +3,7 @@
     $mail = [
         ['Razorpay', 'Payment received for invoice AH-2026-0412', 'Your settlement is complete and on its way to your bank.', '09:42', true],
         ['Priya Nair', 'Re: Proposal for Diwali campaign', 'Looks great. Can we move the launch to Friday?', '09:15', true],
-        ['GST Portal', 'GSTR-1 filed successfully', 'Acknowledgement for the period November 2026.', 'Yesterday', false],
+        ['Accounts team', 'November statement is ready', 'Monthly summary attached for your records.', 'Yesterday', false],
         ['Team calendar', 'Weekly sync moved to 4 pm', 'Updated invitation from accounts@yourbrand.in', 'Mon', false],
     ];
 @endphp

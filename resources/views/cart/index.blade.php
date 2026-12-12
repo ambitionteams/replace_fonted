@@ -228,13 +228,9 @@
                             @if ($discount > 0)
                                 <div class="flex justify-between gap-4 text-emerald-strong"><dt>Promo {{ $promo->code }}</dt><dd>&minus;<x-money :amount="$discount" :currency="$currency" /></dd></div>
                             @endif
-                            <div class="flex justify-between gap-4">
-                                <dt>{{ $gstRate > 0 ? 'Estimated GST ('.rtrim(rtrim(number_format($gstRate, 2), '0'), '.').'%)' : 'GST (0%, export of services)' }}</dt>
-                                <dd class="text-ink"><x-money :amount="$gst" :currency="$currency" /></dd>
-                            </div>
                             <div class="flex items-baseline justify-between gap-4 border-t border-line-sky pt-3 text-ink">
                                 <dt class="text-lg font-bold">Total</dt>
-                                <dd class="text-2xl font-bold"><x-money :amount="$total + $gst" :currency="$currency" /></dd>
+                                <dd class="text-2xl font-bold"><x-money :amount="$total" :currency="$currency" /></dd>
                             </div>
                         </dl>
                         @if ($savings > 0)
@@ -276,7 +272,7 @@
                         @endif
                         <p class="mt-3 text-center text-xs">
                             @guest You'll log in or create an account next. @endguest
-                            Final GST is worked out from your billing address. Orders outside India are billed in US dollars with no GST.
+                            Any tax is added at checkout from your billing address.
                         </p>
                     </section>
 

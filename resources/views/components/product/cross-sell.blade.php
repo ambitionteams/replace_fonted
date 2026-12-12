@@ -1,6 +1,6 @@
 {{-- "Complete your setup": cards for other products with a live "from" price.
      items: product group keys (config ambition_pricing groups) and/or 'domains' / 'transfer'. --}}
-@props(['items' => [], 'title' => 'Complete your setup', 'intro' => 'Everything your website needs, from one provider, on one GST invoice.', 'surface' => 'bg-paper'])
+@props(['items' => [], 'title' => 'Complete your setup', 'intro' => 'Everything your website needs, from one provider, on one invoice.', 'surface' => 'bg-paper'])
 @php
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $icons = config('ambition.group_icons');

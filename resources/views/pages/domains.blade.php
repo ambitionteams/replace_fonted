@@ -119,7 +119,7 @@
     </div>
 </section>
 
-<x-product.cross-sell :items="['shared', 'wordpress', 'email', 'transfer']" title="Put your domain to work" intro="A domain is the start. Add hosting and email on the same account and one GST invoice." />
+<x-product.cross-sell :items="['shared', 'wordpress', 'email', 'transfer']" title="Put your domain to work" intro="A domain is the start. Add hosting and email on the same account and one invoice." />
 
 <x-product.faq-section :items="config('ambition.domain_faq')" title="Domain name questions" />
 

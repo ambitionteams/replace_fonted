@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Client login', 'description' => 'Log in to manage your hosting, domains, GST invoices and support tickets.', 'noindex' => true])
+@extends('layouts.app', ['title' => 'Client login', 'description' => 'Log in to manage your hosting, domains, invoices and support tickets.', 'noindex' => true])
 
 @section('content')
 <x-auth-shell title="Log in to your client area" description="Manage your services, domains, invoices and support tickets." icon="circle-user-round" :aside="false">

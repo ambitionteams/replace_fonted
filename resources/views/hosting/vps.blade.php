@@ -232,7 +232,7 @@
 
 <x-product.use-cases :items="$copy['use_cases'] ?? []" surface="bg-paper" />
 
-<x-product.cross-sell :items="['vps-managed', 'domains', 'email', 'workspace']" title="Complete your server setup" intro="Add management, a domain and business email to your VPS, all on one GST invoice." surface="bg-cloud" />
+<x-product.cross-sell :items="['vps-managed', 'domains', 'email', 'workspace']" title="Complete your server setup" intro="Add management, a domain and business email to your VPS, all on one invoice." surface="bg-cloud" />
 
 <x-product.faq-section :items="$copy['faq']" title="VPS questions" surface="bg-paper" />
 

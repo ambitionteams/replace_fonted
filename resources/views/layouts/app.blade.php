@@ -261,7 +261,7 @@
             </div>
 
             <div class="mt-12 flex flex-col gap-3 border-t border-paper/80 py-6 text-sm text-ink-strong md:flex-row md:items-center md:justify-between">
-                <p>&copy; {{ date('Y') }} {{ config('ambition.legal_name') }}. @if (config('ambition.gstin'))GSTIN {{ config('ambition.gstin') }}.@endif</p>
+                <p>&copy; {{ date('Y') }} {{ config('ambition.legal_name') }}.</p>
                 <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <span class="inline-flex items-center gap-1.5"><x-lucide name="globe" class="size-4 text-cobalt" />Servers in India, USA, Canada and Europe</span>
                     <span>Prices in {{ implode(' or ', array_keys($pricing->currencies())) }}. <x-tax-note class="font-semibold text-ink" /></span>

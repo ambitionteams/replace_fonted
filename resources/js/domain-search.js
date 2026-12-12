@@ -17,6 +17,7 @@ const TLD_COLOURS = ['var(--color-cobalt)', 'var(--color-violet)', 'var(--color-
 
 // Small inline icons (Lucide paths) so results need no extra markup from the server.
 const ICONS = {
+    zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
     help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
@@ -61,12 +62,22 @@ function domainName(r, cls, colour) {
     return p;
 }
 
+/** "Buy now" (straight to checkout) + "Add to cart" side by side; they wrap on narrow phones. */
 function cartButton(r, big = false) {
-    const btn = el('button', `btn-primary shrink-0 ${big ? 'px-6 py-3 text-base' : 'px-4 py-2 text-sm'}`);
+    const size = big ? 'px-6 py-3 text-base' : 'px-4 py-2 text-sm';
+    const wrap = el('div', 'flex shrink-0 flex-wrap items-center gap-2');
+    const buy = el('button', `btn-outline shrink-0 ${size}`);
+    buy.type = 'button';
+    buy.dataset.addDomain = r.domain;
+    buy.dataset.buyNow = '';
+    buy.append(icon('zap', big ? 'size-5' : 'size-4'), document.createTextNode('Buy now'));
+    const btn = el('button', `btn-primary shrink-0 ${size}`);
     btn.type = 'button';
     btn.dataset.addDomain = r.domain;
     btn.append(icon('cart', big ? 'size-5' : 'size-4'), document.createTextNode('Add to cart'));
-    return btn;
+    wrap.dataset.cartActions = '';
+    wrap.append(buy, btn);
+    return wrap;
 }
 
 function transferLink(box, r, cls) {
@@ -189,8 +200,9 @@ function render(box, data) {
 
 async function addDomain(btn) {
     const token = document.querySelector('meta[name="csrf-token"]')?.content;
+    const buyNow = 'buyNow' in btn.dataset;
     btn.disabled = true;
-    btn.textContent = 'Adding…';
+    btn.textContent = buyNow ? 'Going to checkout…' : 'Adding…';
     try {
         const res = await fetch(btn.closest('[data-cart-endpoint]')?.dataset.cartEndpoint ?? '/cart/add', {
             method: 'POST',
@@ -199,11 +211,15 @@ async function addDomain(btn) {
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.message);
+        if (buyNow && data.checkout_url) {
+            window.location.assign(data.checkout_url);
+            return;
+        }
         document.querySelectorAll('[data-cart-count]').forEach((c) => { c.textContent = data.count; c.hidden = false; });
         const link = el('a', 'btn-outline shrink-0 gap-2 px-4 py-2 text-sm');
         link.append(icon('check', 'size-4 text-emerald-strong'), document.createTextNode('In cart: view'));
         link.href = data.cart_url;
-        btn.replaceWith(link);
+        (btn.closest('[data-cart-actions]') ?? btn).replaceWith(link);
     } catch {
         btn.disabled = false;
         btn.textContent = 'Try again';

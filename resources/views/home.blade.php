@@ -1,6 +1,6 @@
 @extends('layouts.app', [
     'title' => 'Fast Web, Cloud & AI Hosting in India',
-    'description' => 'LiteSpeed NVMe Gen4 hosting from an Indian data center with Imunify360 security, free SSL, free migration, UPI payments and GST invoices.',
+    'description' => 'LiteSpeed NVMe Gen4 hosting from an Indian data center with Imunify360 security, free SSL, free migration, UPI payments and simple invoices.',
 ])
 
 @php
@@ -52,7 +52,7 @@
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div class="max-w-2xl">
                 <h2 id="products-title" class="text-balance text-3xl font-bold tracking-tight text-ink md:text-4xl">Everything your business needs online</h2>
-                <p class="mt-2 text-lg text-ink-soft">Hosting, servers, domains and email, on one account and one GST invoice.</p>
+                <p class="mt-2 text-lg text-ink-soft">Hosting, servers, domains and email, on one account and one invoice.</p>
             </div>
             <x-payment-badges class="md:justify-end" />
         </div>
@@ -124,7 +124,7 @@
                     ['Account isolation', 'boxes', 'CloudLinux limits per account', 'One busy site slows all', 'var(--color-violet)'],
                     ['Malware protection', 'shield-check', 'Imunify360, real-time scanning', 'Paid add-on', 'var(--color-emerald-strong)'],
                     ['Backups', 'archive-restore', 'JetBackup, self-service restore', 'Weekly, or paid', 'var(--color-cyan)'],
-                    ['Payments', 'badge-indian-rupee', 'UPI, RuPay, net banking, GST invoice', 'International cards only', 'var(--color-indigo)'],
+                    ['Payments', 'badge-indian-rupee', 'UPI, RuPay, net banking', 'International cards only', 'var(--color-indigo)'],
                     ['Support', 'headset', 'Engineers in India, Hindi and English', 'Outsourced chat', 'var(--color-cobalt-hover)'],
                 ] as [$row, $icon, $us, $them, $colour])
                     <li class="tile flex gap-3 p-4" style="--tile: {{ $colour }}">

@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Contact Sales & Support', 'description' => 'Talk to '.config('ambition.brand').' sales, support and billing. 24/7 support tickets, WhatsApp and phone, GST invoices for Indian businesses.'])
+@extends('layouts.app', ['title' => 'Contact Sales & Support', 'description' => 'Talk to '.config('ambition.brand').' sales, support and billing. 24/7 support tickets, WhatsApp and phone, invoices for Indian businesses.'])
 
 @php
     $c = config('ambition.contact');
@@ -48,7 +48,6 @@
                 <x-ui.field name="email" id="c-email" label="Email" type="email" autocomplete="email" required />
                 <x-ui.field name="phone" id="c-phone" label="Phone (optional)" type="tel" autocomplete="tel" />
                 <x-ui.field name="company" id="c-company" label="Company (optional)" autocomplete="organization" />
-                <x-ui.field name="gstin" id="c-gstin" label="GSTIN (optional)" placeholder="27ABCDE1234F1Z5" maxlength="15" autocapitalize="characters" input-class="uppercase" />
                 <x-ui.field name="subject" id="c-subject" label="Subject" required />
             </div>
 
@@ -127,14 +126,11 @@
             </div>
 
             <div class="tile tile-wash p-6 sm:p-7" style="--tile: var(--color-emerald-strong)"><span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
-                <h2 class="font-display text-lg font-semibold text-ink">Company & GST details</h2>
+                <h2 class="font-display text-lg font-semibold text-ink">Company details</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div><dt class="text-ink-soft">Registered name</dt><dd class="font-semibold text-ink">{{ config('ambition.legal_name') }}</dd></div>
                     <div><dt class="text-ink-soft">Office</dt><dd class="font-semibold text-ink">{{ config('ambition.address') }}</dd></div>
-                    @if (config('ambition.gstin'))
-                        <div><dt class="text-ink-soft">GSTIN</dt><dd class="font-mono font-semibold text-ink">{{ config('ambition.gstin') }}</dd></div>
-                    @endif
-                    <div><dt class="text-ink-soft">Invoices</dt><dd class="text-ink">GST invoices are issued for every INR payment. Add your GSTIN at checkout to claim input credit.</dd></div>
+                    <div><dt class="text-ink-soft">Invoices</dt><dd class="text-ink">An invoice is issued for every payment and is always in your client area.</dd></div>
                 </dl>
             </div>
         </div>
