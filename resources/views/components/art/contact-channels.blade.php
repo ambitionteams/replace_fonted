@@ -6,8 +6,8 @@
     $Phone = \App\Support\Phone::class;
     $c = config('ambition.contact');
     $channels = array_values(array_filter([
-        $c['whatsapp'] ? ['message-circle', 'var(--color-emerald-strong)', 'WhatsApp support', $Phone::display($c['whatsapp']), $Phone::whatsapp($c['whatsapp'], 'Hello Support Team,'), true] : null,
-        $c['sales_whatsapp'] ? ['messages-square', 'var(--color-rose)', 'WhatsApp sales', $Phone::display($c['sales_whatsapp']), $Phone::whatsapp($c['sales_whatsapp'], 'Hello Sales Team,'), true] : null,
+        $c['whatsapp'] ? ['message-circle', 'var(--color-emerald-strong)', 'Support WhatsApp', 'Chat with support on WhatsApp', $Phone::whatsapp($c['whatsapp'], 'Hello Support Team,'), true] : null,
+        $c['sales_whatsapp'] ? ['messages-square', 'var(--color-rose)', 'Sales WhatsApp', 'Chat with sales on WhatsApp', $Phone::whatsapp($c['sales_whatsapp'], 'Hello Sales Team,'), true] : null,
         ['ticket', 'var(--color-cobalt)', 'Support ticket, 24/7', auth()->check() ? 'Open a new ticket' : 'Sign in, then open a ticket', route('dashboard.tickets.create'), false],
         ['mail', 'var(--color-violet)', 'Email support', $c['support_email'], 'mailto:'.$c['support_email'], false],
     ]));

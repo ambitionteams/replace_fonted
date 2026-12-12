@@ -53,19 +53,19 @@
 
     {{-- ============================== HEADER ============================== --}}
     <header class="glass sticky top-0 z-50 print:hidden">
-        <div class="relative mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 xl:gap-6">
+        <div class="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-3 pb-1.5 lg:flex-nowrap lg:py-3 xl:gap-6">
             <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home" class="shrink-0"><x-logo /></a>
 
-            {{-- Primary nav, like the live site: Domains, Hosting, VPS, AI VPS, Email (one line from xl up). Agency is in the footer. --}}
-            <nav aria-label="Primary" class="hidden xl:block">
-                <ul class="flex items-center gap-0.5 whitespace-nowrap text-base font-semibold text-ink">
+            {{-- Primary nav, like the live site: Domains, Hosting, VPS, AI VPS, Email. Always visible: inline from lg up, its own row under the logo below lg. Agency is in the footer. --}}
+            <nav aria-label="Primary" class="order-last -mx-2 w-[calc(100%+1rem)] overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible">
+                <ul class="flex items-center justify-between gap-0 whitespace-nowrap sm:gap-0.5 text-[15px] font-semibold text-ink max-[400px]:text-sm sm:justify-center sm:text-base lg:justify-start">
                     <li data-menu-item>
                         <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-domains"
-                                class="flex h-9.5 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 transition-colors hover:bg-cloud hover:text-cobalt aria-expanded:bg-cloud aria-expanded:text-cobalt 2xl:px-3">
-                            Domains <x-icon.chevron class="size-4 text-ink-soft" />
+                                class="flex h-9.5 items-center gap-0.5 whitespace-nowrap rounded-lg px-[0.3rem] transition-colors min-[400px]:px-2 sm:px-2.5 hover:bg-cloud hover:text-cobalt aria-expanded:bg-cloud aria-expanded:text-cobalt 2xl:px-3">
+                            Domains <x-icon.chevron class="size-4 text-ink-soft max-[400px]:size-3.5" />
                         </button>
                         <div id="menu-domains" data-menu-panel>
-                            <div class="mx-auto grid max-w-3xl grid-cols-[1fr_1fr] overflow-hidden rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-mock)]">
+                            <div class="mx-auto grid max-w-3xl overflow-hidden max-lg:max-h-[calc(100dvh-8rem)] max-lg:overflow-y-auto md:grid-cols-[1fr_1fr] rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-mock)]">
                                 <ul class="space-y-1 p-3">
                                     <li><a href="{{ route('domains.index') }}" class="group block rounded-lg p-3.5 transition-colors hover:bg-cloud">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Search for a domain</span>
@@ -84,7 +84,7 @@
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">.in and bulk .com deals through our sales team.</span>
                                     </a></li>
                                 </ul>
-                                <div class="border-l border-line-sky bg-cloud p-6">
+                                <div class="border-line-sky bg-cloud p-6 max-md:border-t md:border-l">
                                     <p class="text-sm font-semibold text-ink">Popular extensions</p>
                                     <ul class="mt-3 divide-y divide-line-sky text-sm font-normal">
                                         @foreach (array_slice($pricing->tlds(featuredOnly: true), 0, 5) as $tld)
@@ -97,7 +97,7 @@
                     </li>
                     @include('layouts.partials.menu-panels', ['keys' => ['hosting', 'cloud']])
                     <li>
-                        <a href="{{ route('hosting.agent') }}" @class(['flex h-9.5 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 transition-colors hover:bg-cloud hover:text-cobalt 2xl:px-3', 'text-cobalt' => request()->routeIs('hosting.agent')]) @if (request()->routeIs('hosting.agent')) aria-current="page" @endif>
+                        <a href="{{ route('hosting.agent') }}" @class(['flex h-9.5 items-center gap-2 whitespace-nowrap rounded-lg px-[0.3rem] transition-colors min-[400px]:px-2 sm:px-2.5 hover:bg-cloud hover:text-cobalt 2xl:px-3', 'text-cobalt' => request()->routeIs('hosting.agent')]) @if (request()->routeIs('hosting.agent')) aria-current="page" @endif>
                             AI VPS
                         </a>
                     </li>
@@ -114,15 +114,15 @@
                     <span data-cart-count class="inline-grid h-5 min-w-5 place-items-center rounded-full bg-cobalt px-1.5 text-xs font-bold text-paper" @if (! $cartCount) hidden @endif>{{ $cartCount }}</span>
                 </a>
                 <x-ui.button :href="$clientArea" variant="primary" icon="circle-user-round" class="max-sm:hidden">{{ auth()->check() ? 'Client area' : 'Login' }}</x-ui.button>
-                <button type="button" data-drawer-toggle aria-expanded="false" aria-controls="mobile-drawer" class="icon-btn size-9.5 xl:hidden aria-expanded:border-cobalt aria-expanded:text-cobalt" aria-label="Open menu">
+                <button type="button" data-drawer-toggle aria-expanded="false" aria-controls="mobile-drawer" class="icon-btn size-9.5 lg:hidden aria-expanded:border-cobalt aria-expanded:text-cobalt" aria-label="Open menu">
                     <x-lucide name="menu" class="size-5" />
                 </button>
             </div>
         </div>
 
         {{-- Mobile drawer --}}
-        <div id="mobile-drawer" class="max-h-[calc(100dvh-64px)] overflow-y-auto border-t border-line-sky bg-paper px-4 pb-8 pt-4 xl:hidden" hidden>
-            <x-currency-switcher class="sm:hidden" />
+        <div id="mobile-drawer" class="max-h-[calc(100dvh-7.5rem)] overflow-y-auto border-t border-line-sky bg-paper px-4 pb-8 pt-4 lg:hidden" hidden>
+            <x-currency-switcher align="left" class="w-fit sm:hidden" />
             <p class="sb-group mt-6">Domains</p>
             <ul class="grid gap-0.5">
                 <li><a href="{{ route('domains.index') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Domain search</a></li>
@@ -190,8 +190,8 @@
                 </div>
                 <ul class="grid gap-px bg-line-sky sm:grid-cols-2" role="list" aria-label="Get help">
                     @foreach (array_filter([
-                        $c['sales_whatsapp'] ? ['messages-square', 'var(--color-emerald-strong)', 'Sales on WhatsApp', \App\Support\Phone::display($c['sales_whatsapp']), \App\Support\Phone::whatsapp($c['sales_whatsapp'], 'Hello Sales Team,')] : ['message-circle', 'var(--color-emerald-strong)', 'Talk to sales', 'Plans and offers', route('sales')],
-                        $c['whatsapp'] ? ['message-circle', 'var(--color-cyan)', 'Support on WhatsApp', \App\Support\Phone::display($c['whatsapp']), \App\Support\Phone::whatsapp($c['whatsapp'], 'Hello Support Team,')] : null,
+                        $c['sales_whatsapp'] ? ['messages-square', 'var(--color-emerald-strong)', 'Sales WhatsApp', 'Chat with sales on WhatsApp', \App\Support\Phone::whatsapp($c['sales_whatsapp'], 'Hello Sales Team,')] : ['message-circle', 'var(--color-emerald-strong)', 'Talk to sales', 'Plans and offers', route('sales')],
+                        $c['whatsapp'] ? ['message-circle', 'var(--color-cyan)', 'Support WhatsApp', 'Chat with support on WhatsApp', \App\Support\Phone::whatsapp($c['whatsapp'], 'Hello Support Team,')] : null,
                         ['ticket', 'var(--color-cobalt)', 'Support ticket, 24/7', auth()->check() ? 'Open a new ticket' : 'Sign in and open a ticket', route('dashboard.tickets.create')],
                         ['mail', 'var(--color-violet)', 'Email us', $c['support_email'], 'mailto:'.$c['support_email']],
                     ]) as [$icon, $colour, $title, $text, $url])

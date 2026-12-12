@@ -15,8 +15,8 @@
         @endif
         <x-ui.button :href="route('contact')" :variant="$waUrl ? 'outline' : 'primary'" size="lg" icon="mail">Send us a message</x-ui.button>
     </div>
-    @if ($wa)
-        <p class="mt-5 flex flex-wrap items-center gap-2 text-ink-soft"><x-lucide name="phone" class="size-4 text-cobalt" />Sales team: <a href="{{ $waUrl }}" target="_blank" rel="noopener" class="font-semibold text-ink hover:text-cobalt">{{ \App\Support\Phone::display($wa) }}</a></p>
+    @if ($supportWa)
+        <p class="mt-5 flex flex-wrap items-center gap-2 text-ink-soft"><x-lucide name="life-buoy" class="size-4 text-cobalt" />Help with an existing service? <a href="{{ $supportWa }}" target="_blank" rel="noopener" class="font-semibold text-cobalt hover:underline">Support WhatsApp</a></p>
     @endif
     <x-slot:aside><x-art.sales-chat /></x-slot:aside>
 </x-page-hero>
@@ -26,10 +26,10 @@
         <x-section-heading id="reach-title" title="Ways to reach sales" />
         <ul class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             @if ($waUrl)
-                <x-feature-card icon="messages-square" title="Sales on WhatsApp" tone="emerald" :href="$waUrl">{{ \App\Support\Phone::display($wa) }}<br>Plans, offers and custom quotes.</x-feature-card>
+                <x-feature-card icon="messages-square" title="Sales WhatsApp" tone="emerald" :href="$waUrl">Chat with sales on WhatsApp.<br>Plans, offers and custom quotes.</x-feature-card>
             @endif
             @if ($supportWa)
-                <x-feature-card icon="message-circle" title="Support on WhatsApp" tone="cyan" :href="$supportWa">{{ \App\Support\Phone::display($c['whatsapp']) }}<br>{{ $c['chat_hours'] }}. For help with an existing service.</x-feature-card>
+                <x-feature-card icon="message-circle" title="Support WhatsApp" tone="cyan" :href="$supportWa">Chat with support on WhatsApp.<br>{{ $c['chat_hours'] }}. For help with an existing service.</x-feature-card>
             @endif
             <x-feature-card icon="ticket" title="Support ticket" tone="rose" :href="route('dashboard.tickets.create')">Open a 24/7 ticket in your client area. You sign in first.</x-feature-card>
             <x-feature-card icon="clock" title="Business hours">{{ $copy['hours'] }}</x-feature-card>

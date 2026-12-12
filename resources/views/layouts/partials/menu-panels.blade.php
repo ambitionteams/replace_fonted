@@ -3,11 +3,11 @@
                         @php $section = $menu[$key]; @endphp
                         <li data-menu-item>
                             <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-{{ $key }}"
-                                    class="flex h-9.5 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 transition-colors hover:bg-cloud hover:text-cobalt aria-expanded:bg-cloud aria-expanded:text-cobalt 2xl:px-3">
-                                {{ $section['label'] }} <x-icon.chevron class="size-4 text-ink-soft" />
+                                    class="flex h-9.5 items-center gap-0.5 whitespace-nowrap rounded-lg px-[0.3rem] transition-colors min-[400px]:px-2 sm:px-2.5 hover:bg-cloud hover:text-cobalt aria-expanded:bg-cloud aria-expanded:text-cobalt 2xl:px-3">
+                                {{ $section['label'] }} <x-icon.chevron class="size-4 text-ink-soft max-[400px]:size-3.5" />
                             </button>
                             <div id="menu-{{ $key }}" data-menu-panel>
-                                <div class="mx-auto grid max-w-3xl grid-cols-[1fr_16rem] overflow-hidden rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-mock)]">
+                                <div class="mx-auto grid max-w-3xl overflow-hidden max-lg:max-h-[calc(100dvh-8rem)] max-lg:overflow-y-auto md:grid-cols-[1fr_16rem] rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-mock)]">
                                     <ul class="space-y-1 p-3">
                                         @foreach ($section['groups'] as $group)
                                             @php $item = $productLink($group); @endphp
@@ -29,7 +29,7 @@
                                             </li>
                                         @endforeach
                                     </ul>
-                                    <div class="flex flex-col justify-between gap-6 border-l border-line-sky bg-cloud p-6 text-sm font-normal">
+                                    <div class="flex flex-col justify-between gap-6 border-line-sky bg-cloud p-6 max-md:border-t md:border-l text-sm font-normal">
                                         <div>
                                             <p class="font-display text-base font-semibold text-ink">Not sure which plan fits?</p>
                                             <p class="mt-2">Tell us about your site and traffic. An engineer replies within one working day.</p>

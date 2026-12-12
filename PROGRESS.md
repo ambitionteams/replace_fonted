@@ -4,6 +4,10 @@
 
 ## Current status
 
+- Header (owner, 2026-12-12): the primary nav (Domains, Hosting, VPS, AI VPS, Email) is always visible: inline from lg up, a second header row below lg (hamburger drawer only below lg). Currency switcher is a dropdown (`<details data-currency-menu>`, `align` prop; currency.js updates `[data-currency-label]`, closes on pick, outside click or Esc).
+- Phone numbers are never printed on the site (owner, 2026-12-12): "Sales WhatsApp" / "Support WhatsApp" labelled links open wa.me; numbers stay editable in Admin > Settings. Test asserts the digits never appear in page text.
+
+
 - Contact form: on desktop the message box grows to the card height, so no blank space under "Send message" (form `lg:flex-col`, field `lg:flex-1`).
 
 

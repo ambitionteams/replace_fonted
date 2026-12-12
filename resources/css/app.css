@@ -125,6 +125,8 @@
 
 @layer base {
     :root { --header-h: 4.125rem; } /* glass header height, for sticky offsets */
+    /* Below lg the primary nav is a second header row: anchors stop that much lower. */
+    @media (max-width: 63.98rem) { html { scroll-padding-top: 2.75rem; } }
     fieldset { min-inline-size: 0; } /* browsers default it to min-content, which lets long rows overflow a card */
     html {
         @apply bg-paper text-ink-soft antialiased;
@@ -348,8 +350,9 @@
     [data-tabs]:not([data-ui-tabs]) [role='tab'][aria-selected='true'] { @apply border-indigo bg-paper text-ink shadow-[var(--shadow-card)] ring-1 ring-indigo; }
 
     /* Mega-menu panels */
-    [data-menu-panel] { @apply invisible absolute inset-x-4 top-full mx-auto max-w-5xl translate-y-1 pt-2 opacity-0 transition duration-150; }
+    [data-menu-panel] { @apply invisible absolute inset-x-4 top-full whitespace-normal mx-auto max-w-5xl translate-y-1 pt-2 opacity-0 transition duration-150; }
     [data-menu-panel].is-open { @apply visible translate-y-0 opacity-100; }
+    .currency-menu[open] .currency-chevron { rotate: 180deg; }
 
     /* Form controls (auth, checkout, client area) */
     .field { @apply mt-1.5 w-full min-w-0 rounded-lg border border-input bg-paper px-3.5 py-2.5 text-ink shadow-xs transition-[color,box-shadow,border-color] placeholder:text-ink-soft/70 focus:outline-none focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:bg-ice disabled:opacity-70 aria-invalid:border-danger aria-invalid:ring-danger/15; }

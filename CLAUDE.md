@@ -244,6 +244,7 @@ and none may be darker than cobalt (relative luminance < 0.08 fails `LightThemeT
   global, not India-only (clients abroad): servers in India, USA, Canada and Europe. The footer has no giant brand wordmark.
 - Illustrative numbers (speed model, mock dashboards, example inboxes) are always labelled "Illustrative" / "Example" on the card.
 - Copy: plain, sentence case, user-centred, active verbs ("Get Business", "Add to cart"). Indian context: GST, UPI, RuPay, ₹ first.
+- **No phone numbers in page text (owner, 2026-12-12):** WhatsApp contacts are labelled links ("Sales WhatsApp", "Support WhatsApp") built with `App\Support\Phone::whatsapp()`; never print the digits.
 - Page copy (product headlines, FAQs, testimonials, status, contact) lives in `config/ambition.php`, never inline.
 - **Reviews and ratings must be real.** `ambition.reviews.items` holds only real, permissioned customer quotes (empty = section hidden).
   The rating badge renders only when `AMBITION_RATING_SCORE` + `AMBITION_RATING_URL` point at a real public profile. Never invent either.

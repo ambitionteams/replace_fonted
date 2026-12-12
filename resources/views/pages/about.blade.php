@@ -73,10 +73,10 @@
         <x-section-heading id="connect-title" title="Connect with us" intro="Our team gives 24/7 help by ticket and email, and fast answers on WhatsApp." align="center" />
         <ul class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             @if ($supportWa)
-                <x-feature-card icon="message-circle" title="WhatsApp support" tone="emerald" :href="$supportWa">{{ \App\Support\Phone::display($c['whatsapp']) }}<br>{{ $c['chat_hours'] }}</x-feature-card>
+                <x-feature-card icon="message-circle" title="Support WhatsApp" tone="emerald" :href="$supportWa">Chat with support on WhatsApp<br>{{ $c['chat_hours'] }}</x-feature-card>
             @endif
             @if ($salesWa)
-                <x-feature-card icon="messages-square" title="WhatsApp sales" tone="rose" :href="$salesWa">{{ \App\Support\Phone::display($c['sales_whatsapp']) }}<br>{{ config('ambition.sales.hours') }}</x-feature-card>
+                <x-feature-card icon="messages-square" title="Sales WhatsApp" tone="rose" :href="$salesWa">Chat with sales on WhatsApp<br>{{ config('ambition.sales.hours') }}</x-feature-card>
             @endif
             <x-feature-card icon="ticket" title="Support ticket" tone="cobalt" :href="route('dashboard.tickets.create')">Open a ticket in your client area, 24/7. You sign in first.</x-feature-card>
             <x-feature-card icon="mail" title="Email support" tone="violet" :href="'mailto:'.$c['support_email']"><span class="[overflow-wrap:anywhere]">{{ $c['support_email'] }}</span></x-feature-card>

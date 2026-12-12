@@ -67,6 +67,10 @@ function render(root = document) {
         el.setAttribute('aria-checked', String(on));
         el.tabIndex = on ? 0 : -1; // roving tabindex: Tab lands on the active option, arrows move
     });
+
+    // Currency dropdown button shows the active currency ("₹ INR").
+    const symbol = config()?.currencies[code]?.symbol ?? '';
+    root.querySelectorAll('[data-currency-label]').forEach((el) => { el.textContent = `${symbol} ${code}`.trim(); });
 }
 
 export function setCurrency(code) {
@@ -111,14 +115,26 @@ export function initCurrency() {
         if (!option) return;
         e.preventDefault();
         setCurrency(option.dataset.currencyOption);
+        option.closest('details[data-currency-menu]')?.removeAttribute('open');
+    });
+
+    // Currency dropdown: one open at a time, closes on an outside click or Esc.
+    const menus = () => document.querySelectorAll('details[data-currency-menu][open]');
+    document.addEventListener('click', (e) => {
+        menus().forEach((d) => { if (!d.contains(e.target)) d.removeAttribute('open'); });
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        menus().forEach((d) => { d.removeAttribute('open'); d.querySelector('summary')?.focus(); });
     });
 
     // Arrow keys move between options in a role="radiogroup" switcher.
     document.addEventListener('keydown', (e) => {
         const option = e.target.closest('[data-currency-option]');
-        if (!option || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+        if (!option || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+        e.preventDefault();
         const options = [...option.parentElement.querySelectorAll('[data-currency-option]')];
-        const next = options[(options.indexOf(option) + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length];
+        const next = options[(options.indexOf(option) + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1) + options.length) % options.length];
         next.focus();
         setCurrency(next.dataset.currencyOption);
     });
