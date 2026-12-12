@@ -45,8 +45,8 @@
         <div class="grid gap-5 p-6 md:grid-cols-2">
             <x-form.field name="resellerclub_reseller_id" id="rc-reseller" bag="emailProvider" label="Reseller ID (auth-userid)" :value="$v('resellerclub_reseller_id')" inputmode="numeric" spellcheck="false"
                           hint="ResellerClub > Settings > Personal information." />
-            <x-form.field name="resellerclub_customer_id" id="rc-customer" bag="emailProvider" label="Customer ID for orders" :value="$v('resellerclub_customer_id')" inputmode="numeric" spellcheck="false"
-                          hint="The ResellerClub customer that email orders are placed under (create one for your company once)." />
+            <x-form.field name="resellerclub_customer_id" id="rc-customer" bag="emailProvider" label="Customer ID (optional)" :value="$v('resellerclub_customer_id')" inputmode="numeric" spellcheck="false"
+                          hint="Leave blank: each client gets their own ResellerClub customer from their billing details (found by email if it already exists), like ordering in the panel. Fill it only to put every order under one customer." />
             <div class="grid gap-3 md:col-span-2">
                 <x-form.field name="resellerclub_api_key" id="rc-key" type="password" bag="emailProvider" label="API key"
                               autocomplete="new-password" spellcheck="false"

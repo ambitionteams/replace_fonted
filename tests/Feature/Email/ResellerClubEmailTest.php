@@ -40,6 +40,10 @@ class ResellerClubEmailTest extends BillingTestCase
         Mail::fake();
         Http::fake([
             'api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]]),
+            'test.httpapi.com/*' => Http::response('<!DOCTYPE html><html class="no-js">Forbidden</html>', 403),
+            'api.ipify.org*' => Http::response('15.235.141.99'),
+            'httpapi.com/api/customers/details.json*' => Http::response(['status' => 'ERROR', 'message' => 'Customer not found']),
+            'httpapi.com/api/customers/v2/signup.json' => Http::response('31337'),
             'httpapi.com/api/billing/reseller-balance.json*' => fn () => Http::response(['sellingcurrencybalance' => (string) $this->balance, 'lockedamount' => '0', 'sellingcurrencysymbol' => 'INR']),
             'httpapi.com/api/eelite/in/add.json' => fn () => $this->addFails
                 ? Http::response(['status' => 'ERROR', 'message' => 'Plan id is invalid'], 500)
@@ -199,6 +203,23 @@ class ResellerClubEmailTest extends BillingTestCase
         $other = $this->buyEmail()->fresh();
         $this->assertSame('pending', $other->status);
         $this->assertStringContainsString('Automatic email purchase is off', $other->provisioning_error);
+    }
+
+    public function test_a_refused_ip_says_what_to_whitelist_and_clients_get_their_own_customer(): void
+    {
+        $this->configure(['resellerclub_customer_id' => '']);
+
+        // A client with no ResellerClub customer yet is signed up from their billing details.
+        $service = $this->buyEmail()->fresh();
+        $this->assertSame('active', $service->status);
+        $this->assertSame('31337', $service->providerData('customer_id'));
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'customers/v2/signup.json') && $r['username'] === $service->user->email && $r['country'] === 'IN');
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'eelite/in/add.json') && $r['customer-id'] === '31337');
+
+        // Test mode answers 403 HTML: staff see a plain reason and the IP to whitelist, never the HTML.
+        $this->configure(['resellerclub_sandbox' => '1']);
+        $this->actingAs($this->admin)->post(route('admin.settings.email-provider.balance'))
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'allow-list') && str_contains($m, '15.235.141.99') && ! str_contains($m, 'DOCTYPE'));
     }
 
     public function test_paid_renewal_extends_the_order_at_resellerclub(): void

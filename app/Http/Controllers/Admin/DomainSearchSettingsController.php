@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Registrar;
 use App\Services\Domains\DomainAvailability;
 use App\Services\Domains\DomainSearchSettings;
 use App\Support\Audit;
@@ -21,9 +22,15 @@ class DomainSearchSettingsController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $source = (string) $request->input('domain_search_source');
+        $setup = DomainSearchSettings::registrarSetup();
+        $newModule = $source === 'registrar' ? (string) $request->input('registrar_module') : '';
         $data = $request->validateWithBag('domainSearch', [
             'domain_search_source' => ['required', Rule::in(array_keys(DomainSearchSettings::SOURCES))],
-            'domain_search_registrar' => [Rule::requiredIf($source === 'registrar'), 'nullable', Rule::in($this->settings->registrars()->pluck('id')->map(fn ($id) => (string) $id)->all())],
+            'registrar_module' => ['nullable', Rule::in(array_keys($setup))],
+            'registrar_credentials' => ['nullable', 'array'],
+            'registrar_credentials.*' => ['nullable', 'string', 'max:500'],
+            'registrar_sandbox' => ['nullable', 'boolean'],
+            'domain_search_registrar' => [Rule::requiredIf($source === 'registrar' && $newModule === ''), 'nullable', Rule::in($this->settings->registrars()->pluck('id')->map(fn ($id) => (string) $id)->all())],
             'domain_search_api_key' => ['nullable', 'string', 'max:500'],
             'domain_search_clear_key' => ['nullable', 'boolean'],
             'domain_search_custom_url' => [Rule::requiredIf($source === 'custom'), 'nullable', 'string', 'max:500', 'regex:/\{domain\}/',
@@ -36,18 +43,31 @@ class DomainSearchSettingsController extends Controller
             'domain_search_custom_available' => ['nullable', 'string', 'max:200'],
             'domain_search_fallback' => ['nullable', 'boolean'],
         ], [
-            'domain_search_registrar.required' => 'Choose a registrar account, or add one with an API at Registrars first.',
+            'domain_search_registrar.required' => 'Choose a saved registrar account, or pick a registrar under "Add or update a registrar" and enter its API details.',
             'domain_search_registrar.in' => 'Choose an active registrar whose module can check availability.',
             'domain_search_custom_url.required' => 'Enter the API URL.',
             'domain_search_custom_url.regex' => 'Put {domain} in the URL where the domain name goes.',
             'domain_search_custom_field.regex' => 'Use a dot path like available or data.status.',
         ]);
 
+        if ($source === 'resellerclub' && ! app(\App\Services\Email\ResellerClubSettings::class)->configured()) {
+            return back()->withErrors(['domain_search_source' => 'Save the ResellerClub reseller ID and API key under Email provider first.'], 'domainSearch')->withInput()
+                ->withFragment('domain-search');
+        }
+
         $needsKey = $source === 'whoisxml' && ! filled($data['domain_search_api_key'] ?? null)
             && (! $this->settings->hasApiKey() || ($data['domain_search_clear_key'] ?? false));
         if ($needsKey) {
             return back()->withErrors(['domain_search_api_key' => 'Enter your WhoisXML API key.'], 'domainSearch')->withInput()
                 ->withFragment('domain-search');
+        }
+
+        if ($newModule !== '') {
+            $registrar = $this->saveRegistrar($newModule, $setup[$newModule]['fields'], (array) ($data['registrar_credentials'] ?? []), (bool) ($data['registrar_sandbox'] ?? false));
+            if (is_string($registrar)) {
+                return back()->withErrors(['registrar_credentials' => $registrar], 'domainSearch')->withInput()->withFragment('domain-search');
+            }
+            $data['domain_search_registrar'] = (string) $registrar->id;
         }
 
         $values = [
@@ -69,6 +89,29 @@ class DomainSearchSettingsController extends Controller
         ]);
 
         return redirect()->to(route('admin.settings').'#domain-search')->with('status', 'Domain search saved. It now uses '.$this->settings->label().'.');
+    }
+
+    /**
+     * Creates or updates the registrar account of $module (one per module, like /{admin}/registrars) and switches it on.
+     * Secret fields left blank keep the saved value. Returns an error message when a required field is missing.
+     */
+    private function saveRegistrar(string $module, array $fields, array $input, bool $sandbox): Registrar|string
+    {
+        $registrar = Registrar::firstOrNew(['module' => $module], ['name' => Registrar::modules()[$module]['label']]);
+        $credentials = $registrar->credentials ?? [];
+        foreach ($fields as $key => [$label, $secret]) {
+            $value = trim((string) ($input[$key] ?? ''));
+            if ($value !== '' || ! $secret) {
+                $credentials[$key] = $value;
+            }
+            if (($credentials[$key] ?? '') === '' && $secret) {
+                return "Enter the {$label} for ".Registrar::modules()[$module]['label'].'.';
+            }
+        }
+        $registrar->fill(['credentials' => $credentials, 'sandbox' => $sandbox, 'is_active' => true])->save();
+        Audit::log('registrar.updated', $registrar, ['module' => $module, 'active' => true, 'from' => 'domain_search']);
+
+        return $registrar;
     }
 
     /** Checks a name that is surely taken and one that is surely free with the saved source (no cache, no fallback). */

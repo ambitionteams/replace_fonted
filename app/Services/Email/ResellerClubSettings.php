@@ -80,10 +80,10 @@ class ResellerClubSettings
         return ! empty($this->brand->saved()[self::KEY] ?? null);
     }
 
-    /** Reseller ID + API key + customer ID are all needed to place an order. */
+    /** Reseller ID + API key are needed; the customer ID is optional (blank: one ResellerClub customer per client). */
     public function configured(): bool
     {
-        return $this->resellerId() !== '' && $this->customerId() !== '' && $this->apiKey() !== null;
+        return $this->resellerId() !== '' && $this->apiKey() !== null;
     }
 
     public function form(): array

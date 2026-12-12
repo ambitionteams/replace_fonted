@@ -63,14 +63,18 @@ class ResellerClubClient
         if ($this->settings->resellerId() === '' || $key === '') {
             throw new EmailProviderException('ResellerClub reseller ID or API key is missing (Settings > Email provider).');
         }
+        $scalar = fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : (string) $v;
         $params = ['auth-userid' => $this->settings->resellerId(), 'api-key' => $key]
-            + array_map(fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : (string) $v, array_filter($params, fn ($v) => $v !== null && $v !== ''));
+            + array_map(fn ($v) => is_array($v) ? array_map($scalar, array_values($v)) : $scalar($v), array_filter($params, fn ($v) => $v !== null && $v !== '' && $v !== []));
         $url = $this->baseUrl().ltrim($path, '/');
 
         try {
-            $request = Http::timeout((int) config('email_providers.resellerclub.timeout', 25))->connectTimeout(8)->acceptJson();
+            $request = Http::timeout((int) config('email_providers.resellerclub.timeout', 25))->connectTimeout(8)->acceptJson()
+                ->withUserAgent('Mozilla/5.0 (compatible; HostingBilling/1.0)');
+            // ResellerClub repeats a key for a list (tlds=com&tlds=in), so the query string is built by hand.
+            $query = self::query($params);
             /** @var Response $response */
-            $response = $method === 'get' ? $request->get($url, $params) : $request->asForm()->post($url, $params);
+            $response = $method === 'get' ? $request->get($url.'?'.$query) : $request->withBody($query, 'application/x-www-form-urlencoded')->post($url);
         } catch (Throwable $e) {
             throw new EmailProviderException($this->clean('Could not reach ResellerClub: '.$e->getMessage(), $key));
         }
@@ -82,6 +86,9 @@ class ResellerClubClient
             if ($response->successful() && $body !== '') {
                 return ['value' => trim($body, '"')];
             }
+            if ($response->status() === 403 || str_starts_with($body, '<')) {
+                throw new EmailProviderException('ResellerClub refused the request (HTTP '.$response->status().'). Usually this server\'s IP address is not on the allow-list at ResellerClub > Settings > API (changes can take a few minutes), or the reseller ID and API key do not match.', 403);
+            }
             throw new EmailProviderException($this->clean('ResellerClub HTTP '.$response->status().': '.Str::limit($body, 200), $key));
         }
 
@@ -92,6 +99,19 @@ class ResellerClubClient
         }
 
         return $data;
+    }
+
+    /** key=value&key=value, with a list repeated as key=a&key=b. */
+    public static function query(array $params): string
+    {
+        $parts = [];
+        foreach ($params as $key => $value) {
+            foreach ((array) $value as $one) {
+                $parts[] = rawurlencode((string) $key).'='.rawurlencode((string) $one);
+            }
+        }
+
+        return implode('&', $parts);
     }
 
     private function clean(string $message, string $key): string

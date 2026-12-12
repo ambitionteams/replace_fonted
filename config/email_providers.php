@@ -16,6 +16,9 @@
 */
 
 return [
+    // Shows staff which IP to whitelist at ResellerClub when it refuses a call (plain-text IP echo).
+    'ip_echo_url' => env('IP_ECHO_URL', 'https://api.ipify.org'),
+
     'resellerclub' => [
         'live_url' => env('RESELLERCLUB_API_URL', 'https://httpapi.com/api/'),
         'test_url' => env('RESELLERCLUB_TEST_API_URL', 'https://test.httpapi.com/api/'),
@@ -23,6 +26,10 @@ return [
         'balance_path' => 'billing/reseller-balance.json',
         'suspend_path' => 'orders/suspend.json',
         'unsuspend_path' => 'orders/unsuspend.json',
+        // With no fixed customer ID in Settings, each client gets their own ResellerClub customer (looked up by email, else signed up).
+        'availability_path' => 'domains/available.json', // domain search source "ResellerClub"
+        'customer_details_path' => 'customers/details.json',
+        'customer_signup_path' => 'customers/v2/signup.json',
         // NoInvoice: the order is executed and the cost is taken from the reseller balance (no invoice for the customer).
         'invoice_option' => env('RESELLERCLUB_INVOICE_OPTION', 'NoInvoice'),
         'timeout' => 25,

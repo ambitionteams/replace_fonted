@@ -51,7 +51,7 @@ class EmailProvisioner
             return $this->hold($service, 'The order has no domain name for the mailboxes. Add it on the service, then press Retry purchase.');
         }
         if (! $this->settings->configured()) {
-            return $this->hold($service, 'ResellerClub is not set up (Settings > Email provider: reseller ID, API key, customer ID). Buy it by hand or save the settings and press Retry purchase.');
+            return $this->hold($service, 'ResellerClub is not set up (Settings > Email provider: reseller ID and API key). Buy it by hand or save the settings and press Retry purchase.');
         }
         if (! $this->settings->automatic()) {
             return $this->hold($service, 'Automatic email purchase is off. Buy it in ResellerClub, then save the login details on this service.');
@@ -73,9 +73,15 @@ class EmailProvisioner
             }
 
             try {
+                $customerId = $this->customerFor($service);
+            } catch (EmailProviderException $e) {
+                return $this->hold($service, 'Could not find or create the client at ResellerClub: '.$e->getMessage());
+            }
+
+            try {
                 $order = $this->api->post($this->path($module, 'add'), [
                     'domain-name' => $service->domain,
-                    'customer-id' => $this->settings->customerId(),
+                    'customer-id' => $customerId,
                     'months' => BillingCycle::tryFrom((string) $service->cycle)?->months() ?? 12,
                     'no-of-accounts' => max(1, (int) $service->quantity),
                     'plan-id' => $planId,
@@ -186,6 +192,65 @@ class EmailProvisioner
         $module = (string) $service->providerData('module', $service->group === 'workspace' ? 'gworkspace' : 'titan');
 
         return (array) config("email_providers.modules.{$module}.dns", []);
+    }
+
+    /**
+     * The ResellerClub customer the order goes under: the fixed one from Settings, else the client's own customer
+     * (found by email, or signed up from their billing details), like ordering in the ResellerClub panel.
+     */
+    private function customerFor(Service $service): string
+    {
+        if ($fixed = $this->settings->customerId()) {
+            return $fixed;
+        }
+        if ($saved = (string) $service->providerData('customer_id')) {
+            return $saved;
+        }
+        $user = $service->user;
+        $id = '';
+        try {
+            $found = $this->api->get((string) config('email_providers.resellerclub.customer_details_path'), ['username' => $user->email]);
+            $id = (string) ($found['customerid'] ?? $found['customer-id'] ?? $found['entityid'] ?? '');
+        } catch (EmailProviderException $e) {
+            if ($e->getCode() === 403) {
+                throw $e;
+            }
+        }
+        if ($id === '') {
+            [$cc, $phone] = self::phone((string) $user->phone);
+            $created = $this->api->post((string) config('email_providers.resellerclub.customer_signup_path'), [
+                'username' => $user->email,
+                'passwd' => 'Ah'.Str::random(10).'7#',
+                'name' => mb_substr((string) $user->name, 0, 60),
+                'company' => mb_substr((string) ($user->company ?: $user->name), 0, 60),
+                'address-line-1' => mb_substr((string) ($user->address_line1 ?: 'Not given'), 0, 60),
+                'city' => (string) ($user->city ?: 'Not given'),
+                'state' => (string) ($user->stateName() ?: 'Not given'),
+                'country' => (string) ($user->country ?: 'IN'),
+                'zipcode' => (string) ($user->postcode ?: '000000'),
+                'phone-cc' => $cc,
+                'phone' => $phone,
+                'lang-pref' => 'en',
+            ]);
+            $id = (string) ($created['value'] ?? $created['customerid'] ?? $created['entityid'] ?? '');
+            if (! ctype_digit($id)) {
+                throw new EmailProviderException('ResellerClub did not return a customer id.');
+            }
+            Audit::log('service.email_customer_created', $service, ['customer_id' => $id]);
+        }
+        $this->remember($service, ['customer_id' => $id]);
+
+        return $id;
+    }
+
+    /** "+91 98765 43210" => ['91', '9876543210']. */
+    private static function phone(string $phone): array
+    {
+        if (preg_match('/^\+(\d{1,4})\s*(.*)$/', trim($phone), $m)) {
+            return [$m[1], preg_replace('/\D/', '', $m[2]) ?: '0000000000'];
+        }
+
+        return ['91', preg_replace('/\D/', '', $phone) ?: '0000000000'];
     }
 
     /** First admin mailbox from the checkout answers. Returns a note for staff when it could not be made. */

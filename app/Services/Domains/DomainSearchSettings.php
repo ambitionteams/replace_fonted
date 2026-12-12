@@ -6,6 +6,9 @@ use App\Models\Registrar;
 use App\Models\SiteSetting;
 use App\Services\Brand\BrandService;
 use App\Services\Domains\Lookup\CustomApiLookup;
+use App\Services\Domains\Lookup\ResellerClubLookup;
+use App\Services\Email\ResellerClubClient;
+use App\Services\Email\ResellerClubSettings;
 use App\Services\Domains\Lookup\WhoisXmlLookup;
 use App\Services\Registrars\DomainOperations;
 use Illuminate\Support\Facades\Crypt;
@@ -24,6 +27,7 @@ class DomainSearchSettings
     public const SOURCES = [
         'rdap' => 'Free RDAP lookup (no API key)',
         'registrar' => 'Registrar API (from Registrars)',
+        'resellerclub' => 'ResellerClub (Email provider account)',
         'whoisxml' => 'WhoisXML API',
         'custom' => 'Custom JSON API',
     ];
@@ -90,6 +94,17 @@ class DomainSearchSettings
         }
     }
 
+    /** Registrar modules that can power the search, with their credential fields and the saved account (if any). */
+    public static function registrarSetup(): array
+    {
+        $saved = Registrar::query()->get()->keyBy('module');
+
+        return collect(Registrar::modules())
+            ->filter(fn ($m) => is_subclass_of($m['class'] ?? '', ChecksAvailability::class))
+            ->map(fn ($m, $module) => ['label' => $m['label'], 'fields' => $m['fields'], 'docs' => $m['docs'] ?? null, 'saved' => $saved->get($module)])
+            ->all();
+    }
+
     /** Registrar modules that can power the search (for the hint under the select). @return list<string> */
     public static function registrarModules(): array
     {
@@ -102,6 +117,7 @@ class DomainSearchSettings
     {
         return match ($this->source()) {
             'registrar' => $this->registrarChecker(),
+            'resellerclub' => app(ResellerClubSettings::class)->configured() ? new ResellerClubLookup(app(ResellerClubClient::class)) : null,
             'whoisxml' => ($key = $this->apiKey()) ? new WhoisXmlLookup($key) : null,
             'custom' => filled($url = $this->value('domain_search_custom_url'))
                 ? new CustomApiLookup($url, $this->apiKey(), $this->value('domain_search_custom_field'), $this->value('domain_search_custom_available'))
@@ -123,7 +139,7 @@ class DomainSearchSettings
             return $registrar ? $registrar->name.' ('.$registrar->label().')' : 'RDAP';
         }
 
-        return ['rdap' => 'RDAP', 'whoisxml' => 'WhoisXML API', 'custom' => 'Custom API'][$source];
+        return ['rdap' => 'RDAP', 'resellerclub' => 'ResellerClub', 'whoisxml' => 'WhoisXML API', 'custom' => 'Custom API'][$source];
     }
 
     /** @return array{values: array<string,string>, source: string, label: string, key_saved: bool, registrars: \Illuminate\Support\Collection, modules: list<string>} */
@@ -142,6 +158,8 @@ class DomainSearchSettings
             'key_saved' => $this->hasApiKey(),
             'registrars' => $this->registrars(),
             'modules' => self::registrarModules(),
+            'setup' => self::registrarSetup(),
+            'resellerclub' => app(ResellerClubSettings::class)->configured(),
         ];
     }
 

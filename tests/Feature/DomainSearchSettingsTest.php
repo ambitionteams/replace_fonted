@@ -108,6 +108,51 @@ class DomainSearchSettingsTest extends TestCase
         $this->getJson(route('domains.check', ['domain' => 'google.com']))->assertJsonPath('results.0.status', 'registered');
     }
 
+    public function test_a_registrar_can_be_added_right_in_the_domain_search_section(): void
+    {
+        Http::fake([
+            'api.namecheap.com/*' => fn (HttpRequest $r) => Http::response('<?xml version="1.0"?><ApiResponse Status="OK"><CommandResponse>'
+                .collect(explode(',', $r['DomainList']))->map(fn ($d) => '<DomainCheckResult Domain="'.$d.'" Available="'.(str_starts_with($d, 'google.') ? 'false' : 'true').'" IsPremiumName="false"/>')->implode('')
+                .'</CommandResponse></ApiResponse>'),
+            '*' => Http::response('', 500),
+        ]);
+        $this->actingAs($this->admin)->get(route('admin.settings'))->assertSee('Add your registrar')->assertSee('Namecheap');
+
+        $creds = ['api_user' => 'ahuser', 'username' => 'ahuser', 'client_ip' => '203.0.113.5'];
+        $this->save(['domain_search_source' => 'registrar', 'registrar_module' => 'namecheap', 'registrar_credentials' => $creds])
+            ->assertSessionHasErrorsIn('domainSearch', ['registrar_credentials']); // API key missing
+        $this->save(['domain_search_source' => 'registrar', 'registrar_module' => 'namecheap', 'registrar_credentials' => $creds + ['api_key' => 'NCKEY1']])
+            ->assertSessionHasNoErrors();
+
+        $registrar = Registrar::where('module', 'namecheap')->firstOrFail();
+        $this->assertTrue($registrar->is_active);
+        $this->assertSame('NCKEY1', $registrar->credentials['api_key']);
+        $this->assertSame((string) $registrar->id, app(DomainSearchSettings::class)->value('domain_search_registrar'));
+        $this->getJson(route('domains.check', ['domain' => 'google.com']))->assertJsonPath('results.0.status', 'registered');
+        $this->get(route('admin.settings'))->assertDontSee('NCKEY1');
+    }
+
+    public function test_resellerclub_account_from_email_provider_can_power_the_search(): void
+    {
+        Http::fake([
+            'httpapi.com/api/domains/available.json*' => function (HttpRequest $r) {
+                parse_str('', $none);
+                preg_match_all('/tlds=([a-z.]+)/', $r->url(), $m);
+                preg_match('/domain-name=([a-z0-9-]+)/', $r->url(), $n);
+
+                return Http::response(collect($m[1])->mapWithKeys(fn ($tld) => [$n[1].'.'.$tld => ['status' => $n[1] === 'google' ? 'regthroughothers' : 'available']])->all());
+            },
+            '*' => Http::response('', 500),
+        ]);
+        $this->save(['domain_search_source' => 'resellerclub'])->assertSessionHasErrorsIn('domainSearch', ['domain_search_source']);
+
+        app(\App\Services\Email\ResellerClubSettings::class)->save(['resellerclub_reseller_id' => '1326494'], 'rc-key');
+        $this->save(['domain_search_source' => 'resellerclub'])->assertSessionHasNoErrors();
+        $this->getJson(route('domains.check', ['domain' => 'google.com']))->assertJsonPath('results.0.status', 'registered');
+        $this->getJson(route('domains.check', ['domain' => 'freshbrandxyz.com']))->assertJsonPath('results.0.status', 'available');
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'domain-name=google') && substr_count($r->url(), 'tlds=') > 1 && str_contains($r->url(), 'auth-userid=1326494'));
+    }
+
     public function test_a_failing_api_falls_back_to_rdap_unless_switched_off(): void
     {
         Http::fake([

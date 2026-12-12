@@ -6,7 +6,8 @@
     $test = session('domainSearchTest');
     $sources = [
         'rdap' => ['globe', 'Free RDAP', 'Public registry lookup. No key needed; a few extensions may answer "couldn\'t check".'],
-        'registrar' => ['building-2', 'Registrar API', 'Use a registrar account saved under Registrars ('.(implode(', ', $ds['modules']) ?: 'none yet').').'],
+        'registrar' => ['building-2', 'Registrar API', 'Your registrar account: '.(implode(', ', $ds['modules']) ?: 'none available').'. Enter its API details below.'],
+        'resellerclub' => ['server', 'ResellerClub', 'Uses the ResellerClub account from Email provider. Accurate for every extension it sells.'],
         'whoisxml' => ['search-check', 'WhoisXML API', 'Paid availability API with a free monthly allowance. Paste your API key.'],
         'custom' => ['braces', 'Custom JSON API', 'Any availability API that answers in JSON. Set the URL and the field to read.'],
     ];
@@ -38,14 +39,49 @@
                 @error('domain_search_source', 'domainSearch')<p class="mt-2 text-sm font-medium text-danger">{{ $message }}</p>@enderror
             </fieldset>
 
-            <div data-ds-for="registrar" class="grid gap-2">
-                @if ($ds['registrars']->isEmpty())
-                    <x-ui.alert variant="warning">No active registrar account can check availability yet. Add {{ implode(', ', $ds['modules']) }} at <a href="{{ route('admin.registrars') }}" class="font-semibold underline">Registrars</a> with its API credentials, then choose it here.</x-ui.alert>
+            <div data-ds-for="registrar" class="grid gap-5" data-reg-setup>
+                @if ($ds['registrars']->isNotEmpty())
+                    <x-ui.field name="domain_search_registrar" id="ds-registrar" type="select" bag="domainSearch" label="Saved registrar account"
+                                  :options="['' => 'Add or update one below'] + $ds['registrars']->mapWithKeys(fn ($r) => [(string) $r->id => $r->name.' ('.$r->label().($r->sandbox ? ', sandbox' : '').')'])->all()"
+                                  :value="$v('domain_search_registrar')"
+                                  hint="Uses the credentials saved under Registrars." />
                 @endif
-                <x-ui.field name="domain_search_registrar" id="ds-registrar" type="select" bag="domainSearch" label="Registrar account"
-                              :options="['' => 'Choose a registrar'] + $ds['registrars']->mapWithKeys(fn ($r) => [(string) $r->id => $r->name.' ('.$r->label().($r->sandbox ? ', sandbox' : '').')'])->all()"
-                              :value="$v('domain_search_registrar')"
-                              hint="Uses the credentials saved under Registrars. The registrar may need this server's IP on its API allow-list." />
+                <fieldset class="rounded-lg border border-line-sky bg-ice/60 p-4 sm:p-5">
+                    <legend class="px-1 text-sm font-semibold text-ink">{{ $ds['registrars']->isNotEmpty() ? 'Or add / update a registrar' : 'Add your registrar' }}</legend>
+                    <p class="text-sm">Pick the registrar and enter its API details. It is saved under <a href="{{ route('admin.registrars') }}" class="font-semibold text-cobalt hover:underline">Registrars</a> too and switched on.</p>
+                    <div class="mt-3 grid gap-2 sm:grid-cols-3">
+                        @foreach ($ds['setup'] as $module => $info)
+                            <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-cobalt/50 has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint/60 has-[:checked]:ring-1 has-[:checked]:ring-cobalt has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/25">
+                                <input type="radio" name="registrar_module" value="{{ $module }}" class="ui-radio" @checked(old('registrar_module') === $module)>
+                                <span class="min-w-0">{{ $info['label'] }}@if ($info['saved'])<span class="block text-xs font-medium text-emerald-strong">Saved{{ $info['saved']->is_active ? '' : ' (off)' }}</span>@endif</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    @foreach ($ds['setup'] as $module => $info)
+                        <div class="mt-4 grid gap-4 md:grid-cols-2" data-reg-fields="{{ $module }}" hidden>
+                            @foreach ($info['fields'] as $key => [$label, $secret])
+                                @php $saved = $info['saved']?->credentials[$key] ?? ''; @endphp
+                                <x-form.field :name="'registrar_credentials['.$key.']'" :id="'rc-'.$module.'-'.$key" :type="$secret ? 'password' : 'text'" :label="$label"
+                                              :value="$secret ? '' : old('registrar_credentials.'.$key, $saved)" autocomplete="off" spellcheck="false"
+                                              :placeholder="$secret && $saved ? 'Saved. Leave blank to keep it' : ''" data-reg-input />
+                            @endforeach
+                            <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
+                                <x-ui.checkbox name="registrar_sandbox" value="1" :id="'rs-'.$module" label="Sandbox / test account" :checked="(bool) ($info['saved']?->sandbox && $info['saved']?->exists && $info['saved']?->is_active)" data-reg-input />
+                                @if ($info['docs'])<a href="{{ $info['docs'] }}" target="_blank" rel="noopener" class="text-sm font-semibold text-cobalt hover:underline">Where to find these</a>@endif
+                            </div>
+                        </div>
+                    @endforeach
+                    @error('registrar_credentials', 'domainSearch')<p class="mt-2 text-sm font-medium text-danger">{{ $message }}</p>@enderror
+                    <p class="mt-3 text-sm">Most registrars only answer from allow-listed IP addresses: add this server's IP in the registrar's API settings.</p>
+                </fieldset>
+            </div>
+
+            <div data-ds-for="resellerclub">
+                @if ($ds['resellerclub'])
+                    <x-ui.alert variant="success" icon="circle-check">Uses the reseller ID and API key saved under <a href="#email-provider" class="font-semibold underline">Email provider</a>. One call checks a name on every extension.</x-ui.alert>
+                @else
+                    <x-ui.alert variant="warning">Save your ResellerClub reseller ID and API key under <a href="#email-provider" class="font-semibold underline">Email provider</a> first, then choose this.</x-ui.alert>
+                @endif
             </div>
 
             <div data-ds-for="whoisxml custom" class="grid gap-3">
@@ -68,10 +104,10 @@
                               hint="Comma separated, not case sensitive. Any other value means taken." />
             </div>
 
-            <div data-ds-for="registrar whoisxml custom">
+            <div data-ds-for="registrar resellerclub whoisxml custom">
                 <input type="hidden" name="domain_search_fallback" value="0">
                 <x-ui.switch name="domain_search_fallback" value="1" id="ds-fallback" :checked="(bool) $v('domain_search_fallback')"
-                             label="Fall back to free RDAP" description="If the API is down, out of credit or gives no answer for a name, the search asks RDAP instead of showing &quot;couldn't check&quot;." />
+                             label="Fall back to free RDAP" description="If the API is down, out of credit or gives no answer for a name, the search asks RDAP instead of showing 'couldn't check'." />
             </div>
 
             @if ($test)
@@ -102,8 +138,15 @@
         const sync = () => {
             const source = form.querySelector('input[name="domain_search_source"]:checked')?.value ?? 'rdap';
             form.querySelectorAll('[data-ds-for]').forEach((el) => { el.hidden = !el.dataset.dsFor.split(' ').includes(source); });
+            // Registrar: only the chosen module's fields are shown and sent (modules share field names).
+            const module = source === 'registrar' ? form.querySelector('input[name="registrar_module"]:checked')?.value : null;
+            form.querySelectorAll('[data-reg-fields]').forEach((group) => {
+                const on = group.dataset.regFields === module;
+                group.hidden = !on;
+                group.querySelectorAll('input, select, textarea').forEach((input) => { input.disabled = !on; });
+            });
         };
-        form.addEventListener('change', (e) => { if (e.target.name === 'domain_search_source') sync(); });
+        form.addEventListener('change', (e) => { if (['domain_search_source', 'registrar_module'].includes(e.target.name)) sync(); });
         sync();
     })();
 </script>

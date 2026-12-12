@@ -64,7 +64,7 @@ class EmailProviderSettingsController extends Controller
         ]);
 
         return redirect()->to(route('admin.settings').'#email-provider')->with('status', 'Email provider saved.'
-            .($this->settings->configured() ? ' Press "Check balance" to test the connection.' : ' Add the reseller ID, API key and customer ID to buy email automatically.'));
+            .($this->settings->configured() ? ' Press "Check balance" to test the connection.' : ' Add the reseller ID and API key to buy email automatically.'));
     }
 
     /** Reads the ResellerClub balance now (also the connection test), and optionally retries the waiting orders. */
@@ -77,7 +77,10 @@ class EmailProviderSettingsController extends Controller
             Cache::forget(self::BALANCE_CACHE);
             Audit::log('settings.email_provider_tested', null, ['ok' => false, 'error' => $e->getMessage()]);
 
-            return $back->with('error', 'Could not read the ResellerClub balance: '.$e->getMessage());
+            $ip = $e->getCode() === 403 ? self::outgoingIp() : null;
+
+            return $back->with('error', 'Could not read the ResellerClub balance: '.$e->getMessage()
+                .($ip ? " This server connects from {$ip}: that exact address must be on the ResellerClub allow-list." : ''));
         }
         Cache::put(self::BALANCE_CACHE, $balance + ['at' => now()->toDateTimeString()], now()->addHours(6));
         Audit::log('settings.email_provider_tested', null, ['ok' => true]);
@@ -94,6 +97,20 @@ class EmailProviderSettingsController extends Controller
         }
 
         return $back->with('status', $message);
+    }
+
+    /** The public IP this server's outgoing requests use (what ResellerClub sees), cached for an hour. */
+    public static function outgoingIp(): ?string
+    {
+        return Cache::remember('server.outgoing_ip', now()->addHour(), function () {
+            try {
+                $ip = trim((string) \Illuminate\Support\Facades\Http::timeout(5)->get((string) config('email_providers.ip_echo_url'))->body());
+
+                return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
+            } catch (\Throwable) {
+                return null;
+            }
+        });
     }
 
     /** Paid email services that are waiting for a ResellerClub purchase. */
