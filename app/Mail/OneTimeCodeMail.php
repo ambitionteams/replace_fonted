@@ -21,6 +21,7 @@ class OneTimeCodeMail extends Mailable
         $what = match ($this->purpose) {
             'login' => 'login code',
             'transfer_in' => 'code to receive a transfer',
+            'password_reset' => 'password reset code',
             default => 'transfer verification code',
         };
 

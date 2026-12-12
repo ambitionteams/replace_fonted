@@ -106,16 +106,14 @@ class EmailTemplateController extends Controller
             'client_number' => '#1042',
             'order_number' => 'ORD-2026-0042',
             'invoice_number' => 'AH/2026-27/00042',
-            'invoice_url' => url('/dashboard/invoices'),
             'total' => 'INR 1,180.00',
             'due_date' => now()->addDays(5)->format('j M Y'),
             'ticket_number' => '10042',
             'ticket_subject' => 'DNS assistance',
-            'ticket_url' => url('/dashboard/tickets'),
             'plan_name' => 'VPS KVM 4',
             'service_domain' => 'node1.example.com',
             'ip_address' => '203.0.113.10',
-            'dashboard_url' => url('/dashboard'),
+            'support_email' => (string) config('ambition.contact.support_email'),
         ];
     }
 }

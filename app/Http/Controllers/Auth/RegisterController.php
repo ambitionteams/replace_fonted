@@ -30,6 +30,8 @@ class RegisterController extends Controller
         $request->session()->regenerate();
 
         if (! \App\Support\EmailVerification::required()) {
+            app(\App\Services\Mail\WelcomeEmail::class)->send($user); // no email code: welcome now
+
             return redirect()->intended(route('dashboard'))->with('status', 'Account created. Welcome!');
         }
 

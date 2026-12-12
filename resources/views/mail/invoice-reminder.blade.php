@@ -30,7 +30,7 @@ Unpaid services are suspended {{ $suspendWhen }}.
 Amount due: {{ app(\App\Services\Pricing\PricingService::class)->format((float) $invoice->total, $invoice->currency, 2) }}
 Due date: {{ $due }}
 
-Pay online (UPI, cards, net banking or wallet): {{ route('dashboard.invoices.show', $invoice) }}
+To pay online (UPI, cards, net banking or wallet), log in to your {{ config('ambition.brand') }} client area and open Invoices.
 
 This is a proforma invoice. The tax invoice with its number is issued when the payment is received.
 

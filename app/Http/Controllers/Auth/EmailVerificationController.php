@@ -38,6 +38,7 @@ class EmailVerificationController extends Controller
         if ($error = $this->codes->verify($user, $code)) {
             return back()->withErrors(['code' => $error]);
         }
+        app(\App\Services\Mail\WelcomeEmail::class)->send($user); // email confirmed: welcome now
 
         return redirect()->intended(route('dashboard'))->with('status', 'Email verified. Welcome to '.config('ambition.brand').'.');
     }

@@ -16,9 +16,9 @@ Status: paid. Thank you, we are setting it up and will email you when it is read
 @else
 Status: waiting for payment, due {{ $invoice->due_at->format('j M Y') }}.
 
-Pay online (UPI, cards, net banking or wallet): {{ route('dashboard.invoices.show', $invoice) }}
+To pay online (UPI, cards, net banking or wallet), log in to your {{ config('ambition.brand') }} client area and open Invoices.
 @endif
 
-See your services and invoices any time: {{ route('dashboard') }}
+Your services and invoices are always in your {{ config('ambition.brand') }} client area.
 
 {{ config('ambition.brand') }}

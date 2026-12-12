@@ -4,17 +4,27 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\OneTimeCode;
+use App\Support\Audit;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\View\View;
+use Throwable;
 
-/** Forgot password (emailed link, 60-minute token) and the reset form it opens. */
+/**
+ * Forgot password with a 6-digit code (owner, 2026-12-12: no links in any email). Step 1: the email; we send a code
+ * (OneTimeCode "password_reset", 10 minutes, 5 tries). Step 2: code + new password. The answer is the same whether or
+ * not the account exists, so the form cannot be used to discover customers.
+ */
 class PasswordResetController extends Controller
 {
+    private const SESSION = 'password_reset_email';
+
+    public function __construct(private readonly OneTimeCode $codes) {}
+
     public function request(): View
     {
         return view('auth.forgot-password');
@@ -22,37 +32,53 @@ class PasswordResetController extends Controller
 
     public function email(Request $request): RedirectResponse
     {
-        $request->validate(['email' => ['required', 'email']]);
+        $request->validate(['email' => ['required', 'email', 'max:190']]);
+        $email = strtolower(trim((string) $request->string('email')));
+        $user = User::where('email', $email)->first();
 
-        Password::sendResetLink(['email' => strtolower($request->string('email'))]);
+        if ($user && ! $user->isClosed() && ! $this->codes->waitSeconds($user, 'password_reset')) {
+            try {
+                $this->codes->send($user, 'password_reset');
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+        $request->session()->put(self::SESSION, $email);
 
-        // Same answer whether or not the account exists, so the form can't be used to discover customers.
-        return back()->with('status', 'If an account uses that email, a reset link is on its way. It works for 60 minutes.');
+        return redirect()->route('password.reset')
+            ->with('status', 'If an account uses '.$email.', we have emailed it a 6-digit code. It works for '.OneTimeCode::TTL_MINUTES.' minutes.');
     }
 
-    public function edit(Request $request, string $token): View
+    public function edit(Request $request): View|RedirectResponse
     {
-        return view('auth.reset-password', ['token' => $token, 'email' => $request->query('email')]);
+        $email = $request->session()->get(self::SESSION);
+        if (! $email) {
+            return redirect()->route('password.request');
+        }
+
+        return view('auth.reset-password', ['email' => $email]);
     }
 
     public function update(Request $request): RedirectResponse
     {
-        $request->validate([
-            'token' => ['required'],
+        $data = $request->validate([
             'email' => ['required', 'email'],
+            'code' => ['required', 'string', 'max:10'],
             'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
         ]);
+        $user = User::where('email', strtolower(trim($data['email'])))->first();
+        $error = $user && ! $user->isClosed()
+            ? $this->codes->verify($user, 'password_reset', $data['code'])
+            : 'That code is not right. Check the latest email from us and try again.';
+        if ($error) {
+            return back()->withErrors(['code' => $error]);
+        }
 
-        $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function (User $user, string $password) {
-                $user->forceFill(['password' => $password, 'legacy_password' => null, 'remember_token' => Str::random(60)])->save();
-                event(new PasswordReset($user));
-            },
-        );
+        $user->forceFill(['password' => $data['password'], 'legacy_password' => null, 'remember_token' => Str::random(60)])->save();
+        event(new PasswordReset($user));
+        Audit::log('auth.password_reset', $user, ['by' => 'email code'], $user->id);
+        $request->session()->forget(self::SESSION);
 
-        return $status === Password::PASSWORD_RESET
-            ? redirect()->route('login')->with('status', 'Your password is changed. Log in with the new one.')
-            : back()->withInput($request->only('email'))->withErrors(['email' => __($status)]);
+        return redirect()->route('login')->with('status', 'Your password is changed. Log in with the new one.');
     }
 }

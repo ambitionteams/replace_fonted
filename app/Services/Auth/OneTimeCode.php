@@ -26,6 +26,7 @@ class OneTimeCode
         'transfer' => 'transfer confirmation',
         // Emailed to the account that RECEIVES a service/domain; the sender types it in (owner, 2026-12-12).
         'transfer_in' => 'transfer',
+        'password_reset' => 'password reset',
     ];
 
     /** $context: extra lines for the mail (transfer_in: from, label). */

@@ -82,6 +82,13 @@ nullable `legacy_whmcs_*` column used by that importer.
   (`config/dial_codes.php`), password (8+, letters + numbers). The address is asked at checkout. A 6-digit email code
   (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
   Staff never need it, and admins can switch it off at `/{admin}/settings#email-code` (`App\Support\EmailVerification`, keep off until SMTP works).
+- **Emails have no links (owner, 2026-12-12):** never put a URL, `route()` or `url()` in a mail view or template; say where to go in
+  words ("log in to your client area and open Invoices"). `FormatOutgoingEmail` (MessageSending) strips any web address and builds the
+  branded HTML part from the text with `App\Support\MailHtml` (a line that is only a code = copy-friendly code box, `Label: value`
+  lines = details table, `- ` lines = list, `--` / "Regards,\nBrand" = signature). So write mails as plain text in that shape.
+  Password reset is a 6-digit code (`OneTimeCode` `password_reset`), not a link. `EmailFormatTest` guards this.
+- **Welcome email:** `WelcomeEmail::send()` once per client (`users.welcome_sent_at`), after the sign-up email code (or at sign-up when
+  the code is off), text from the admin template `welcome_client` (off there = not sent).
 - **Outgoing email (SMTP, owner 2026-12-12):** set by an admin at `/{admin}/settings#smtp` (`MailSettings`, site_settings, password
   encrypted + write-only, applied at boot after the brand); it overrides the .env `MAIL_*` while switched on. Every mail (password reset,
   codes, invoices, tickets, alerts) uses it. "Send test email" shows the server's error with a plain hint (password masked).

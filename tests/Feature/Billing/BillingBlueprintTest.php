@@ -113,7 +113,8 @@ class BillingBlueprintTest extends BillingTestCase
         $text = $mail->render();
         $this->assertStringContainsString(app(PricingService::class)->format((float) $invoice->total, 'INR', 2), $text);
         $this->assertStringContainsString('20 Jan 2027', $text);
-        $this->assertStringContainsString(route('dashboard.invoices.show', $invoice), $text);
+        $this->assertStringNotContainsString('http', $text); // no links in emails (owner, 2026-12-12)
+        $this->assertStringContainsString('open Invoices', $text);
         $this->assertStringContainsString('suspended on the due date', $text);
 
         // 6 days before: nothing.

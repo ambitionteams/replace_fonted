@@ -12,6 +12,6 @@ Hello {{ $ticket->user->name }},
 This reply has attachments. Download them from the ticket page.
 
 @endif
-View or reply: {{ route('dashboard.tickets.show', $ticket) }}
+To read the whole ticket or reply, log in to your {{ config('ambition.brand') }} client area and open Support > Ticket #{{ $ticket->number }}.
 
 {{ config('ambition.brand') }} support

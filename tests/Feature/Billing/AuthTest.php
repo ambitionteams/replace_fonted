@@ -4,10 +4,8 @@ namespace Tests\Feature\Billing;
 
 use App\Mail\EmailVerificationCode;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Notification;
 
 class AuthTest extends BillingTestCase
 {
@@ -60,6 +58,7 @@ class AuthTest extends BillingTestCase
         });
         $this->assertMatchesRegularExpression('/^\d{6}$/', $code);
 
+        Mail::assertNotSent(\App\Mail\WelcomeMail::class); // welcome only after the code
         // Checkout waits for the code; a wrong code counts as a try.
         $this->get(route('checkout'))->assertRedirect(route('verify-email'));
         $this->get(route('verify-email'))->assertOk()->assertSee('priya@example.in');
@@ -71,6 +70,13 @@ class AuthTest extends BillingTestCase
         $this->post(route('verify-email.check'), ['code' => substr($code, 0, 3).' '.substr($code, 3)])->assertRedirect(route('checkout'));
         $this->assertNotNull($user->fresh()->email_verified_at);
         $this->get(route('checkout'))->assertOk()->assertSee('Billing address'); // address is asked at checkout
+
+        // Welcome email once the email is confirmed, only once.
+        Mail::assertSent(\App\Mail\WelcomeMail::class, fn ($m) => $m->hasTo('priya@example.in') && str_contains($m->mailSubject, 'Welcome to AmbitionHost')
+            && str_contains($m->mailBody, 'Client number: #'.$user->fresh()->client_number) && ! str_contains($m->mailBody, 'http'));
+        $this->assertNotNull($user->fresh()->welcome_sent_at);
+        $this->assertFalse(app(\App\Services\Mail\WelcomeEmail::class)->send($user->fresh()));
+        Mail::assertSent(\App\Mail\WelcomeMail::class, 1);
     }
 
     public function test_the_client_area_opens_only_after_the_email_code(): void
@@ -122,21 +128,34 @@ class AuthTest extends BillingTestCase
         $this->post(route('verify-email.resend'))->assertSessionHas('status');
         Mail::assertSent(EmailVerificationCode::class, 2);
     }
-    public function test_password_reset_by_email_link(): void
+    public function test_password_reset_by_emailed_code(): void
     {
-        Notification::fake();
+        Mail::fake();
         $user = User::factory()->create(['email' => 'reset@example.in']);
+        $this->get(route('password.reset'))->assertRedirect(route('password.request'));
 
-        $this->post(route('password.email'), ['email' => 'nobody@example.in'])->assertSessionHas('status');
-        $this->post(route('password.email'), ['email' => 'reset@example.in'])->assertSessionHas('status');
+        // Same answer for an unknown email, and no mail.
+        $this->post(route('password.email'), ['email' => 'nobody@example.in'])->assertRedirect(route('password.reset'))->assertSessionHas('status');
+        Mail::assertNothingSent();
 
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $n) use ($user) {
-            $this->get(route('password.reset', ['token' => $n->token, 'email' => $user->email]))->assertOk()->assertSee('Choose a new password');
-            $this->post(route('password.update'), ['token' => $n->token, 'email' => $user->email, 'password' => 'newpass2026', 'password_confirmation' => 'newpass2026'])
-                ->assertRedirect(route('login'));
+        $this->post(route('password.email'), ['email' => 'Reset@Example.in'])->assertRedirect(route('password.reset'));
+        $code = null;
+        Mail::assertSent(\App\Mail\OneTimeCodeMail::class, function ($m) use (&$code) {
+            $code = $m->code;
 
-            return true;
+            return $m->purpose === 'password_reset' && $m->hasTo('reset@example.in');
         });
+        $this->get(route('password.reset'))->assertOk()->assertSee('Choose a new password')->assertSee('reset@example.in');
+
+        $wrong = $code === '000000' ? '111111' : '000000';
+        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $wrong, 'password' => 'newpass2026', 'password_confirmation' => 'newpass2026'])
+            ->assertSessionHasErrors('code');
+        $this->assertFalse(Hash::check('newpass2026', $user->fresh()->password));
+        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $code, 'password' => 'newpass2026', 'password_confirmation' => 'newpass2026'])
+            ->assertRedirect(route('login'));
         $this->assertTrue(Hash::check('newpass2026', $user->fresh()->password));
+        // The code is used up.
+        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $code, 'password' => 'other2026xx', 'password_confirmation' => 'other2026xx'])
+            ->assertSessionHasErrors('code');
     }
 }

@@ -2,7 +2,7 @@
 
 @section('admin')
 <x-ui.page-header icon="mail" tone="violet" :title="$template['name']" :breadcrumb="[['Email templates', route('admin.email-templates')], [$template['name']]]"
-    description="Customize subject and plain-text body. Placeholders like &#123;&#123;client_name&#125;&#125; are replaced safely when emails are rendered.">
+    :description="'Customize the subject and text. Placeholders like '.str_repeat('{', 2).'client_name'.str_repeat('}', 2).' are filled in when the email is sent. Emails go out in the branded layout (codes in a box, Label: value lines as a table) and never contain links.'">
     <x-slot:actions>
         <form method="POST" action="{{ route('admin.email-templates.test', $template['slug']) }}" class="inline-flex">
             @csrf
