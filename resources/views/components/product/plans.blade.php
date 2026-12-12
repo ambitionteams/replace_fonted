@@ -1,6 +1,8 @@
 {{-- Plan cards for one pricing group, with billing-cycle toggle. Everything priced through PricingService.
      carousel: one swipeable row with previous / next arrows and a plan counter (ui.js initCarousels), like the live
-     ambitionhost.in/agent-hosting page; note: short text in the counter pill. --}}
+     ambitionhost.in/agent-hosting page; note: short text in the counter pill.
+     A group with one plan centres the card; with `left` / `right` slots it becomes a centred spotlight (slot, card, slot;
+     on small screens the card comes first). --}}
 @props(['group', 'id' => 'plans', 'title' => null, 'intro' => null, 'specs' => true, 'surface' => 'bg-cloud', 'carousel' => false, 'note' => null, 'compact' => true])
 @php
     $pricing = app(\App\Services\Pricing\PricingService::class);
@@ -14,7 +16,8 @@
 @if ($plans)
 <section id="{{ $id }}" {{ $attributes->class(['scroll-mt-20 py-16 md:py-20', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} data-cycle-scope data-cycle="{{ $cycle }}" aria-labelledby="{{ $id }}-title">
     <div class="mx-auto max-w-7xl px-4">
-        <x-section-heading :id="$id.'-title'" :title="$title ?? $pricing->group($group)['name'].' plans'" :intro="$intro">
+        @php $spotlight = $count === 1 && (isset($left) || isset($right)); @endphp
+        <x-section-heading :id="$id.'-title'" :title="$title ?? $pricing->group($group)['name'].' plans'" :intro="$intro" :align="$spotlight ? 'center' : 'left'">
             @if (count($cycles) > 1)
                 <x-slot:actions>
                     <x-cycle-toggle :cycles="$cycles" :selected="$cycle" :name="$id.'-cycle'" :savings="$pricing->cycleSavings($group)" class="bg-paper" />
@@ -41,10 +44,18 @@
                 </div>
             </div>
         @else
-        <div @class(['mt-12 grid [&>*]:min-w-0', 'gap-6' => ! $compact, 'gap-5' => $compact, 'lg:grid-cols-3' => $count === 3, 'md:grid-cols-2 xl:grid-cols-4' => $count >= 4, 'md:grid-cols-2' => $count < 3, 'mx-auto max-w-md' => $count === 1])>
+        <div @class(['mt-12 grid [&>*]:min-w-0', 'gap-6' => ! $compact && ! $spotlight, 'gap-5' => $compact && ! $spotlight, 'lg:grid-cols-3' => $count === 3, 'md:grid-cols-2 xl:grid-cols-4' => $count >= 4, 'md:grid-cols-2' => $count === 2, 'mx-auto max-w-md' => $count === 1 && ! $spotlight, 'items-center gap-8 lg:grid-cols-[1fr_minmax(0,24rem)_1fr] lg:gap-10' => $spotlight])>
             @foreach ($plans as $plan)
-                <x-plan-card :plan="$plan" :cycle="$cycle" :specs="$specs" :compact="$compact" :accent="['cobalt', 'violet', 'emerald', 'rose', 'amber', 'cyan'][$loop->index % 6]" />
+                @if ($spotlight)
+                    <div class="mx-auto w-full max-w-md lg:order-2"><x-plan-card :plan="$plan" :cycle="$cycle" :specs="$specs" :accent="'emerald'" /></div>
+                @else
+                    <x-plan-card :plan="$plan" :cycle="$cycle" :specs="$specs" :compact="$compact" :accent="['cobalt', 'violet', 'emerald', 'rose', 'amber', 'cyan'][$loop->index % 6]" />
+                @endif
             @endforeach
+            @if ($spotlight)
+                <div class="lg:order-1">{{ $left ?? '' }}</div>
+                <div class="lg:order-3">{{ $right ?? '' }}</div>
+            @endif
         </div>
         @endif
         @if ($trust)

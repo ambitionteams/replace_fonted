@@ -1,5 +1,5 @@
 {{-- Wording copied as is from the live site (ambitionhost.in/refund.php). Brand and emails come from config. --}}
-@extends('layouts.document', ['title' => 'Refund & Cancellation Policy', 'intro' => 'Our policy on refunds, cancellations, and our 30-day money-back guarantee.'])
+@extends('layouts.document', ['title' => 'Refund & Cancellation Policy', 'art' => ['title' => 'Refund policy', 'icon' => 'rotate-ccw', 'tone' => 'var(--color-emerald-strong)', 'points' => ['30-day guarantee', 'Eligibility is key', 'Non-refundable items', 'Cancellation requests', 'Processing time'], 'stamp' => '30-day money-back', 'stampIcon' => 'badge-check', 'note' => 'Refunds in 5-7 business days', 'noteIcon' => 'clock'], 'intro' => 'Our policy on refunds, cancellations, and our 30-day money-back guarantee.'])
 
 @php $brand = config('ambition.brand'); @endphp
 

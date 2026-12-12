@@ -171,7 +171,7 @@
             ]],
             ['Company', 'building-2', 'var(--color-emerald-strong)', [
                 ['About us', route('about')], ['Contact', route('contact')], ['Sales team', route('sales')],
-                ['Service status', route('status')], [auth()->check() ? 'Client area' : 'Client login', $clientArea],
+                ['Submit a ticket', route('dashboard.tickets.create')], ['Service status', route('status')], [auth()->check() ? 'Client area' : 'Client login', $clientArea],
             ]],
             ['Legal', 'scale', 'var(--color-rose)', [
                 ['Terms of service', route('legal.terms')], ['Privacy policy', route('legal.privacy')],
@@ -188,14 +188,15 @@
                     <x-lucide name="headset" class="size-6" />
                     <p class="leading-tight"><span class="block font-display text-lg font-semibold">Talk to a real person</span><span class="block text-sm text-paper/90">{{ $c['languages'] }}, day and night</span></p>
                 </div>
-                <ul class="grid divide-line-sky sm:grid-cols-3 sm:divide-x max-sm:divide-y" role="list" aria-label="Get help">
-                    @foreach ([
-                        ['message-circle', 'var(--color-emerald-strong)', 'Talk to sales', 'Plans and offers', route('sales')],
-                        ['life-buoy', 'var(--color-cobalt)', 'Support, 24/7', auth()->check() ? 'Open a ticket' : 'Get support', auth()->check() ? route('dashboard.tickets') : route('contact')],
+                <ul class="grid gap-px bg-line-sky sm:grid-cols-2" role="list" aria-label="Get help">
+                    @foreach (array_filter([
+                        $c['sales_whatsapp'] ? ['messages-square', 'var(--color-emerald-strong)', 'Sales on WhatsApp', \App\Support\Phone::display($c['sales_whatsapp']), \App\Support\Phone::whatsapp($c['sales_whatsapp'], 'Hello Sales Team,')] : ['message-circle', 'var(--color-emerald-strong)', 'Talk to sales', 'Plans and offers', route('sales')],
+                        $c['whatsapp'] ? ['message-circle', 'var(--color-cyan)', 'Support on WhatsApp', \App\Support\Phone::display($c['whatsapp']), \App\Support\Phone::whatsapp($c['whatsapp'], 'Hello Support Team,')] : null,
+                        ['ticket', 'var(--color-cobalt)', 'Support ticket, 24/7', auth()->check() ? 'Open a new ticket' : 'Sign in and open a ticket', route('dashboard.tickets.create')],
                         ['mail', 'var(--color-violet)', 'Email us', $c['support_email'], 'mailto:'.$c['support_email']],
-                    ] as [$icon, $colour, $title, $text, $url])
-                        <li style="--tile: {{ $colour }}">
-                            <a href="{{ $url }}" class="group flex h-full items-center gap-3 px-5 py-4 transition-colors hover:bg-cloud">
+                    ]) as [$icon, $colour, $title, $text, $url])
+                        <li class="bg-paper" style="--tile: {{ $colour }}">
+                            <a href="{{ $url }}" @if (str_starts_with($url, 'https://wa.me/')) target="_blank" rel="noopener" @endif class="group flex h-full items-center gap-3 px-5 py-4 transition-colors hover:bg-cloud">
                                 <span class="tile-chip size-9" aria-hidden="true"><x-lucide :name="$icon" class="size-4.5" /></span>
                                 <span class="min-w-0 flex-1">
                                     <span class="block font-semibold text-ink group-hover:text-cobalt">{{ $title }}</span>

@@ -1,5 +1,5 @@
 {{-- Wording copied as is from the live site (ambitionhost.in/terms.php). Brand and emails come from config. --}}
-@extends('layouts.document', ['title' => 'Terms of Service', 'updated' => 'April 2026', 'intro' => 'Our commitment to transparency and fairness. Please read these terms carefully before using our services.'])
+@extends('layouts.document', ['title' => 'Terms of Service', 'updated' => 'April 2026', 'art' => ['icon' => 'file-text', 'tone' => 'var(--color-cobalt)', 'points' => ['User agreement', 'Payments & billing', 'Prohibited content', 'Data & backups', '30-day guarantee'], 'stamp' => '18+ to register', 'stampIcon' => 'user-check', 'note' => 'Read before you buy', 'noteIcon' => 'book-open-check'], 'intro' => 'Our commitment to transparency and fairness. Please read these terms carefully before using our services.'])
 
 @php $brand = config('ambition.brand'); @endphp
 

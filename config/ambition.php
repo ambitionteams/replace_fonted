@@ -103,6 +103,46 @@ return [
             ['layers', 'No stacking', 'Special offers cannot be combined with other promotions or coupons.'],
             ['clock', 'Reply time', 'We aim to reply within 30 minutes during business hours.'],
         ],
+        // Example chat on the /sales hero (labelled "Example"): [who (you|team), text].
+        'chat' => [
+            ['you', 'Hi, I need hosting for 3 business websites.'],
+            ['team', 'Happy to help! Cloud hosting fits that well. Monthly or yearly?'],
+            ['you', 'Yearly, with a GST invoice please.'],
+            ['team', 'Sure. I will share your offer and payment link here.'],
+        ],
+    ],
+
+    // About page (/about). Story, reasons and the since-year follow the live ambitionhost.in/about page.
+    // :brand, :clients and :uptime are filled in by the view.
+    'about' => [
+        'since_label' => 'Powering websites since 2021',
+        'locations' => ['India', 'USA', 'Canada', 'Europe'],
+        'story' => [
+            'Striving for an impressive, uninterrupted online presence? You have come to the right place.',
+            ':brand gives you an interruption-free digital presence: fast SSD storage and an easy control panel that lets you manage your hosting the way you want.',
+            'In more than four years in the industry, we have hosted websites for businesses, creators and agencies across many industries.',
+            'We are committed to lightning-fast performance and a dependable network.',
+        ],
+        'facts' => [
+            ['calendar-check', '2021', 'Serving clients since'],
+            ['users', ':clients', 'Clients and websites'],
+            ['activity', ':uptime', 'Uptime target'],
+            ['headset', '24/7', 'Support tickets'],
+        ],
+        'reasons' => [
+            ['indian-rupee', 'Best pricing deals', 'Honest prices and a free domain on selected yearly plans, for real value from day one.'],
+            ['mouse-pointer-click', 'Super easy to use', 'Set up your website and hosting in a few clicks with an easy control panel.'],
+            ['headset', 'Dedicated support', 'Our team supports every customer 24/7, in Hindi and English.'],
+            ['lock', 'Free SSL certificate', 'Every web hosting plan comes with a free SSL certificate.'],
+            ['database-backup', 'Regular backups', 'Your website is backed up automatically on eligible plans, for peace of mind.'],
+            ['hard-drive', 'Fast SSD storage', 'NVMe SSD storage on every hosting plan for the best speed and performance.'],
+        ],
+        'values' => [
+            ['zap', 'Speed is a feature.', 'Every plan runs on LiteSpeed and NVMe storage, because a fast site sells more.'],
+            ['shield-check', 'Security is included, not upsold.', 'Imunify360 protection and free SSL come with every hosting plan.'],
+            ['scale', 'Prices should be honest.', 'Renewal prices are shown next to the first-term price on every plan.'],
+            ['users', 'Support is people.', 'Our support team is in India and works in your time zone.'],
+        ],
     ],
 
     // Cart trust strip (copy only; the payment marks come from <x-payment-badges>).
@@ -118,10 +158,12 @@ return [
         'billing_email' => env('AMBITION_BILLING_EMAIL', 'billing@ambitionhost.in'),
         'abuse_email' => env('AMBITION_ABUSE_EMAIL', 'abuse@ambitionhost.in'),
         'phone' => env('AMBITION_PHONE', ''),
-        'whatsapp' => env('AMBITION_WHATSAPP', ''),
-        // Sales team WhatsApp (international format, digits only) for /sales and /offers. Empty = link to /contact.
-        'sales_whatsapp' => env('AMBITION_SALES_WHATSAPP', env('AMBITION_WHATSAPP', '')),
-        'hours' => 'Support tickets 24/7. Phone and chat 9 am to 9 pm IST, Monday to Saturday.',
+        // Support and sales WhatsApp (international format, digits only), as on the live site; editable at /admin/settings.
+        'whatsapp' => env('AMBITION_WHATSAPP') ?: '918696518872',
+        'sales_whatsapp' => env('AMBITION_SALES_WHATSAPP') ?: '917688855600',
+        // Live chat hours (ambitionhost.in/support).
+        'chat_hours' => '9:00 am to 11:59 pm IST',
+        'hours' => 'Support tickets 24/7. WhatsApp support 9:00 am to 11:59 pm IST; sales Monday to Saturday, 9 am to 6 pm IST.',
         'reply_time' => 'We reply to sales enquiries within 4 working hours.',
         // Where new contact-form enquiries are emailed (they are always stored in the `inquiries` table).
         'inquiry_recipient' => env('AMBITION_INQUIRY_EMAIL', env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.in')),
@@ -401,6 +443,43 @@ return [
             'seo_title' => 'Business Gmail: Google Workspace Business Email in India',
             'headline' => 'Professional Gmail for your business.',
             'intro' => 'Google Workspace on your own domain: Gmail, Google Meet, Drive, Docs, Calendar and Google security, set up by our team.',
+            // Spotlight next to the plan card: everything in the plan (follows the plan's features in ambition_pricing).
+            'included' => [
+                ['mail', 'Gmail on your domain', 'you@yourcompany.com, with Google spam and phishing filters.'],
+                ['video', 'Google Meet', 'Video meetings and screen sharing from any device.'],
+                ['calendar-days', 'Google Calendar', 'Shared calendars and easy meeting scheduling.'],
+                ['messages-square', 'Google Chat & Keep', 'Team chat and shared notes.'],
+                ['file-text', 'Docs, Sheets, Slides & Forms', 'Create and edit together in real time.'],
+                ['hard-drive', '30 GB per user', 'Cloud storage in Drive for mail and files.'],
+                ['smartphone', 'Mobile & desktop', 'Android, iPhone, tablets and any browser.'],
+                ['shield-check', 'Security & admin controls', 'Add users, reset passwords and manage devices.'],
+            ],
+            'uses_title' => 'Built for the way businesses work',
+            'uses_intro' => 'One login for email, meetings, files and documents, on your own brand.',
+            'use_cases' => [
+                ['badge-check', 'A professional identity', 'info@, sales@ and support@ on your domain build trust with every email you send.'],
+                ['users', 'Teams that work together', 'Share files and edit the same document at the same time, no attachments flying around.'],
+                ['video', 'Meetings without extra apps', 'Start a Meet call from Gmail or Calendar and invite clients with a link.'],
+                ['lock', 'Control when people leave', 'Staff accounts belong to the business: suspend a user and keep their mail and files.'],
+            ],
+            'steps_title' => 'Set up for you in three steps',
+            'steps_intro' => 'You place the order; we do the technical work.',
+            'steps' => [
+                ['Order your users', 'Choose how many mailboxes you need and pay with UPI, cards or net banking. GST invoice included.', 'shopping-cart'],
+                ['We connect your domain', 'Our team verifies your domain and sets the MX, SPF and DKIM records, then activates Workspace.', 'globe'],
+                ['Move your old email', 'We migrate your existing mailbox for free, so nothing is lost when you switch.', 'mail-check'],
+            ],
+            'compare_title' => 'Business Gmail vs free Gmail',
+            'compare' => [
+                // [feature, free gmail.com, Google Workspace]
+                ['Email address', 'name@gmail.com', 'you@yourcompany.com'],
+                ['Storage', '15 GB shared', '30 GB per user'],
+                ['Ads in Gmail', 'Yes', 'No'],
+                ['Admin console for your team', 'No', 'Yes'],
+                ['Accounts owned by the business', 'No', 'Yes'],
+                ['Setup and migration by our team', 'No', 'Yes, free'],
+                ['GST invoice', 'No', 'Yes'],
+            ],
             'faq' => [
                 ['What is Google Workspace?', 'Google\'s business email and productivity suite, with Gmail, Meet, Drive, Docs and more.'],
                 ['Will I get email on my own domain?', 'Yes. Create addresses like info@yourdomain.com or support@yourdomain.com.'],

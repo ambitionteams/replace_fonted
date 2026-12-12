@@ -4,6 +4,17 @@
 
 ## Current status
 
+**2026-12-12 (owner): colourful inner-page heroes, contact numbers, Workspace page.** Hero illustrations (`components/art/`):
+`legal-doc` (legal pages via `layouts/document` `$art`: points tick in, stamp, note; hero `top` alignment + "Our policies" chips),
+`about-network` (brand + locations from `ambition.about.locations`), `sales-chat` (Example chat, `ambition.sales.chat`),
+`contact-channels` (real link cards), `status-pulse` (uptime + services from `ambition.status`); CSS in app.css "Inner-page hero scenes".
+About is a full page now (`ambition.about`: since 2021, story, facts, reasons, values, connect; follows the live /about page).
+Numbers from the live site: support WhatsApp `918696518872` (`contact.whatsapp`), sales `917688855600` (`contact.sales_whatsapp`,
+now editable at /admin/settings), chat hours 9:00 am-11:59 pm IST (`contact.chat_hours`); `App\Support\Phone` formats them.
+Support ticket links go to `dashboard.tickets.create` (guests sign in first): contact, sales, about, status, footer ("Submit a ticket"
++ a 2x2 help strip: sales WA, support WA, ticket, email). `x-product.plans`: a single plan no longer renders half width; with
+`left`/`right` slots it is a centred spotlight (Workspace page, plus use cases, setup steps, Workspace vs free Gmail table).
+
 **2026-12-12 (owner): legal pages + geo currency on cPanel.** `/terms`, `/privacy`, `/refund-policy` were word-checked against
 ambitionhost.in/terms, /privacy, /refund (text identical); the domain conditions in Terms now carry the live numbering (1-9, 11-22,
 the live page skips 10); `/refund` 301s to `legal.refund` (`ambition.live_redirects`). First-visit currency: the portal server has no

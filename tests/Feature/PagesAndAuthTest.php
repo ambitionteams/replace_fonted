@@ -17,6 +17,22 @@ class PagesAndAuthTest extends TestCase
         $this->seed(PricingSeeder::class);
     }
 
+    public function test_contact_pages_show_support_and_sales_whatsapp_and_a_ticket_link_that_asks_for_login(): void
+    {
+        $ticket = route('dashboard.tickets.create');
+        foreach (['about', 'contact', 'sales'] as $page) {
+            $this->get(route($page))->assertOk()
+                ->assertSee('+91 7688855600')->assertSee('https://wa.me/917688855600', false)
+                ->assertSee($ticket, false);
+        }
+        foreach (['about', 'contact'] as $page) {
+            $this->get(route($page))->assertSee('+91 8696518872')->assertSee('https://wa.me/918696518872', false);
+        }
+        // Footer: ticket link on every page; legal pages carry their hero illustration.
+        $this->get(route('legal.refund'))->assertOk()->assertSee('Submit a ticket')->assertSee('30-day money-back');
+        $this->get($ticket)->assertRedirect(route('login'));
+    }
+
     public function test_every_product_group_page_renders_its_plans_with_live_prices(): void
     {
         $pricing = app(\App\Services\Pricing\PricingService::class);

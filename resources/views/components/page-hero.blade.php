@@ -1,11 +1,11 @@
 {{-- Inner-page hero on the light canvas (hero-light + hero-grid). title, intro, optional badge (sentence-case pill
      above the title, e.g. "New"), optional aside slot (illustration, form, mock-up). Slot = actions under the intro. --}}
-@props(['title', 'intro' => null, 'aside' => null, 'badge' => null, 'badgeIcon' => null, 'center' => false]) {{-- center: centred column (search pages) --}}
+@props(['title', 'intro' => null, 'aside' => null, 'badge' => null, 'badgeIcon' => null, 'center' => false, 'top' => false]) {{-- top: text column starts level with the top of a tall aside --}} {{-- center: centred column (search pages) --}}
 <section class="hero-light relative overflow-hidden border-b border-line-sky">
     <div aria-hidden="true" class="aurora"><span></span><span></span><span></span><span></span></div>
     <div aria-hidden="true" class="hero-grid pointer-events-none absolute inset-0"></div>
-    <div @class(['relative mx-auto px-4 py-14 md:py-20', 'max-w-7xl' => ! $center, 'max-w-5xl text-center' => $center, 'grid items-center gap-12 lg:grid-cols-[1.1fr_1fr] [&>*]:min-w-0' => $aside && ! $center])>
-        <div>
+    <div @class(['relative mx-auto px-4 py-14', 'max-w-7xl' => ! $center, 'max-w-5xl text-center' => $center, 'grid gap-12 lg:grid-cols-[1.1fr_1fr] [&>*]:min-w-0' => $aside && ! $center, 'items-center' => $aside && ! $center && ! $top, 'items-start' => $aside && ! $center && $top, 'md:py-16' => $top, 'md:py-20' => ! $top])>
+        <div @class(['lg:pt-14' => $top && $aside])>
             @if ($badge)
                 <x-ui.badge variant="outline" :icon="$badgeIcon" class="mb-5 bg-paper/80 px-3 py-1 text-sm shadow-xs backdrop-blur [&_svg]:size-4 [&_svg]:text-cobalt">{{ $badge }}</x-ui.badge>
             @endif

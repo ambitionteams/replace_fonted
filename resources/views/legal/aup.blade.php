@@ -1,5 +1,5 @@
 {{-- DRAFT: have a lawyer review before launch. --}}
-@extends('layouts.document', ['title' => 'Acceptable use policy', 'updated' => '6 December 2026', 'intro' => 'What you may not use '.config('ambition.brand').' services for. It keeps our network fast and safe for everyone.'])
+@extends('layouts.document', ['title' => 'Acceptable use policy', 'art' => ['title' => 'Acceptable use', 'icon' => 'scale', 'tone' => 'var(--color-rose)', 'points' => ['Nothing illegal', 'No phishing or malware', 'No bulk email', 'No attacks on other systems', 'Fair use of resources'], 'stamp' => 'Safe network', 'stampIcon' => 'shield', 'note' => 'Report abuse by email', 'noteIcon' => 'flag'], 'updated' => '6 December 2026', 'intro' => 'What you may not use '.config('ambition.brand').' services for. It keeps our network fast and safe for everyone.'])
 
 @section('document')
 <h2>Not allowed</h2>

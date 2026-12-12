@@ -85,8 +85,9 @@ class SettingsController extends Controller
             'billing_email' => ['nullable', 'email', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp' => ['nullable', 'string', 'regex:/^\+?\d{8,15}$/'],
+            'sales_whatsapp' => ['nullable', 'string', 'regex:/^\+?\d{8,15}$/'],
             'theme' => ['sometimes', Rule::in(array_keys($this->themes->available()))],
-        ], ['whatsapp.regex' => 'Digits only, with the country code, like 919876543210.']);
+        ], ['whatsapp.regex' => 'Digits only, with the country code, like 919876543210.', 'sales_whatsapp.regex' => 'Digits only, with the country code, like 919876543210.']);
 
         if (! empty($data['gstin'])) {
             $data['gstin'] = strtoupper($data['gstin']);

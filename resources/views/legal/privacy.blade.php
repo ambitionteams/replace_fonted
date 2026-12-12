@@ -1,5 +1,5 @@
 {{-- Wording copied as is from the live site (ambitionhost.in/privacy.php). Brand and emails come from config. --}}
-@extends('layouts.document', ['title' => 'Privacy Policy', 'intro' => 'Your privacy is our priority. This policy outlines how we handle your data.'])
+@extends('layouts.document', ['title' => 'Privacy Policy', 'art' => ['icon' => 'shield-check', 'tone' => 'var(--color-violet)', 'points' => ['Personal data', 'Data security', 'Cookie usage', 'No third-party spam', 'Your control'], 'stamp' => 'SSL encrypted', 'stampIcon' => 'lock', 'note' => 'We never sell your data', 'noteIcon' => 'eye-off'], 'intro' => 'Your privacy is our priority. This policy outlines how we handle your data.'])
 
 @php $brand = config('ambition.brand'); @endphp
 

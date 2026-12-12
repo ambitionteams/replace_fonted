@@ -12,10 +12,30 @@
 @endphp
 
 @section('content')
-<x-page-hero :title="$title" :intro="$intro ?? null">
+<x-page-hero :title="$title" :intro="$intro ?? null" :top="isset($art)" :badge="$isLegal ? 'Legal' : null" :badge-icon="$isLegal ? 'scale' : null">
+    @isset($art)
+        <x-slot:aside><x-art.legal-doc :title="$art['title'] ?? $title" :icon="$art['icon'] ?? 'file-text'" :tone="$art['tone'] ?? 'var(--color-cobalt)'" :points="$art['points'] ?? []"
+            :stamp="$art['stamp'] ?? null" :stamp-icon="$art['stampIcon'] ?? 'badge-check'" :note="$art['note'] ?? null" :note-icon="$art['noteIcon'] ?? 'languages'" /></x-slot:aside>
+    @endisset
     @isset($updated)
         <p class="mt-6"><x-ui.badge variant="outline" icon="calendar" class="bg-paper/80 px-3 py-1 text-sm [&_svg]:size-4 [&_svg]:text-cobalt">Last updated {{ $updated }}</x-ui.badge></p>
     @endisset
+    @if ($isLegal)
+        <nav aria-label="Other legal documents" class="mt-8">
+            <p class="text-sm font-semibold text-ink">Our policies</p>
+            <ul class="mt-3 flex flex-wrap gap-2.5">
+                @foreach ($legal as $route => [$label, $icon])
+                    @php $on = request()->routeIs($route); @endphp
+                    <li><a href="{{ route($route) }}" @if ($on) aria-current="page" @endif @class([
+                        'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-sm font-semibold shadow-xs transition-colors',
+                        'border-cobalt bg-cobalt-tint text-cobalt' => $on,
+                        'border-line-sky bg-paper/90 text-ink-strong hover:border-cobalt/50 hover:text-cobalt' => ! $on,
+                    ])><x-lucide :name="$icon" class="size-4" />{{ $label }}</a></li>
+                @endforeach
+            </ul>
+            <p class="mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"><x-lucide name="message-circle" class="size-4 text-cobalt" />Questions about a policy? <a href="{{ route('contact') }}" class="font-semibold text-cobalt hover:underline">Talk to our team</a></p>
+        </nav>
+    @endif
 </x-page-hero>
 
 <div class="bg-cloud py-14 md:py-20">

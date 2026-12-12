@@ -12,7 +12,13 @@
 @endphp
 
 @section('content')
-<x-page-hero :title="$allUp ? 'All systems operational.' : 'Some services are affected.'" :intro="'Uptime across all services in the last 30 days: '.$status['uptime_30d'].'.'" />
+<x-page-hero :title="$allUp ? 'All systems operational.' : 'Some services are affected.'" :intro="'Uptime across all services in the last 30 days: '.$status['uptime_30d'].'.'" badge="Service status" badge-icon="activity">
+    <div class="mt-8 flex flex-wrap gap-3">
+        <x-ui.button :href="route('dashboard.tickets.create')" variant="primary" size="lg" icon="ticket">Report a problem</x-ui.button>
+        <x-ui.button :href="route('contact')" variant="outline" size="lg" icon="headset">Contact support</x-ui.button>
+    </div>
+    <x-slot:aside><x-art.status-pulse :all-up="$allUp" /></x-slot:aside>
+</x-page-hero>
 
 <section class="bg-cloud py-14 md:py-20" aria-labelledby="status-list-title">
     <div class="mx-auto max-w-3xl px-4">

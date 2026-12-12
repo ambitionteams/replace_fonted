@@ -7,7 +7,9 @@
 @endphp
 
 @section('content')
-<x-page-hero title="Talk to a real person." :intro="$c['hours'].' '.$c['reply_time']" />
+<x-page-hero title="Talk to a real person." :intro="$c['hours'].' '.$c['reply_time']" badge="Sales & support" badge-icon="headset">
+    <x-slot:aside><x-art.contact-channels /></x-slot:aside>
+</x-page-hero>
 
 <section class="bg-cloud py-14 md:py-20">
 <div class="mx-auto max-w-7xl px-4">
@@ -71,16 +73,24 @@
                 <h2 class="font-display text-lg font-semibold text-ink">Need help right now?</h2>
                 <ul class="mt-4 space-y-1">
                     <li>
-                        <a href="mailto:{{ $c['support_email'] }}?subject=Support%20ticket" class="group -mx-2 flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-cloud">
+                        <a href="{{ route('dashboard.tickets.create') }}" class="group -mx-2 flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-cloud">
                             <x-lucide name="ticket" class="mt-0.5 text-emerald" />
-                            <span><span class="block font-semibold text-ink group-hover:underline">Open a 24/7 support ticket</span>Email {{ $c['support_email'] }}. Every email becomes a tracked ticket, answered in {{ $c['languages'] }}.</span>
+                            <span><span class="block font-semibold text-ink group-hover:underline">Open a 24/7 support ticket</span>{{ auth()->check() ? 'From your client area' : 'Sign in to your client area first' }}, answered in {{ $c['languages'] }}.</span>
                         </a>
                     </li>
                     @if ($c['whatsapp'])
                         <li>
-                            <a href="https://wa.me/{{ preg_replace('/\D+/', '', $c['whatsapp']) }}" rel="noopener" class="group -mx-2 flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-cloud">
+                            <a href="{{ \App\Support\Phone::whatsapp($c['whatsapp'], 'Hello Support Team,') }}" target="_blank" rel="noopener" class="group -mx-2 flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-cloud">
                                 <svg class="mt-0.5 size-5 shrink-0 text-emerald" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.4 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .1-3.2-.7-2.7-1.1-4.4-3.9-4.6-4.1-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.7 1.2 1.6 1.9 1.1 1 2 1.3 2.3 1.4.3.1.4.1.6-.1l.8-1c.2-.3.4-.2.6-.1l1.8.9c.3.1.4.2.5.3.1.2.1.6-.1 1.1Z"/></svg>
-                                <span><span class="block font-semibold text-ink group-hover:underline">Chat on WhatsApp</span>{{ $c['whatsapp'] }}</span>
+                                <span><span class="block font-semibold text-ink group-hover:underline">WhatsApp support</span>{{ \App\Support\Phone::display($c['whatsapp']) }}, {{ $c['chat_hours'] }}</span>
+                            </a>
+                        </li>
+                    @endif
+                    @if ($c['sales_whatsapp'])
+                        <li>
+                            <a href="{{ \App\Support\Phone::whatsapp($c['sales_whatsapp'], 'Hello Sales Team,') }}" target="_blank" rel="noopener" class="group -mx-2 flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-cloud">
+                                <x-lucide name="messages-square" class="mt-0.5 text-rose" />
+                                <span><span class="block font-semibold text-ink group-hover:underline">WhatsApp sales</span>{{ \App\Support\Phone::display($c['sales_whatsapp']) }}, {{ config('ambition.sales.hours') }}</span>
                             </a>
                         </li>
                     @endif

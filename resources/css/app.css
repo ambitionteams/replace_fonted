@@ -251,6 +251,25 @@
     @keyframes art-pulse { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .art-flow { stroke-dasharray: none; stroke-opacity: .35; } }
 
+    /* Inner-page hero scenes (components/art/{legal-doc,about-network,sales-chat,status-pulse}) */
+    .legal-tick-chip { background: var(--color-line-strong); animation: legal-tick 7s ease-in-out infinite both; }
+    @keyframes legal-tick { 0%, 6% { background: var(--color-line-strong); transform: scale(.7); } 12%, 82% { background: var(--tile, var(--color-cobalt)); transform: scale(1); } 92%, 100% { background: var(--color-line-strong); transform: scale(.7); } }
+    .legal-sign { stroke-dasharray: 260; animation: legal-sign 7s ease-in-out infinite; }
+    @keyframes legal-sign { 0%, 10% { stroke-dashoffset: 260; } 45%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 260; } }
+    .chat-in { animation: chat-in 9s ease-out infinite both; }
+    @keyframes chat-in { 0%, 4% { opacity: 0; transform: translateY(8px) scale(.97); } 10%, 90% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; } }
+    .typing-dot { animation: typing 1.2s ease-in-out infinite; }
+    .typing-dot:nth-child(2) { animation-delay: .15s; }
+    .typing-dot:nth-child(3) { animation-delay: .3s; }
+    @keyframes typing { 0%, 60%, 100% { transform: translateY(0); opacity: .45; } 30% { transform: translateY(-3px); opacity: 1; } }
+    .orbit-spin { transform-box: fill-box; transform-origin: center; animation: orbit-spin 40s linear infinite; }
+    @keyframes orbit-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+        .legal-tick-chip { animation: none; background: var(--tile, var(--color-cobalt)); }
+        .legal-sign { animation: none; stroke-dasharray: none; }
+        .chat-in { animation: none; opacity: 1; transform: none; }
+    }
+
     /* Colour & motion (homepage, owner request 2026-12-12). Light surfaces only; every animation is ambient and stops
        under prefers-reduced-motion (global rule in @layer base). */
     .aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
