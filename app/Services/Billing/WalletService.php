@@ -44,6 +44,9 @@ class WalletService
         if (WalletTransaction::where('topup_key', $key)->orWhere(fn ($q) => $q->where('source', 'topup')->where('reference', $reference))->exists()) {
             throw $duplicate;
         }
+        if ($used = \App\Support\TransactionIds::usedBy($reference)) {
+            throw ValidationException::withMessages(['reference' => "This transaction ID is {$used}. One payment can be used only once."]);
+        }
 
         try {
             return $this->write($client, 'credit', 'topup', $amount, $currency, ['method' => $method, 'reference' => $reference, 'topup_key' => $key, 'staff_id' => $staff->id, 'note' => $note]);

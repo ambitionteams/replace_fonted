@@ -80,7 +80,7 @@
         {{-- ============================== TOP BAR ============================== --}}
         <header class="topbar print:hidden">
             <button type="button" data-sidebar-open class="icon-btn size-9 lg:hidden" aria-controls="client-sidebar" aria-expanded="false" aria-label="Open menu"><x-lucide name="menu" class="size-4.5" /></button>
-            <a href="{{ route('dashboard') }}" class="shrink-0 lg:hidden" aria-label="Dashboard overview"><x-logo class="[&_span:last-child]:max-sm:hidden" /></a>
+            <a href="{{ route('dashboard') }}" class="shrink-0 lg:hidden" aria-label="Dashboard overview"><x-logo class="[&_[data-wordmark]]:max-sm:hidden" /></a>
 
             <form role="search" method="GET" action="{{ route('dashboard.search') }}" class="relative min-w-0 flex-1 max-sm:hidden lg:max-w-xl">
                 <label for="global-search" class="sr-only">Search your account</label>

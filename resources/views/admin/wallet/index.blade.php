@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Wallet'])
 
 @section('admin')
-<x-ui.page-header icon="wallet" tone="emerald-strong" title="Wallet" description="Every wallet movement across all clients. To add funds, open the client and use Wallet on their page; a top-up always needs the payment's transaction ID.">
+<x-ui.page-header icon="wallet" tone="emerald-strong" title="Wallet" description="Every wallet movement across all clients. Add funds to any client below: a top-up always needs the payment's transaction ID, and one transaction ID can be used only once.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.wallet.export') }}" class="inline-flex">
             @foreach (request()->only(['q', 'source']) as $k => $v)
@@ -9,6 +9,7 @@
             @endforeach
             <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
         </form>
+        @can('invoices.view')<x-ui.button variant="outline" icon="arrow-left-right" :href="route('admin.transactions')">All transactions</x-ui.button>@endcan
     </x-slot:actions>
 </x-ui.page-header>
 
@@ -20,6 +21,64 @@
     @endforelse
 </section>
 
+@can('wallet.topup')
+<x-ui.card as="section" id="add-funds" class="mb-6 scroll-mt-24" :padding="false" aria-labelledby="h-add-funds">
+    <x-ui.card.header border>
+        <x-ui.card.title id="h-add-funds" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-emerald-strong)"><x-lucide name="circle-plus" class="size-5" /></span>Add funds to a client's wallet</x-ui.card.title>
+        <x-ui.card.description>After the sales team has the payment (UPI, bank, card…), find the client and enter the amount with the payment's transaction ID. It is saved with your name in Transactions and the audit log.</x-ui.card.description>
+    </x-ui.card.header>
+    <x-ui.card.content class="pt-6">
+        @if ($fundClient)
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-sky bg-ice/60 p-4">
+                <div>
+                    <p class="font-semibold text-ink">{{ $fundClient->name }}@if ($fundClient->client_number) <span class="font-normal text-ink-soft">· Client #{{ $fundClient->client_number }}</span>@endif</p>
+                    <p class="text-sm">{{ $fundClient->email }} · Wallet balance: <x-money :amount="$fundClient->wallet_balance ?? 0" :currency="$fundClient->wallet_currency ?? app(\App\Services\Billing\BillingService::class)->currencyFor($fundClient)" /></p>
+                </div>
+                <x-ui.button size="sm" variant="ghost" icon="x" :href="route('admin.wallet').'#add-funds'">Change client</x-ui.button>
+            </div>
+            @if ($errors->any())
+                <x-ui.alert variant="destructive" icon="circle-alert" class="mb-5" title="Not saved">{{ $errors->first() }}</x-ui.alert>
+            @endif
+            <form method="POST" action="{{ route('admin.clients.wallet', $fundClient) }}" class="grid gap-4 md:grid-cols-2" novalidate>
+                @csrf
+                <input type="hidden" name="action" value="topup">
+                <input type="hidden" name="from" value="wallet">
+                <div class="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-3">
+                    <x-ui.field name="amount" id="af-amount" label="Amount received" type="number" step="0.01" min="0.01" inputmode="decimal" required />
+                    <x-ui.field name="currency" id="af-currency" label="Currency" type="select" :options="collect(array_keys(app(\App\Services\Pricing\PricingService::class)->currencies()))->mapWithKeys(fn ($c) => [$c => $c])->all()" :value="$fundClient->wallet_currency ?? app(\App\Services\Billing\BillingService::class)->currencyFor($fundClient)" />
+                </div>
+                <x-ui.field name="method" id="af-method" label="Paid by" type="select" :options="['' => 'Choose'] + \App\Models\WalletTransaction::METHODS" required />
+                <x-ui.field name="reference" id="af-ref" label="Transaction ID" required maxlength="120" input-class="font-mono" autocomplete="off" placeholder="UTR / UPI ref. no. / bank reference" hint="Required. Each transaction ID can be used only once (wallet or invoice)." />
+                <x-ui.field name="note" id="af-note" label="Note (optional)" maxlength="255" placeholder="e.g. Paid on WhatsApp to sales" />
+                <div class="md:col-span-2"><x-ui.button variant="primary" icon="check">Add funds</x-ui.button></div>
+            </form>
+        @else
+            <form method="GET" action="{{ route('admin.wallet') }}#add-funds" class="flex flex-wrap items-end gap-3" role="search">
+                <div class="grid min-w-0 flex-1 basis-64 gap-1.5 sm:max-w-lg">
+                    <x-ui.label for="af-find">Find the client</x-ui.label>
+                    <x-ui.input id="af-find" name="find" type="search" icon="search" :value="$find" placeholder="Email, name, client #, domain or support PIN" />
+                </div>
+                <x-ui.button variant="outline" icon="search">Find</x-ui.button>
+            </form>
+            @if ($find !== '')
+                @if ($matches->isEmpty())
+                    <p class="mt-4 text-sm">No client found for “{{ $find }}”.</p>
+                @else
+                    <ul class="mt-4 divide-y divide-line-sky rounded-xl border border-line-sky">
+                        @foreach ($matches as $m)
+                            <li class="flex flex-wrap items-center justify-between gap-3 p-3.5">
+                                <div class="min-w-0"><p class="font-semibold text-ink">{{ $m->name }}@if ($m->client_number) <span class="font-normal text-ink-soft">· #{{ $m->client_number }}</span>@endif</p><p class="truncate text-sm">{{ $m->email }}@if ($m->company) · {{ $m->company }}@endif</p></div>
+                                <x-ui.button size="sm" variant="soft" icon="wallet" :href="route('admin.wallet', ['client' => $m->id]).'#add-funds'">Add funds</x-ui.button>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if ($matches->count() >= 20)<p class="mt-2 text-xs">Showing the first 20 matches. Type more to narrow it down.</p>@endif
+                @endif
+            @endif
+        @endif
+    </x-ui.card.content>
+</x-ui.card>
+@endcan
 <form method="GET" class="mb-4 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs" role="search">
     <div class="flex flex-wrap items-end gap-3">
         <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-md">

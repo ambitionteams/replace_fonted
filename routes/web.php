@@ -272,6 +272,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         });
 
         Route::get('/wallet', [Admin\WalletController::class, 'index'])->name('wallet');
+        Route::get('/transactions', [Admin\TransactionController::class, 'index'])->name('transactions');
+        Route::get('/transactions/export', [Admin\TransactionController::class, 'export'])->name('transactions.export');
         Route::get('/wallet/export', [Admin\WalletController::class, 'export'])->name('wallet.export');
         Route::post('/clients/{user}/wallet', [Admin\WalletController::class, 'store'])->middleware('throttle:30,1,admin.clients.wallet')->name('clients.wallet');
 

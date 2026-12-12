@@ -116,4 +116,50 @@ class WalletTest extends BillingTestCase
         // Another client's invoice stays out of reach.
         $this->actingAs(User::factory()->billedIn('27')->create())->post(route('invoices.pay', $invoice), ['gateway' => 'wallet'])->assertNotFound();
     }
+    public function test_add_funds_from_the_wallet_page_and_every_payment_is_in_transactions(): void
+    {
+        $client = User::factory()->billedIn('27')->create(['email' => 'shop@client.in', 'name' => 'Shop Owner']);
+        $staff = $this->staff();
+
+        // Find the client on the Wallet page, then add funds with a transaction ID.
+        $this->actingAs($staff)->get(route('admin.wallet', ['find' => 'shop@client']))->assertOk()
+            ->assertSee('Add funds to a client')->assertSee('Shop Owner')->assertSee(route('admin.wallet', ['client' => $client->id]), false);
+        $this->get(route('admin.wallet', ['client' => $client->id]))->assertOk()->assertSee('Amount received')->assertSee('shop@client.in');
+        $this->from(route('admin.wallet', ['client' => $client->id]))
+            ->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'from' => 'wallet', 'amount' => 2000, 'currency' => 'INR', 'method' => 'upi'])
+            ->assertSessionHasErrors(['reference']);
+        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'from' => 'wallet', 'amount' => 2000, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UTR778899'])
+            ->assertRedirect(route('admin.wallet'))->assertSessionHas('status', fn ($s) => str_contains($s, 'Shop Owner') && str_contains($s, 'UTR778899'));
+        $this->assertEquals(2000.0, (float) $client->fresh()->wallet_balance);
+
+        // An invoice paid by bank transfer with its reference.
+        $this->withPlanInCart($client);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertOk();
+        $invoice = Invoice::sole();
+        $this->actingAs($staff);
+
+        // The same transaction ID cannot pay the invoice too (one payment counted once), in any letter case.
+        $this->post(route('admin.invoices.paid', $invoice), ['method' => 'bank', 'reference' => 'utr778899'])->assertSessionHasErrors('reference');
+        $this->assertSame('unpaid', $invoice->fresh()->status);
+        $this->post(route('admin.invoices.paid', $invoice), ['method' => 'bank', 'reference' => 'NEFT-5521'])->assertSessionHas('status');
+        $this->assertSame('paid', $invoice->fresh()->status);
+        // ...and a used invoice reference cannot go into a wallet.
+        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 10, 'currency' => 'INR', 'method' => 'bank', 'reference' => 'NEFT-5521'])
+            ->assertSessionHasErrors('reference');
+
+        // Transactions: both, searchable by email, transaction ID and invoice number.
+        $this->get(route('admin.transactions'))->assertOk()->assertSee('UTR778899')->assertSee('NEFT-5521')->assertSee('Manual: Bank transfer', false);
+        $this->get(route('admin.transactions', ['q' => 'shop@client.in']))->assertSee('UTR778899')->assertSee('NEFT-5521');
+        $this->get(route('admin.transactions', ['q' => 'NEFT-5521']))->assertSee('NEFT-5521')->assertDontSee('UTR778899');
+        $this->get(route('admin.transactions', ['q' => $invoice->fresh()->number]))->assertSee('NEFT-5521')->assertDontSee('UTR778899');
+        $this->get(route('admin.transactions', ['kind' => 'wallet']))->assertSee('UTR778899')->assertDontSee('NEFT-5521');
+        $this->get(route('admin.transactions', ['q' => 'nothing-like-this']))->assertSee('Nothing found');
+        $csv = $this->get(route('admin.transactions.export'))->assertOk()->streamedContent();
+        $this->assertStringContainsString('UTR778899', $csv);
+        $this->assertStringContainsString('NEFT-5521', $csv);
+
+        // Support staff without invoice access cannot open it; clients get 404.
+        $this->actingAs($this->staff('support'))->get(route('admin.transactions'))->assertForbidden();
+        $this->actingAs($client)->get(route('admin.transactions'))->assertNotFound();
+    }
 }

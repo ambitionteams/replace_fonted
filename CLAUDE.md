@@ -95,6 +95,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **Login email & two-step (owner, 2026-12-12):** clients never change their own login email (only staff, `admin.clients.email`, audited
   with old/new + reason). Clients' two-step = a 6-digit code emailed at every login (`OneTimeCode` purpose `login`, toggle at
   `/dashboard/security`, staff can switch it at `admin.clients.two-factor`); authenticator apps are for staff.
+- **Transaction IDs:** every money movement is listed at `/{admin}/transactions` (payments + wallet). A UTR / reference is used once:
+  check `TransactionIds::usedBy()` before recording any new manual payment or top-up.
 - **Transfers (AmbitionHost to AmbitionHost only, never to another registrar):** a service/domain moves to another *registered* client
   account only via `ServiceTransfers`. The page checks the email live (`dashboard.transfers.lookup`: no account = refused), we email the
   **recipient** a 6-digit code (`OneTimeCode` purpose `transfer_in`), the owner enters it and `sendConfirmed()` moves it at once (owner,

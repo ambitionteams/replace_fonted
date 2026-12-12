@@ -184,6 +184,9 @@ class InvoiceController extends Controller
             'method' => ['required', Rule::in(['bank', 'upi', 'cheque', 'cash'])],
             'reference' => ['required', 'string', 'max:80'],
         ]);
+        if ($used = \App\Support\TransactionIds::usedBy($data['reference'])) {
+            return back()->withErrors(['reference' => "This transaction ID is {$used}. One payment can be used only once."])->withInput();
+        }
         $billing->markPaid($invoice, 'manual', 'manual-'.$invoice->id.'-'.$data['reference'], (float) $invoice->total, $invoice->currency,
             null, ['method' => $data['method'], 'reference' => $data['reference'], 'recorded_by' => $request->user()->id]);
         Audit::log('invoice.marked_paid', $invoice, $data);

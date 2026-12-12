@@ -26,8 +26,14 @@ class WalletController extends Controller
     public function index(Request $request): View
     {
         $perPage = AdminTable::perPage($request);
+        // "Add funds" on this page: find the client (email, name, client #, domain, support PIN), then the form.
+        $find = trim((string) $request->query('find'));
+        $client = $request->filled('client') ? User::where('role', 'client')->find((int) $request->query('client')) : null;
 
         return view('admin.wallet.index', [
+            'find' => $find,
+            'matches' => $find !== '' && ! $client ? User::where('role', 'client')->search($find)->orderBy('name')->limit(20)->get() : collect(),
+            'fundClient' => $client,
             'perPage' => $perPage,
             'perPageOptions' => AdminTable::perPageOptions(),
             'transactions' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
@@ -74,6 +80,7 @@ class WalletController extends Controller
     {
         $data = $request->validate([
             'action' => ['required', Rule::in(['topup', 'credit', 'debit'])],
+            'from' => ['nullable', 'string'],
             'amount' => ['required', 'numeric', 'min:0.01', 'max:10000000'],
             'currency' => ['required', Rule::in(array_keys(app(\App\Services\Pricing\PricingService::class)->currencies()))],
             'method' => ['required_if:action,topup', 'nullable', Rule::in(array_keys(WalletTransaction::METHODS))],
@@ -92,8 +99,11 @@ class WalletController extends Controller
             : $wallet->adjust($user, $staff, $data['action'], $amount, $data['currency'], $data['note'], $data['reference'] ?? null);
 
         $verb = $line->type === 'credit' ? 'Added' : 'Deducted';
+        $back = $request->input('from') === 'wallet' ? redirect()->route('admin.wallet') : redirect()->route('admin.clients.show', $user);
 
-        return redirect()->route('admin.clients.show', $user)->with('status', "{$verb} {$line->currency} ".number_format((float) $line->amount, 2).'. New wallet balance: '.$line->currency.' '.number_format((float) $line->balance_after, 2).'.');
+        return $back->with('status', "{$verb} {$line->currency} ".number_format((float) $line->amount, 2)." for {$user->name}"
+            .($line->reference ? " (transaction ID {$line->reference})" : '')
+            .'. New wallet balance: '.$line->currency.' '.number_format((float) $line->balance_after, 2).'.');
     }
 
     private function filteredQuery(Request $request): Builder

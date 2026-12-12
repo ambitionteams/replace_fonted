@@ -175,6 +175,7 @@ return [
         'admin.quotes.show' => 'quotes.view',
         'admin.quotes.*' => 'quotes.manage',
         'admin.wallet*' => 'wallet.view',
+        'admin.transactions*' => 'invoices.view', // payment history: invoice payments + wallet movements
         'admin.coupons' => 'coupons.view',
         'admin.coupons.*' => 'coupons.manage',
 

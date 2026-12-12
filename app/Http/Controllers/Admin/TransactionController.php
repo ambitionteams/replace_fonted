@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Invoice;
+use App\Models\User;
+use App\Models\WalletTransaction;
+use App\Support\AdminTable;
+use App\Support\Audit;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Payment history (owner, 2026-12-12): every money movement in one list, so staff can check any transaction ID.
+ * Invoice payments (`payments`: Razorpay, Stripe, manual bank/UPI with its reference, wallet) and wallet movements
+ * (`wallet_transactions`: top-ups, credits, debits, refunds; wallet-paid invoices appear once, as the invoice payment).
+ * Search by client email / name / client # / PIN, invoice number or transaction ID.
+ */
+class TransactionController extends Controller
+{
+    public const KINDS = ['' => 'All', 'invoice' => 'Invoice payments', 'wallet' => 'Wallet top-ups & adjustments'];
+
+    public const STATUSES = ['' => 'Paid & failed', 'captured' => 'Paid', 'failed' => 'Failed', 'created' => 'Started, not paid'];
+
+    public function index(Request $request): View
+    {
+        $perPage = AdminTable::perPage($request);
+        $page = $this->query($request)->paginate($perPage)->withQueryString();
+        $rows = $this->hydrate(collect($page->items()));
+
+        return view('admin.transactions.index', [
+            'rows' => $rows,
+            'page' => $page,
+            'perPage' => $perPage,
+            'perPageOptions' => AdminTable::perPageOptions(),
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $query = $this->query($request);
+        Audit::log('transactions.exported', null, ['filters' => $request->only(['q', 'kind', 'status'])]);
+
+        return AdminTable::streamCsv('transactions-'.now()->format('Y-m-d').'.csv',
+            ['Date', 'Kind', 'Client #', 'Client', 'Email', 'Invoice', 'Method', 'Transaction ID', 'Direction', 'Amount', 'Currency', 'Status', 'Recorded by', 'Note'],
+            function () use ($query) {
+                foreach ($query->lazy(500)->chunk(500) as $chunk) {
+                    foreach ($this->hydrate(collect($chunk->values()->all())) as $r) {
+                    yield [
+                        $r->created_at, $r->kind === 'invoice' ? 'Invoice payment' : 'Wallet', $r->user?->client_number ? '#'.$r->user->client_number : '',
+                        $r->user?->name ?? '', $r->user?->email ?? '', $r->invoice?->displayNumber() ?? '', $r->method_label, $r->display_reference,
+                        $r->direction === 'in' ? 'In' : 'Out', number_format((float) $r->amount, 2, '.', ''), $r->currency, $r->status_label,
+                        $r->staff?->name ?? '', $r->note ?? '',
+                    ];
+                    }
+                }
+            });
+    }
+
+    /** One list from both tables (UNION ALL), newest first. */
+    private function query(Request $request): Builder
+    {
+        $q = trim((string) $request->query('q'));
+        $kind = (string) $request->query('kind');
+        $status = (string) $request->query('status');
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $users = $q !== '' ? User::query()->search($q)->select('id') : null;
+        $invoices = $q !== '' ? Invoice::query()->select('id')->where(fn ($w) => $w->where('number', 'like', $like)
+            ->when(preg_match('/^(?:[PC]-?)?0*(\d+)$/i', $q, $m), fn ($x) => $x->orWhere('id', (int) $m[1]))) : null;
+
+        $payments = DB::table('payments')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
+            ->selectRaw("'invoice' as kind, payments.id as row_id, payments.created_at, invoices.user_id, payments.invoice_id, payments.gateway as method, payments.gateway_payment_id as reference, payments.amount, payments.currency, payments.status, 'in' as direction, NULL as staff_id, NULL as note, NULL as source")
+            ->when($status !== '', fn ($w) => $w->where('payments.status', $status), fn ($w) => $w->whereIn('payments.status', ['captured', 'failed']))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('payments.gateway_payment_id', 'like', $like)
+                ->orWhere('payments.gateway_order_id', 'like', $like)
+                ->orWhereIn('invoices.user_id', $users)->orWhereIn('payments.invoice_id', $invoices)));
+
+        // Wallet-paid invoices are already listed as the invoice payment (gateway "wallet"), so their debit is left out here.
+        $wallet = DB::table('wallet_transactions')
+            ->selectRaw("'wallet' as kind, id as row_id, created_at, user_id, invoice_id, method, reference, amount, currency, 'captured' as status, CASE WHEN type = 'credit' THEN 'in' ELSE 'out' END as direction, staff_id, note, source")
+            ->where('source', '!=', 'invoice')
+            ->when($status !== '' && $status !== 'captured', fn ($w) => $w->whereRaw('1 = 0'))
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('reference', 'like', $like)->orWhere('note', 'like', $like)
+                ->orWhereIn('user_id', $users)->orWhereIn('invoice_id', $invoices)));
+
+        $union = match ($kind) {
+            'invoice' => $payments,
+            'wallet' => $wallet,
+            default => $payments->unionAll($wallet),
+        };
+
+        return DB::query()->fromSub($union, 't')->orderByDesc('created_at')->orderByDesc('row_id');
+    }
+
+    /** Adds the client, invoice and staff models and readable labels to raw union rows. */
+    private function hydrate(Collection $rows): Collection
+    {
+        $payload = DB::table('payments')->whereIn('id', $rows->where('kind', 'invoice')->pluck('row_id'))->pluck('payload', 'id')
+            ->map(fn ($p) => json_decode((string) $p, true) ?: []);
+        $ids = $rows->pluck('user_id')->merge($rows->pluck('staff_id'))->merge($payload->pluck('recorded_by'))->filter()->unique();
+        $users = User::whereIn('id', $ids)->get()->keyBy('id');
+        $invoices = Invoice::whereIn('id', $rows->pluck('invoice_id')->filter()->unique())->get()->keyBy('id');
+
+        return $rows->map(function ($r) use ($users, $invoices, $payload) {
+            $r->user = $users[$r->user_id] ?? null;
+            $r->staff = $r->staff_id ? ($users[$r->staff_id] ?? null) : null;
+            $r->invoice = $r->invoice_id ? ($invoices[$r->invoice_id] ?? null) : null;
+            $r->created_at = \Illuminate\Support\Carbon::parse($r->created_at);
+            if ($r->kind === 'invoice') {
+                $data = $payload[$r->row_id] ?? [];
+                $method = $r->method === 'manual' ? ($data['method'] ?? 'manual') : $r->method;
+                $r->method_label = match ($r->method) {
+                    'manual' => 'Manual: '.(WalletTransaction::METHODS[$method] ?? ucfirst($method)),
+                    'wallet' => 'Wallet',
+                    default => ucfirst((string) $r->method),
+                };
+                $r->display_reference = $r->method === 'manual' ? (string) ($data['reference'] ?? $r->reference) : (string) $r->reference;
+                $r->staff = isset($data['recorded_by']) ? ($users[$data['recorded_by']] ?? null) : null;
+                $r->status_label = ['captured' => 'Paid', 'failed' => 'Failed', 'created' => 'Not paid'][$r->status] ?? ucfirst((string) $r->status);
+            } else {
+                $r->method_label = (WalletTransaction::SOURCES[$r->source] ?? ucfirst((string) $r->source))
+                    .($r->method ? ': '.(WalletTransaction::METHODS[$r->method] ?? $r->method) : '');
+                $r->display_reference = (string) $r->reference;
+                $r->status_label = 'Done';
+            }
+
+            return $r;
+        });
+    }
+}
