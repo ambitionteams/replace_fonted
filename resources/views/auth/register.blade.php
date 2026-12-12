@@ -7,7 +7,7 @@
 @endphp
 
 @section('content')
-<x-auth-shell title="Create your account" description="We’ll email you a 6-digit code to verify your address before checkout." icon="user-round-plus" size="lg">
+<x-auth-shell title="Create your account" description="We’ll email you a 6-digit code to verify your address before checkout." icon="user-round-plus" size="lg" :aside="false">
     <form method="POST" action="{{ route('register.store') }}" class="group/acct mt-7 grid gap-5" novalidate>
         @csrf
         <fieldset>

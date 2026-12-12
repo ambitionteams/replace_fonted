@@ -1,7 +1,7 @@
 @extends('layouts.app', ['title' => 'Client login', 'description' => 'Log in to manage your hosting, domains, GST invoices and support tickets.', 'noindex' => true])
 
 @section('content')
-<x-auth-shell title="Log in to your client area" description="Manage your services, domains, invoices and support tickets." icon="circle-user-round">
+<x-auth-shell title="Log in to your client area" description="Manage your services, domains, invoices and support tickets." icon="circle-user-round" :aside="false">
     <x-flash class="mt-6" />
 
     <form method="POST" action="{{ route('login.store') }}" class="mt-7 grid gap-5" novalidate>
