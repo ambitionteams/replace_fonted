@@ -6,13 +6,16 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/** `email.code`: an account must confirm its email with the 6-digit code before the client area and checkout. */
+/**
+ * `email.code`: a client account must confirm its email with the 6-digit code before the client area and checkout.
+ * Staff are never asked; the whole check is off while EmailVerification::required() is false (admin settings).
+ */
 class EnsureEmailVerified
 {
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if ($user && ! $user->email_verified_at) {
+        if (\App\Support\EmailVerification::pendingFor($user)) {
             if ($request->isMethod('GET')) {
                 redirect()->setIntendedUrl($request->fullUrl());
             }

@@ -371,6 +371,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
         Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
+        Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
         Route::post('/settings/order-alerts/test', [Admin\NotificationSettingsController::class, 'test'])->middleware('throttle:5,1,admin.settings.alerts.test')->name('settings.alerts.test');
         Route::post('/settings/order-alerts/test-mail', [Admin\NotificationSettingsController::class, 'testMail'])->middleware('throttle:5,1,admin.settings.alerts.test-mail')->name('settings.alerts.test-mail');
 

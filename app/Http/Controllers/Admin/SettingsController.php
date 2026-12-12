@@ -25,7 +25,18 @@ class SettingsController extends Controller
             'themes' => $this->themes->available(),
             'activeTheme' => $this->themes->active(),
             'alerts' => app(\App\Services\Notify\NotifySettings::class)->form(), // order alerts (token never included)
+            'emailVerification' => \App\Support\EmailVerification::required(),
         ]);
+    }
+
+    /** Sign-up email code on/off (keep it off until SMTP is set up). */
+    public function emailVerification(Request $request): RedirectResponse
+    {
+        $on = $request->boolean('email_verification');
+        \App\Support\EmailVerification::set($on);
+        Audit::log('settings.email_verification', null, ['on' => $on]);
+
+        return redirect()->to(route('admin.settings').'#email-code')->with('status', $on ? 'New accounts must now enter the email code.' : 'Email code switched off: new accounts open the client area straight away.');
     }
 
     /**

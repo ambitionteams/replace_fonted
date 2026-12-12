@@ -16,7 +16,7 @@ class EmailVerificationController extends Controller
     public function show(Request $request): View|RedirectResponse
     {
         $user = $request->user();
-        if ($user->email_verified_at) {
+        if (! \App\Support\EmailVerification::pendingFor($user)) {
             return redirect()->intended(route('dashboard'));
         }
 
@@ -29,7 +29,7 @@ class EmailVerificationController extends Controller
         $code = preg_replace('/\D/', '', $data['code']);
         $user = $request->user();
 
-        if ($user->email_verified_at) {
+        if (! \App\Support\EmailVerification::pendingFor($user)) {
             return redirect()->intended(route('dashboard'));
         }
         if (strlen($code) !== 6) {
@@ -45,7 +45,7 @@ class EmailVerificationController extends Controller
     public function resend(Request $request): RedirectResponse
     {
         $user = $request->user();
-        if ($user->email_verified_at) {
+        if (! \App\Support\EmailVerification::pendingFor($user)) {
             return redirect()->intended(route('dashboard'));
         }
         if ($wait = $this->codes->waitSeconds($user)) {

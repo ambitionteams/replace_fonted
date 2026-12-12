@@ -96,6 +96,20 @@ class AuthTest extends BillingTestCase
         $this->get(route('dashboard'))->assertOk();
     }
 
+    public function test_staff_skip_the_email_code_and_admin_can_switch_it_off(): void
+    {
+        $staff = User::factory()->unverified()->create(['role' => 'admin']);
+        $this->actingAs($staff)->get(route('dashboard'))->assertOk();
+
+        $client = User::factory()->unverified()->create();
+        $this->actingAs($client)->get(route('dashboard'))->assertRedirect(route('verify-email'));
+
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs($staff)->put(route('admin.settings.email-code'), ['email_verification' => '0'])->assertSessionHas('status');
+        $this->assertFalse(\App\Support\EmailVerification::required());
+        $this->actingAs($client)->get(route('dashboard'))->assertOk();
+        $this->get(route('verify-email'))->assertRedirect(route('dashboard'));
+    }
     public function test_a_code_expires_and_a_new_one_can_be_sent(): void
     {
         Mail::fake();

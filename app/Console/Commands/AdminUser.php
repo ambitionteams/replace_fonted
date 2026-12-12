@@ -30,7 +30,7 @@ class AdminUser extends Command
             $password = Str::password(20);
             $user = User::create(['email' => $email, 'name' => $this->option('name') ?: Str::before($email, '@'), 'password' => $password]);
         }
-        $user->forceFill(['role' => $role, 'status' => 'active'])->save();
+        $user->forceFill(['role' => $role, 'status' => 'active', 'email_verified_at' => $user->email_verified_at ?? now()])->save();
         Audit::log('user.role_changed', $user, ['role' => $role, 'via' => 'console']);
 
         $this->info("{$email} is now ".User::ROLES[$role].'.');

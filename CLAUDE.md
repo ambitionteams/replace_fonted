@@ -81,6 +81,7 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **Sign-up** is short: account type (personal / business + company + GSTIN or VAT/tax ID), name, email, phone with country code
   (`config/dial_codes.php`), password (8+, letters + numbers). The address is asked at checkout. A 6-digit email code
   (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
+  Staff never need it, and admins can switch it off at `/{admin}/settings#email-code` (`App\Support\EmailVerification`, keep off until SMTP works).
 - **Login email & two-step (owner, 2026-12-12):** clients never change their own login email (only staff, `admin.clients.email`, audited
   with old/new + reason). Clients' two-step = a 6-digit code emailed at every login (`OneTimeCode` purpose `login`, toggle at
   `/dashboard/security`, staff can switch it at `admin.clients.two-factor`); authenticator apps are for staff.

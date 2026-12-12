@@ -79,6 +79,23 @@
         </form>
         @endcan
 
+        @can('settings.notifications')
+        <form id="email-code" method="POST" action="{{ route('admin.settings.email-code') }}" class="scroll-mt-24" novalidate>
+            @csrf @method('PUT')
+            <x-ui.card :padding="false">
+                <x-ui.card.header border>
+                    <x-ui.card.title>Sign-up email code</x-ui.card.title>
+                    <x-ui.card.description>New accounts get a 6-digit code by email before the client area and checkout. Keep it off until outgoing mail (SMTP in .env) works, or sign-ups wait for a code that never arrives. Staff accounts are never asked.</x-ui.card.description>
+                </x-ui.card.header>
+                <x-ui.card.content class="pt-6">
+                    <input type="hidden" name="email_verification" value="0">
+                    <x-ui.switch name="email_verification" value="1" id="s-email-code" :checked="$emailVerification ?? true" label="Ask new accounts for the email code" :description="($emailVerification ?? true) ? 'On' : 'Off: accounts open straight away.'" />
+                </x-ui.card.content>
+                <x-ui.card.footer><x-ui.button variant="outline" icon="check">Save</x-ui.button></x-ui.card.footer>
+            </x-ui.card>
+        </form>
+        @endcan
+
         @if (isset($alerts) && auth()->user()->can('settings.notifications'))
             @include('admin.partials.order-alerts')
         @endif

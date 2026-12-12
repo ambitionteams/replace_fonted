@@ -222,6 +222,7 @@ return [
         'admin.settings.update' => 'settings.brand',
         'admin.settings.admin-path' => 'settings.admin_path',
         'admin.settings.alerts*' => 'settings.notifications',
+        'admin.settings.email-code' => 'settings.notifications',
         'admin.themes*' => 'themes.manage',
 
         'admin.audit' => 'audit.view',

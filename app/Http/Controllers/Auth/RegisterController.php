@@ -29,6 +29,10 @@ class RegisterController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        if (! \App\Support\EmailVerification::required()) {
+            return redirect()->intended(route('dashboard'))->with('status', 'Account created. Welcome!');
+        }
+
         try {
             $codes->send($user);
         } catch (Throwable $e) {
