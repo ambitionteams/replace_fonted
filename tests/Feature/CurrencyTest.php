@@ -174,4 +174,29 @@ class CurrencyTest extends BillingTestCase
         $migration->up();
         $this->assertSame(0, Currency::count());
     }
+    public function test_offer_prices_follow_the_currency_switcher(): void
+    {
+        $pricing = app(PricingService::class);
+        $usd = $pricing->convertedAmounts(299)['USD'];
+        $this->assertSame(299.0, $pricing->convertedAmounts(299)['INR']);
+        $this->assertGreaterThan(0, $usd);
+
+        // Offer bar, .in deal, .com bulk table and managed add-ons: in USD, never a rupee price.
+        $page = $this->withUnencryptedCookie('ah_currency', 'USD')->get(route('offers'))->assertOk();
+        $html = $page->getContent();
+        $deals = substr($html, strpos($html, 'id="special-offers"'), 6000);
+        $this->assertStringNotContainsString('₹', strip_tags($deals));
+        $this->assertStringContainsString($pricing->format($usd, 'USD'), $deals);
+        $bar = substr($html, strpos($html, 'Flash Sale'), 600);
+        $this->assertStringNotContainsString('₹', strip_tags($bar));
+        $this->assertStringContainsString('&quot;INR&quot;:299', $bar); // data-amounts lets the JS switch it live
+
+        $addons = $this->withUnencryptedCookie('ah_currency', 'EUR')->get(route('hosting.managed-vps'))->assertOk()->getContent();
+        $this->assertStringContainsString('€', strip_tags(substr($addons, strpos($addons, 'Optional add-ons'), 4000)));
+        $this->assertStringNotContainsString('₹', strip_tags(substr($addons, strpos($addons, 'Optional add-ons'), 4000)));
+
+        // A bulk total is the per-domain price times the quantity in every currency.
+        $each = $pricing->convertedAmounts(641)['USD'];
+        $this->withUnencryptedCookie('ah_currency', 'USD')->get(route('offers'))->assertSee($pricing->format(round($each * 5, 2), 'USD'));
+    }
 }

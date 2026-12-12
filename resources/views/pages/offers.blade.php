@@ -22,7 +22,7 @@
             <div class="relative flex flex-col rounded-xl border border-emerald bg-paper p-6 shadow-[var(--shadow-lift)] ring-1 ring-emerald sm:p-7">
                 <x-ui.badge variant="popular" icon="flame" class="absolute -top-3 left-6 px-3 py-1 text-[0.8125rem]">Hot deal</x-ui.badge>
                 <h3 class="mt-2 font-display text-2xl font-semibold text-ink">.in domain</h3>
-                <p class="mt-3 flex flex-wrap items-baseline gap-x-1"><span class="price font-display text-5xl font-bold tracking-tight text-ink">{{ $pricing->format($offers['in_first_year'], 'INR') }}</span><span class="font-semibold text-ink-soft">/ first year</span></p>
+                <p class="mt-3 flex flex-wrap items-baseline gap-x-1"><x-converted-price :amount="$offers['in_first_year']" class="font-display text-5xl font-bold tracking-tight text-ink" /><span class="font-semibold text-ink-soft">/ first year</span></p>
                 <p class="mt-3">Perfect for Indian businesses, with full DNS management. Renews at <x-tld-price tld="in" action="renew" class="font-semibold text-ink" />/yr.</p>
                 <x-ui.alert variant="warning" icon="id-card" class="mt-5">KYC is required: the .in registry (NIXI) asks for identity documents to register a .in domain.</x-ui.alert>
                 <x-ui.button :href="$claim" variant="primary" size="lg" class="mt-6 w-full" :target="$wa ? '_blank' : null" :rel="$wa ? 'noopener' : null">Order this deal</x-ui.button>
@@ -39,8 +39,14 @@
                             @foreach ($offers['com_bulk'] as [$qty, $each])
                                 <tr class="border-b border-line transition-colors last:border-0 hover:bg-ice/60">
                                     <th scope="row" class="px-6 py-3.5 font-semibold text-ink sm:px-7">{{ $qty }}{{ $loop->last ? '+' : '' }} .com</th>
-                                    <td class="price px-4 py-3.5 font-semibold text-ink">{{ $pricing->format($each, 'INR') }}</td>
-                                    <td class="price px-4 py-3.5">{{ $loop->last ? 'Depends on quantity' : $pricing->format($each * $qty, 'INR') }}</td>
+                                    <td class="px-4 py-3.5 font-semibold text-ink"><x-converted-price :amount="$each" /></td>
+                                    <td class="px-4 py-3.5">
+                                        @if ($loop->last)
+                                            Depends on quantity
+                                        @else
+                                            <x-converted-price :amount="$each" :quantity="$qty" />
+                                        @endif
+                                    </td>
                                 </tr>
                             @endforeach
                         </tbody>

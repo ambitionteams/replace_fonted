@@ -301,6 +301,26 @@ class PricingService
         return $out;
     }
 
+    /**
+     * A fixed amount in the default currency (e.g. offer prices in config `domain_offers`) in every currency, converted
+     * with currencies.exchange_rate like the catalogue's auto-convert. For [data-amounts] so the switcher can follow it.
+     *
+     * @return array<string, float>
+     */
+    public function convertedAmounts(float $amount): array
+    {
+        $currencies = $this->currencies();
+        $base = (float) ($currencies[$this->defaultCurrency()]['exchange_rate'] ?? 1) ?: 1.0;
+        $out = [];
+        foreach ($currencies as $code => $meta) {
+            $out[$code] = $code === $this->defaultCurrency()
+                ? round($amount, 2)
+                : round($amount / $base * (float) $meta['exchange_rate'], max(2, (int) $meta['decimals']));
+        }
+
+        return $out;
+    }
+
     /* ---------------------------------------------------------------- formatting */
 
     /** $decimals overrides the currency's display precision (invoices always show 2 decimals). */

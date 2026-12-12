@@ -53,7 +53,7 @@
                 <x-feature-card icon="puzzle" :title="$name">
                     {{ $note }}
                     <x-slot:footer>
-                        <p class="border-t border-line-sky pt-4 text-sm">Starting at <span class="price font-display text-xl font-bold text-ink">{{ $pricing->format($from, 'INR') }}</span>/mo <x-tax-note /></p>
+                        <p class="border-t border-line-sky pt-4 text-sm">Starting at <x-converted-price :amount="$from" class="font-display text-xl font-bold text-ink" />/mo <x-tax-note /></p>
                         <x-ui.button :href="route('sales')" variant="outline" class="mt-4 w-full">Contact sales</x-ui.button>
                     </x-slot:footer>
                 </x-feature-card>

@@ -46,7 +46,15 @@
     @if (! empty($offerBar['text']) && $comBest && ! empty($domainOffers['in_first_year']))
         <a href="{{ route('offers') }}#special-offers" class="grad-move group relative block px-4 py-2 text-center text-sm font-medium text-paper print:hidden">
             <span aria-hidden="true">🚀</span>
-            {{ strtr($offerBar['text'], [':com' => $pricing->format($comBest, 'INR'), ':in' => $pricing->format($domainOffers['in_first_year'], 'INR')]) }}
+            {{-- Offer prices follow the currency switcher (converted from the INR offer in config). --}}
+            @php
+                $offerPrice = function (float $inr) use ($pricing) {
+                    $amounts = $pricing->convertedAmounts($inr);
+
+                    return '<span class="price" data-amounts=\''.e(json_encode($amounts)).'\'>'.e($pricing->format($amounts[$pricing->currency()] ?? $inr)).'</span>';
+                };
+            @endphp
+            {!! strtr(e($offerBar['text']), [':com' => $offerPrice((float) $comBest), ':in' => $offerPrice((float) $domainOffers['in_first_year'])]) !!}
             <span class="ml-2 inline-flex items-center gap-1 rounded-full bg-paper px-2.5 py-0.5 text-xs font-bold text-cobalt transition-transform group-hover:translate-x-0.5">{{ $offerBar['cta'] }}<x-lucide name="arrow-right" class="size-3.5" /></span>
         </a>
     @endif
