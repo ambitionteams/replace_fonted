@@ -132,6 +132,30 @@ class DomainSearchSettingsTest extends TestCase
         $this->get(route('admin.settings'))->assertDontSee('NCKEY1');
     }
 
+    public function test_namecheap_key_error_explains_the_sandbox_switch(): void
+    {
+        $bad = '<?xml version="1.0"?><ApiResponse Status="ERROR"><Errors><Error Number="1011102">API Key is invalid or API access has not been enabled</Error></Errors></ApiResponse>';
+        Http::fake(['api.sandbox.namecheap.com/*' => Http::response($bad), 'api.namecheap.com/*' => Http::response($bad)]);
+        $registrar = Registrar::create(['module' => 'namecheap', 'name' => 'NC', 'is_active' => true, 'sandbox' => true,
+            'credentials' => ['api_user' => 'u', 'api_key' => 'k', 'username' => 'u', 'client_ip' => '203.0.113.5']]);
+
+        try {
+            app(\App\Services\Registrars\DomainOperations::class)->driver($registrar)->checkAvailability(['example.com']);
+            $this->fail('Expected an error.');
+        } catch (\Throwable $e) {
+            $this->assertStringContainsString('Switch Sandbox off', $e->getMessage());
+        }
+
+        $registrar->update(['sandbox' => false]);
+        try {
+            app(\App\Services\Registrars\DomainOperations::class)->driver($registrar->fresh())->checkAvailability(['example.com']);
+            $this->fail('Expected an error.');
+        } catch (\Throwable $e) {
+            $this->assertStringContainsString('login name', $e->getMessage());
+            $this->assertStringNotContainsString('Sandbox', $e->getMessage());
+        }
+    }
+
     public function test_resellerclub_account_from_email_provider_can_power_the_search(): void
     {
         Http::fake([

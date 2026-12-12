@@ -66,7 +66,7 @@
                                               :placeholder="$secret && $saved ? 'Saved. Leave blank to keep it' : ''" data-reg-input />
                             @endforeach
                             <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3">
-                                <x-ui.checkbox name="registrar_sandbox" value="1" :id="'rs-'.$module" label="Sandbox / test account" :checked="(bool) ($info['saved']?->sandbox && $info['saved']?->exists && $info['saved']?->is_active)" data-reg-input />
+                                <x-ui.checkbox name="registrar_sandbox" value="1" :id="'rs-'.$module" label="Sandbox / test account (leave off for your live API key)" :checked="(bool) ($info['saved']?->sandbox && $info['saved']?->exists && $info['saved']?->is_active)" data-reg-input />
                                 @if ($info['docs'])<a href="{{ $info['docs'] }}" target="_blank" rel="noopener" class="text-sm font-semibold text-cobalt hover:underline">Where to find these</a>@endif
                             </div>
                         </div>

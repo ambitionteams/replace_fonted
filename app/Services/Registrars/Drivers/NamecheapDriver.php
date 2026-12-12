@@ -213,9 +213,25 @@ class NamecheapDriver implements ChecksAvailability, ManagesDns, RegistrarDriver
             throw new RegistrarException("Namecheap answered HTTP {$response->status()} with an unreadable body.");
         }
         if (strtoupper((string) $xml['Status']) !== 'OK') {
-            throw new RegistrarException("Namecheap {$command} failed: ".trim((string) ($xml->Errors->Error ?? 'unknown error')));
+            $error = trim((string) ($xml->Errors->Error ?? 'unknown error'));
+            throw new RegistrarException("Namecheap {$command} failed: {$error}".$this->hint($error));
         }
 
         return $xml;
+    }
+
+    /** Plain next step for the errors staff usually hit (sandbox switch on with a live key, wrong user, IP). */
+    private function hint(string $error): string
+    {
+        if (stripos($error, 'API Key is invalid') !== false || stripos($error, 'API access has not been enabled') !== false) {
+            return $this->registrar->sandbox
+                ? '. Sandbox is switched on: the sandbox is a separate account (sandbox.namecheap.com) with its own key. Switch Sandbox off to use your live API key.'
+                : '. Check that API user and Account username are your Namecheap login name (not your email) and the key is the current one.';
+        }
+        if (preg_match('/\bIP\b/i', $error)) {
+            return '. Add this server\'s IP under Namecheap > Profile > Tools > API access > Whitelisted IPs and enter the same IP in "Whitelisted server IP".';
+        }
+
+        return '';
     }
 }

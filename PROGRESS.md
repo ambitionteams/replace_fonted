@@ -4,6 +4,8 @@
 
 ## Current status
 
+- Namecheap errors explain the fix (owner, 2026-12-12): "API Key is invalid" with Sandbox on says the sandbox is a separate account and to switch Sandbox off for the live key; without sandbox it points at API user / username (login name, not email); IP errors point at the whitelist + "Whitelisted server IP" field (`NamecheapDriver::hint()`). Sandbox checkbox label says "leave off for your live API key".
+
 - Admin "Open ticket" (owner, 2026-12-12, WHMCS Open Ticket): `/{admin}/tickets/new` (`admin.tickets.create` / `admin.tickets.store`, permission `tickets.reply`), button on Tickets and on the client page. Find the client by email, name, client ID (#N), domain or support PIN (`User::search`), pick department, priority, related service (only that client's), subject, message, up to 5 attachments (5 MB each, `billing.attachments`), status after (default Answered) and "Email the client" (`TicketReplied` with `opened`). `TicketService::openForClient()`, audited `ticket.staff_opened`. Clients already attach files when opening and replying. Tests: `tests/Feature/Admin/AdminOpenTicketTest.php`.
 - Scale: `User::search` matches domains/services with one IN subquery each instead of a correlated EXISTS per client; migration `2026_12_19_000002` indexes tickets (status, last_reply_at) and users (role, status), (role, created_at).
 - Next step: owner to decide on the simpler WHMCS-style pricing screens (proposal in chat: Products list + per-plan pricing page; domain pricing table with one-row edit, auto-convert USD/EUR, bulk margin). Run `php artisan migrate --force` on the server.
