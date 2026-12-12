@@ -111,7 +111,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   the default theme; recovery from the shell: `php artisan theme:use default`. Every theme must keep the light theme rules
   (`LightThemeTest` scans `resources/themes` too) and render every public page (`ThemeTest`).
 - **First-visit currency:** cookie > session > visitor country (`CountryResolver`: CF-IPCountry and other CDN headers, then
-  optional `GEOIP_LOOKUP_URL`) mapped through `billing.currency_by_country` > default.
+  the visitor IP via `GEOIP_LOOKUP_URL`, blank = free api.country.is, `off` disables; plain cPanel servers have no CDN header) mapped through `billing.currency_by_country` > default.
 - **Admin URL + staff login:** the admin area lives under `config('admin.path')` (default `admin`, env `ADMIN_PATH`, changed by an
   admin at `/{path}/settings` > Admin URL, saved as `site_settings.admin_path`; reserved first segments of public routes are refused;
   cached routes are rebuilt). Staff sign in at `route('admin.login')` (`/{path}/login`, clients get the generic error); guests of the

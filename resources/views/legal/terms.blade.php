@@ -99,27 +99,29 @@
 <p>All refunds are at the sole discretion of {{ $brand }}, including fees associated with primary services, additional features, and any setup fees previously assessed. Refund process can take 5-7 days to be fully processed in your account.</p>
 
 <h2>Condition On Domain Registration, Renewal, Transfer &amp; Management</h2>
-<p>Sometimes domain price varies according to internal system policy.</p>
-<p>The above pricing is not valid on a premium domain. (Premium domains are short domains, often made up of just one word or 3-5 letters. They are also known as &quot;aftermarket&quot; or &quot;pre-registered&quot; domains. Most premium domains have a .com extension, but many end with .org, .net, .biz, etc.)</p>
-<p>Once you register a domain or transfer it to another registrar, the domain will be locked for 60 days. During this period the domain cannot be transferred. It is part of the transfer policy from ICANN and applies to all registrars.</p>
-<p>Once you register a domain or transfer it to {{ $brand }}, it cannot be replaced and you cannot request a refund for any domain service. Before making any domain payment, think twice about the domain name. (Fix domain name &amp; then make payment).</p>
-<p>DNS Management: Currently, you can only change the name server at our site. For any other DNS configuration or connections, please contact our support. For more DNS configuration, we recommend using Cloudflare for free.</p>
-<p>After the domain expiry, auth and domain unlocking is not available. You need to renew your domain with us, then you can transfer away.</p>
-<p>The domain may not show in your account once it&apos;s expired as they went for a deletion process from the registry.</p>
-<p>Once your domain expires, we are not responsible for your domain, however, we can try to attempt to renew the domain once we receive your payment.</p>
-<p>Redemption or grace fee may be applied once the domain expires. Redemption or grace fee can be between ₹8,000 to ₹30,000 based on registrar to registrar.</p>
-<p>Our domain management tool is in beta version. Sometimes it may give you errors. If it puts your site on hold or if any other issues arise, please contact us and we will try our best to solve the issue but do not give a guarantee for the solution.</p>
-<p>We are not an ICANN accredited registrar. We are using a reseller panel, API, and other tools to manage domains from multiple registrars.</p>
-<p>Real-time domain registration features are not available. Once we accept your order, normal domain activation time can be up to 48 hours, sometimes it will take even more.</p>
-<p>Due to the unavailability of real-time domain registration, the domain can be ordered by multiple users and can be activated in multiple accounts, but final ownership will be given to the first user only who makes the first payment in our system. The first paid user can claim the domain anytime with us under the domain validity.</p>
-<p>If multiple users make a payment for the same domain at the same time, then this case will go under ownership disputes.</p>
-<p>Ownership Disputes: In the case of ownership disputes, we will make a group discussion. If users decide and agree on who will be the final owner, then it will be good, otherwise the domain will be deleted. No one can claim ownership with {{ $brand }}.</p>
-<p>Domain can be deleted anytime if we find that it violates our terms of service or if we receive any kind of wrong activity report.</p>
-<p>Country TLDs require extra eligibility criteria and documents according to their respective registry and government bodies. If you don&apos;t provide us with such documents &amp; information, your domain will be suspended anytime.</p>
-<p>Free Domains will be .COM with the selected yearly plans only. Your domain will be free with your hosting plan. If you don&apos;t renew your hosting plan, then you need to renew your domain separately or you can transfer your domain anywhere.</p>
-<p>Our domain search system is still in beta version and is not able to detect the price of premium domains. If any premium domain has been ordered, it will be canceled.</p>
-<p>Domain can be canceled/held anytime with or without notice. As we are not a registrar and not able to control the domain fully, the domain can be canceled and deleted anytime. In this situation, we will offer you an alternative solution for free — we will give you a similar domain name and other TLDs for free.</p>
-<p>The promotional price and promo code are valid on new domain registration only. If you use it on renewal or transfer orders, your order will be canceled and refunded.</p>
+<ol>
+    <li value="1">Sometimes domain price varies according to internal system policy.</li>
+    <li value="2">The above pricing is not valid on a premium domain. (Premium domains are short domains, often made up of just one word or 3-5 letters. They are also known as &quot;aftermarket&quot; or &quot;pre-registered&quot; domains. Most premium domains have a .com extension, but many end with .org, .net, .biz, etc.)</li>
+    <li value="3">Once you register a domain or transfer it to another registrar, the domain will be locked for 60 days. During this period the domain cannot be transferred. It is part of the transfer policy from ICANN and applies to all registrars.</li>
+    <li value="4">Once you register a domain or transfer it to {{ $brand }}, it cannot be replaced and you cannot request a refund for any domain service. Before making any domain payment, think twice about the domain name. (Fix domain name &amp; then make payment).</li>
+    <li value="5">DNS Management: Currently, you can only change the name server at our site. For any other DNS configuration or connections, please contact our support. For more DNS configuration, we recommend using Cloudflare for free.</li>
+    <li value="6">After the domain expiry, auth and domain unlocking is not available. You need to renew your domain with us, then you can transfer away.</li>
+    <li value="7">The domain may not show in your account once it&apos;s expired as they went for a deletion process from the registry.</li>
+    <li value="8">Once your domain expires, we are not responsible for your domain, however, we can try to attempt to renew the domain once we receive your payment.</li>
+    <li value="9">Redemption or grace fee may be applied once the domain expires. Redemption or grace fee can be between ₹8,000 to ₹30,000 based on registrar to registrar.</li>
+    <li value="11">Our domain management tool is in beta version. Sometimes it may give you errors. If it puts your site on hold or if any other issues arise, please contact us and we will try our best to solve the issue but do not give a guarantee for the solution.</li>
+    <li value="12">We are not an ICANN accredited registrar. We are using a reseller panel, API, and other tools to manage domains from multiple registrars.</li>
+    <li value="13">Real-time domain registration features are not available. Once we accept your order, normal domain activation time can be up to 48 hours, sometimes it will take even more.</li>
+    <li value="14">Due to the unavailability of real-time domain registration, the domain can be ordered by multiple users and can be activated in multiple accounts, but final ownership will be given to the first user only who makes the first payment in our system. The first paid user can claim the domain anytime with us under the domain validity.</li>
+    <li value="15">If multiple users make a payment for the same domain at the same time, then this case will go under ownership disputes.</li>
+    <li value="16">Ownership Disputes: In the case of ownership disputes, we will make a group discussion. If users decide and agree on who will be the final owner, then it will be good, otherwise the domain will be deleted. No one can claim ownership with {{ $brand }}.</li>
+    <li value="17">Domain can be deleted anytime if we find that it violates our terms of service or if we receive any kind of wrong activity report.</li>
+    <li value="18">Country TLDs require extra eligibility criteria and documents according to their respective registry and government bodies. If you don&apos;t provide us with such documents &amp; information, your domain will be suspended anytime.</li>
+    <li value="19">Free Domains will be .COM with the selected yearly plans only. Your domain will be free with your hosting plan. If you don&apos;t renew your hosting plan, then you need to renew your domain separately or you can transfer your domain anywhere.</li>
+    <li value="20">Our domain search system is still in beta version and is not able to detect the price of premium domains. If any premium domain has been ordered, it will be canceled.</li>
+    <li value="21">Domain can be canceled/held anytime with or without notice. As we are not a registrar and not able to control the domain fully, the domain can be canceled and deleted anytime. In this situation, we will offer you an alternative solution for free — we will give you a similar domain name and other TLDs for free.</li>
+    <li value="22">The promotional price and promo code are valid on new domain registration only. If you use it on renewal or transfer orders, your order will be canceled and refunded.</li>
+</ol>
 
 <h2>Prohibited Uses</h2>
 <p>The following uses are prohibited.</p>

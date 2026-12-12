@@ -149,7 +149,12 @@ return [
     // billing.currency_by_country (IN -> INR, everywhere else -> USD). The switcher always overrides it.
     'geo' => [
         'headers' => ['CF-IPCountry', 'CloudFront-Viewer-Country', 'X-AppEngine-Country', 'Fastly-Client-Country', 'X-Country-Code'],
-        'lookup_url' => env('GEOIP_LOOKUP_URL'),   // optional, e.g. https://ipapi.co/{ip}/country/ (plain text or JSON)
+        // HTTP lookup when no CDN header is present (plain cPanel servers). Blank = the free api.country.is; 'off' disables it.
+        'lookup_url' => match ($url = trim((string) env('GEOIP_LOOKUP_URL', ''))) {
+            '' => 'https://api.country.is/{ip}',
+            'off', 'false', 'none' => null,
+            default => $url,
+        },
     ],
 
     // Seconds the compiled catalogue is cached. Model saves flush it automatically.

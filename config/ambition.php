@@ -229,6 +229,7 @@ return [
         ['/terms.php', 'legal.terms', null],
         ['/privacy.php', 'legal.privacy', null],
         ['/refund.php', 'legal.refund', null],
+        ['/refund', 'legal.refund', null],
         ['/user/login', 'login', null],
         ['/user/clientarea.php', 'dashboard', null],
         ['/user/submitticket.php', 'dashboard.tickets.create', null],

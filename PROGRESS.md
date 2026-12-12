@@ -4,6 +4,12 @@
 
 ## Current status
 
+**2026-12-12 (owner): legal pages + geo currency on cPanel.** `/terms`, `/privacy`, `/refund-policy` were word-checked against
+ambitionhost.in/terms, /privacy, /refund (text identical); the domain conditions in Terms now carry the live numbering (1-9, 11-22,
+the live page skips 10); `/refund` 301s to `legal.refund` (`ambition.live_redirects`). First-visit currency: the portal server has no
+CDN country header, so visitors abroad got INR; `geo.lookup_url` now defaults to `https://api.country.is/{ip}` (blank env = on,
+`GEOIP_LOOKUP_URL=off` disables, cached a day per IP, 1.5 s timeout, private IPs skipped). Test in `CurrencyTest`.
+
 **2026-12-12 (owner): transfers between currencies go through staff.** When the recipient bills in another currency (INR
 service -> USD account), `ServiceTransfers::check()` returns `needsAdmin` instead of refusing: the client sees "This transfer
 needs our team" + "Send request to our team" (`admin_review=1`), confirms with the emailed code, a **billing ticket** is opened

@@ -45,6 +45,21 @@ class CurrencyTest extends BillingTestCase
         $this->get(route('hosting.cloud'))->assertSee('data-currency="INR"', false);
     }
 
+    public function test_without_a_cdn_header_the_visitor_ip_is_looked_up(): void
+    {
+        $this->assertSame('https://api.country.is/{ip}', config('ambition_pricing.geo.lookup_url'));
+        Http::fake([
+            'api.country.is/77.111.246.51' => Http::response(['ip' => '77.111.246.51', 'country' => 'US']),
+            'api.country.is/49.36.0.1' => Http::response(['ip' => '49.36.0.1', 'country' => 'IN']),
+        ]);
+
+        foreach (['77.111.246.51' => 'USD', '49.36.0.1' => 'INR'] as $ip => $expected) {
+            $this->flushSession();
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])->get(route('hosting.cloud'))
+                ->assertOk()->assertSee('data-currency="'.$expected.'"', false);
+        }
+    }
+
     public function test_eur_from_the_switcher_cookie_or_query_shows_euro_prices(): void
     {
         $pricing = app(PricingService::class);

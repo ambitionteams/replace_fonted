@@ -11,7 +11,7 @@ use Throwable;
  * Best-effort visitor country (ISO 3166-1 alpha-2) for the default currency on a first visit.
  *
  *   1. A CDN / proxy country header (Cloudflare CF-IPCountry, CloudFront, App Engine, X-Country-Code ...).
- *   2. Optional HTTP GeoIP lookup (GEOIP_LOOKUP_URL with {ip}), cached per IP, 1.5 s timeout. Off by default.
+ *   2. HTTP GeoIP lookup (GEOIP_LOOKUP_URL with {ip}, default api.country.is, "off" disables), cached per IP, 1.5 s timeout.
  *
  * Only ever used to pick a default: a visitor's own choice (switcher cookie / session) always wins, and the
  * billing currency at checkout follows the billing address, never this guess.
