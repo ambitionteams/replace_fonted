@@ -16,6 +16,7 @@
  *  [data-razorpay]                  opens Razorpay Checkout with the JSON options in the attribute
  *  [data-zone-editor]               DNS zone editor: type chips + search filter rows, type-aware record forms,
  *                                   [data-open-on-load] popovers reopen after a validation error
+ *  URL #anchor                      re-applied once fonts and images settle, so the sticky header never covers it
  */
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -340,7 +341,27 @@ function initCarousels() {
     });
 }
 
+/**
+ * The browser jumps to a #anchor before web fonts and images finish loading; content above can then grow and push
+ * the target under the sticky header. Jump again once everything has settled (scroll-margin applies), unless the
+ * visitor has already scrolled themselves.
+ */
+function initAnchorSettle() {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (!id) return;
+    let userScrolled = false;
+    const mark = () => { userScrolled = true; };
+    ['wheel', 'touchmove', 'keydown'].forEach((t) => window.addEventListener(t, mark, { once: true, passive: true }));
+    const settle = () => {
+        const el = document.getElementById(id);
+        if (el && !userScrolled) el.scrollIntoView({ block: 'start' });
+    };
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    window.addEventListener('load', () => fonts.then(settle), { once: true });
+}
+
 export function initUi() {
+    initAnchorSettle();
     initCarousels();
     initZoneEditor();
     initCopy();

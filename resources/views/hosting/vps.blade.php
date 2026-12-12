@@ -79,16 +79,31 @@
     </ul>
 </section>
 
-<div id="plans" class="scroll-mt-20" data-cycle-scope data-cycle="monthly">
-    @if (session('status') || $waitingManagement)
-        <div class="mx-auto max-w-7xl px-4 pt-10">
-            <x-ui.alert variant="info" icon="server-cog">
-                {{ session('status') ?: 'Your management plan is in the cart. Choose the VPS it runs on below.' }}
-                <x-slot:actions><x-ui.button :href="route('cart.index')" variant="outline" size="sm" icon="shopping-cart">View cart</x-ui.button></x-slot:actions>
-            </x-ui.alert>
+<div id="plans" class="scroll-mt-28" data-cycle-scope data-cycle="monthly">
+    @php $nextStep = session('status') || $waitingManagement; @endphp
+    @if ($nextStep)
+        {{-- After a management plan is added: a clear "step 2" panel, then the plans (owner, 2026-12-12). --}}
+        <div class="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
+            <div class="tile tile-wash p-5 md:p-6" style="--tile: var(--color-emerald-strong)" role="status">
+                <div class="flex flex-col gap-5 md:flex-row md:items-center">
+                    <span class="tile-chip size-12 rounded-xl"><x-lucide name="server-cog" class="size-6" /></span>
+                    <div class="min-w-0 flex-1">
+                        <ol class="flex flex-col gap-1 text-sm font-semibold sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3" aria-label="Order steps">
+                            <li class="flex items-center gap-1.5 text-emerald-strong"><x-lucide name="circle-check" class="size-4" />Management plan added</li>
+                            <li aria-hidden="true" class="hidden text-line-strong sm:block">/</li>
+                            <li class="flex items-center gap-1.5 text-cobalt"><span class="grid size-4 place-items-center rounded-full bg-cobalt text-[0.625rem] text-paper">2</span>Choose your VPS</li>
+                        </ol>
+                        <p class="mt-2 text-pretty text-ink-strong">{{ session('status') ?: 'Your management plan is in the cart. Choose the VPS it runs on below.' }}</p>
+                    </div>
+                    <div class="flex flex-col gap-2 sm:flex-row md:shrink-0">
+                        <x-ui.button :href="'#'.array_key_first($series)" variant="primary" icon-right="arrow-down" class="justify-center">Choose a VPS</x-ui.button>
+                        <x-ui.button :href="route('cart.index')" variant="outline" icon="shopping-cart" class="justify-center">View cart</x-ui.button>
+                    </div>
+                </div>
+            </div>
         </div>
     @endif
-    <div class="mx-auto max-w-7xl px-4 pb-12 pt-16 md:pt-20">
+    <div @class(['mx-auto max-w-7xl px-4 pb-10 md:pb-12', 'pt-10 md:pt-14' => $nextStep, 'pt-16 md:pt-20' => ! $nextStep])>
         <x-section-heading title="One platform. Four ways to cloud." :intro="count($vpsPlans).' Linux VPS plans in '.$locations->join(', ', ' and ').'. Compare clear specifications, switch the location where available, and pick your plan.'">
             <x-slot:actions><x-cycle-toggle :cycles="['monthly', 'annually']" selected="monthly" name="vps-cycle" class="bg-paper" /></x-slot:actions>
         </x-section-heading>
