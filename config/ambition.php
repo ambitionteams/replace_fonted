@@ -33,6 +33,13 @@ return [
         'payments' => ['UPI', 'RuPay', 'Visa', 'Mastercard', 'NetBanking'],
     ],
 
+    // Utility bar above the header (like the live site). :com = best .COM bulk price, :in = .IN first-year price, both from
+    // ambition_pricing.domain_offers. Links to the offers page (#special-offers). Empty text = no bar.
+    'offer_bar' => [
+        'text' => env('AMBITION_OFFER_BAR', 'Flash Sale: Grab .COM at :com & .IN domain at :in'),
+        'cta' => 'Get now',
+    ],
+
     // Server location badge on cart items. Confirm with the data center before launch.
     'server_location' => env('AMBITION_SERVER_LOCATION', 'Mumbai, India'),
 
@@ -751,6 +758,16 @@ return [
     */
     'home' => [
         'ticker_tlds' => ['in', 'com', 'co.in', 'net', 'org', 'io', 'ai', 'store', 'online', 'tech', 'xyz', 'app'],
+        // Hero copy (SEO: the h1 carries "domain", "web hosting" and "VPS"). The highlight is drawn as animated gradient text.
+        'headline' => ['Domains, web hosting & VPS', 'built to load fast.'],
+        'lead' => 'Register your domain, launch on LiteSpeed NVMe hosting and grow into a VPS, all from one account. Free SSL, free migration and 24/7 support, with servers in India, the USA, Canada and Europe.',
+        // Quick links under the hero search: [group, Lucide icon, colour, label]. Prices come from PricingService.
+        'shortcuts' => [
+            ['shared', 'globe', 'var(--color-cobalt)', 'Web hosting'],
+            ['wordpress', 'layout-template', 'var(--color-violet)', 'WordPress'],
+            ['vps', 'server', 'var(--color-emerald-strong)', 'KVM VPS'],
+            ['email', 'mail', 'var(--color-rose)', 'Business email'],
+        ],
         // Speed model in the hero: an ILLUSTRATIVE estimate for a typical WordPress page, labelled as such on the page.
         // baseline = time to first byte (ms) on a typical budget host (US server, Apache, SATA, no page cache).
         'speed' => [

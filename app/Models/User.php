@@ -310,6 +310,16 @@ class User extends Authenticatable
         return $this->hasMany(EmailLog::class);
     }
 
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class);
+    }
+
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class);
+    }
+
     /** Active, enabled Administrators (at least one must always remain). */
     public static function activeAdministrators(): \Illuminate\Database\Eloquent\Builder
     {

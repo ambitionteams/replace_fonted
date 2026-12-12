@@ -19,7 +19,7 @@
 
     <div class="grid gap-8 lg:grid-cols-[1.5fr_1fr] [&>*]:min-w-0">
         {{-- Enquiry form --}}
-        <form method="POST" action="{{ route('contact.store') }}" class="relative rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)] sm:p-8" novalidate>
+        <form method="POST" action="{{ route('contact.store') }}" class="ring-spin relative rounded-xl border border-transparent bg-paper p-6 shadow-[var(--shadow-lift)] sm:p-8" novalidate>
             @csrf
             <h2 class="text-2xl font-bold tracking-tight">Send us a message</h2>
             <p class="mt-1 text-sm">{{ $c['reply_time'] }}</p>
@@ -67,7 +67,7 @@
 
         {{-- Channels + office --}}
         <div class="space-y-6">
-            <div class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)] sm:p-7">
+            <div class="tile tile-wash p-6 sm:p-7" style="--tile: var(--color-cobalt)"><span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
                 <h2 class="font-display text-lg font-semibold text-ink">Need help right now?</h2>
                 <ul class="mt-4 space-y-1">
                     <li>
@@ -107,7 +107,7 @@
                 </ul>
             </div>
 
-            <div class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)] sm:p-7">
+            <div class="tile tile-wash p-6 sm:p-7" style="--tile: var(--color-violet)"><span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
                 <h2 class="font-display text-lg font-semibold text-ink">Email a team directly</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     @foreach (['Sales' => $c['sales_email'], 'Support' => $c['support_email'], 'Billing' => $c['billing_email'], 'Abuse reports' => $c['abuse_email']] as $team => $email)
@@ -116,7 +116,7 @@
                 </dl>
             </div>
 
-            <div class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)] sm:p-7">
+            <div class="tile tile-wash p-6 sm:p-7" style="--tile: var(--color-emerald-strong)"><span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
                 <h2 class="font-display text-lg font-semibold text-ink">Company & GST details</h2>
                 <dl class="mt-4 space-y-3 text-sm">
                     <div><dt class="text-ink-soft">Registered name</dt><dd class="font-semibold text-ink">{{ config('ambition.legal_name') }}</dd></div>

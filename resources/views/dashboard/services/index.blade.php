@@ -11,7 +11,7 @@
     <x-ui.empty-state icon="server" title="No services yet" description="Hosting you order appears here as soon as it's paid.">
         <x-ui.button variant="primary" :href="route('hosting.shared')">Shared hosting</x-ui.button>
         <x-ui.button variant="outline" :href="route('hosting.vps')">VPS</x-ui.button>
-        <x-ui.button variant="outline" :href="route('hosting.ai')">AI hosting</x-ui.button>
+        <x-ui.button variant="outline" :href="route('hosting.agent')">AI Agent VPS</x-ui.button>
     </x-ui.empty-state>
 @else
     <ul class="grid grid-cols-1 gap-4" aria-label="Your services">

@@ -43,4 +43,65 @@
 @else
     @include('invoices.document')
 @endif
+
+@if (in_array($invoice->status, ['paid', 'partially_refunded'], true) && ! $invoice->isMassPay() && $invoice->refundableRemaining() > 0 && auth()->user()->hasPermission('invoices.refund'))
+    <x-ui.card as="section" class="mt-6 print:hidden" aria-labelledby="h-refund" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-refund" class="flex items-center gap-2"><x-lucide name="rotate-ccw" class="size-5 text-cobalt" />Issue refund &amp; GST credit note</x-ui.card.title>
+            <x-ui.card.description>
+                Remaining refundable: <strong class="price text-ink"><x-money :amount="$invoice->refundableRemaining()" :currency="$invoice->currency" /></strong>.
+                Generates a sequential FY GST credit note and reverses GST proportionally (wallet refunds credit the client immediately).
+            </x-ui.card.description>
+        </x-ui.card.header>
+        <form method="POST" action="{{ route('admin.invoices.refund', $invoice) }}" class="grid gap-4 p-6" novalidate data-confirm="Issue refund and GST credit note on {{ $invoice->displayNumber() }}?">
+            @csrf
+            <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <x-ui.field name="amount" id="rf-amount" bag="refund" label="Refund total ({{ $invoice->currency }})" type="number" step="0.01" min="0.01"
+                    :max="$invoice->refundableRemaining()" :value="$invoice->refundableRemaining()" input-class="price" required />
+
+                <x-ui.field name="method" id="rf-method" bag="refund" label="Refund method" type="select" :options="\App\Models\CreditNote::METHODS" />
+
+                <x-ui.field name="reference" id="rf-ref" bag="refund" label="Gateway / UTR reference"
+                    placeholder="rfnd_... or UTR (optional for wallet)" input-class="font-mono" />
+
+                <x-ui.field name="reason" id="rf-reason" bag="refund" label="Reason"
+                    placeholder="Service cancelled within guarantee" required />
+            </div>
+            <div>
+                <x-ui.button type="submit" variant="primary" icon="rotate-ccw">Issue refund &amp; credit note</x-ui.button>
+            </div>
+        </form>
+    </x-ui.card>
+@endif
+
+@if ($invoice->creditNotes->isNotEmpty())
+    <x-ui.card as="section" class="mt-6 print:hidden" aria-labelledby="h-credit-notes" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-credit-notes">Credit notes issued</x-ui.card.title>
+            <x-ui.card.description>Official GST credit notes recorded against this invoice.</x-ui.card.description>
+        </x-ui.card.header>
+        <x-ui.table flush label="Credit notes">
+            <x-slot:head><th scope="col">Credit Note #</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Reason</th><th scope="col" class="num">Total</th><th scope="col"><span class="sr-only">PDF</span></th></x-slot:head>
+            @foreach ($invoice->creditNotes as $cn)
+                <tr>
+                    <td class="whitespace-nowrap font-semibold text-ink">{{ $cn->number }}</td>
+                    <td class="whitespace-nowrap">{{ $cn->issued_at?->format('j M Y') }}</td>
+                    <td class="text-sm">
+                        <span class="block font-medium text-ink">{{ $cn->methodLabel() }}</span>
+                        @if ($cn->reference)
+                            <span class="block font-mono text-xs text-ink-soft">{{ $cn->reference }}</span>
+                        @endif
+                    </td>
+                    <td class="max-w-[20rem] text-sm">{{ $cn->reason }}</td>
+                    <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$cn->total" :currency="$cn->currency" /></td>
+                    <td class="text-right whitespace-nowrap">
+                        <form method="GET" action="{{ route('admin.invoices.credit-note.pdf', [$invoice, $cn]) }}" class="inline-flex">
+                            <x-ui.button type="submit" variant="outline" size="sm" icon="download">PDF</x-ui.button>
+                        </form>
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+    </x-ui.card>
+@endif
 @endsection

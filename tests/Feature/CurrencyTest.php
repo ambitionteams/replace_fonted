@@ -35,31 +35,32 @@ class CurrencyTest extends BillingTestCase
     {
         foreach (['IN' => 'INR', 'US' => 'USD', 'DE' => 'USD', 'FR' => 'USD', 'GB' => 'USD', 'XX' => 'INR'] as $country => $expected) {
             $this->flushSession();
-            $this->withHeader('CF-IPCountry', $country)->get(route('hosting.ai'))
+            $this->withHeader('CF-IPCountry', $country)->get(route('hosting.cloud'))
                 ->assertOk()->assertSee('data-currency="'.$expected.'"', false);
             $this->assertSame($expected, session('currency'), "country {$country}");
         }
 
         // No country header at all: the default (INR).
         $this->flushSession();
-        $this->get(route('hosting.ai'))->assertSee('data-currency="INR"', false);
+        $this->get(route('hosting.cloud'))->assertSee('data-currency="INR"', false);
     }
 
     public function test_eur_from_the_switcher_cookie_or_query_shows_euro_prices(): void
     {
         $pricing = app(PricingService::class);
-        $eur = $pricing->format($pricing->quote('ai-starter', 'annually', 'EUR')['per_unit'], 'EUR');
+        $slug = $pricing->cheapestPlan('cloud');
+        $eur = $pricing->format($pricing->quote($slug, $pricing->defaultCycle($slug), 'EUR')['per_unit'], 'EUR');
         $this->assertStringStartsWith('€', $eur);
 
         // The cookie beats geo (a German visitor who picked euros).
-        $this->withHeader('CF-IPCountry', 'DE')->withUnencryptedCookie('ah_currency', 'EUR')->get(route('hosting.ai'))
+        $this->withHeader('CF-IPCountry', 'DE')->withUnencryptedCookie('ah_currency', 'EUR')->get(route('hosting.cloud'))
             ->assertOk()->assertSee('data-currency="EUR"', false)->assertSee($eur);
         $this->withUnencryptedCookie('ah_currency', 'EUR')->get(route('hosting.shared'))->assertOk()
             ->assertSee('data-currency="EUR"', false)
             ->assertSee('"priceCurrency":"INR"', false); // JSON-LD stays in the default currency: one stable price for crawlers
 
         $this->flushSession();
-        $this->get(route('hosting.ai').'?currency=eur')->assertSee('data-currency="EUR"', false)->assertSee($eur);
+        $this->get(route('hosting.cloud').'?currency=eur')->assertSee('data-currency="EUR"', false)->assertSee($eur);
         $this->assertSame('EUR', session('currency'));
 
         $this->get(route('currency.switch', 'eur'))->assertRedirect()->assertCookie('ah_currency', 'EUR', false);

@@ -14,8 +14,9 @@
         isset($s['bandwidth']) ? ['activity', $s['bandwidth'].(str_contains($s['bandwidth'], 'Gbps') ? ' network port' : ' bandwidth')] : ['map-pin', ($s['location'] ?? '').' server location'],
     ]);
 @endphp
-<article data-vps-card {{ $attributes->class('flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-cobalt/50 hover:shadow-[var(--shadow-lift)]') }}>
-    <div class="p-6 pb-5">
+<article data-vps-card {{ $attributes->class('vps-tile relative flex w-[min(20rem,calc(100vw-3rem))] shrink-0 snap-start flex-col rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-cobalt/50 hover:shadow-[var(--shadow-lift)]') }}>
+    <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1.5 rounded-t-xl bg-linear-to-r from-(--tile) to-indigo"></span>
+    <div class="p-5 pb-4 pt-6">
         <div class="flex flex-wrap items-center gap-2">
             <x-ui.badge variant="info" icon="map-pin">{{ $region ?? ($s['location'] ?? '') }}</x-ui.badge>
             <x-ui.badge :variant="$storageType === 'NVMe' ? 'secondary' : 'muted'" icon="hard-drive">{{ $storageType }} storage</x-ui.badge>

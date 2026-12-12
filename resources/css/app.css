@@ -50,6 +50,12 @@
     --color-indigo-tint: #eef2ff;
     --color-violet: #7c3aed;          /* illustration accent */
     --color-violet-tint: #f5f3ff;
+    --color-rose: #e11d48;            /* colour accent (homepage tiles, gradients); text only at 4.5:1+ (rose on white 4.7:1) */
+    --color-rose-tint: #fff1f2;
+    --color-cyan: #0e7490;            /* colour accent; cyan text on white 5.4:1 */
+    --color-cyan-bright: #06b6d4;     /* gradients and icons only */
+    --color-cyan-tint: #ecfeff;
+    --color-amber-tint-deep: #fef3c7;
 
     /* Status & savings */
     --color-emerald: #059669;         /* icons, borders, "Most popular" border */
@@ -244,6 +250,59 @@
     .art-pulse { transform-box: fill-box; transform-origin: center; animation: art-pulse 3s ease-out infinite; }
     @keyframes art-pulse { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.9); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .art-flow { stroke-dasharray: none; stroke-opacity: .35; } }
+
+    /* Colour & motion (homepage, owner request 2026-12-12). Light surfaces only; every animation is ambient and stops
+       under prefers-reduced-motion (global rule in @layer base). */
+    .aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+    .aurora > span { position: absolute; border-radius: 9999px; will-change: transform; animation: aurora-drift 18s ease-in-out infinite alternate; }
+    .aurora > span:nth-child(1) { width: 46rem; height: 46rem; right: -14rem; top: -18rem; background: radial-gradient(circle, rgb(99 102 241 / .26), transparent 65%); }
+    .aurora > span:nth-child(2) { width: 34rem; height: 34rem; left: -12rem; top: 8rem; background: radial-gradient(circle, rgb(6 182 212 / .20), transparent 65%); animation-duration: 22s; animation-delay: -6s; }
+    .aurora > span:nth-child(3) { width: 30rem; height: 30rem; left: 38%; bottom: -16rem; background: radial-gradient(circle, rgb(236 72 153 / .16), transparent 65%); animation-duration: 26s; animation-delay: -12s; }
+    .aurora > span:nth-child(4) { width: 22rem; height: 22rem; right: 30%; top: 4rem; background: radial-gradient(circle, rgb(16 185 129 / .14), transparent 65%); animation-duration: 20s; animation-delay: -3s; }
+    @keyframes aurora-drift { 0% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(3rem, 2rem, 0) scale(1.08); } 100% { transform: translate3d(-2rem, 3rem, 0) scale(.95); } }
+
+    /* Animated gradient text (headline highlight). Colours are cobalt / indigo / violet / rose: all ≥ 4.5:1 on white. */
+    .text-shine { background: linear-gradient(90deg, var(--color-cobalt), var(--color-indigo), var(--color-violet), var(--color-rose), var(--color-cobalt)); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shine 8s linear infinite; }
+    @keyframes shine { to { background-position: 250% 0; } }
+
+    .float-y { animation: float-y 6s ease-in-out infinite; }
+    .float-y-slow { animation-duration: 8s; animation-delay: -2s; }
+    .float-y-late { animation-duration: 7s; animation-delay: -4s; }
+    @keyframes float-y { 50% { transform: translateY(-10px); } }
+
+    /* Rotating gradient ring (search box, featured tiles). */
+    @property --ring-angle { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+    .ring-spin { position: relative; }
+    .ring-spin::before { content: ''; position: absolute; inset: -1px; padding: 2px; pointer-events: none; border-radius: inherit; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); background: conic-gradient(from var(--ring-angle), var(--color-cobalt), var(--color-cyan-bright), var(--color-violet), var(--color-rose), var(--color-cobalt)); animation: ring-spin 6s linear infinite; }
+    @keyframes ring-spin { to { --ring-angle: 360deg; } }
+
+    /* Moving gradient for the CTA band. */
+    .grad-move { background-image: linear-gradient(110deg, var(--color-cobalt), var(--color-indigo), var(--color-violet), var(--color-indigo), var(--color-cobalt)); background-size: 300% 100%; animation: grad-move 14s ease-in-out infinite alternate; }
+    @keyframes grad-move { to { background-position: 100% 0; } }
+
+    /* Tinted tile with a colour of its own: <div class="tile" style="--tile: var(--color-violet)">. */
+    .tile { @apply relative overflow-hidden rounded-xl border bg-paper transition-[transform,box-shadow,border-color] duration-200; border-color: color-mix(in srgb, var(--tile, var(--color-cobalt)) 18%, white); box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 14px 30px -18px color-mix(in srgb, var(--tile, var(--color-cobalt)) 45%, transparent); }
+    .tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--tile, var(--color-cobalt)) 45%, white); box-shadow: 0 2px 4px rgb(15 23 42 / .05), 0 22px 40px -18px color-mix(in srgb, var(--tile, var(--color-cobalt)) 55%, transparent); }
+    .tile-chip { @apply grid size-10 shrink-0 place-items-center rounded-lg text-paper; background: linear-gradient(135deg, var(--tile, var(--color-cobalt)), color-mix(in srgb, var(--tile, var(--color-cobalt)) 60%, var(--color-indigo))); box-shadow: 0 8px 18px -8px var(--tile, var(--color-cobalt)); }
+    .tile-wash { background: linear-gradient(160deg, color-mix(in srgb, var(--tile, var(--color-cobalt)) 9%, white), white 70%); }
+
+    /* Feature tiles take a colour from their position in the list unless a tone sets --tile inline. */
+    .feature-tile:nth-child(6n+1) { --tile: var(--color-cobalt); }
+    .feature-tile:nth-child(6n+2) { --tile: var(--color-violet); }
+    .feature-tile:nth-child(6n+3) { --tile: var(--color-emerald-strong); }
+    .feature-tile:nth-child(6n+4) { --tile: var(--color-rose); }
+    .feature-tile:nth-child(6n+5) { --tile: var(--color-cyan); }
+    .feature-tile:nth-child(6n+6) { --tile: var(--color-amber-strong); }
+
+    /* VPS cards: colour strip cycles by position. */
+    .vps-tile { --tile: var(--color-cobalt); transition: transform .2s, box-shadow .2s, border-color .2s; }
+    .vps-tile:hover { transform: translateY(-3px); }
+    .vps-tile:nth-child(4n+2) { --tile: var(--color-violet); }
+    .vps-tile:nth-child(4n+3) { --tile: var(--color-emerald-bright); }
+    .vps-tile:nth-child(4n+4) { --tile: var(--color-rose); }
+
+    /* Hover-lift for the compact plan cards. */
+    .plan-compact:hover { transform: translateY(-4px); }
 
     /* Bars that grow to --w (speed model, IOPS chart, installer progress). */
     .bar-fill { width: var(--w, 0%); transition: width 600ms cubic-bezier(.2, .8, .2, 1); }
@@ -452,7 +511,15 @@
     .sb-nav { @apply flex-1 overflow-y-auto overflow-x-hidden px-2 py-3; }
     .sb-group { @apply mb-1 mt-4 flex h-7 items-center px-2.5 text-xs font-semibold text-ink-soft first:mt-0; }
     .sb-link { @apply relative flex h-9 w-full items-center text-left gap-2.5 overflow-hidden rounded-md px-2.5 text-sm font-medium text-ink-strong outline-none transition-colors hover:bg-sidebar-accent hover:text-ink focus-visible:ring-[3px] focus-visible:ring-ring/30 [&>svg]:size-4.5 [&>svg]:shrink-0 [&>svg]:text-ink-soft hover:[&>svg]:text-cobalt; }
-    .sb-link[aria-current='page'] { @apply bg-cobalt-tint font-semibold text-cobalt [&>svg]:text-cobalt; }
+    .sb-link[aria-current='page'] { @apply bg-linear-to-r from-cobalt to-indigo font-semibold text-paper [&>svg]:text-paper; box-shadow: 0 8px 18px -10px rgb(37 99 235 / .7); }
+    .sb-link[aria-current='page']:hover { @apply text-paper; }
+    /* Sidebar icons take a colour by position, so the menu reads at a glance. */
+    .sb-nav li:nth-child(6n+1) > .sb-link:not([aria-current='page']) > svg { color: var(--color-cobalt); }
+    .sb-nav li:nth-child(6n+2) > .sb-link:not([aria-current='page']) > svg { color: var(--color-violet); }
+    .sb-nav li:nth-child(6n+3) > .sb-link:not([aria-current='page']) > svg { color: var(--color-emerald-strong); }
+    .sb-nav li:nth-child(6n+4) > .sb-link:not([aria-current='page']) > svg { color: var(--color-rose); }
+    .sb-nav li:nth-child(6n+5) > .sb-link:not([aria-current='page']) > svg { color: var(--color-cyan); }
+    .sb-nav li:nth-child(6n+6) > .sb-link:not([aria-current='page']) > svg { color: var(--color-amber-strong); }
     .sb-text { @apply min-w-0 flex-1 truncate; }
     .sb-badge { @apply ml-auto inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-cobalt px-1.5 text-[0.6875rem] font-bold leading-none text-paper; }
     .sb-badge[data-tone='warn'] { @apply bg-amber-strong; }
@@ -474,13 +541,16 @@
     .sb-overlay[data-open] { @apply pointer-events-auto opacity-100; }
     .sb-main { @apply transition-[padding] duration-200 ease-out lg:pl-[var(--sb-w)]; }
     .topbar { @apply sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-line-sky bg-paper/85 px-4 backdrop-blur-xl backdrop-saturate-150 sm:gap-3 lg:px-6; }
+    .topbar::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; pointer-events: none; background: linear-gradient(90deg, var(--color-cobalt), var(--color-cyan-bright), var(--color-violet), var(--color-rose)); background-size: 200% 100%; animation: grad-move 12s ease-in-out infinite alternate; opacity: .85; }
+    /* Portal canvas: a soft colour glow behind the content (admin + client). */
+    .portal-glow { background: radial-gradient(60rem 28rem at 100% 0%, rgb(99 102 241 / .10), transparent 70%), radial-gradient(40rem 24rem at 0% 30%, rgb(6 182 212 / .08), transparent 70%), var(--color-cloud); }
 
     /* Admin panel polish (layouts/admin: <body class="adm">): a slimmer sidebar with an active marker, a denser data
        density (WHMCS-class lists that fit 1280 px), page headers with a hairline and refined button depth. */
     html:has(> body.adm) { font-size: 100%; } /* the marketing site reads at 17px; the admin is a dense work tool */
     .adm { --sb-w: 15rem; }
     [data-sidebar-collapsed] .adm { --sb-w: var(--sb-rail); }
-    .adm .sb-link[aria-current='page']::before { content: ''; @apply absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-linear-to-b from-cobalt to-indigo; }
+    .adm .sb-link[aria-current='page']::before { content: ''; @apply absolute inset-y-1.5 left-0 w-[3px] rounded-r-full bg-paper/70; }
     .adm .sb-group { @apply text-[0.6875rem] tracking-wide text-ink-soft/90; }
     .adm [data-slot='page-header'] { @apply mb-6 border-b border-line-sky pb-5; }
     .adm [data-slot='page-header'] h1 { @apply text-2xl tracking-tight md:text-[1.625rem]; }

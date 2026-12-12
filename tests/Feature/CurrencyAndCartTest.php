@@ -19,19 +19,27 @@ class CurrencyAndCartTest extends TestCase
 
     public function test_defaults_to_inr_and_renders_rupee_prices(): void
     {
-        $this->get(route('hosting.ai'))
+        $pricing = app(\App\Services\Pricing\PricingService::class);
+        $slug = $pricing->cheapestPlan('shared');
+        $inr = $pricing->format($pricing->quote($slug, $pricing->defaultCycle($slug), 'INR')['per_unit'], 'INR');
+
+        $this->get(route('hosting.shared'))
             ->assertOk()
             ->assertSee('data-currency="INR"', false)
-            ->assertSee('₹1,199')          // AI Starter annual, per month
+            ->assertSee($inr)              // cheapest premium plan, per month
             ->assertSee('+18% GST');
     }
 
     public function test_cookie_switches_currency_server_side(): void
     {
+        $pricing = app(\App\Services\Pricing\PricingService::class);
+        $slug = $pricing->cheapestPlan('shared');
+        $usd = $pricing->format($pricing->quote($slug, $pricing->defaultCycle($slug), 'USD')['per_unit'], 'USD');
+
         $this->withUnencryptedCookie('ah_currency', 'USD')
-            ->get(route('hosting.ai'))
+            ->get(route('hosting.shared'))
             ->assertSee('data-currency="USD"', false)
-            ->assertSee('$23.99');
+            ->assertSee($usd);
     }
 
     public function test_no_js_switch_route_sets_cookie_and_session(): void

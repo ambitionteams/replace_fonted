@@ -28,7 +28,7 @@
     $cols = count($plans) + 1;
 @endphp
 @if ($plans)
-<section id="{{ $id }}" {{ $attributes->class(['scroll-mt-20 py-20 md:py-24', $surface]) }} aria-labelledby="{{ $id }}-title">
+<section id="{{ $id }}" {{ $attributes->class(['scroll-mt-20 py-16 md:py-20', $surface]) }} aria-labelledby="{{ $id }}-title">
 <div class="mx-auto max-w-7xl px-4">
     <x-section-heading :id="$id.'-title'" :title="$title" :intro="$intro">
         <x-slot:actions>

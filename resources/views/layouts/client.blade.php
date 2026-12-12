@@ -19,6 +19,7 @@
         ['dashboard.domains', 'My domains', 'globe', 'dashboard.domains*', null],
         ['dashboard.vps', 'VPS & cloud servers', 'cloud', 'dashboard.vps*', null],
         ['dashboard.invoices', 'Billing & GST invoices', 'receipt-indian-rupee', 'dashboard.invoices*', 'invoices'],
+        ['dashboard.quotes', 'Quotes', 'file-text', 'dashboard.quotes*', null],
         ['dashboard.wallet', 'Wallet', 'wallet', 'dashboard.wallet*', null],
         ['dashboard.tickets', 'Support tickets', 'life-buoy', 'dashboard.tickets*', 'tickets'],
         ['dashboard.security', 'Security & 2FA', 'shield-check', 'dashboard.security*', null],
@@ -31,7 +32,7 @@
     @include('layouts.partials.head', ['title' => $title ?? 'Client area', 'noindex' => true])
     <script>try { if (localStorage.getItem('ah_sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar-collapsed', ''); } catch (e) {}</script>
 </head>
-<body class="min-h-screen bg-cloud font-sans text-ink-soft print:bg-paper">
+<body class="portal-glow min-h-screen bg-cloud font-sans text-ink-soft print:bg-paper">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-cobalt focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
 
     {{-- ============================== SIDEBAR (icon rail on lg, sheet below lg) ============================== --}}

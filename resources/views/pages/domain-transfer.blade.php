@@ -17,7 +17,7 @@
             <input type="hidden" name="type" value="domain">
             <input type="hidden" name="action" value="transfer">
             <div class="flex items-center gap-3">
-                <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide name="arrow-right-left" class="size-5" /></span>
+                <span class="tile-chip" aria-hidden="true"><x-lucide name="arrow-right-left" class="size-5" /></span>
                 <h2 class="text-2xl font-bold tracking-tight">Start a transfer</h2>
             </div>
 

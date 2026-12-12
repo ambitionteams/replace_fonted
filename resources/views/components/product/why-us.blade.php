@@ -6,7 +6,7 @@
     $trust = config('ambition.trust');
 @endphp
 @if ($why)
-<section {{ $attributes->class(['py-20 md:py-24', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="why-{{ $set }}-title">
+<section {{ $attributes->class(['py-16 md:py-20', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="why-{{ $set }}-title">
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading :id="'why-'.$set.'-title'" :title="'Why choose '.config('ambition.brand').($why['suffix'] ?? '')" :intro="$why['intro']">
             @if ($stats)
@@ -19,7 +19,7 @@
                 </x-slot:actions>
             @endif
         </x-section-heading>
-        <ul class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($why['items'] as [$icon, $title, $text])
                 <x-feature-card :icon="$icon" :title="$title">{{ $text }}</x-feature-card>
             @endforeach

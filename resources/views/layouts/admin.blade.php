@@ -24,6 +24,7 @@
             ['admin.domains', 'Domains', 'globe', 'admin.domains*', ['domains.view'], null],
             ['admin.dns', 'DNS manager', 'network', 'admin.dns*', ['dns.view'], null],
             ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'admin.invoices*', ['invoices.view'], 'overdue'],
+            ['admin.quotes', 'Quotes', 'file-text', 'admin.quotes*', ['quotes.view'], null],
             ['admin.wallet', 'Wallet', 'wallet', 'admin.wallet*', ['wallet.view'], null],
             ['admin.coupons', 'Coupons', 'ticket-percent', 'admin.coupons*', ['coupons.view'], null],
         ],
@@ -183,7 +184,7 @@
             </form>
         </div>
 
-        <main id="main" class="overflow-x-clip px-4 py-7 lg:px-6 xl:px-8">
+        <main id="main" class="portal-glow min-h-[calc(100vh-4rem)] overflow-x-clip px-4 py-7 lg:px-6 xl:px-8">
             <div class="adm-enter mx-auto max-w-[90rem]">
                 @yield('admin')
             </div>

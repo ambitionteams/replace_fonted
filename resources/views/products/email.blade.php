@@ -57,7 +57,7 @@
                     ['inbox', 'Free import', 'We bring over mail from Gmail, Microsoft 365 or any IMAP host.'],
                 ] as [$icon, $t, $d])
                     <li class="flex gap-3.5">
-                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
+                        <span class="tile-chip" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
                         <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block text-sm">{{ $d }}</span></span>
                     </li>
                 @endforeach

@@ -21,6 +21,10 @@ class PagesAndAuthTest extends TestCase
     {
         $pricing = app(\App\Services\Pricing\PricingService::class);
         foreach (array_keys(config('ambition_pricing.groups')) as $group) {
+            if ($group === 'ai') { // AI Hosting page retired (owner, 2026-12-12): /ai-hosting 301s to the AI Agent VPS page
+                $this->assertNull($pricing->groupUrl($group));
+                continue;
+            }
             $res = $this->get($pricing->groupUrl($group))->assertOk();
             foreach (config("ambition_pricing.plans.{$group}") as $plan) {
                 $res->assertSee($plan['name']);

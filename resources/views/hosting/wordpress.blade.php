@@ -31,8 +31,8 @@
             <ul class="grid gap-4">
                 @foreach ($copy['pillars'] as $row)
                     @php [$title, $text] = $row; @endphp
-                    <li class="flex gap-4 rounded-xl border border-line-sky bg-paper p-5 shadow-[var(--shadow-card)]">
-                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide :name="$row[2] ?? 'check'" class="size-5" /></span>
+                    <li class="feature-tile tile tile-wash flex gap-4 p-5">
+                        <span class="tile-chip" aria-hidden="true"><x-lucide :name="$row[2] ?? 'check'" class="size-5" /></span>
                         <div>
                             <h3 class="font-display text-lg font-semibold text-ink">{{ $title }}</h3>
                             <p class="mt-1 text-[0.9375rem] leading-relaxed">{{ $text }}</p>

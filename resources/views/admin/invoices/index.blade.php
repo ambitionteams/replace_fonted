@@ -18,7 +18,7 @@
     'placeholder' => 'Invoice number, ID or client email',
     'selected' => ['per_page' => (string) $perPage],
     'filters' => [
-        'status' => ['Status', ['' => 'All', 'unpaid' => 'Unpaid', 'overdue' => 'Overdue', 'paid' => 'Paid', 'cancelled' => 'Cancelled', 'refund_due' => 'Refund due']],
+        'status' => ['Status', ['' => 'All', 'unpaid' => 'Unpaid', 'overdue' => 'Overdue', 'paid' => 'Paid', 'partially_refunded' => 'Partially refunded', 'refunded' => 'Refunded', 'cancelled' => 'Cancelled', 'refund_due' => 'Refund due']],
         'per_page' => ['Rows', $perPageOptions],
     ],
 ])

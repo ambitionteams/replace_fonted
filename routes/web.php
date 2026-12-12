@@ -32,7 +32,8 @@ Route::view('/hosting/cloud', 'hosting.cloud')->name('hosting.cloud');
 Route::view('/hosting/wordpress', 'hosting.wordpress')->name('hosting.wordpress');
 Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // 39 self-managed VPS plans (#plans) + managed tab (#managed)
 Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.managed-vps');
-Route::view('/ai-hosting', 'pages.ai-hosting')->name('hosting.ai');
+// AI Hosting is retired (owner, 2026-12-12): the old URL 301s to the AI Agent VPS page.
+Route::get('/ai-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.ai-hosting');
 Route::view('/agent-hosting', 'hosting.agent-vps')->name('hosting.agent');
 Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency'); // Agency hosting (owner, 2026-12-10; was retired, now sold again)   // AI Agent VPS (live URL kept: ambitionhost.in/agent-hosting)
 Route::view('/email', 'products.email')->name('email');
@@ -152,6 +153,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/invoices/pay-all', [Client\InvoiceController::class, 'payAll'])->middleware('throttle:10,1,dashboard.invoices.pay-all')->name('invoices.pay-all');
         Route::get('/invoices/{invoice}', [Client\InvoiceController::class, 'show'])->name('invoices.show');
         Route::get('/invoices/{invoice}/pdf', [Client\InvoiceController::class, 'pdf'])->name('invoices.pdf');
+        Route::get('/invoices/{invoice}/credit-notes/{creditNote}/pdf', [Client\InvoiceController::class, 'creditNotePdf'])->name('invoices.credit-note.pdf');
+
+        Route::get('/quotes', [Client\QuoteController::class, 'index'])->name('quotes');
+        Route::get('/quotes/{quote}', [Client\QuoteController::class, 'show'])->name('quotes.show');
+        Route::post('/quotes/{quote}/accept', [Client\QuoteController::class, 'accept'])->name('quotes.accept');
+        Route::post('/quotes/{quote}/decline', [Client\QuoteController::class, 'decline'])->name('quotes.decline');
 
         Route::get('/tickets', [Client\TicketController::class, 'index'])->name('tickets');
         Route::get('/tickets/new', [Client\TicketController::class, 'create'])->name('tickets.create');
@@ -224,8 +231,20 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/invoices/bulk', [Admin\InvoiceController::class, 'bulk'])->middleware('throttle:30,1,admin.invoices.bulk')->name('invoices.bulk');
         Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
         Route::get('/invoices/{invoice}/pdf', [Admin\InvoiceController::class, 'pdf'])->whereNumber('invoice')->name('invoices.pdf');
+        Route::get('/invoices/{invoice}/credit-notes/{creditNote}/pdf', [Admin\InvoiceController::class, 'creditNotePdf'])->whereNumber(['invoice', 'creditNote'])->name('invoices.credit-note.pdf');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
+        Route::post('/invoices/{invoice}/refund', [Admin\InvoiceController::class, 'refund'])->middleware('throttle:20,1,admin.invoices.refund')->name('invoices.refund');
         Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
+
+        Route::prefix('quotes')->name('quotes')->group(function () {
+            Route::get('/', [Admin\QuoteController::class, 'index'])->name('');
+            Route::get('/new', [Admin\QuoteController::class, 'create'])->name('.create');
+            Route::post('/', [Admin\QuoteController::class, 'store'])->middleware('throttle:30,1,admin.quotes.store')->name('.store');
+            Route::get('/{quote}', [Admin\QuoteController::class, 'show'])->whereNumber('quote')->name('.show');
+            Route::post('/{quote}/send', [Admin\QuoteController::class, 'send'])->whereNumber('quote')->name('.send');
+            Route::post('/{quote}/convert', [Admin\QuoteController::class, 'convert'])->whereNumber('quote')->name('.convert');
+            Route::post('/{quote}/decline', [Admin\QuoteController::class, 'decline'])->whereNumber('quote')->name('.decline');
+        });
 
         Route::get('/wallet', [Admin\WalletController::class, 'index'])->name('wallet');
         Route::get('/wallet/export', [Admin\WalletController::class, 'export'])->name('wallet.export');

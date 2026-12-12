@@ -8,11 +8,15 @@
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $trust = config('ambition.trust');
     $cheapest = $pricing->cheapestPlan('shared');
-    $freeDomainPlan = $pricing->cheapestPlanWithFreeDomain('shared');
-    $more = [
-        ['unlimited', 'infinity'], ['wordpress', 'layout-template'], ['cloud', 'cloud'], ['vps', 'server'],
-        ['vps-managed', 'server-cog'], ['ai', 'brain'], ['workspace', 'mail-check'], ['email', 'mail'],
+    // Product tiles: [group, Lucide icon, tile colour]. Each tile carries its own colour (CSS .tile --tile).
+    $products = [
+        ['unlimited', 'infinity', 'var(--color-cobalt)'], ['wordpress', 'layout-template', 'var(--color-indigo)'],
+        ['cloud', 'cloud', 'var(--color-cyan)'], ['agency', 'briefcase', 'var(--color-violet)'],
+        ['vps', 'server', 'var(--color-emerald-strong)'], ['vps-managed', 'server-cog', 'var(--color-amber-strong)'],
+        ['agent', 'bot', 'var(--color-rose)'], ['email', 'mail', 'var(--color-cobalt-hover)'],
     ];
+    $tldColours = ['var(--color-cobalt)', 'var(--color-violet)', 'var(--color-emerald-strong)', 'var(--color-rose)', 'var(--color-cyan)', 'var(--color-amber-strong)'];
+    $tlds = array_slice($pricing->tlds(featuredOnly: true), 0, 6);
 @endphp
 
 @section('content')
@@ -20,53 +24,53 @@
 {{-- ============================== HERO (themes may override components/home/hero) ============================== --}}
 <x-home.hero />
 
-{{-- ============================== TRUST BAR ============================== --}}
-<section aria-label="Why customers trust us" class="border-b border-line-sky bg-paper">
-    <div class="mx-auto flex max-w-7xl flex-col gap-8 px-4 py-10 lg:flex-row lg:items-center lg:justify-between">
-        <ul class="grid grid-cols-1 gap-x-10 gap-y-6 min-[420px]:grid-cols-2 md:grid-cols-4">
+{{-- ============================== STATS: one slim row of coloured figures ============================== --}}
+<section aria-label="{{ config('ambition.brand') }} in numbers" class="relative bg-paper">
+    <div class="mx-auto max-w-7xl px-4">
+        <div class="mt-8 grid grid-cols-2 overflow-hidden rounded-2xl border border-line-sky bg-paper shadow-[var(--shadow-card)] md:grid-cols-4 [&>*]:min-w-0">
             @foreach ([
-                [$trust['websites'], 'Hosted with us', 'globe'],
-                [$trust['datacenter'], 'Low latency, data stays in India', 'building-2'],
-                [$trust['stack'], 'Faster than Apache on SATA', 'zap'],
-                [$trust['security'], 'Malware blocked before it lands', 'shield-check'],
-            ] as [$title, $sub, $icon])
-                <li class="flex items-start gap-3">
-                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
-                    <span>
-                        <span class="block font-display font-semibold text-ink">{{ $title }}</span>
-                        <span class="block text-sm text-ink-soft">{{ $sub }}</span>
+                [$trust['clients'], 'Websites hosted with us', 'globe', 'var(--color-cobalt)'],
+                [config('ambition.status.uptime_30d'), 'Uptime in the last 30 days', 'activity', 'var(--color-emerald-strong)'],
+                ['24/7', 'Support in Hindi and English', 'headset', 'var(--color-violet)'],
+                ['30 days', 'Money-back guarantee', 'rotate-ccw', 'var(--color-rose)'],
+            ] as $i => [$figure, $label, $icon, $colour])
+                <div @class(['flex items-center gap-3.5 px-5 py-5', 'border-l border-line-sky' => $i % 2 === 1, 'md:border-l' => $i > 0, 'max-md:border-t' => $i > 1]) style="--tile: {{ $colour }}">
+                    <span class="tile-chip" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
+                    <span class="min-w-0">
+                        <span class="block font-display text-2xl font-bold leading-tight text-ink">{{ $figure }}</span>
+                        <span class="block text-sm leading-snug text-ink-soft">{{ $label }}</span>
                     </span>
-                </li>
+                </div>
             @endforeach
-        </ul>
-        <x-payment-badges class="lg:max-w-[15rem] lg:justify-end" />
+        </div>
     </div>
 </section>
 
-{{-- ============================== PLANS ============================== --}}
-<x-product.plans group="shared" title="Choose your hosting plan"
-    intro="Every plan includes free SSL, free migration and a 30-day money-back guarantee. Longer terms cost less per month. Open any plan's full server specs to compare CPU, RAM, I/O and backups." />
-
-<section class="border-b border-line-sky bg-cloud pb-20 md:pb-24" aria-labelledby="more-title">
+{{-- ============================== PRODUCTS: small coloured tiles ============================== --}}
+<section class="bg-paper pb-16 pt-16 md:pb-20" aria-labelledby="products-title">
     <div class="mx-auto max-w-7xl px-4">
-        <div class="flex flex-wrap items-end justify-between gap-3 border-t border-line-sky pt-12">
-            <h2 id="more-title" class="text-2xl font-bold tracking-tight">Need something else?</h2>
-            <p class="text-sm text-ink-soft">Every product, one account and one GST invoice.</p>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="max-w-2xl">
+                <h2 id="products-title" class="text-balance text-3xl font-bold tracking-tight text-ink md:text-4xl">Everything your business needs online</h2>
+                <p class="mt-2 text-lg text-ink-soft">Hosting, servers, domains and email, on one account and one GST invoice.</p>
+            </div>
+            <x-payment-badges class="md:justify-end" />
         </div>
-        <ul class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            @foreach ($more as [$group, $icon])
+        <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            @foreach ($products as [$group, $icon, $colour])
                 @php $slug = $pricing->cheapestPlan($group); $url = $pricing->groupUrl($group); $per = ($pricing->group($group)['per'] ?? 'month') === 'year' ? '/yr' : '/mo'; @endphp
                 @if ($url)
                     <li>
-                        <a href="{{ $url }}" class="group flex h-full items-center gap-4 rounded-xl border border-line-sky bg-paper px-4 py-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-cobalt/50 hover:shadow-[var(--shadow-lift)]">
-                            <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10 transition-colors group-hover:bg-cobalt group-hover:text-paper" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block font-display font-semibold text-ink group-hover:text-cobalt">{{ $pricing->group($group)['name'] }}</span>
-                                <span class="block truncate text-sm text-ink-soft">{{ $group === 'ai' ? 'Private LLMs and AI agents' : config("ambition.products.{$group}.menu") }}</span>
+                        <a href="{{ $url }}" class="tile tile-wash group flex h-full flex-col p-4" style="--tile: {{ $colour }}">
+                            <span class="flex items-start justify-between gap-3">
+                                <span class="tile-chip" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
+                                @if ($slug)
+                                    <span class="text-right text-xs text-ink-soft">from <x-price :plan="$slug" class="block font-display text-base font-bold text-ink" />{{ $per }}</span>
+                                @endif
                             </span>
-                            @if ($slug)
-                                <span class="shrink-0 text-right text-xs text-ink-soft">from<br><x-price :plan="$slug" class="text-sm font-bold text-ink" />{{ $per }}</span>
-                            @endif
+                            <span class="mt-3 font-display font-semibold text-ink">{{ $pricing->group($group)['name'] }}</span>
+                            <span class="mt-0.5 line-clamp-2 text-sm leading-snug text-ink-soft">{{ config("ambition.products.{$group}.menu") }}</span>
+                            <span class="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-cobalt">View plans<x-lucide name="arrow-right" class="size-4 transition-transform group-hover:translate-x-1" /></span>
                         </a>
                     </li>
                 @endif
@@ -75,45 +79,61 @@
     </div>
 </section>
 
-{{-- ============================== CONTROL PANEL & MIGRATION ============================== --}}
-<section class="bg-paper py-20 md:py-24" aria-labelledby="showcase-title">
-    <div class="mx-auto max-w-7xl px-4">
-        <x-section-heading id="showcase-title" size="lg" title="Launch in minutes. Move for free." intro="The tools you already know, a free move from your current host, and engineers on call when you need them." />
-        <x-art.panel-showcase class="mt-12" />
+{{-- ============================== PLANS (compact cards, coloured top strips) ============================== --}}
+<x-product.plans group="shared" title="Choose your hosting plan" compact
+    intro="Every plan includes free SSL, free migration and a 30-day money-back guarantee. Longer terms cost less per month." />
+
+{{-- ============================== DOMAINS: coloured TLD cards on a soft violet wash ============================== --}}
+<section class="relative overflow-hidden border-b border-line-sky bg-linear-to-br from-indigo-tint via-paper to-cyan-tint py-16 md:py-20" aria-labelledby="tld-title">
+    <div class="relative mx-auto grid max-w-7xl gap-10 px-4 lg:grid-cols-[1fr_1.5fr] lg:items-center [&>*]:min-w-0">
+        <div>
+            <span class="inline-flex items-center gap-2 rounded-full bg-paper px-3 py-1 text-sm font-semibold text-violet shadow-xs ring-1 ring-violet/15"><x-lucide name="sparkles" class="size-4" />Domains</span>
+            <h2 id="tld-title" class="mt-4 text-balance text-3xl font-bold tracking-tight text-ink md:text-4xl">Your name on the internet, at a fair price</h2>
+            <p class="mt-3 text-lg text-ink-soft">Register a new domain or move the one you have. Free DNS management and the lock on, from day one.</p>
+            <div class="mt-6 flex flex-wrap gap-3">
+                <x-ui.button variant="primary" :href="route('domains.index')" icon="search">Search domains</x-ui.button>
+                <x-ui.button variant="outline" :href="route('domains.transfer')" icon="arrow-right-left">Transfer a domain</x-ui.button>
+            </div>
+        </div>
+        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            @foreach ($tlds as $i => $tld)
+                <li>
+                    <a href="{{ route('domains.index') }}#pricing" class="tile group block p-4" style="--tile: {{ $tldColours[$i % count($tldColours)] }}">
+                        <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
+                        <span class="block font-display text-2xl font-bold text-(--tile)">.{{ $tld['tld'] }}</span>
+                        <span class="mt-2 block text-sm text-ink-soft"><x-tld-price :tld="$tld['tld']" class="font-display text-lg font-bold text-ink" />/yr</span>
+                        <span class="mt-1 block text-xs text-ink-soft">Renews at <x-tld-price :tld="$tld['tld']" action="renew" class="font-semibold text-ink-strong" /></span>
+                    </a>
+                </li>
+            @endforeach
+        </ul>
     </div>
 </section>
 
-{{-- ============================== DATA CENTER ============================== --}}
-<x-art.datacenter />
-
-{{-- ============================== PERFORMANCE ============================== --}}
-<section class="bg-paper py-20 md:py-24" aria-labelledby="perf-title">
-    <div class="mx-auto grid max-w-7xl gap-12 px-4 lg:grid-cols-[1fr_1.1fr] lg:items-start [&>*]:min-w-0">
-        <div>
-            <x-section-heading id="perf-title" size="lg" title="What's under every plan" intro="Most budget hosts save money on the parts you can't see. These are the parts we spend on." />
-            <x-art.iops-chart class="mt-10" />
-        </div>
-        <div class="overflow-hidden rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-card)]">
-            <div class="hidden grid-cols-[2.5rem_1fr_1fr] gap-4 border-b border-line bg-ice/80 px-5 py-3 text-xs font-semibold text-ink-soft sm:grid" aria-hidden="true">
-                <span></span><span>{{ config('ambition.brand') }}</span><span>Typical budget host</span>
-            </div>
-            <ul class="divide-y divide-line">
+{{-- ============================== PERFORMANCE: interactive speed model + checklist ============================== --}}
+<section class="bg-paper py-16 md:py-20" aria-labelledby="perf-title">
+    <div class="mx-auto max-w-7xl px-4">
+        <x-section-heading id="perf-title" title="Built for speed, not just a low price" intro="Most budget hosts save money on the parts you can't see. These are the parts we spend on." />
+        <div class="mt-10 grid gap-8 lg:grid-cols-[1fr_1.1fr] lg:items-start [&>*]:min-w-0">
+            <x-art.speed-visualizer class="w-full" />
+            <ul class="grid gap-3 sm:grid-cols-2">
                 @foreach ([
-                    ['Web server', 'zap', 'LiteSpeed Enterprise with LSCache', 'Apache'],
-                    ['Storage', 'hard-drive', 'NVMe Gen4 SSD in RAID-10', 'SATA SSD or spinning disks'],
-                    ['Server location', 'map-pin', 'India', 'Often the US or Europe'],
-                    ['Account isolation', 'boxes', 'CloudLinux LVE limits per account', 'Shared pool: one busy site slows all'],
-                    ['Malware protection', 'shield-check', 'Imunify360 with real-time scanning', 'Basic scanner, or a paid add-on'],
-                    ['Backups', 'archive-restore', 'JetBackup, self-service restore', 'Weekly, or a paid add-on'],
-                    ['Payments & invoices', 'badge-indian-rupee', 'UPI, RuPay, net banking, GST invoice', 'International cards only'],
-                    ['Support', 'headset', 'Engineers in India, Hindi and English', 'Outsourced first-line chat'],
-                ] as [$row, $icon, $us, $them])
-                    <li class="flex gap-4 px-5 py-4 transition-colors hover:bg-ice/50">
-                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
-                        <div class="grid flex-1 gap-1 sm:grid-cols-2 sm:gap-4">
-                            <p><span class="block text-sm text-ink-soft">{{ $row }}</span><span class="flex items-start gap-2 font-semibold text-ink"><x-lucide name="circle-check" class="mt-0.5 size-4.5 text-emerald-strong" />{{ $us }}</span></p>
-                            <p class="text-sm text-ink-soft sm:pt-5"><span class="sr-only">Typical budget host: </span><span class="inline-flex items-start gap-2"><x-lucide name="circle-minus" class="mt-0.5 size-4 text-ink-soft/60" />{{ $them }}</span></p>
-                        </div>
+                    ['Web server', 'zap', 'LiteSpeed Enterprise with LSCache', 'Apache', 'var(--color-amber-strong)'],
+                    ['Storage', 'hard-drive', 'NVMe Gen4 SSD in RAID-10', 'SATA SSD', 'var(--color-cobalt)'],
+                    ['Server location', 'map-pin', 'India', 'Often the US or Europe', 'var(--color-rose)'],
+                    ['Account isolation', 'boxes', 'CloudLinux limits per account', 'One busy site slows all', 'var(--color-violet)'],
+                    ['Malware protection', 'shield-check', 'Imunify360, real-time scanning', 'Paid add-on', 'var(--color-emerald-strong)'],
+                    ['Backups', 'archive-restore', 'JetBackup, self-service restore', 'Weekly, or paid', 'var(--color-cyan)'],
+                    ['Payments', 'badge-indian-rupee', 'UPI, RuPay, net banking, GST invoice', 'International cards only', 'var(--color-indigo)'],
+                    ['Support', 'headset', 'Engineers in India, Hindi and English', 'Outsourced chat', 'var(--color-cobalt-hover)'],
+                ] as [$row, $icon, $us, $them, $colour])
+                    <li class="tile flex gap-3 p-4" style="--tile: {{ $colour }}">
+                        <span class="tile-chip size-9" aria-hidden="true"><x-lucide :name="$icon" class="size-4.5" /></span>
+                        <span class="min-w-0">
+                            <span class="block text-xs font-medium text-ink-soft">{{ $row }}</span>
+                            <span class="mt-0.5 block text-sm font-semibold leading-snug text-ink">{{ $us }}</span>
+                            <span class="mt-1 block text-xs text-ink-soft"><span class="sr-only">Typical budget host: </span><span aria-hidden="true">Others: </span><s class="decoration-ink-soft/40">{{ $them }}</s></span>
+                        </span>
                     </li>
                 @endforeach
             </ul>
@@ -121,25 +141,35 @@
     </div>
 </section>
 
-{{-- ============================== COMPARISON MATRIX ============================== --}}
-<x-product.compare group="shared" :rows="config('ambition.products.shared.compare')" title="Compare premium hosting plans" surface="bg-cloud" class="border-y border-line-sky"
-    intro="Every limit, row by row. The header stays in view as you scroll." />
+{{-- ============================== CONTROL PANEL & MIGRATION (tabs) ============================== --}}
+<section class="border-y border-line-sky bg-cloud py-16 md:py-20" aria-labelledby="showcase-title">
+    <div class="mx-auto max-w-7xl px-4">
+        <x-section-heading id="showcase-title" align="center" title="Launch in minutes. Move for free." intro="The tools you already know, a free move from your current host, and engineers on call when you need them." />
+        <x-art.panel-showcase class="mt-10" />
+        <p class="mt-8 text-center text-sm text-ink-soft">
+            Want every limit side by side? <a href="{{ route('hosting.shared') }}#compare" class="font-semibold text-cobalt hover:underline">Compare all premium plans</a>
+        </p>
+    </div>
+</section>
 
 <x-reviews :title="'Businesses across India run on '.config('ambition.brand')" />
 
 {{-- ============================== FAQ ============================== --}}
-<section class="bg-paper py-20 md:py-24" aria-labelledby="home-faq-title">
+<section class="bg-paper py-16 md:py-20" aria-labelledby="home-faq-title">
     <div class="mx-auto grid max-w-7xl gap-10 px-4 lg:grid-cols-[1fr_1.6fr] lg:gap-14 [&>*]:min-w-0">
         <div class="lg:sticky lg:top-28 lg:self-start">
             <x-section-heading id="home-faq-title" title="Questions before you switch?" intro="Can't find your answer here? Our team replies within a few hours." />
-            <x-ui.button :href="route('contact')" variant="outline" icon="message-circle" class="mt-6">Contact us</x-ui.button>
+            <div class="mt-6 flex flex-wrap gap-3">
+                <x-ui.button :href="route('contact')" variant="outline" icon="message-circle">Contact us</x-ui.button>
+                <x-ui.button :href="route('sales')" variant="secondary" icon="phone">Talk to sales</x-ui.button>
+            </div>
         </div>
         <x-faq :items="config('ambition.home_faq')" />
     </div>
 </section>
 
-{{-- ============================== CTA ============================== --}}
-<x-cta-band copy="home" primary-href="#plans" :secondary-href="route('sales')">
+{{-- ============================== CTA (moving gradient) ============================== --}}
+<x-cta-band copy="home" animated primary-href="#plans" :secondary-href="route('sales')">
     Shared hosting from <x-price :plan="$cheapest" />/mo, with free migration from your current host.
 </x-cta-band>
 @endsection

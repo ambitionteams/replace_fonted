@@ -222,9 +222,17 @@ and none may be darker than cobalt (relative luminance < 0.08 fails `LightThemeT
   by `npm run icons` (scans quoted names in views + config). Run it after using a new icon name; outside production an unknown
   name throws, so `php artisan test` (RouteAuditTest) catches a missing icon.
 - Buttons: `btn-primary` (cobalt→indigo gradient, white text), `btn-outline` (white, `line-strong` border), `btn-soft` (cobalt tint).
-- Avoid generic-AI tells: no all-caps eyebrow labels, no fake "01/02/03" numbering, no fade-up on every section,
-  no colourful gradient washes behind body text (the near-white `hero-light` canvas and the CTA band are the only gradients). One orchestrated motion moment per page at most; respect `prefers-reduced-motion`.
-  Quiet ambient motion inside illustrations (`.art-led`, `.art-flow`, ticker) is allowed and stops under reduced motion.
+- Avoid generic-AI tells: no all-caps eyebrow labels, no fake "01/02/03" numbering, no fade-up on every section.
+- **Colour & motion (owner decision 2026-12-12):** the site must feel colourful and alive on a light base, for every page, the
+  admin and the client area. Accent colours beyond cobalt: `rose` (#E11D48), `cyan` (#0E7490, `cyan-bright` for gradients/icons only),
+  violet, emerald-strong, amber-strong. Building blocks in `app.css`: `.tile` + `style="--tile: var(--color-…)"` (coloured border,
+  shadow, hover lift), `.tile-chip` (gradient icon chip, white icon), `.tile-wash` (soft tint), `.feature-tile` (colour cycles by
+  list position), `.vps-tile`, `.aurora` (drifting colour glows in heroes: home + `x-page-hero`), `.text-shine` (animated gradient
+  headline text), `.ring-spin` (rotating gradient ring: hero domain search, `glow` prop), `.float-y`, `.grad-move` (CTA band, admin
+  topbar line), `.portal-glow` (admin/client canvas). Plan cards are `compact` by default with a coloured top strip.
+  All motion is ambient and stops under `prefers-reduced-motion`. Text colours still pass AA (never `*-bright` or amber for text).
+- Homepage hero is centred: the domain search sits in the middle (results open downward, nothing beside it moves). Copy is
+  global, not India-only (clients abroad): servers in India, USA, Canada and Europe. The footer has no giant brand wordmark.
 - Illustrative numbers (speed model, mock dashboards, example inboxes) are always labelled "Illustrative" / "Example" on the card.
 - Copy: plain, sentence case, user-centred, active verbs ("Get Business", "Add to cart"). Indian context: GST, UPI, RuPay, ₹ first.
 - Page copy (product headlines, FAQs, testimonials, status, contact) lives in `config/ambition.php`, never inline.
@@ -262,7 +270,7 @@ resources/views/layouts/app.blade.php       master layout: glass mega-menu heade
 resources/views/layouts/document.blade.php  long-form text pages (legal, about)
 resources/views/home.blade.php    homepage
 resources/views/hosting/{shared,wordpress,vps}.blade.php   dedicated product pages
-resources/views/products/{email,ssl}.blade.php  email + SSL product pages; resources/views/pages/ai-hosting.blade.php AI hosting
+resources/views/products/{email,ssl}.blade.php  email + SSL product pages; AI Hosting page retired 2026-12-12 (/ai-hosting 301 → hosting.agent)
 resources/views/components/product/*        hero-cta, plans, compare, architecture, steps, faq-section, schema, why-us (config ambition.why_us.{hosting,domains,vps,managed,email}),
                                   use-cases (ambition.products.{key}.use_cases), cross-sell (other groups / domains / transfer with live from-prices)
                                   (product page building blocks; free migration = steps with ambition.migration; domains page: ambition.domain_guide + domain_faq)
@@ -320,7 +328,8 @@ tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
 config/ambition_pricing.php `$live()`      live monthly + yearly prices (ambitionhost.in); `$vpsSeries` = the 39 live VPS plans;
                                   groups unlimited, shared (Premium), wordpress, cloud, vps, vps-managed, agent, agency, ai, email, workspace
                                   (reseller, optimised VPS, SSL are retired: seeder deactivates them, URLs 301 to cloud / vps;
-                                  agency is sold again since 2026-12-10 at /hosting/agency, top nav item in place of AI Hosting);
+                                  agency is sold again since 2026-12-10 at /hosting/agency, linked in the footer; primary nav like the live site:
+                                  Domains, Hosting, VPS, AI VPS (hosting.agent), Email; offer utility bar = ambition.offer_bar);
                                   managed_addons + domain_offers (sold via sales, shown on pages)
 config/ambition.php live_redirects         live-site *.php paths → route (+anchor), 301 (routes/web.php legacy.live.*)
 config/ambition.php server_location, group_icons, cart_trust   cart badge, item icons, trust strip

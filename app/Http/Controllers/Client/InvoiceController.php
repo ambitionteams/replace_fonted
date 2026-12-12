@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
+use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\CreditNotePdf;
 use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\WalletService;
 use App\Services\Payments\GatewayManager;
@@ -35,7 +37,7 @@ class InvoiceController extends Controller
     public function show(Invoice $invoice): View
     {
         $this->own($invoice);
-        $invoice->load('items', 'payments');
+        $invoice->load('items', 'payments', 'creditNotes');
 
         return view('dashboard.invoices.show', [
             'invoice' => $invoice,
@@ -52,6 +54,18 @@ class InvoiceController extends Controller
         return response($pdf->render($invoice), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$pdf->filename($invoice).'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function creditNotePdf(Invoice $invoice, CreditNote $creditNote, CreditNotePdf $pdf): Response
+    {
+        $this->own($invoice);
+        abort_unless($creditNote->invoice_id === $invoice->id, 404);
+
+        return response($pdf->render($creditNote), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$pdf->filename($creditNote).'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }

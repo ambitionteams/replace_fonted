@@ -93,4 +93,28 @@
 @else
     @include('invoices.document')
 @endif
+
+@if ($invoice->creditNotes->isNotEmpty())
+    <x-ui.card as="section" class="mt-6 print:hidden" aria-labelledby="h-client-cn" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-client-cn">Credit notes &amp; refunds</x-ui.card.title>
+            <x-ui.card.description>GST credit notes issued for refunds on this invoice.</x-ui.card.description>
+        </x-ui.card.header>
+        <x-ui.table flush label="Credit notes">
+            <x-slot:head><th scope="col">Credit Note #</th><th scope="col">Date</th><th scope="col">Method</th><th scope="col">Reason</th><th scope="col" class="num">Total</th><th scope="col"><span class="sr-only">Download</span></th></x-slot:head>
+            @foreach ($invoice->creditNotes as $cn)
+                <tr>
+                    <td class="whitespace-nowrap font-semibold text-ink">{{ $cn->number }}</td>
+                    <td class="whitespace-nowrap">{{ $cn->issued_at?->format('j M Y') }}</td>
+                    <td class="text-sm">{{ $cn->methodLabel() }}</td>
+                    <td class="text-sm">{{ $cn->reason }}</td>
+                    <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$cn->total" :currency="$cn->currency" /></td>
+                    <td class="text-right whitespace-nowrap">
+                        <x-ui.button variant="outline" size="sm" icon="download" :href="route('dashboard.invoices.credit-note.pdf', [$invoice, $cn])">PDF</x-ui.button>
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+    </x-ui.card>
+@endif
 @endsection

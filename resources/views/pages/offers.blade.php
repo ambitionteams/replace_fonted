@@ -15,7 +15,7 @@
     </div>
 </x-page-hero>
 
-<section class="border-b border-line-sky bg-cloud py-20 md:py-24" aria-labelledby="deals-title">
+<section id="special-offers" class="scroll-mt-20 border-b border-line-sky bg-cloud py-20 md:py-24" aria-labelledby="deals-title">
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading id="deals-title" title="Current deals" />
         <div class="mt-10 grid gap-6 lg:grid-cols-[1fr_1.4fr] [&>*]:min-w-0">
@@ -27,7 +27,7 @@
                 <x-ui.alert variant="warning" icon="id-card" class="mt-5">KYC is required: the .in registry (NIXI) asks for identity documents to register a .in domain.</x-ui.alert>
                 <x-ui.button :href="$claim" variant="primary" size="lg" class="mt-6 w-full" :target="$wa ? '_blank' : null" :rel="$wa ? 'noopener' : null">Order this deal</x-ui.button>
             </div>
-            <div class="flex flex-col rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-card)]">
+            <div class="feature-tile tile flex flex-col">
                 <div class="px-6 pb-5 pt-6 sm:px-7">
                     <h3 class="font-display text-2xl font-semibold text-ink">.com bulk pricing</h3>
                     <p class="mt-1.5">The more you buy, the more you save. First-year price per domain.</p>

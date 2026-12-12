@@ -68,9 +68,9 @@
 <section class="border-b border-line-sky bg-paper" aria-label="VPS plan ranges">
     <ul class="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 py-6 lg:grid-cols-4" role="list">
         @foreach ($series as $key => $sec)
-            <li>
-                <a href="#{{ $key }}" class="group flex h-full items-center gap-3 rounded-xl border border-line-sky bg-paper p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-cobalt/50 hover:shadow-[var(--shadow-lift)]">
-                    <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10"><x-lucide :name="$sec['icon']" class="size-5" /></span>
+            <li class="feature-tile tile">
+                <a href="#{{ $key }}" class="tile-wash group flex h-full items-center gap-3 p-4">
+                    <span class="tile-chip"><x-lucide :name="$sec['icon']" class="size-5" /></span>
                     <span class="min-w-0"><span class="block font-semibold text-ink group-hover:text-cobalt">{{ preg_replace('/ VPS$/', '', $sec['title']) }}</span>
                         <span class="block text-sm">From <x-price :plan="$sec['cheapest']" class="font-semibold text-ink" />/mo</span></span>
                 </a>
@@ -99,7 +99,7 @@
             <div class="mx-auto max-w-7xl px-4">
                 <div class="flex flex-wrap items-end justify-between gap-6">
                     <div class="max-w-2xl">
-                        <h3 id="{{ $key }}-title" class="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl"><span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide :name="$sec['icon']" class="size-5" /></span>{{ $sec['title'] }}</h3>
+                        <h3 id="{{ $key }}-title" class="flex items-center gap-3 text-2xl font-bold tracking-tight md:text-3xl"><span class="tile-chip" aria-hidden="true"><x-lucide :name="$sec['icon']" class="size-5" /></span>{{ $sec['title'] }}</h3>
                         <p class="mt-2 text-lg">{{ $sec['intro'] }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">

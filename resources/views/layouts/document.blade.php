@@ -22,7 +22,8 @@
     <div class="mx-auto grid max-w-6xl gap-8 px-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start">
         <article class="rounded-xl border border-line-sky bg-paper px-6 py-8 text-[1.0625rem] leading-relaxed text-ink-soft shadow-[var(--shadow-card)] sm:px-10 sm:py-10
                         [&_h2]:mt-10 [&_h2]:scroll-mt-24 [&_h2]:border-t [&_h2]:border-line-sky [&_h2]:pt-8 [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:tracking-tight [&_h2]:text-ink [&_h2:first-child]:mt-0 [&_h2:first-child]:border-0 [&_h2:first-child]:pt-0
-                        [&_p]:mt-4 [&_ul]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_li]:marker:text-cobalt
+                        [&_h3]:mt-8 [&_h3]:text-lg [&_h3]:font-semibold [&_h3]:text-ink
+                        [&_p]:mt-4 [&_ul]:mt-4 [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-6 [&_ol]:mt-4 [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li]:marker:text-cobalt [&_li]:break-inside-avoid
                         [&_a]:font-semibold [&_a]:text-cobalt [&_a]:underline-offset-2 hover:[&_a]:underline [&_strong]:text-ink">
             @yield('document')
         </article>

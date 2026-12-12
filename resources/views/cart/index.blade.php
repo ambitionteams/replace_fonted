@@ -43,9 +43,9 @@
                         @foreach (['unlimited', 'shared', 'cloud', 'vps'] as $group)
                             @php $url = $pricing->groupUrl($group); $from = $pricing->cheapestPlan($group); @endphp
                             @if ($url && $from)
-                                <li>
-                                    <a href="{{ $url }}" class="group flex h-full items-center gap-3.5 rounded-xl border border-line-sky bg-paper p-4 shadow-xs transition-[border-color,box-shadow] hover:border-cobalt/50 hover:shadow-[var(--shadow-card)]">
-                                        <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icons[$group] ?? 'server'" class="size-5" /></span>
+                                <li class="feature-tile tile">
+                                    <a href="{{ $url }}" class="tile-wash group flex h-full items-center gap-3.5 p-4">
+                                        <span class="tile-chip"><x-lucide :name="$icons[$group] ?? 'server'" class="size-5" /></span>
                                         <span class="min-w-0">
                                             <span class="block font-semibold text-ink group-hover:text-cobalt">{{ $pricing->group($group)['name'] }}</span>
                                             <span class="block text-sm">From <x-price :plan="$from" class="font-semibold text-ink" />/mo</span>

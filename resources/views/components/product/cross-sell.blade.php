@@ -17,7 +17,7 @@
 @endphp
 @if ($cards)
 @php $xsId = 'more-'.substr(md5($title), 0, 6); @endphp
-<section {{ $attributes->class(['py-20 md:py-24', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="{{ $xsId }}">
+<section {{ $attributes->class(['py-16 md:py-20', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="{{ $xsId }}">
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading :id="$xsId" :title="$title" :intro="$intro" />
         <ul @class(['mt-12 grid gap-5 sm:grid-cols-2', 'lg:grid-cols-3' => count($cards) === 3, 'lg:grid-cols-4' => count($cards) >= 4])>

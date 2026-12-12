@@ -4,7 +4,7 @@
     overridden with props (title, primary, secondary) or the slot (text that carries an <x-price>).
     <x-cta-band copy="shared" primary-href="#plans" :secondary-href="route('sales')" />
 --}}
-@props(['copy' => null, 'title' => null, 'primary' => null, 'primaryHref', 'primaryIcon' => 'arrow-right', 'secondary' => null, 'secondaryHref' => null, 'secondaryIcon' => 'message-circle'])
+@props(['copy' => null, 'title' => null, 'primary' => null, 'primaryHref', 'primaryIcon' => 'arrow-right', 'secondary' => null, 'secondaryHref' => null, 'secondaryIcon' => 'message-circle', 'animated' => true])
 @php
     [$cTitle, $cText, $cPrimary, $cSecondary] = array_pad($copy ? (array) config("ambition.cta.$copy", []) : [], 4, null);
     $title ??= $cTitle;
@@ -12,7 +12,7 @@
     $secondary ??= $cSecondary;
     $headingId = 'cta-'.substr(md5((string) $title), 0, 6);
 @endphp
-<section {{ $attributes->class('relative overflow-hidden bg-linear-to-r from-cobalt to-indigo print:hidden') }} aria-labelledby="{{ $headingId }}">
+<section {{ $attributes->class(['relative overflow-hidden print:hidden', 'bg-linear-to-r from-cobalt to-indigo' => ! $animated, 'grad-move' => $animated]) }} aria-labelledby="{{ $headingId }}">
     <div aria-hidden="true" class="pointer-events-none absolute -right-24 -top-32 size-96 rounded-full bg-paper/10 blur-3xl"></div>
     <div class="relative mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 px-4 py-16 md:flex-row md:items-center">
         <div class="max-w-2xl">

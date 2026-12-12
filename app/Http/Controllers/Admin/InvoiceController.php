@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\InvoiceReminder;
+use App\Models\CreditNote;
 use App\Models\Invoice;
 use App\Services\Billing\BillingService;
+use App\Services\Billing\CreditNotePdf;
 use App\Services\Billing\InvoicePdf;
+use App\Services\Billing\RefundService;
 use App\Support\AdminTable;
 use App\Support\Audit;
 use Illuminate\Database\Eloquent\Builder;
@@ -119,7 +122,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice): View
     {
-        return view('admin.invoices.show', ['invoice' => $invoice->load('items', 'payments', 'user')]);
+        return view('admin.invoices.show', ['invoice' => $invoice->load('items', 'payments', 'user', 'creditNotes.issuedBy')]);
     }
 
     public function pdf(Invoice $invoice, InvoicePdf $pdf): Response
@@ -131,6 +134,42 @@ class InvoiceController extends Controller
             'Content-Disposition' => 'attachment; filename="'.$pdf->filename($invoice).'"',
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    public function creditNotePdf(Invoice $invoice, CreditNote $creditNote, CreditNotePdf $pdf): Response
+    {
+        abort_unless($creditNote->invoice_id === $invoice->id, 404);
+
+        return response($pdf->render($creditNote), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$pdf->filename($creditNote).'"',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    public function refund(Request $request, Invoice $invoice, RefundService $refunds): RedirectResponse
+    {
+        abort_unless(in_array($invoice->status, ['paid', 'partially_refunded'], true) && ! $invoice->isMassPay(), 404);
+
+        $data = $request->validateWithBag('refund', [
+            'amount' => ['required', 'numeric', 'min:0.01'],
+            'method' => ['required', Rule::in(array_keys(CreditNote::METHODS))],
+            'reference' => ['required_unless:method,wallet', 'nullable', 'string', 'max:120'],
+            'reason' => ['required', 'string', 'max:255'],
+        ], [
+            'reference.required_unless' => 'Enter the gateway refund ID or bank/UPI reference (leave empty only when crediting wallet).',
+        ]);
+
+        $note = $refunds->issue(
+            $invoice,
+            $request->user(),
+            (float) $data['amount'],
+            $data['method'],
+            $data['reason'],
+            $data['reference'] ?? null
+        );
+
+        return back()->with('status', "Issued credit note {$note->number} for {$note->currency} ".number_format((float) $note->total, 2).'.');
     }
 
     /** Records an offline payment (bank transfer, cheque, cash) through the same idempotent path as the gateways. */

@@ -5,7 +5,7 @@
     $pricing = app(\App\Services\Pricing\PricingService::class);
     $ladderId = 'fit-'.substr(md5($title), 0, 6);
 @endphp
-<section {{ $attributes->class(['py-20 md:py-24', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="{{ $ladderId }}">
+<section {{ $attributes->class(['py-16 md:py-20', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} aria-labelledby="{{ $ladderId }}">
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading :id="$ladderId" :title="$title" :intro="$intro" />
         <ul class="mt-12 grid gap-5 md:grid-cols-3">

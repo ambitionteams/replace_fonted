@@ -56,6 +56,23 @@ class Invoice extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class)->latest('id');
+    }
+
+    public function refundedTotal(): float
+    {
+        return round((float) ($this->relationLoaded('creditNotes')
+            ? $this->creditNotes->sum('total')
+            : $this->creditNotes()->sum('total')), 2);
+    }
+
+    public function refundableRemaining(): float
+    {
+        return max(0.0, round((float) $this->total - $this->refundedTotal(), 2));
+    }
+
     /** Real GST invoices only: leaves out "mass_pay" combined payments, which would count their invoices twice. */
     public function scopeBillable(Builder $query): Builder
     {

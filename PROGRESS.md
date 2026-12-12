@@ -4,6 +4,31 @@
 
 ## Current status
 
+**2026-12-12 (owner): header like the live site.** Offer utility bar above the header (`ambition.offer_bar`, prices from
+`ambition_pricing.domain_offers`, links to `/offers#special-offers`); primary nav Domains, Hosting, VPS, **AI VPS** (`hosting.agent`),
+Email; Agency only in the footer; AI Hosting retired (`/ai-hosting` 301 → AI Agent VPS, removed from footer and sitemap; the `ai`
+pricing group stays configured but has no page). Tests moved from the AI page to shared/cloud pages.
+
+**2026-12-12: Colourful redesign (owner request) + speed + live legal text.**
+- **Speed:** local TTFB 1.5–2.2 s → ~0.17 s by enabling OPcache in `C:\xampp\php\php.ini` (backup `php.ini.bak-2026-12-12`; `artisan serve`
+  must be restarted to pick it up). `public/.htaccess` now compresses text (deflate/brotli) and caches `/build/assets/*` for a year
+  (immutable); `layouts/partials/head` preloads the two first-paint fonts. Production still needs `php artisan optimize` + OPcache.
+- **Homepage:** centred hero (`components/home/hero`: aurora glows, `.text-shine` headline, domain search in the middle with a
+  `glow` gradient ring, 4 coloured product shortcuts, global copy from `ambition.home.headline/lead/shortcuts`), stats strip,
+  coloured product tiles, compact plan cards, coloured TLD cards, speed model + checklist tiles, tabs showcase, FAQ, animated CTA.
+  Removed from home: data-center art, IOPS chart, compare matrix (linked to `/hosting/shared#compare`).
+- **Site-wide colour:** new tokens `rose`, `cyan`, `cyan-bright`, `amber-tint-deep`; classes `.tile/.tile-chip/.tile-wash/.feature-tile/
+  .vps-tile/.aurora/.text-shine/.ring-spin/.float-y/.grad-move/.portal-glow` (CLAUDE.md §6). `x-feature-card`, `x-product.steps`,
+  `x-ui.stat` are coloured tiles; `x-product.plans` is compact by default (`plan-card` `compact` + `accent`); `x-cta-band` animated by
+  default; `x-page-hero` has the aurora; VPS cards have colour strips. Footer: one help panel, coloured column chips, no wordmark.
+- **Admin + client portal:** gradient active sidebar link, sidebar icons coloured by position, animated gradient line under the
+  topbar, `.portal-glow` canvas, coloured KPI tiles, coloured quick actions on the client dashboard.
+- **Legal:** `/terms`, `/privacy`, `/refund-policy` now carry the live ambitionhost.in wording as is (brand/email from config).
+  `/acceptable-use` is unchanged (the live site has no AUP page). Note: live Terms say the money-back covers VPS, the live Refund
+  page says VPS is non-refundable: owner to decide which wording wins.
+- **Next step:** owner review of inner pages; then restyle the remaining hand-built cards on individual pages (contact, domains,
+  status, cart) and admin sub-pages (forms, tables) in the same tile style.
+
 **2026-12-11: Milestone 3A — Client Email/Activity Logs, Email Template Editor, Mass Mail & Direct PDF GST Invoices complete.**
 - **Automatic Email Log + Client Profile Tabs (`database/migrations/2026_12_17_000001`, `App\Listeners\LogSentEmail`, `EmailLog`, `admin/clients/show.blade.php`):** Automatically logs every outgoing mail via `MessageSent` (redacting 6-digit OTPs and passwords), adds full-width **Emails** (preview body + 1-click Resend via `admin.clients.emails.resend`) and **Activity** tabs to `/admin/clients/{user}`.
 - **Admin Email Template Editor (`App\Services\Mail\EmailTemplateManager`, `EmailTemplateController`, `/admin/email-templates`):** Manages 6 built-in templates (`order_confirmation`, `invoice_reminder`, `invoice_overdue`, `ticket_replied`, `vps_ready`, `welcome_client`) with DB overrides, safe literal `strtr()` token rendering, rendered preview, send-test to staff, and reset-to-default (`mail.templates` RBAC).

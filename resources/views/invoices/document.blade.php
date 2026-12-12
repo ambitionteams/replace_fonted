@@ -4,7 +4,8 @@
     $sellerGstin = config('ambition.gstin');
     $sellerState = config('billing.seller_state');
     $states = config('billing.states');
-    $title = ! $invoice->isPaid() ? 'Proforma invoice' : ($sellerGstin ? 'Tax invoice' : 'Invoice');
+    $wasPaid = $invoice->isPaid() || in_array($invoice->status, ['partially_refunded', 'refunded'], true);
+    $title = ! $wasPaid ? 'Proforma invoice' : ($sellerGstin ? 'Tax invoice' : 'Invoice');
     $words = null;
     if (class_exists(\NumberFormatter::class)) {
         $f = new \NumberFormatter($invoice->currency === 'INR' ? 'en_IN' : 'en_US', \NumberFormatter::SPELLOUT);
@@ -35,7 +36,7 @@
             <div class="mt-2"><x-status :status="$invoice->status" /></div>
             <dl class="mt-3 space-y-0.5 text-sm sm:ml-auto sm:w-fit">
                 <div><dt class="inline">Issued</dt> <dd class="inline font-semibold text-ink">{{ ($invoice->paid_at ?? $invoice->created_at)->format('j M Y') }}</dd></div>
-                @if (! $invoice->isPaid())<div><dt class="inline">Due</dt> <dd class="inline font-semibold text-ink">{{ $invoice->due_at->format('j M Y') }}</dd></div>@endif
+                @if (! $wasPaid)<div><dt class="inline">Due</dt> <dd class="inline font-semibold text-ink">{{ $invoice->due_at->format('j M Y') }}</dd></div>@endif
                 <div><dt class="inline">Place of supply</dt> <dd class="inline font-semibold text-ink">{{ $invoice->place_of_supply }}</dd></div>
                 <div><dt class="inline">Reverse charge</dt> <dd class="inline font-semibold text-ink">No</dd></div>
             </dl>

@@ -122,7 +122,8 @@ class CatalogueTest extends TestCase
         $this->get(route('hosting.agency'))->assertOk()
             ->assertSeeInOrder(['Starter', 'Growth', 'Power', 'Enterprise'])
             ->assertSee('20 cPanel accounts')->assertSee('Paid upgrade to 2,000 total')->assertSee('2,325');
-        // Primary nav: Agency replaces AI Hosting; AI Agent VPS sits in the VPS menu; AI Hosting stays linked in the footer.
-        $this->get('/')->assertSeeInOrder([route('hosting.agent'), route('hosting.agency')], false)->assertSee(route('hosting.ai'), false);
+        // Like the live site: AI VPS in the primary nav next to VPS, Agency in the footer; AI Hosting is retired (301).
+        $this->get('/')->assertSeeInOrder([route('hosting.agent'), route('hosting.agency')], false)->assertDontSee('/ai-hosting', false);
+        $this->get('/ai-hosting')->assertRedirect(route('hosting.agent'))->assertStatus(301);
     }
 }

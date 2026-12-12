@@ -73,9 +73,9 @@
     <h2 id="h-quick" class="font-display text-lg font-semibold text-ink">Quick actions</h2>
     <ul class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         @foreach ($quick as [$url, $label, $help, $icon])
-            <li class="min-w-0">
-                <a href="{{ $url }}" class="group flex h-full flex-col gap-2 rounded-xl border border-line-sky bg-paper p-4 shadow-xs transition-[border-color,box-shadow] hover:border-cobalt/40 hover:shadow-[var(--shadow-card)]">
-                    <span class="grid size-8 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span>
+            <li class="feature-tile tile min-w-0">
+                <a href="{{ $url }}" class="tile-wash group flex h-full flex-col gap-2 p-4">
+                    <span class="tile-chip size-8" aria-hidden="true"><x-lucide :name="$icon" class="size-4" /></span>
                     <span class="text-sm font-semibold text-ink group-hover:text-cobalt">{{ $label }}</span>
                     <span class="text-xs text-ink-soft">{{ $help }}</span>
                 </a>

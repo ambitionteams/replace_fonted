@@ -6,15 +6,17 @@
 --}}
 @props(['label', 'value' => null, 'icon' => null, 'tone' => 'cobalt', 'delta' => null, 'trend' => 'flat', 'good' => null, 'hint' => null, 'href' => null])
 @php
-    $chips = ['cobalt' => 'bg-cobalt-tint text-cobalt', 'indigo' => 'bg-indigo-tint text-indigo', 'emerald' => 'bg-emerald-tint text-emerald-strong', 'amber' => 'bg-amber-tint text-amber-strong', 'danger' => 'bg-danger-tint text-danger'];
+    // Each tone is a tile colour (CSS .tile --tile): gradient icon chip, tinted wash, colour strip on top.
+    $tones = ['cobalt' => 'var(--color-cobalt)', 'indigo' => 'var(--color-indigo)', 'emerald' => 'var(--color-emerald-strong)', 'amber' => 'var(--color-amber-strong)', 'danger' => 'var(--color-danger)', 'violet' => 'var(--color-violet)', 'rose' => 'var(--color-rose)', 'cyan' => 'var(--color-cyan)'];
     $good ??= $trend === 'up';
     $deltaClass = $trend === 'flat' ? 'bg-ice text-ink-soft ring-line' : ($good ? 'bg-emerald-tint text-emerald-strong ring-emerald/20' : 'bg-danger-tint text-danger ring-danger/15');
     $tag = $href ? 'a' : 'div';
 @endphp
-<{{ $tag }} @if ($href) href="{{ $href }}" @endif data-slot="stat" {{ $attributes->class(['group relative flex flex-col gap-3 rounded-xl border border-line-sky bg-paper p-5 shadow-[var(--shadow-card)]', 'transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-cobalt/40 hover:shadow-[var(--shadow-lift)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30' => $href]) }}>
+<{{ $tag }} @if ($href) href="{{ $href }}" @endif data-slot="stat" {{ $attributes->class(['tile tile-wash group flex flex-col gap-3 p-5', 'focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30' => $href])->merge(['style' => '--tile: '.($tones[$tone] ?? $tones['cobalt'])]) }}>
+    <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-(--tile) to-indigo/60"></span>
     <div class="flex items-start justify-between gap-3">
         <p class="text-sm font-semibold text-ink-soft">{{ $label }}</p>
-        @if ($icon)<span class="grid size-9 shrink-0 place-items-center rounded-lg {{ $chips[$tone] ?? $chips['cobalt'] }}"><x-lucide :name="$icon" class="size-4.5" /></span>@endif
+        @if ($icon)<span class="tile-chip size-9" aria-hidden="true"><x-lucide :name="$icon" class="size-4.5" /></span>@endif
     </div>
     <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
         <p class="price font-display text-3xl font-bold leading-none text-ink">{{ $slot->isNotEmpty() ? $slot : $value }}</p>

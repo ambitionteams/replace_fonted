@@ -9,44 +9,28 @@
 @endphp
 
 @section('content')
-<x-page-hero title="Find the domain your business deserves." intro="Search .in, .com, .co.in and 20+ more extensions. Renewal prices are shown up front, so there are no surprises in year two.">
-    <x-domain-search id="domains-page" :value="request('domain', '')" :autorun="filled(request('domain'))" class="mt-9 max-w-2xl" />
-    <x-slot:aside>
-        {{-- Example of what a search returns: live status pills, register and renewal price from PricingService. --}}
-        <figure class="rounded-2xl border border-line-sky bg-paper/60 p-2 shadow-[var(--shadow-mock)] backdrop-blur" aria-label="Example search results">
-            <div class="overflow-hidden rounded-xl bg-paper">
-                <div class="flex items-center gap-2 border-b border-line-sky bg-cloud px-4 py-3 text-sm text-ink-soft"><x-lucide name="search" class="size-4 text-cobalt" />Results for <span class="font-semibold text-ink">mybrand</span></div>
-                <ul class="divide-y divide-line">
-                    @foreach ([['in', 'available'], ['co.in', 'available'], ['com', 'registered'], ['store', 'available']] as [$tld, $status])
-                        @if ($pricing->tld($tld))
-                            <li class="flex items-center gap-3 px-4 py-3.5">
-                                <span class="min-w-0 flex-1">
-                                    <span class="block truncate font-display text-lg font-semibold text-ink">mybrand.{{ $tld }}</span>
-                                    @if ($status === 'available')
-                                        <x-ui.badge variant="success" dot class="mt-1">Available</x-ui.badge>
-                                    @else
-                                        <x-ui.badge variant="muted" dot class="mt-1">Taken</x-ui.badge>
-                                    @endif
-                                </span>
-                                @if ($status === 'available')
-                                    <span class="text-right text-sm"><x-tld-price :tld="$tld" class="font-bold text-ink" /><span class="text-ink-soft">/yr</span><span class="block text-xs text-ink-soft">Renews at <x-tld-price :tld="$tld" action="renew" /></span></span>
-                                    <span class="grid size-9 place-items-center rounded-lg bg-cobalt text-paper" aria-hidden="true"><x-lucide name="shopping-cart" class="size-4" /></span>
-                                @else
-                                    <span class="text-sm text-ink-soft">Try another</span>
-                                @endif
-                            </li>
-                        @endif
-                    @endforeach
-                </ul>
-                <p class="border-t border-line px-4 py-2.5 text-xs text-ink-soft">Example results. Search above for live availability.</p>
-            </div>
-        </figure>
-    </x-slot:aside>
+<x-page-hero center title="Find the domain your business deserves." intro="Search .in, .com, .co.in and 20+ more extensions. Renewal prices are shown up front, so there are no surprises in year two.">
+    <x-domain-search id="domains-page" glow center :chips="false" :value="request('domain', '')" :autorun="filled(request('domain'))" class="mx-auto mt-9 max-w-3xl text-left" />
+
+    {{-- Popular extensions: one coloured card each, register + renewal price from PricingService. --}}
+    @php $popular = array_slice($pricing->tlds(featuredOnly: true), 0, 6); $tldColours = ['var(--color-cobalt)', 'var(--color-violet)', 'var(--color-emerald-strong)', 'var(--color-rose)', 'var(--color-cyan)', 'var(--color-amber-strong)']; @endphp
+    <ul class="mx-auto mt-10 grid max-w-4xl grid-cols-2 gap-3 text-left sm:grid-cols-3 lg:grid-cols-6" aria-label="Popular extensions">
+        @foreach ($popular as $i => $tld)
+            <li>
+                <a href="#pricing" class="tile block bg-paper/90 p-3 backdrop-blur" style="--tile: {{ $tldColours[$i % 6] }}">
+                    <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
+                    <span class="block font-display text-xl font-bold text-(--tile)">.{{ $tld['tld'] }}</span>
+                    <span class="mt-1 block text-sm text-ink-soft"><x-tld-price :tld="$tld['tld']" class="font-bold text-ink" />/yr</span>
+                    <span class="block text-xs text-ink-soft">Renews <x-tld-price :tld="$tld['tld']" action="renew" /></span>
+                </a>
+            </li>
+        @endforeach
+    </ul>
 </x-page-hero>
 <x-tld-ticker for="domains-page" />
 
 <section class="border-b border-line-sky bg-paper py-16" aria-label="Included with every domain">
-    <ul class="mx-auto grid max-w-7xl gap-x-8 gap-y-8 px-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul class="mx-auto grid max-w-7xl gap-4 px-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ([
             ['network', 'Free DNS management', 'A, CNAME, MX, TXT and SRV records, edited from your dashboard.'],
             ['lock', 'Transfer lock', 'Your domain stays locked against unauthorised transfers until you unlock it.'],
@@ -55,15 +39,15 @@
             ['badge-indian-rupee', 'Renewal price up front', 'The renewal rate is shown next to every price. No surprise in year two.'],
             ['arrow-right-left', 'Easy transfers in', 'Bring domains from another registrar and add a year to each.'],
         ] as [$icon, $t, $d])
-            <li class="flex gap-4">
-                <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
+            <li class="feature-tile tile tile-wash flex gap-4 p-5">
+                <span class="tile-chip" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
                 <span><span class="block font-semibold text-ink">{{ $t }}</span><span class="block text-[0.9375rem]">{{ $d }}</span></span>
             </li>
         @endforeach
     </ul>
 </section>
 
-<section id="pricing" class="scroll-mt-20 border-b border-line-sky bg-cloud py-20 md:py-24" aria-labelledby="tld-pricing-title">
+<section id="pricing" class="scroll-mt-20 border-b border-line-sky bg-cloud py-16 md:py-20" aria-labelledby="tld-pricing-title">
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading id="tld-pricing-title" title="Domain pricing">
             <p class="mt-3 text-lg text-ink-soft">Prices per year. <x-tax-note /></p>
@@ -114,14 +98,15 @@
 
 <x-product.why-us set="domains" />
 
-<section class="border-y border-line-sky bg-cloud py-20 md:py-24" aria-labelledby="guide-title">
+<section class="border-y border-line-sky bg-cloud py-16 md:py-20" aria-labelledby="guide-title">
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading id="guide-title" title="Pick the right extension" intro="The ending of your domain tells visitors who you are and where you work. Here is how the popular ones compare." />
-        <ul class="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <ul class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             @foreach (config('ambition.domain_guide') as $tld => $text)
                 @if ($pricing->tld($tld))
-                    <li class="flex flex-col rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)]">
-                        <p class="font-display text-3xl font-bold tracking-tight text-cobalt">.{{ $tld }}</p>
+                    <li class="feature-tile tile tile-wash flex flex-col p-5">
+                        <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
+                        <p class="font-display text-3xl font-bold tracking-tight text-(--tile)">.{{ $tld }}</p>
                         <p class="mt-3 flex-1 text-[0.9375rem] leading-relaxed">{{ $text }}</p>
                         <p class="mt-5 flex flex-wrap items-baseline justify-between gap-2 border-t border-line-sky pt-4 text-sm text-ink-soft">
                             <span><x-tld-price :tld="$tld" class="font-display text-xl font-bold text-ink" />/yr</span>
