@@ -183,9 +183,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/security/two-factor/recovery-codes', [Client\SecurityController::class, 'recovery'])->middleware('throttle:5,1,security.recovery')->name('security.recovery');
         Route::delete('/security/two-factor', [Client\SecurityController::class, 'disable'])->middleware('throttle:5,1,security.disable')->name('security.disable');
         Route::put('/security/email-code', [Client\SecurityController::class, 'emailCode'])->middleware('throttle:10,1,security.email')->name('security.email');
-
+        // Transfers: move a service / domain to another registered AmbitionHost account (code emailed to the recipient, logged for good).
         // Transfers: move a service / domain to another registered account (owner code, recipient accepts, logged for good).
         Route::get('/transfers', [Client\TransferController::class, 'index'])->name('transfers');
+        Route::post('/transfers/lookup', [Client\TransferController::class, 'lookup'])->middleware('throttle:30,1,dashboard.transfers.lookup')->name('transfers.lookup');
         Route::post('/transfers', [Client\TransferController::class, 'store'])->middleware('throttle:10,10,dashboard.transfers.store')->name('transfers.store');
         Route::post('/transfers/confirm', [Client\TransferController::class, 'confirm'])->middleware('throttle:10,1,dashboard.transfers.confirm')->name('transfers.confirm');
         Route::post('/transfers/resend', [Client\TransferController::class, 'resend'])->middleware('throttle:5,10,dashboard.transfers.resend')->name('transfers.resend');
@@ -377,6 +378,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
         Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
         Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
+        Route::put('/settings/smtp', [Admin\MailSettingsController::class, 'update'])->name('settings.smtp');
+        Route::post('/settings/smtp/test', [Admin\MailSettingsController::class, 'test'])->middleware('throttle:5,1,admin.settings.smtp.test')->name('settings.smtp.test');
         Route::put('/settings/domain-search', [Admin\DomainSearchSettingsController::class, 'update'])->name('settings.domain-search');
         Route::post('/settings/domain-search/test', [Admin\DomainSearchSettingsController::class, 'test'])->middleware('throttle:10,1,admin.settings.domain-search.test')->name('settings.domain-search.test');
         Route::put('/settings/email-provider', [Admin\EmailProviderSettingsController::class, 'update'])->name('settings.email-provider');

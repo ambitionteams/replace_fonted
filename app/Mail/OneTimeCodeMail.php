@@ -14,11 +14,15 @@ class OneTimeCodeMail extends Mailable
 {
     use Queueable;
 
-    public function __construct(public User $user, public string $code, public string $purpose) {}
+    public function __construct(public User $user, public string $code, public string $purpose, public array $context = []) {}
 
     public function envelope(): Envelope
     {
-        $what = $this->purpose === 'login' ? 'login code' : 'transfer verification code';
+        $what = match ($this->purpose) {
+            'login' => 'login code',
+            'transfer_in' => 'code to receive a transfer',
+            default => 'transfer verification code',
+        };
 
         return new Envelope(subject: 'Your '.config('ambition.brand').' '.$what);
     }

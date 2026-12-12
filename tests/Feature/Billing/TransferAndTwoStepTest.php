@@ -101,37 +101,50 @@ class TransferAndTwoStepTest extends TestCase
         $this->actingAs($support)->put(route('admin.clients.email', $user), ['email' => 'x@client.in', 'reason' => 'x'])->assertForbidden();
     }
 
-    public function test_a_service_moves_only_after_the_owner_code_and_the_recipient_accepts(): void
+    public function test_a_service_moves_when_the_owner_enters_the_code_emailed_to_the_recipient(): void
     {
         Mail::fake();
         $owner = User::factory()->billedIn()->create();
         $buyer = User::factory()->billedIn()->create(['email' => 'buyer@client.in']);
         $service = $this->service($owner);
 
-        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Send a service or domain');
+        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Send a service or domain')
+            ->assertSee('AmbitionHost to AmbitionHost account transfer')->assertSee('It does not move a domain to another company or registrar.');
+
+        // Live check of the email: unknown, own, staff and registered accounts.
+        $this->postJson(route('dashboard.transfers.lookup'), ['email' => 'nobody@client.in'])->assertJson(['found' => false])
+            ->assertJsonFragment(['message' => 'No AmbitionHost account uses this email. Ask them to create an account first, then try again.']);
+        $this->postJson(route('dashboard.transfers.lookup'), ['email' => $owner->email])->assertJson(['found' => false]);
+        $staff = User::factory()->create(['role' => 'support']);
+        $this->postJson(route('dashboard.transfers.lookup'), ['email' => $staff->email])->assertJson(['found' => false]);
+        $this->postJson(route('dashboard.transfers.lookup'), ['email' => 'Buyer@Client.in'])->assertJson(['found' => true]);
+
         $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'nobody@client.in'])->assertSessionHasErrors('email');
         $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => $owner->email])->assertSessionHasErrors('email');
 
         $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'BUYER@client.in', 'note' => 'Sold the shop'])
             ->assertRedirect(route('dashboard.transfers').'#confirm');
         $this->assertSame(0, ServiceTransfer::count());
+        // The code goes to the RECIPIENT's registered email, not the owner's.
+        Mail::assertSent(OneTimeCodeMail::class, fn ($m) => $m->purpose === 'transfer_in' && $m->hasTo('buyer@client.in') && $m->context['from'] === $owner->email);
+        Mail::assertNotSent(OneTimeCodeMail::class, fn ($m) => $m->hasTo($owner->email));
+        $text = (new OneTimeCodeMail($buyer, '123456', 'transfer_in', ['from' => $owner->email, 'label' => 'Shared (myshop.in)']))->render();
+        $this->assertStringContainsString($owner->email.' wants to move this into your AmbitionHost account', $text);
+        $this->assertStringContainsString('123456', $text);
+        $this->assertStringContainsString('nothing moves without this code', $text);
+        $this->get(route('dashboard.transfers'))->assertSee('Enter the code we emailed to buyer@client.in');
+
         $this->post(route('dashboard.transfers.confirm'), ['code' => 'abc'])->assertSessionHasErrors('code');
-        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer')])->assertSessionHas('status');
+        $this->assertSame($owner->id, $service->fresh()->user_id);
+        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer_in')])->assertSessionHas('status');
 
+        // Done at once: no accept step.
         $transfer = ServiceTransfer::sole();
-        $this->assertSame(['pending', 'buyer@client.in', $owner->id], [$transfer->status, $transfer->to_email, $service->fresh()->user_id]);
-        Mail::assertSent(ServiceTransferMail::class, fn ($m) => $m->event === 'requested' && $m->hasTo('buyer@client.in'));
-
-        // A second request for the same service is refused while one is open.
-        $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'buyer@client.in'])->assertSessionHasErrors('item');
-        // Only the recipient can accept.
-        $this->post(route('dashboard.transfers.accept', $transfer))->assertNotFound();
-
-        $this->actingAs($buyer)->get(route('dashboard.transfers'))->assertOk()->assertSee('Waiting for you to accept')->assertSee('Sold the shop');
-        $this->post(route('dashboard.transfers.accept', $transfer))->assertSessionHas('status');
-        $this->assertSame($buyer->id, $service->fresh()->user_id);
-        $this->assertSame('accepted', $transfer->fresh()->status);
+        $this->assertSame(['accepted', 'buyer@client.in', $buyer->id], [$transfer->status, $transfer->to_email, $service->fresh()->user_id]);
         $this->assertTrue(AuditLog::where('action', 'transfer.accepted')->exists());
+        Mail::assertSent(ServiceTransferMail::class, fn ($m) => $m->event === 'received' && $m->hasTo('buyer@client.in'));
+        Mail::assertSent(ServiceTransferMail::class, fn ($m) => $m->event === 'accepted' && $m->hasTo($owner->email));
+        Mail::assertNotSent(ServiceTransferMail::class, fn ($m) => $m->event === 'requested');
 
         // Staff see it in the permanent log and on both client pages.
         config(['admin.require_two_factor' => false]);
@@ -139,7 +152,6 @@ class TransferAndTwoStepTest extends TestCase
         $this->actingAs($support)->get(route('admin.transfers'))->assertOk()->assertSee('buyer@client.in')->assertSee('Accepted');
         $this->get(route('admin.clients.show', $owner))->assertOk()->assertSee('Transfers')->assertSee('buyer@client.in');
     }
-
     public function test_unpaid_invoices_block_a_domain_transfer_and_decline_changes_nothing(): void
     {
         Mail::fake();
@@ -157,8 +169,9 @@ class TransferAndTwoStepTest extends TestCase
 
         $invoice->forceFill(['status' => 'paid'])->save();
         $this->post(route('dashboard.transfers.store'), ['item' => 'domain:'.$domain->id, 'email' => $buyer->email])->assertSessionHasNoErrors();
-        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer')]);
-        $transfer = ServiceTransfer::sole();
+        $this->post(route('dashboard.transfers.discard'));
+        // An older request (sent before the recipient-code rule) is still accepted or declined by the recipient.
+        $transfer = app(\App\Services\Transfers\ServiceTransfers::class)->request($owner, 'domain:'.$domain->id, $buyer->email);
 
         $this->actingAs($buyer)->post(route('dashboard.transfers.decline', $transfer))->assertSessionHas('status');
         $this->assertSame([$owner->id, 'declined'], [$domain->fresh()->user_id, $transfer->fresh()->status]);
@@ -180,17 +193,16 @@ class TransferAndTwoStepTest extends TestCase
 
         $this->post(route('dashboard.transfers.store'), ['item' => 'service:'.$service->id, 'email' => 'usa@client.com', 'admin_review' => '1'])
             ->assertRedirect(route('dashboard.transfers').'#confirm');
-        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer')])->assertSessionHas('status');
+        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer_in')])->assertSessionHas('status');
 
         $transfer = ServiceTransfer::sole();
         $this->assertTrue($transfer->needs_admin);
+        // The recipient's code counts as their consent: it waits for staff, nothing moves yet.
+        $this->assertSame(['awaiting_admin', $owner->id], [$transfer->status, $service->fresh()->user_id]);
         $this->assertSame(['INR', 'USD'], [$transfer->old_currency, $transfer->new_currency]);
         $this->assertNotNull($transfer->ticket_id);
         $this->assertSame('billing', \App\Models\Ticket::find($transfer->ticket_id)->department);
 
-        // The recipient accepts: nothing moves yet, staff are alerted.
-        $this->actingAs($buyer)->post(route('dashboard.transfers.accept', $transfer))->assertSessionHas('status');
-        $this->assertSame(['awaiting_admin', $owner->id], [$transfer->fresh()->status, $service->fresh()->user_id]);
 
         config(['admin.require_two_factor' => false]);
         $support = User::factory()->create(['role' => 'support']);

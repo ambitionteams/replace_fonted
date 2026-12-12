@@ -25,6 +25,7 @@ class SettingsController extends Controller
             'themes' => $this->themes->available(),
             'activeTheme' => $this->themes->active(),
             'alerts' => app(\App\Services\Notify\NotifySettings::class)->form(), // order alerts (token never included)
+            'smtp' => app(\App\Services\Mail\MailSettings::class)->form(), // outgoing email (password never included)
             'emailVerification' => \App\Support\EmailVerification::required(),
             'domainSearch' => app(\App\Services\Domains\DomainSearchSettings::class)->form(), // domain search source (API key never included)
             'emailProvider' => app(\App\Services\Email\ResellerClubSettings::class)->form() + \App\Http\Controllers\Admin\EmailProviderSettingsController::panel(), // ResellerClub (API key never included)

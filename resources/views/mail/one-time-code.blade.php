@@ -1,5 +1,18 @@
 Hello {{ $user->name }},
 
+@if ($purpose === 'transfer_in')
+{{ $context['from'] ?? 'Another client' }} wants to move this into your {{ config('ambition.brand') }} account:
+
+{{ $context['label'] ?? '' }}
+
+This is a move between two {{ config('ambition.brand') }} accounts. If you agree to receive it, give them this 6-digit code:
+
+{{ $code }}
+
+The code works for {{ $ttl }} minutes. When they enter it, the service or domain moves to your account and its renewal invoices come to you.
+
+If you do not know this person or do not want it, ignore this email: nothing moves without this code. Our team will never ask you for it.
+@else
 Your {{ config('ambition.brand') }} {{ $what }} code is:
 
 {{ $code }}
@@ -10,6 +23,7 @@ The code works for {{ $ttl }} minutes. Never share it with anyone: our team will
 If you did not just try to log in, someone may know your password. Change it from Account in your client area.
 @else
 If you did not ask to transfer a service, change your password and contact support.
+@endif
 @endif
 
 --

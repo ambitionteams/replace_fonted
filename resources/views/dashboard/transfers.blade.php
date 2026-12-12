@@ -1,7 +1,11 @@
 @extends('layouts.client', ['title' => 'Transfers'])
 
 @section('client')
-<x-ui.page-header title="Transfers" icon="arrow-right-left" description="Move a service or domain to another account. The other person must already have an account with us, and they accept it from their own client area." />
+<x-ui.page-header title="Transfers" icon="arrow-right-left" :description="'Move a service or domain from your account to another '.config('ambition.brand').' account.'" />
+
+<x-ui.alert variant="info" icon="info" class="mb-6" :title="config('ambition.brand').' to '.config('ambition.brand').' account transfer'">
+    This moves a service or domain into another client account here at {{ config('ambition.brand') }}. It does not move a domain to another company or registrar. To move a domain away from us, request its EPP code from the domain page.
+</x-ui.alert>
 
 @if ($incoming->isNotEmpty())
     <section aria-labelledby="h-incoming" class="mb-6">
@@ -37,8 +41,8 @@
         @if ($confirm)
             <x-ui.card as="section" id="confirm" aria-labelledby="h-confirm" class="scroll-mt-24">
                 <x-ui.card.header border>
-                    <x-ui.card.title id="h-confirm" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-violet)"><x-lucide name="mail-check" class="size-5" /></span>Confirm with the code we emailed you</x-ui.card.title>
-                    <x-ui.card.description>We sent a 6-digit code to {{ auth()->user()->email }}. It works for {{ \App\Services\Auth\OneTimeCode::TTL_MINUTES }} minutes.</x-ui.card.description>
+                    <x-ui.card.title id="h-confirm" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-violet)"><x-lucide name="mail-check" class="size-5" /></span>Enter the code we emailed to {{ $confirm['email'] }}</x-ui.card.title>
+                    <x-ui.card.description>We sent a 6-digit code to the registered email {{ $confirm['email'] }}. Ask them for it: when you enter it, the transfer is done. It works for {{ \App\Services\Auth\OneTimeCode::TTL_MINUTES }} minutes.</x-ui.card.description>
                 </x-ui.card.header>
                 <x-ui.card.content class="space-y-5 pt-6">
                     <dl class="grid gap-3 rounded-xl border border-line-sky bg-ice/60 p-4 text-sm sm:grid-cols-2">
@@ -48,7 +52,7 @@
                     <form method="POST" action="{{ route('dashboard.transfers.confirm') }}" class="flex flex-wrap items-end gap-3" novalidate>
                         @csrf
                         <x-ui.field class="w-48" name="code" label="6-digit code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required autofocus input-class="price text-center text-lg tracking-[0.35em]" />
-                        <x-ui.button variant="primary" icon="send">Send transfer</x-ui.button>
+                        <x-ui.button variant="primary" icon="check">Complete transfer</x-ui.button>
                     </form>
                     <div class="flex flex-wrap gap-4 text-sm">
                         <form method="POST" action="{{ route('dashboard.transfers.resend') }}">@csrf
@@ -66,7 +70,7 @@
                     <span class="tile-chip"><x-lucide name="arrow-left-right" class="size-5" /></span>
                     <div class="min-w-0 flex-1">
                         <h2 id="h-needs-admin" class="font-display text-lg font-semibold text-ink">This transfer needs our team</h2>
-                        <p class="mt-1 text-sm"><strong class="text-ink-strong">{{ $needsAdmin['label'] }}</strong> is billed in <strong class="text-ink-strong">{{ $needsAdmin['from'] }}</strong>, but {{ $needsAdmin['email'] }} is billed in <strong class="text-ink-strong">{{ $needsAdmin['to'] }}</strong>. Transfers between currencies are done by our team: send it as a request, the other person accepts it, then our team sets the {{ $needsAdmin['to'] }} renewal price and completes it. A billing ticket is opened for you.</p>
+                        <p class="mt-1 text-sm"><strong class="text-ink-strong">{{ $needsAdmin['label'] }}</strong> is billed in <strong class="text-ink-strong">{{ $needsAdmin['from'] }}</strong>, but {{ $needsAdmin['email'] }} is billed in <strong class="text-ink-strong">{{ $needsAdmin['to'] }}</strong>. Transfers between currencies are done by our team: send it as a request, the other person confirms it with the code we email them, then our team sets the {{ $needsAdmin['to'] }} renewal price and completes it. A billing ticket is opened for you.</p>
                         <form method="POST" action="{{ route('dashboard.transfers.store') }}" class="mt-4 flex flex-wrap gap-2">
                             @csrf
                             <input type="hidden" name="item" value="{{ $needsAdmin['item'] }}">
@@ -86,19 +90,22 @@
             <x-ui.card as="section" aria-labelledby="h-new">
                 <x-ui.card.header border>
                     <x-ui.card.title id="h-new" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-cobalt)"><x-lucide name="send" class="size-5" /></span>Send a service or domain</x-ui.card.title>
-                    <x-ui.card.description>Enter the email the other person uses to log in to {{ config('ambition.brand') }}. We email you a code to confirm it is you.</x-ui.card.description>
+                    <x-ui.card.description>Enter the email the other person uses to log in to {{ config('ambition.brand') }}. We email them a 6-digit code; you enter it here to complete the transfer.</x-ui.card.description>
                 </x-ui.card.header>
                 <x-ui.card.content class="space-y-5 pt-6">
                     @if ($items->isEmpty())
                         <x-ui.empty-state icon="package" title="Nothing to transfer yet" description="Only active services and domains can be transferred." />
                     @else
                         <x-ui.field name="item" label="What to transfer" type="select" :options="['' => 'Choose a service or domain'] + $items->all()" required />
-                        <x-ui.field name="email" label="Their registered email" type="email" autocomplete="off" placeholder="name@example.com" required hint="They must already have an account with us." />
+                        <div class="grid gap-2">
+                            <x-ui.field name="email" label="Their registered email" type="email" autocomplete="off" placeholder="name@example.com" required :hint="'They must already have a '.config('ambition.brand').' account with this email.'" data-transfer-lookup="transfer-lookup" :data-lookup-url="route('dashboard.transfers.lookup')" />
+                            <p id="transfer-lookup" class="text-sm font-medium" role="status" aria-live="polite" hidden></p>
+                        </div>
                         <x-ui.field name="note" label="Note for them (optional)" type="textarea" rows="2" maxlength="500" />
                     @endif
                 </x-ui.card.content>
                 @if ($items->isNotEmpty())
-                    <x-ui.card.footer class="justify-end"><x-ui.button variant="primary" icon="mail">Email me a code</x-ui.button></x-ui.card.footer>
+                    <x-ui.card.footer class="justify-end"><x-ui.button variant="primary" icon="mail">Email them a code</x-ui.button></x-ui.card.footer>
                 @endif
             </x-ui.card>
         </form>
@@ -140,9 +147,9 @@
 
     <aside class="space-y-4" aria-label="How transfers work">
         @foreach ([
-            ['user-check', 'Registered email only', 'The service or domain can only go to an account that already exists with us.', 'var(--color-cobalt)'],
-            ['mail-check', 'Confirmed by code', 'We email you a 6-digit code, so nobody can send your services away without access to your mailbox.', 'var(--color-violet)'],
-            ['hand', 'They accept it', 'Nothing moves until the other person accepts. Requests expire after '.\App\Models\ServiceTransfer::EXPIRES_DAYS.' days.', 'var(--color-emerald-strong)'],
+            ['user-check', 'Registered email only', 'The service or domain can only go to an account that already exists with '.config('ambition.brand').'. Not to another company or registrar.', 'var(--color-cobalt)'],
+            ['mail-check', 'Code to their email', 'We email a 6-digit code to the other account\'s registered email. Nothing is sent to anyone without it.', 'var(--color-violet)'],
+            ['check-check', 'Done when you enter it', 'Enter the code they give you and the service or domain moves to their account at once.', 'var(--color-emerald-strong)'],
             ['receipt-indian-rupee', 'Invoices', 'Invoices already issued stay with you. Pay any unpaid invoice before you transfer.', 'var(--color-amber-strong)'],
         ] as [$icon, $title, $text, $tone])
             <div class="tile flex gap-3 p-4" style="--tile: {{ $tone }}">

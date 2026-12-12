@@ -360,7 +360,42 @@ function initAnchorSettle() {
     window.addEventListener('load', () => fonts.then(settle), { once: true });
 }
 
+/* Transfers: tell the client at once whether the email is a registered account (POST, answer is found + message). */
+function initTransferLookup() {
+    document.querySelectorAll('[data-transfer-lookup]').forEach((input) => {
+        const out = document.getElementById(input.dataset.transferLookup);
+        const url = input.dataset.lookupUrl;
+        if (!out || !url) return;
+        let timer;
+        let last = '';
+        const check = async () => {
+            const email = input.value.trim();
+            if (email === last) return;
+            last = email;
+            if (!/^\S+@\S+\.\S+$/.test(email)) { out.hidden = true; return; }
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json', Accept: 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '',
+                    },
+                    body: JSON.stringify({ email }),
+                });
+                if (!res.ok || input.value.trim() !== email) return;
+                const data = await res.json();
+                out.textContent = data.message;
+                out.className = `text-sm font-medium ${data.found ? 'text-emerald-strong' : 'text-danger'}`;
+                out.hidden = false;
+            } catch { /* the server checks again on submit */ }
+        };
+        input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(check, 600); });
+        input.addEventListener('change', check);
+    });
+}
+
 export function initUi() {
+    initTransferLookup();
     initAnchorSettle();
     initCarousels();
     initZoneEditor();

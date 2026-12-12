@@ -20,9 +20,10 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Moves a service or domain to another registered client account (owner, 2026-12-12):
- * the owner asks (confirmed with an emailed 6-digit code), the recipient accepts in their own client area, then the
- * record changes owner. Invoices already raised stay with the old owner (GST record); the next renewal bills the new
+ * Moves a service or domain to another registered AmbitionHost client account (owner, 2026-12-12). It is never a move
+ * to another registrar or company. The owner enters the recipient's registered email; we email the RECIPIENT a 6-digit
+ * code, and when the owner enters it the record changes owner at once (sendConfirmed()). Older requests made before
+ * that rule are still accepted / declined by the recipient in their client area. Invoices already raised stay with the old owner (GST record); the next renewal bills the new
  * owner. Blocked while the item has an unpaid invoice or an open transfer. Every step is audited and kept in
  * service_transfers for good.
  *
@@ -87,7 +88,7 @@ class ServiceTransfers
     }
 
     /** $adminReview: the client agreed to send a different-currency transfer to staff (it is refused otherwise). */
-    public function request(User $from, string $key, string $email, ?string $note = null, bool $adminReview = false): ServiceTransfer
+    public function request(User $from, string $key, string $email, ?string $note = null, bool $adminReview = false, bool $confirmedByRecipient = false): ServiceTransfer
     {
         [$item, $to, $needsAdmin] = $this->check($from, $key, $email);
         if ($needsAdmin && ! $adminReview) {
@@ -116,14 +117,32 @@ class ServiceTransfers
                 ."Item: {$transfer->item_label}\nTo account: {$to->email}\n"
                 ."Currency: {$transfer->old_currency} -> {$transfer->new_currency}\n"
                 .($note ? "Note: {$note}\n" : '')
-                ."\nThe other account accepts it first; then staff set the new renewal price and complete it at Admin > Transfers (#{$transfer->id}).",
+                .($confirmedByRecipient
+                    ? "\nThe other account confirmed it with the code we emailed them; staff set the new renewal price and complete it at Admin > Transfers (#{$transfer->id})."
+                    : "\nThe other account accepts it first; then staff set the new renewal price and complete it at Admin > Transfers (#{$transfer->id})."),
                 $item instanceof Service ? $item->id : null);
             $transfer->forceFill(['ticket_id' => $ticket->id])->save();
         }
         Audit::log('transfer.requested', $item, $this->meta($transfer));
-        $this->mail($to, $transfer, 'requested');
+        if (! $confirmedByRecipient) {
+            $this->mail($to, $transfer, 'requested');
+        }
 
         return $transfer;
+    }
+
+    /**
+     * The owner entered the code we emailed the recipient, so both sides agreed: the item moves now (or, for another
+     * billing currency, waits for staff as awaiting_admin). Returns the transfer and an error message or null.
+     *
+     * @return array{0: ServiceTransfer, 1: string|null}
+     */
+    public function sendConfirmed(User $from, string $key, string $email, ?string $note = null, bool $adminReview = false): array
+    {
+        $transfer = $this->request($from, $key, $email, $note, $adminReview, confirmedByRecipient: true);
+        $error = $this->accept($transfer, $transfer->toUser);
+
+        return [$transfer, $error];
     }
 
     public const CURRENCY_MESSAGE = 'That account is billed in a different currency, so this transfer needs our team. Send it as a request to our team instead.';

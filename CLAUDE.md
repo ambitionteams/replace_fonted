@@ -82,12 +82,18 @@ nullable `legacy_whmcs_*` column used by that importer.
   (`config/dial_codes.php`), password (8+, letters + numbers). The address is asked at checkout. A 6-digit email code
   (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
   Staff never need it, and admins can switch it off at `/{admin}/settings#email-code` (`App\Support\EmailVerification`, keep off until SMTP works).
+- **Outgoing email (SMTP, owner 2026-12-12):** set by an admin at `/{admin}/settings#smtp` (`MailSettings`, site_settings, password
+  encrypted + write-only, applied at boot after the brand); it overrides the .env `MAIL_*` while switched on. Every mail (password reset,
+  codes, invoices, tickets, alerts) uses it. "Send test email" shows the server's error with a plain hint (password masked).
 - **Login email & two-step (owner, 2026-12-12):** clients never change their own login email (only staff, `admin.clients.email`, audited
   with old/new + reason). Clients' two-step = a 6-digit code emailed at every login (`OneTimeCode` purpose `login`, toggle at
   `/dashboard/security`, staff can switch it at `admin.clients.two-factor`); authenticator apps are for staff.
-- **Transfers:** a service/domain moves to another *registered* client account only via `ServiceTransfers` (owner confirms with an
-  emailed code, recipient accepts; unpaid invoice / open transfer blocks it; past invoices stay with the old owner). Another billing
-  currency: the client sends it to staff (billing ticket), recipient accepts (`awaiting_admin`), staff set currency + renewal price and
+- **Transfers (AmbitionHost to AmbitionHost only, never to another registrar):** a service/domain moves to another *registered* client
+  account only via `ServiceTransfers`. The page checks the email live (`dashboard.transfers.lookup`: no account = refused), we email the
+  **recipient** a 6-digit code (`OneTimeCode` purpose `transfer_in`), the owner enters it and `sendConfirmed()` moves it at once (owner,
+  2026-12-12; older pending requests are still accepted/declined by the recipient). Unpaid invoice / open transfer blocks it; past invoices
+  stay with the old owner. Another billing currency: the client sends it to staff (billing ticket), the recipient's code puts it in
+  `awaiting_admin`, staff set currency + renewal price and
   complete it at `/admin/transfers/{id}` (`approve()` / `reject()`).
   `service_transfers` rows are a permanent log: never delete them. Staff view: `/admin/transfers` + the client page Transfers tab.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.

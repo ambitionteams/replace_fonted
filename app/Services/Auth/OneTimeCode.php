@@ -24,9 +24,12 @@ class OneTimeCode
     public const PURPOSES = [
         'login' => 'sign-in',
         'transfer' => 'transfer confirmation',
+        // Emailed to the account that RECEIVES a service/domain; the sender types it in (owner, 2026-12-12).
+        'transfer_in' => 'transfer',
     ];
 
-    public function send(User $user, string $purpose): void
+    /** $context: extra lines for the mail (transfer_in: from, label). */
+    public function send(User $user, string $purpose, array $context = []): void
     {
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         Cache::put($this->key($user, $purpose), [
@@ -36,7 +39,7 @@ class OneTimeCode
             'sent' => now()->timestamp,
         ], now()->addMinutes(self::TTL_MINUTES + 1));
 
-        Mail::to($user->email)->send(new OneTimeCodeMail($user, $code, $purpose));
+        Mail::to($user->email)->send(new OneTimeCodeMail($user, $code, $purpose, $context));
     }
 
     /** Seconds until another code may be sent (0 = now). */

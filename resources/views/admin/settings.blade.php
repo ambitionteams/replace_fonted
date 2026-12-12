@@ -5,6 +5,7 @@
     $sections = array_filter([
         'brand' => $staff->can('settings.brand') ? ['Brand', 'palette'] : null,
         'admin-url' => $staff->can('settings.admin_path') ? ['Admin URL', 'link'] : null,
+        'smtp' => isset($smtp) && $staff->can('settings.notifications') ? ['Outgoing email', 'send'] : null,
         'order-alerts' => isset($alerts) && $staff->can('settings.notifications') ? ['Order alerts', 'bell'] : null,
         'domain-search' => isset($domainSearch) && $staff->can('registrars.manage') ? ['Domain search', 'search'] : null,
         'email-provider' => isset($emailProvider) && $staff->can('servers.manage') ? ['Email provider', 'mail'] : null,
@@ -81,13 +82,17 @@
         </form>
         @endcan
 
+        @if (isset($smtp) && auth()->user()->can('settings.notifications'))
+            @include('admin.partials.smtp')
+        @endif
+
         @can('settings.notifications')
         <form id="email-code" method="POST" action="{{ route('admin.settings.email-code') }}" class="scroll-mt-24" novalidate>
             @csrf @method('PUT')
             <x-ui.card :padding="false">
                 <x-ui.card.header border>
                     <x-ui.card.title>Sign-up email code</x-ui.card.title>
-                    <x-ui.card.description>New accounts get a 6-digit code by email before the client area and checkout. Keep it off until outgoing mail (SMTP in .env) works, or sign-ups wait for a code that never arrives. Staff accounts are never asked.</x-ui.card.description>
+                    <x-ui.card.description>New accounts get a 6-digit code by email before the client area and checkout. Keep it off until outgoing email (SMTP above) works, or sign-ups wait for a code that never arrives. Staff accounts are never asked.</x-ui.card.description>
                 </x-ui.card.header>
                 <x-ui.card.content class="pt-6">
                     <input type="hidden" name="email_verification" value="0">
