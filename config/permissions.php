@@ -218,11 +218,12 @@ return [
         'admin.gateways*' => 'gateways.manage',
         'admin.email-templates*' => 'mail.templates',
         'admin.mass-mail*' => 'mail.templates',
-        'admin.settings' => ['settings.brand', 'settings.admin_path', 'settings.notifications'],
+        'admin.settings' => ['settings.brand', 'settings.admin_path', 'settings.notifications', 'registrars.manage'],
         'admin.settings.update' => 'settings.brand',
         'admin.settings.admin-path' => 'settings.admin_path',
         'admin.settings.alerts*' => 'settings.notifications',
         'admin.settings.email-code' => 'settings.notifications',
+        'admin.settings.domain-search*' => 'registrars.manage', // domain search source (Settings > Domain search)
         'admin.themes*' => 'themes.manage',
 
         'admin.audit' => 'audit.view',

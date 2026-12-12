@@ -4,6 +4,10 @@
 
 ## Current status
 
+- Domain search source (owner, 2026-12-12): Admin > Settings > Domain search (`#domain-search`, permission `registrars.manage`) picks RDAP (default), a registrar account (drivers implementing `App\Services\Domains\ChecksAvailability`: Namecheap, GoDaddy, ConnectReseller), WhoisXML API or a custom JSON API (URL with `{domain}`/`{key}`, answer field, "available" values). Key encrypted + write-only (`DomainSearchSettings`), RDAP fallback switch, "Test saved settings" (google.com taken + random free name, `DomainAvailability::diagnose()`). RDAP now asks each registry directly via the IANA bootstrap (`ambition.domains.rdap_bootstrap`, cached 1 day; off in phpunit) and retries rdap.org only for unanswered names.
+- Domain results UI: exact-match card (available = big price + Add to cart; taken = "Own it? Transfer"), then the same name on other featured TLDs (available first, coloured TLD chips), skeleton loading, error state. `/domains/check` with a full name now also returns the other extensions (results.0 = exact) and transfer prices. Transfer page: live check (registered = can transfer; free = "Register it instead").
+
+
 - Header (owner, 2026-12-12): the primary nav (Domains, Hosting, VPS, AI VPS, Email) is always visible: inline from lg up, a second header row below lg (hamburger drawer only below lg). Currency switcher is a dropdown (`<details data-currency-menu>`, `align` prop; currency.js updates `[data-currency-label]`, closes on pick, outside click or Esc).
 - Phone numbers are never printed on the site (owner, 2026-12-12): "Sales WhatsApp" / "Support WhatsApp" labelled links open wa.me; numbers stay editable in Admin > Settings. Test asserts the digits never appear in page text.
 

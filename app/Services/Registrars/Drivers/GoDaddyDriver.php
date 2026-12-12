@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Registrars\Contact;
 use App\Services\Registrars\ManagesDns;
 use App\Services\Registrars\RecordParts;
+use App\Services\Domains\ChecksAvailability;
 use App\Services\Registrars\RegistrarDriver;
 use App\Services\Registrars\RegistrarException;
 use Illuminate\Support\Carbon;
@@ -29,7 +30,7 @@ use Throwable;
  *   GET|PUT /v1/domains/{domain}/records        PUT replaces the whole set (we keep GoDaddy's apex NS records)
  *   GET /v1/domains/agreements, POST /v1/domains/purchase, POST /v1/domains/{domain}/transfer, POST /v1/domains/{domain}/renew
  */
-class GoDaddyDriver implements ManagesDns, RegistrarDriver
+class GoDaddyDriver implements ChecksAvailability, ManagesDns, RegistrarDriver
 {
     public function __construct(private readonly Registrar $registrar) {}
 
@@ -42,6 +43,23 @@ class GoDaddyDriver implements ManagesDns, RegistrarDriver
         } catch (RegistrarException $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Domain search: POST /v1/domains/available?checkType=FAST with a JSON list of names (up to 500) ->
+     * {"domains": [{"domain", "available"}], "errors": [...]}.
+     */
+    public function checkAvailability(array $domains): array
+    {
+        $out = array_fill_keys($domains, null);
+        foreach ($this->call('post', 'domains/available?checkType=FAST', array_values($domains))['domains'] ?? [] as $row) {
+            $name = strtolower((string) ($row['domain'] ?? ''));
+            if (array_key_exists($name, $out) && isset($row['available'])) {
+                $out[$name] = (bool) $row['available'];
+            }
+        }
+
+        return $out;
     }
 
     public function register(Domain $domain, int $years, array $nameservers, User $contact): void

@@ -5,6 +5,7 @@ namespace App\Services\Registrars\Drivers;
 use App\Models\Domain;
 use App\Models\Registrar;
 use App\Models\User;
+use App\Services\Domains\ChecksAvailability;
 use App\Services\Registrars\Contact;
 use App\Services\Registrars\ManagesDns;
 use App\Services\Registrars\RegistrarDriver;
@@ -36,7 +37,7 @@ use Throwable;
  * request-level Flag/Tag parameters. SRV is not in the setHosts record types, so SRV records are skipped.
  * Namecheap has no API to read the EPP code: it emails it to the registrant, so eppCode() says so.
  */
-class NamecheapDriver implements ManagesDns, RegistrarDriver
+class NamecheapDriver implements ChecksAvailability, ManagesDns, RegistrarDriver
 {
     public const HOST_TYPES = ['A', 'AAAA', 'CNAME', 'MX', 'TXT', 'CAA', 'NS'];
 
@@ -52,6 +53,26 @@ class NamecheapDriver implements ManagesDns, RegistrarDriver
         } catch (RegistrarException $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Domain search: namecheap.domains.check, DomainList (comma separated, up to 50) ->
+     * DomainCheckResult[Domain, Available, IsPremiumName]. Premium names have their own price: no clear answer.
+     */
+    public function checkAvailability(array $domains): array
+    {
+        $out = array_fill_keys($domains, null);
+        foreach (array_chunk($domains, 50) as $chunk) {
+            $xml = $this->call('namecheap.domains.check', ['DomainList' => implode(',', $chunk)]);
+            foreach ($xml->CommandResponse->DomainCheckResult ?? [] as $row) {
+                $name = strtolower((string) $row['Domain']);
+                if (array_key_exists($name, $out)) {
+                    $out[$name] = strtolower((string) $row['IsPremiumName']) === 'true' ? null : strtolower((string) $row['Available']) === 'true';
+                }
+            }
+        }
+
+        return $out;
     }
 
     public function register(Domain $domain, int $years, array $nameservers, User $contact): void

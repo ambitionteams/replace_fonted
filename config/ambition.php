@@ -176,6 +176,8 @@ return [
         // API driver (ResellerClub / Namecheap / etc.) plugs into the same interface.
         'availability_driver' => env('DOMAIN_AVAILABILITY_DRIVER', 'rdap'),
         'rdap_endpoint' => env('DOMAIN_RDAP_ENDPOINT', 'https://rdap.org/domain/'),
+        // IANA list of registry RDAP servers: names go straight to their registry (rdap_endpoint only as a retry). Empty = off.
+        'rdap_bootstrap' => env('DOMAIN_RDAP_BOOTSTRAP', 'https://data.iana.org/rdap/dns.json'),
         'cache_seconds' => 600,
         'timeout' => 6,
         'hero_tlds' => ['in', 'com', 'co.in'],

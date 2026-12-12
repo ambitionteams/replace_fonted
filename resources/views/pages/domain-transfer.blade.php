@@ -42,6 +42,15 @@
                 <p data-transfer-no hidden class="font-medium text-danger">We don't offer transfers for that extension yet. <a href="{{ route('contact') }}" class="underline">Ask us about it</a>.</p>
             </div>
 
+            {{-- Live check (same source as the domain search): a transfer needs a registered name. --}}
+            <div data-transfer-check hidden class="mt-3 flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm" aria-live="polite">
+                <span data-check-spin hidden class="mt-0.5 size-4 shrink-0 animate-spin rounded-full border-2 border-cobalt/25 border-t-cobalt" aria-hidden="true"></span>
+                <span data-check-ok hidden class="text-emerald-strong" aria-hidden="true"><x-lucide name="circle-check" class="size-5" /></span>
+                <span data-check-free hidden class="text-amber-strong" aria-hidden="true"><x-lucide name="circle-alert" class="size-5" /></span>
+                <p class="min-w-0 flex-1"><span data-check-text class="font-medium text-ink"></span>
+                    <a data-check-register hidden href="{{ route('domains.index') }}" class="mt-1 block font-semibold text-cobalt hover:underline">Register it instead</a></p>
+            </div>
+
             <x-ui.button variant="primary" size="lg" icon="shopping-cart" class="mt-5 w-full">Add transfer to cart</x-ui.button>
         </form>
     </x-slot:aside>
@@ -102,7 +111,45 @@
             $('[data-transfer-amount]').textContent = window.AH.formatMoney(prices[tld][code], code);
         }
     };
+    // Live check: registered names can be transferred; a free name should be registered instead.
+    const box = form.querySelector('[data-transfer-check]');
+    const show = (state, text) => {
+        box.hidden = !state;
+        if (!state) return;
+        box.className = 'mt-3 flex items-start gap-2.5 rounded-lg border px-4 py-3 text-sm ' + ({ ok: 'border-emerald/40 bg-emerald-tint', free: 'border-amber/40 bg-amber-tint', busy: 'border-line-sky bg-paper' }[state]);
+        box.querySelector('[data-check-spin]').hidden = state !== 'busy';
+        box.querySelector('[data-check-ok]').hidden = state !== 'ok';
+        box.querySelector('[data-check-free]').hidden = state !== 'free';
+        box.querySelector('[data-check-text]').textContent = text;
+    };
+    let timer, seq = 0;
+    const check = () => {
+        clearTimeout(timer);
+        const d = input.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+        const tld = d.includes('.') ? tlds.find((t) => d.endsWith('.' + t) && d.length > t.length + 1) : null;
+        box.querySelector('[data-check-register]').hidden = true;
+        if (!tld) return show(null);
+        timer = setTimeout(async () => {
+            const mine = ++seq;
+            show('busy', `Checking ${d}…`);
+            try {
+                const res = await fetch(@json(route('domains.check')) + '?domain=' + encodeURIComponent(d), { headers: { Accept: 'application/json' } });
+                const data = await res.json();
+                if (mine !== seq) return;
+                const status = res.ok ? data.results?.[0]?.status : null;
+                if (status === 'registered') show('ok', `${d} is registered, so it can be transferred. Get the EPP code from your current registrar.`);
+                else if (status === 'available') {
+                    show('free', `${d} is not registered yet, so there is nothing to transfer.`);
+                    const link = box.querySelector('[data-check-register]');
+                    link.href = @json(route('domains.index')) + '?domain=' + encodeURIComponent(d);
+                    link.hidden = false;
+                } else show(null);
+            } catch { if (mine === seq) show(null); }
+        }, 600);
+    };
     input.addEventListener('input', render);
+    input.addEventListener('input', check);
+    if (input.value.trim()) check();
     window.addEventListener('currency:change', render);
     render();
 </script>

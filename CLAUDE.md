@@ -259,7 +259,7 @@ app/Enums/BillingCycle.php        monthly…triennially, months(), label()
 app/Models/{Currency,HostingPlan,HostingPlanPrice,DomainTld,DomainTldPrice}.php
 app/Services/Pricing/PricingService.php   single read path (quote, amounts, tlds, format, clientConfig)
 app/Services/Pricing/CatalogCompiler.php  DB → normalised catalogue, config fallback, currency auto-convert
-app/Services/Domains/DomainAvailability.php  RDAP availability (registrar driver can replace lookup())
+app/Services/Domains/DomainAvailability.php  availability: source from DomainSearchSettings (Admin > Settings > Domain search: RDAP via IANA bootstrap, registrar ChecksAvailability, WhoisXML, custom JSON; RDAP fallback)
 app/Services/Cart/Cart.php        session cart (stores choices, prices recalculated)
 app/Http/Middleware/ResolveCurrency.php
 resources/js/currency.js          currency + billing-cycle engine

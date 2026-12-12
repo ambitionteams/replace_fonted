@@ -6,6 +6,7 @@
         'brand' => $staff->can('settings.brand') ? ['Brand', 'palette'] : null,
         'admin-url' => $staff->can('settings.admin_path') ? ['Admin URL', 'link'] : null,
         'order-alerts' => isset($alerts) && $staff->can('settings.notifications') ? ['Order alerts', 'bell'] : null,
+        'domain-search' => isset($domainSearch) && $staff->can('registrars.manage') ? ['Domain search', 'search'] : null,
     ]);
 @endphp
 
@@ -98,6 +99,10 @@
 
         @if (isset($alerts) && auth()->user()->can('settings.notifications'))
             @include('admin.partials.order-alerts')
+        @endif
+
+        @if (isset($domainSearch) && auth()->user()->can('registrars.manage'))
+            @include('admin.partials.domain-search')
         @endif
     </div>
 </div>

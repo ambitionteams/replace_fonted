@@ -17,9 +17,9 @@ class DomainController extends Controller
     }
 
     /**
-     * GET /domains/check?domain=example.in   -> that domain
+     * GET /domains/check?domain=example.in   -> that domain first, then the same name on the other featured TLDs
      * GET /domains/check?domain=example      -> the name across featured TLDs (checked concurrently)
-     * JSON only; the search component renders results client-side.
+     * JSON only; the search component renders results client-side (results.0 is the exact match).
      */
     public function check(Request $request, DomainAvailability $availability, PricingService $pricing): JsonResponse
     {
@@ -30,14 +30,20 @@ class DomainController extends Controller
             return response()->json(['message' => 'Use letters, numbers and hyphens only, like mybrand.in.'], 422);
         }
 
-        $targets = str_contains($domain, '.')
-            ? [$domain]
-            : array_map(fn ($t) => $domain.'.'.$t['tld'], $pricing->tlds(featuredOnly: true));
+        $featured = array_column($pricing->tlds(featuredOnly: true), 'tld');
+        if (str_contains($domain, '.')) {
+            // Suggest the same name on the other featured extensions (not for sub-domains like shop.brand.in).
+            $base = ($availability->split($domain) ?? [explode('.', $domain)[0]])[0];
+            $targets = array_values(array_unique([$domain, ...(str_contains($base, '.') ? [] : array_map(fn ($t) => $base.'.'.$t, $featured))]));
+        } else {
+            $targets = array_map(fn ($t) => $domain.'.'.$t, $featured);
+        }
 
         $results = array_map(function (array $r) use ($pricing) {
             if ($r['tld']) {
                 $r['register'] = $pricing->tldAmounts($r['tld'], 'register');
                 $r['renew'] = $pricing->tldAmounts($r['tld'], 'renew');
+                $r['transfer'] = $pricing->tldAmounts($r['tld'], 'transfer');
             }
 
             return $r;

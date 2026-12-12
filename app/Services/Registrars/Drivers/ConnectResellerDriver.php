@@ -5,6 +5,7 @@ namespace App\Services\Registrars\Drivers;
 use App\Models\Domain;
 use App\Models\Registrar;
 use App\Models\User;
+use App\Services\Domains\ChecksAvailability;
 use App\Services\Registrars\ManagesDns;
 use App\Services\Registrars\RegistrarDriver;
 use App\Services\Registrars\RegistrarException;
@@ -34,7 +35,7 @@ use Throwable;
  * shape of ViewEPPCode's "DomainSecretKey" answer, and the field names of a ViewDNSRecord row (several spellings are
  * read; with no record id the push stops rather than duplicate records). Test against a live account first.
  */
-class ConnectResellerDriver implements ManagesDns, RegistrarDriver
+class ConnectResellerDriver implements ChecksAvailability, ManagesDns, RegistrarDriver
 {
     private const BASE = 'https://api.connectreseller.com/ConnectReseller/ESHOP/';
 
@@ -49,6 +50,39 @@ class ConnectResellerDriver implements ManagesDns, RegistrarDriver
         } catch (RegistrarException $e) {
             return ['ok' => false, 'message' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Domain search: checkdomainavailable(websiteName), one GET per name, sent concurrently. statusCode 200 means
+     * available (testConnection relies on the same); any other answer whose message says the name is taken means
+     * registered; everything else is no clear answer.
+     */
+    public function checkAvailability(array $domains): array
+    {
+        $key = $this->registrar->credential('api_key');
+        if (! $key) {
+            throw new RegistrarException('Save the ConnectReseller API key at /admin/registrars.');
+        }
+        $responses = Http::pool(fn (\Illuminate\Http\Client\Pool $pool) => array_map(
+            fn (string $domain) => $pool->as($domain)->timeout((int) config('ambition.domains.timeout', 6))->acceptJson()
+                ->get(self::BASE.'checkdomainavailable', ['APIKey' => $key, 'websiteName' => $domain]),
+            $domains,
+        ));
+
+        $out = [];
+        foreach ($domains as $domain) {
+            $r = $responses[$domain] ?? null;
+            $json = $r instanceof \Illuminate\Http\Client\Response ? $r->json() : null;
+            $status = (int) data_get($json, 'responseMsg.statusCode', 0);
+            $message = strtolower((string) data_get($json, 'responseMsg.message', ''));
+            $out[$domain] = match (true) {
+                $status === 200 => true,
+                (bool) preg_match('/not available|unavailable|already (registered|taken|exists)|is registered|taken/', $message) => false,
+                default => null,
+            };
+        }
+
+        return $out;
     }
 
     public function register(Domain $domain, int $years, array $nameservers, User $contact): void
