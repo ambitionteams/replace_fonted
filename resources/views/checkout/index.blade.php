@@ -34,7 +34,36 @@
                                     </div>
                                     <x-money :amount="$line['amount']" :currency="$currency" class="font-bold text-ink" />
                                 </div>
-                                @if ($line['type'] === 'plan')
+                                @if ($line['type'] === 'plan' && ($line['seats'] ?? false))
+                                    {{-- Email: the mailboxes are created for this domain, with the first login below. --}}
+                                    @php
+                                        $sid = $line['id'];
+                                        $nameParts = explode(' ', trim($user->name), 2);
+                                        $old = fn ($k, $d = null) => old("email_setup.{$sid}.{$k}", $d);
+                                    @endphp
+                                    <fieldset class="mt-4 rounded-lg border border-line-sky bg-ice/60 p-4">
+                                        <legend class="flex items-center gap-2 px-1 text-sm font-semibold text-ink"><x-lucide name="mail" class="size-4 text-cobalt" />Email setup</legend>
+                                        <div class="grid gap-4 sm:grid-cols-2">
+                                            <x-form.field class="sm:col-span-2" :name="'plan_domain['.$sid.']'" :id="'pd-'.$sid" label="Your domain for email" :value="old('plan_domain.'.$sid, $suggestedDomain)"
+                                                          placeholder="yourbusiness.in" autocomplete="off" spellcheck="false" required
+                                                          hint="You need to own this domain. We show you the DNS records to add once your email is ready." />
+                                            <div class="sm:col-span-2">
+                                                <label for="es-u-{{ $sid }}" class="mb-2 block text-sm font-semibold text-ink">First email address (your admin login)</label>
+                                                <div class="flex h-9.5 max-w-md items-stretch overflow-hidden rounded-lg border border-input bg-paper shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25">
+                                                    <input id="es-u-{{ $sid }}" name="email_setup[{{ $sid }}][username]" value="{{ $old('username', 'admin') }}" autocomplete="off" spellcheck="false"
+                                                           class="min-w-0 flex-1 px-3 text-sm text-ink outline-none" aria-describedby="es-u-{{ $sid }}-hint">
+                                                    <span class="grid place-items-center border-l border-line-sky bg-cloud px-3 text-sm text-ink-soft" data-email-domain>@ your domain</span>
+                                                </div>
+                                                <p id="es-u-{{ $sid }}-hint" class="mt-2 text-sm">Letters, numbers, dots and dashes, for example admin or info.@if ($line['qty'] > 1) You create the other {{ $line['qty'] - 1 }} from your email admin.@endif</p>
+                                                @error('email_setup.'.$sid.'.username')<p class="field-error">{{ $message }}</p>@enderror
+                                            </div>
+                                            <x-form.field :name="'email_setup['.$sid.'][first_name]'" :id="'es-f-'.$sid" label="First name" :value="$old('first_name', $nameParts[0] ?? '')" autocomplete="given-name" required />
+                                            <x-form.field :name="'email_setup['.$sid.'][last_name]'" :id="'es-l-'.$sid" label="Last name" :value="$old('last_name', $nameParts[1] ?? '')" autocomplete="family-name" required />
+                                            <x-form.field class="sm:col-span-2" type="email" :name="'email_setup['.$sid.'][alternate_email]'" :id="'es-a-'.$sid" label="Recovery email" :value="$old('alternate_email', $user->email)"
+                                                          autocomplete="email" hint="Used to reset the admin password. Use an address that is not on this domain." />
+                                        </div>
+                                    </fieldset>
+                                @elseif ($line['type'] === 'plan')
                                     <x-form.field :name="'plan_domain['.$line['id'].']'" :id="'pd-'.$line['id']" label="Domain for this plan (optional)" :value="$suggestedDomain"
                                                   placeholder="yourbusiness.in" autocomplete="off" spellcheck="false" class="mt-3 max-w-sm" />
                                 @endif

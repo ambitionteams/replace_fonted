@@ -27,6 +27,7 @@ class SettingsController extends Controller
             'alerts' => app(\App\Services\Notify\NotifySettings::class)->form(), // order alerts (token never included)
             'emailVerification' => \App\Support\EmailVerification::required(),
             'domainSearch' => app(\App\Services\Domains\DomainSearchSettings::class)->form(), // domain search source (API key never included)
+            'emailProvider' => app(\App\Services\Email\ResellerClubSettings::class)->form() + \App\Http\Controllers\Admin\EmailProviderSettingsController::panel(), // ResellerClub (API key never included)
         ]);
     }
 

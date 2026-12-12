@@ -75,7 +75,7 @@
                                 <p id="pk-{{ $plan->id }}-hint" class="mt-2 text-sm">{{ $modules[$plan->server_module]['label'] ?? $plan->server_module }} package this plan creates.</p>
                             </div>
                         @else
-                            <x-form.field :name="$p.'[server_package]'" :id="'pk-'.$plan->id" label="Server package" :value="$plan->server_package" placeholder="ah_business" hint="Hosting: WHM or DirectAdmin package (Servers > Load packages turns this into a list). VPS: panel plan id, or per panel: virtualizor=3; solusvm=KVM-2G; proxmox=9000" />
+                            <x-form.field :name="$p.'[server_package]'" :id="'pk-'.$plan->id" label="Server package" :value="$plan->server_package" placeholder="ah_business" hint="Hosting: WHM or DirectAdmin package (Servers > Load packages turns this into a list). VPS: panel plan id, or per panel: virtualizor=3; solusvm=KVM-2G; proxmox=9000. Titan / Google Workspace: the ResellerClub plan ID (for example 1758)" />
                         @endif
                     </div>
 

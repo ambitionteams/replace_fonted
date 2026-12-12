@@ -94,6 +94,11 @@ class CheckoutController extends Controller
             'gateway' => ['required', Rule::in([...array_keys($this->gateways->forCurrency($currency)), 'wallet'])],
             'plan_domain' => ['array'],
             'plan_domain.*' => ['nullable', 'string', 'max:253'],
+            'email_setup' => ['array'],
+            'email_setup.*.username' => ['nullable', 'string', 'max:40'],
+            'email_setup.*.first_name' => ['nullable', 'string', 'max:40'],
+            'email_setup.*.last_name' => ['nullable', 'string', 'max:40'],
+            'email_setup.*.alternate_email' => ['nullable', 'string', 'max:190'],
             'terms' => ['accepted'],
         ], [
             'gateway.required' => 'Choose how you want to pay.',
@@ -102,6 +107,7 @@ class CheckoutController extends Controller
         ]);
 
         $planDomains = $this->planDomains($lines, $data['plan_domain'] ?? []);
+        $emailSetup = $this->emailSetup($lines, $data['email_setup'] ?? [], $planDomains);
         $this->ensureDomainsCanBeOrdered($lines, $availability);
 
         $eppCodes = [];
@@ -127,7 +133,7 @@ class CheckoutController extends Controller
             }
         }
 
-        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo, ['ip' => $request->ip()]);
+        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo, ['ip' => $request->ip(), 'email_setup' => $emailSetup]);
         $this->cart->clear();
 
         if ($data['gateway'] === 'wallet') {
@@ -164,6 +170,9 @@ class CheckoutController extends Controller
         $out = [];
         foreach ($lines as $line) {
             $raw = trim((string) ($input[$line['id']] ?? ''));
+            if ($line['type'] === 'plan' && ($line['seats'] ?? false) && $raw === '') {
+                throw ValidationException::withMessages(["plan_domain.{$line['id']}" => 'Enter the domain your email will use, like yourbusiness.in.']);
+            }
             if ($line['type'] !== 'plan' || $raw === '') {
                 continue;
             }
@@ -172,6 +181,45 @@ class CheckoutController extends Controller
                 throw ValidationException::withMessages(["plan_domain.{$line['id']}" => 'Enter a domain like yourbusiness.in, or leave it empty.']);
             }
             $out[$line['id']] = $domain;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Email lines: the first (admin) mailbox and the recovery address, kept on the service for the provider order.
+     *
+     * @return array<string, array{username: string, first_name: string, last_name: string, alternate_email: string}>
+     */
+    private function emailSetup(array $lines, array $input, array $planDomains): array
+    {
+        $out = [];
+        foreach ($lines as $line) {
+            if ($line['type'] !== 'plan' || ! ($line['seats'] ?? false)) {
+                continue;
+            }
+            $id = $line['id'];
+            $row = (array) ($input[$id] ?? []);
+            $username = strtolower(trim((string) ($row['username'] ?? '')));
+            $errors = [];
+            if (! preg_match('/^[a-z0-9](?:[a-z0-9._-]{0,38}[a-z0-9])?$/', $username)) {
+                $errors["email_setup.{$id}.username"] = 'Use letters, numbers, dots or dashes, like admin or info.';
+            }
+            foreach (['first_name' => 'first name', 'last_name' => 'last name'] as $key => $label) {
+                if (trim((string) ($row[$key] ?? '')) === '') {
+                    $errors["email_setup.{$id}.{$key}"] = "Enter the {$label}.";
+                }
+            }
+            $alternate = trim((string) ($row['alternate_email'] ?? ''));
+            if (! filter_var($alternate, FILTER_VALIDATE_EMAIL)) {
+                $errors["email_setup.{$id}.alternate_email"] = 'Enter a recovery email address.';
+            } elseif (isset($planDomains[$id]) && str_ends_with(strtolower($alternate), '@'.$planDomains[$id])) {
+                $errors["email_setup.{$id}.alternate_email"] = 'Use a recovery address that is not on '.$planDomains[$id].'.';
+            }
+            if ($errors) {
+                throw ValidationException::withMessages($errors);
+            }
+            $out[$id] = ['username' => $username, 'first_name' => trim((string) $row['first_name']), 'last_name' => trim((string) $row['last_name']), 'alternate_email' => $alternate];
         }
 
         return $out;

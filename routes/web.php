@@ -82,6 +82,7 @@ Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
 Route::post('/cart/promo', [CartController::class, 'applyPromo'])->middleware('throttle:10,1,cart.promo')->name('cart.promo');
 Route::delete('/cart/promo', [CartController::class, 'removePromo'])->name('cart.promo.remove');
 Route::post('/cart/{id}/cycle', [CartController::class, 'cycle'])->name('cart.cycle');
+Route::post('/cart/{id}/quantity', [CartController::class, 'quantity'])->name('cart.quantity');
 Route::delete('/cart/{id}', [CartController::class, 'remove'])->name('cart.remove');
 
 // Accounts
@@ -123,6 +124,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/services/{service}/upgrade', [Client\ServiceController::class, 'upgrade'])->name('services.upgrade');
         Route::post('/services/{service}/downgrade', [Client\ServiceController::class, 'downgrade'])->name('services.downgrade');
         Route::post('/services/{service}/sso', [Client\ServiceController::class, 'sso'])->middleware('throttle:10,1,services.sso')->name('services.sso');
+        Route::post('/services/{service}/email-password', [Client\ServiceController::class, 'emailPassword'])->middleware('throttle:10,1,services.email-password')->name('services.email-password');
 
         Route::get('/domains', [Client\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/{domain}', [Client\DomainController::class, 'show'])->name('domains.show');
@@ -240,6 +242,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/services/export', [Admin\ServiceController::class, 'export'])->name('services.export');
         Route::post('/services/bulk', [Admin\ServiceController::class, 'bulk'])->middleware('throttle:30,1,admin.services.bulk')->name('services.bulk');
         Route::post('/services/{service}/action', [Admin\ServiceController::class, 'action'])->name('services.action');
+        Route::put('/services/{service}/email', [Admin\ServiceController::class, 'email'])->whereNumber('service')->name('services.email');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/export', [Admin\DomainController::class, 'export'])->name('domains.export');
         Route::post('/domains/bulk', [Admin\DomainController::class, 'bulk'])->middleware('throttle:30,1,admin.domains.bulk')->name('domains.bulk');
@@ -374,6 +377,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
         Route::put('/settings/domain-search', [Admin\DomainSearchSettingsController::class, 'update'])->name('settings.domain-search');
         Route::post('/settings/domain-search/test', [Admin\DomainSearchSettingsController::class, 'test'])->middleware('throttle:10,1,admin.settings.domain-search.test')->name('settings.domain-search.test');
+        Route::put('/settings/email-provider', [Admin\EmailProviderSettingsController::class, 'update'])->name('settings.email-provider');
+        Route::post('/settings/email-provider/balance', [Admin\EmailProviderSettingsController::class, 'balance'])->middleware('throttle:10,1,admin.settings.email-provider.balance')->name('settings.email-provider.balance');
         Route::post('/settings/order-alerts/test', [Admin\NotificationSettingsController::class, 'test'])->middleware('throttle:5,1,admin.settings.alerts.test')->name('settings.alerts.test');
         Route::post('/settings/order-alerts/test-mail', [Admin\NotificationSettingsController::class, 'testMail'])->middleware('throttle:5,1,admin.settings.alerts.test-mail')->name('settings.alerts.test-mail');
 

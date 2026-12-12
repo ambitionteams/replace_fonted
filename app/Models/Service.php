@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Service extends Model
 {
     protected $fillable = [
-        'user_id', 'order_id', 'plan_slug', 'group', 'cycle', 'domain', 'status', 'currency',
+        'user_id', 'order_id', 'plan_slug', 'group', 'cycle', 'quantity', 'provider_order_id', 'provider_data', 'domain', 'status', 'currency',
         'recurring_amount', 'first_payment_amount', 'activated_at', 'next_due_at', 'server_id', 'username', 'password', 'pending_plan_slug',
         'suspended_at', 'suspension_reason', 'terminated_at', 'provisioning_error', 'legacy_whmcs_service_id', 'vps_node_id', 'vm_id', 'ip_address',
     ];
@@ -27,6 +27,8 @@ class Service extends Model
         'suspended_at' => 'datetime',
         'terminated_at' => 'datetime',
         'password' => 'encrypted',
+        'provider_data' => 'array',
+        'quantity' => 'integer',
     ];
 
     public function server(): BelongsTo
@@ -60,6 +62,19 @@ class Service extends Model
     public function isServer(): bool
     {
         return in_array($this->group, self::SERVER_GROUPS, true) || $this->vps_node_id !== null;
+    }
+
+    /** Groups sold per mailbox / user: the cart asks how many, the order asks for the email setup details. */
+    public const SEAT_GROUPS = ['email', 'workspace'];
+
+    public function isEmail(): bool
+    {
+        return in_array($this->group, self::SEAT_GROUPS, true);
+    }
+
+    public function providerData(string $key, mixed $default = null): mixed
+    {
+        return data_get($this->provider_data ?? [], $key, $default);
     }
 
     public function user(): BelongsTo

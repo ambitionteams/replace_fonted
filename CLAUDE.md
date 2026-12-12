@@ -157,6 +157,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   reconcile with `remote_id`; PowerDNS RRset REPLACE/DELETE). Domains without a zone still push to the registrar DNS. Default
   nameservers = `billing.nameservers`, edited at `/admin/dns/providers` (site_settings `nameservers`). Live NS checks go through
   `NsLookup` (faked in tests). Zone editor UI = `components/dns/zone-editor` (+ `record-form`, `nameservers`) for admin and client.
+- **Email products (owner, 2026-12-12):** Titan Business Email / Google Workspace are bought from ResellerClub only through `EmailProvisioner` (plan Provisioning `titan` / `gworkspace`, package = ResellerClub plan ID; account at `/{admin}/settings#email-provider`, key encrypted + write-only). After payment it checks the ResellerClub balance, buys, activates and shows the login in the client dashboard; otherwise the service stays pending and the team gets Telegram + mail (`EmailOrderAlerts`). Never tell the client why an order waits (no "funds", no provider name). Passwords: encrypted in `services.password`, shown to the client only in the POST response. API paths live in `config/email_providers.php`.
 - **VPS control:** only through `VpsManager` (audits every action, returns `[ok, client message]`, technical errors go to the
   audit log). New root/VNC passwords are shown only in the POST response: never stored, flashed or logged. The `simulator` driver
   is refused in production. Features a panel lacks are hidden via `supports()`.
@@ -325,6 +326,7 @@ tests/Feature/{WhiteLabelTest,Security/*,Automation/*,Admin/*}.php
 
 # Phase 6: client portal, VPS control panel, theme manager
 app/Http/Controllers/Client/{Dashboard,Search,Vps,SshKey}Controller.php + app/Services/Client/Notifications.php   KPIs, Pay all, search, bell
+app/Services/Email/{ResellerClubSettings,ResellerClubClient,EmailProvisioner}.php + config/email_providers.php + Admin\EmailProviderSettingsController   ResellerClub email (Titan / Google Workspace)
 app/Services/Virtualization/{VpsDriverInterface,VpsManager,VpsStatus,VncConsole}.php + Drivers/{Virtualizor,Proxmox,SolusVm,Simulator}Driver.php
 app/Models/{VpsNode,SshKey}.php + config/virtualization.php (OS list, status cache, poll interval)   /admin/vps-nodes (encrypted creds)
 resources/views/dashboard/vps/{index,show}.blade.php   power, OS reinstall, root password, SSH keys, telemetry, noVNC console

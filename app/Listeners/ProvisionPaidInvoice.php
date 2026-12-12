@@ -43,6 +43,9 @@ class ProvisionPaidInvoice implements ShouldQueue
 
     private function renewed(Service $service, array $meta): void
     {
+        if ($service->provider_order_id && \App\Services\Email\EmailProvisioner::handles($service->providerData('module'))) {
+            app(\App\Services\Email\EmailProvisioner::class)->renew($service);
+        }
         if (isset($meta['to_plan'])) {
             $this->provisioner->changePackage($service, $service->plan_slug);
         }

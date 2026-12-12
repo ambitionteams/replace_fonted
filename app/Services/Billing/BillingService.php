@@ -103,6 +103,8 @@ class BillingService
                         'group' => $line['group'],
                         'cycle' => $line['cycle'],
                         'domain' => $planDomains[$line['id']] ?? null,
+                        'quantity' => (int) ($line['qty'] ?? 1),
+                        'provider_data' => isset($options['email_setup'][$line['id']]) ? ['setup' => $options['email_setup'][$line['id']]] : null,
                         'status' => 'pending',
                         'currency' => $currency,
                         'recurring_amount' => $line['renewal'],

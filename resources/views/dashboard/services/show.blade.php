@@ -43,6 +43,97 @@
     </section>
 @endif
 
+{{-- ============================== BUSINESS EMAIL ============================== --}}
+@if ($service->isEmail())
+    @php
+        $seatWord = $service->group === 'workspace' ? 'user' : 'mailbox';
+        $setup = (array) $service->providerData('setup', []);
+    @endphp
+    @if ($service->status === 'pending')
+        <section aria-labelledby="h-email-setup" class="mb-6 flex flex-col gap-4 rounded-xl border border-cobalt/20 bg-paper p-5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:p-6">
+            <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10"><x-lucide name="loader" class="size-6 motion-safe:animate-spin" /></span>
+            <div class="min-w-0">
+                <h2 id="h-email-setup" class="font-display text-lg font-semibold text-ink">We're setting up your email</h2>
+                <p class="text-sm">{{ $service->quantity }} {{ str($seatWord)->plural((int) $service->quantity) }} for <span class="font-semibold text-ink">{{ $service->domain ?: 'your domain' }}</span>@if (! empty($setup['username'])), starting with <span class="font-semibold text-ink">{{ $setup['username'] }}{{ $service->domain ? '@'.$service->domain : '' }}</span>@endif.
+                    @if ($openInvoice || ! $service->activated_at) Your login details appear here as soon as it is ready, and we email you. @endif</p>
+            </div>
+        </section>
+    @elseif (in_array($service->status, ['active', 'suspended'], true))
+        <section aria-labelledby="h-email-login" class="mb-6 overflow-hidden rounded-xl border border-cobalt/20 bg-paper shadow-[var(--shadow-card)]">
+            <div class="flex flex-col gap-4 p-5 sm:p-6 lg:flex-row lg:items-center">
+                <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-linear-to-br from-cobalt to-indigo text-paper"><x-lucide name="mail" class="size-6" /></span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="h-email-login" class="font-display text-lg font-semibold text-ink">Your business email</h2>
+                    <p class="text-sm">{{ $service->quantity }} {{ str($seatWord)->plural((int) $service->quantity) }} on <span class="font-semibold text-ink">{{ $service->domain }}</span>.
+                        @if ($service->status === 'suspended')<span class="font-medium text-amber-strong">Paused while the service is suspended. Pay the open invoice to restore it.</span>@endif</p>
+                </div>
+                @if ($service->status === 'active')
+                    <div class="flex flex-col gap-2 sm:flex-row">
+                        @if ($emailLinks['webmail'])<x-ui.button variant="primary" size="lg" icon="mail-open" :href="$emailLinks['webmail']" target="_blank" rel="noopener">Open webmail</x-ui.button>@endif
+                        @if ($emailLinks['admin'])<x-ui.button variant="outline" size="lg" icon="settings" :href="$emailLinks['admin']" target="_blank" rel="noopener">Email admin</x-ui.button>@endif
+                    </div>
+                @endif
+            </div>
+            @if ($service->status === 'active')
+                <div class="grid gap-3 border-t border-line-sky bg-ice/60 p-5 sm:grid-cols-3 sm:p-6">
+                    @if (filled($service->username))
+                        <div class="rounded-lg border border-line-sky bg-paper px-4 py-3">
+                            <p class="text-sm">Admin login</p>
+                            <p class="mt-0.5 break-all font-semibold text-ink">{{ $service->username }}</p>
+                        </div>
+                        <div class="rounded-lg border border-line-sky bg-paper px-4 py-3">
+                            <p class="text-sm">Password</p>
+                            @if ($emailPassword)
+                                <p class="mt-0.5 flex items-center gap-2"><span class="break-all font-mono font-semibold text-ink" data-copy-value>{{ $emailPassword }}</span></p>
+                                <p class="mt-1 text-sm">Shown once. Change it after your first login.</p>
+                            @elseif (filled($service->password))
+                                <form method="POST" action="{{ route('dashboard.services.email-password', $service) }}" class="mt-1">
+                                    @csrf
+                                    <x-ui.button variant="link" icon="eye">Show password</x-ui.button>
+                                </form>
+                            @else
+                                <p class="mt-0.5 text-sm">Set when you first sign in.</p>
+                            @endif
+                        </div>
+                    @else
+                        <div class="rounded-lg border border-line-sky bg-paper px-4 py-3 sm:col-span-2">
+                            <p class="text-sm">Admin login</p>
+                            <p class="mt-0.5 font-semibold text-ink">Our team is adding your login details. They appear here shortly.</p>
+                        </div>
+                    @endif
+                    <div class="rounded-lg border border-line-sky bg-paper px-4 py-3">
+                        <p class="text-sm">Mail apps</p>
+                        <p class="mt-0.5 font-semibold text-ink">iOS, Android, Outlook</p>
+                        <p class="text-sm">Sign in with the same login.</p>
+                    </div>
+                </div>
+                @if ($emailDns)
+                    <div class="border-t border-line-sky p-5 sm:p-6">
+                        <h3 class="font-display text-base font-semibold text-ink">DNS records for {{ $service->domain }}</h3>
+                        <p class="mt-1 text-sm">Add these at the place that manages your domain's DNS so email reaches your new mailboxes. If your domain's DNS is with us, open a ticket and we add them for you.</p>
+                        <div class="mt-3 overflow-x-auto rounded-lg border border-line-sky">
+                            <table class="ui-table min-w-[34rem]">
+                                <caption class="sr-only">DNS records to add</caption>
+                                <thead><tr><th scope="col">Type</th><th scope="col">Host</th><th scope="col">Value</th><th scope="col">Priority</th></tr></thead>
+                                <tbody>
+                                    @foreach ($emailDns as $record)
+                                        <tr>
+                                            <td><x-ui.badge variant="info">{{ $record['type'] }}</x-ui.badge></td>
+                                            <td class="font-mono text-sm text-ink">{{ $record['host'] ?? '@' }}</td>
+                                            <td class="font-mono text-sm text-ink [overflow-wrap:anywhere]">{{ $record['value'] }}</td>
+                                            <td class="text-sm">{{ $record['priority'] ?? '—' }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endif
+            @endif
+        </section>
+    @endif
+@endif
+
 <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
     <div class="min-w-0 space-y-6">
         {{-- ============================== BILLING ============================== --}}

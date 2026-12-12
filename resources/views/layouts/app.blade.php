@@ -53,11 +53,11 @@
 
     {{-- ============================== HEADER ============================== --}}
     <header class="glass sticky top-0 z-50 print:hidden">
-        <div class="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-3 pb-1.5 lg:flex-nowrap lg:py-3 xl:gap-6">
+        <div class="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 md:pb-1.5 lg:flex-nowrap lg:py-3 xl:gap-6">
             <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home" class="shrink-0"><x-logo /></a>
 
-            {{-- Primary nav, like the live site: Domains, Hosting, VPS, AI VPS, Email. Always visible: inline from lg up, its own row under the logo below lg. Agency is in the footer. --}}
-            <nav aria-label="Primary" class="order-last -mx-2 w-[calc(100%+1rem)] overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible">
+            {{-- Primary nav, like the live site: Domains, Hosting, VPS, AI VPS, Email. Inline from lg up, its own row under the logo on tablets (md), and on phones only in the menu drawer (owner, 2026-12-12). Agency is in the footer. --}}
+            <nav aria-label="Primary" class="order-last max-md:hidden -mx-2 w-[calc(100%+1rem)] overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible">
                 <ul class="flex items-center justify-between gap-0 whitespace-nowrap sm:gap-0.5 text-[15px] font-semibold text-ink max-[400px]:text-sm sm:justify-center sm:text-base lg:justify-start">
                     <li data-menu-item>
                         <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-domains"
@@ -120,36 +120,60 @@
             </div>
         </div>
 
-        {{-- Mobile drawer --}}
-        <div id="mobile-drawer" class="max-h-[calc(100dvh-7.5rem)] overflow-y-auto border-t border-line-sky bg-paper px-4 pb-8 pt-4 lg:hidden" hidden>
-            <x-currency-switcher align="left" class="w-fit sm:hidden" />
-            <p class="sb-group mt-6">Domains</p>
-            <ul class="grid gap-0.5">
-                <li><a href="{{ route('domains.index') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Domain search</a></li>
-                <li><a href="{{ route('domains.transfer') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Domain transfer</a></li>
-                <li><a href="{{ route('offers') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Domain offers</a></li>
-            </ul>
-            @foreach (['hosting', 'cloud', 'ai', 'security'] as $key)
-                @if ($key === 'ai')
-                    <ul class="mt-4 grid gap-0.5 border-t border-line-sky pt-4">
-                        <li><a href="{{ route('hosting.agent') }}" class="flex h-11 items-center gap-2 rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide name="bot" class="size-4" /></span>AI VPS</a></li>
-                    </ul>
-                    @continue
-                @endif
-                <p class="sb-group mt-6">{{ $menu[$key]['label'] }}</p>
-                <ul class="grid gap-0.5">
-                    @foreach ($menu[$key]['groups'] as $group)
-                        @php $item = $productLink($group); @endphp
-                        <li><a href="{{ $item['url'] }}" class="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2.5 py-2 font-semibold text-ink hover:bg-cloud hover:text-cobalt"><span class="flex items-center gap-2.5"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icons[$group] ?? 'server'" class="size-4" /></span>{{ $item['name'] }}</span>
-                            @if ($item['slug'])<span class="text-sm font-medium text-ink-soft">from <x-price :plan="$item['slug']" class="text-ink" />{{ $item['unit'] }}</span>@endif
-                        </a></li>
+        {{-- Mobile drawer: on phones the whole menu lives here, in the header's order (Domains, Hosting, VPS, AI VPS, Email), as an accordion. --}}
+        <div id="mobile-drawer" class="max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain border-t border-line-sky bg-paper px-4 pb-8 pt-3 md:max-h-[calc(100dvh-7.5rem)] lg:hidden" hidden>
+            <nav aria-label="Menu">
+                <ul class="divide-y divide-line-sky">
+                    <li>
+                        <details class="drawer-section group" name="drawer-menu">
+                            <summary class="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-2 font-display text-lg font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                                <span class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide name="globe" class="size-4.5" /></span>Domains</span>
+                                <x-icon.chevron class="size-5 text-ink-soft transition-transform group-open:rotate-180" />
+                            </summary>
+                            <ul class="grid gap-0.5 pb-3 pl-12">
+                                <li><a href="{{ route('domains.index') }}" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Search for a domain</a></li>
+                                <li><a href="{{ route('domains.transfer') }}" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Transfer a domain</a></li>
+                                <li><a href="{{ route('domains.index') }}#pricing" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Domain pricing</a></li>
+                                <li><a href="{{ route('offers') }}" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Domain offers</a></li>
+                            </ul>
+                        </details>
+                    </li>
+                    @foreach (['hosting' => 'server', 'cloud' => 'cpu', 'ai' => 'bot', 'security' => 'mail'] as $key => $sectionIcon)
+                        <li>
+                            @if ($key === 'ai')
+                                <a href="{{ route('hosting.agent') }}" class="flex min-h-13 items-center gap-3 py-2 font-display text-lg font-semibold text-ink hover:text-cobalt" @if (request()->routeIs('hosting.agent')) aria-current="page" @endif>
+                                    <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$sectionIcon" class="size-4.5" /></span>AI VPS
+                                </a>
+                                @continue
+                            @endif
+                            <details class="drawer-section group" name="drawer-menu">
+                                <summary class="flex min-h-13 cursor-pointer list-none items-center justify-between gap-3 py-2 font-display text-lg font-semibold text-ink [&::-webkit-details-marker]:hidden">
+                                    <span class="flex items-center gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$sectionIcon" class="size-4.5" /></span>{{ $menu[$key]['label'] }}</span>
+                                    <x-icon.chevron class="size-5 text-ink-soft transition-transform group-open:rotate-180" />
+                                </summary>
+                                <ul class="grid gap-0.5 pb-3 pl-12">
+                                    @foreach ($menu[$key]['groups'] as $group)
+                                        @php $item = $productLink($group); @endphp
+                                        <li><a href="{{ $item['url'] }}" class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 rounded-lg px-2.5 py-2 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">
+                                            <span class="flex items-center gap-2"><x-lucide :name="$icons[$group] ?? 'server'" class="size-4 text-cobalt" />{{ $item['name'] }}</span>
+                                            @if ($item['slug'])<span class="text-sm font-medium text-ink-soft">from <x-price :plan="$item['slug']" class="text-ink" />{{ $item['unit'] }}</span>@endif
+                                        </a></li>
+                                    @endforeach
+                                </ul>
+                            </details>
+                        </li>
                     @endforeach
+                    <li>
+                        <a href="{{ route('sales') }}" class="flex min-h-13 items-center gap-3 py-2 font-display text-lg font-semibold text-ink hover:text-cobalt">
+                            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide name="headset" class="size-4.5" /></span>Contact sales
+                        </a>
+                    </li>
                 </ul>
-            @endforeach
-            <ul class="mt-4 grid gap-0.5 border-t border-line-sky pt-4">
-                <li><a href="{{ route('sales') }}" class="flex h-11 items-center rounded-lg px-2.5 font-semibold text-ink hover:bg-cloud hover:text-cobalt">Contact sales</a></li>
-            </ul>
-            <a href="{{ $clientArea }}" class="btn-primary mt-6 w-full py-2.5">{{ auth()->check() ? 'Client area' : 'Login' }}</a>
+            </nav>
+            <div class="mt-4 border-t border-line-sky pt-5 sm:hidden">
+                <x-currency-switcher align="left" class="w-fit" />
+            </div>
+            <a href="{{ $clientArea }}" class="btn-primary mt-4 w-full py-3">{{ auth()->check() ? 'Client area' : 'Login' }}</a>
         </div>
     </header>
 

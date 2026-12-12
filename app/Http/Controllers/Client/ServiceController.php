@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Services\Billing\BillingService;
+use App\Services\Email\EmailProvisioner;
 use App\Services\Pricing\PricingService;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Provisioning\ProvisioningException;
@@ -32,17 +33,32 @@ class ServiceController extends Controller
         ]);
     }
 
-    public function show(Service $service): View
+    /** $emailPassword is passed only by the POST that asked to see it (emailPassword()), never stored in the session. */
+    public function show(Service $service, ?string $emailPassword = null): View
     {
         $this->own($service);
+        $email = $service->isEmail() ? app(EmailProvisioner::class) : null;
 
         return view('dashboard.services.show', [
             'service' => $service,
+            'emailLinks' => $email?->links($service),
+            'emailDns' => $email?->dnsRecords($service) ?? [],
+            'emailPassword' => $emailPassword,
             'upgrades' => $service->pending_plan_slug ? [] : $this->billing->upgradeOptions($service),
             'downgrades' => $this->billing->downgradeOptions($service),
             'pendingPlan' => $service->pending_plan_slug ? $this->pricing->plan($service->pending_plan_slug) : null,
             'openInvoice' => $service->openInvoice(),
         ]);
+    }
+
+    /** Shows the email admin password once, in this response only. */
+    public function emailPassword(Service $service): View
+    {
+        $this->own($service);
+        abort_unless($service->isEmail() && $service->status === 'active' && filled($service->username) && filled($service->password), 404);
+        Audit::log('service.email_password_viewed', $service);
+
+        return $this->show($service, (string) $service->password);
     }
 
     public function renew(Service $service): RedirectResponse

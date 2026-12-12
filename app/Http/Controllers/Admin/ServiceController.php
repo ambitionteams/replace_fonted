@@ -155,6 +155,71 @@ class ServiceController extends Controller
             : 'The control panel refused it: '.$service->fresh()->provisioning_error);
     }
 
+    /**
+     * Email bought by hand (or a login the API could not create): order id, admin login, password (write-only, blank
+     * keeps it), links and DNS records. "activate" turns a pending service active and emails the client.
+     */
+    public function email(Request $request, Service $service): RedirectResponse
+    {
+        abort_unless($service->isEmail(), 404);
+        $data = $request->validate([
+            'provider_order_id' => ['nullable', 'string', 'max:64'],
+            'username' => ['nullable', 'email', 'max:190'],
+            'password' => ['nullable', 'string', 'max:190'],
+            'webmail' => ['nullable', 'url:https', 'max:300'],
+            'admin_link' => ['nullable', 'url:https', 'max:300'],
+            'dns' => ['nullable', 'string', 'max:4000'],
+            'activate' => ['nullable', 'boolean'],
+        ]);
+
+        $dns = [];
+        foreach (preg_split('/\R/', trim((string) ($data['dns'] ?? ''))) ?: [] as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            $parts = preg_split('/\s+/', trim($line), 3);
+            $type = strtoupper($parts[0] ?? '');
+            if (! in_array($type, ['MX', 'TXT', 'CNAME', 'SRV'], true) || count($parts) < 3) {
+                return back()->withInput()->withErrors(['dns' => "Use TYPE HOST VALUE [PRIORITY] on each line, e.g. MX @ mx1.titan.email 10 (got: {$line})."]);
+            }
+            $value = $parts[2];
+            $priority = null;
+            if ($type !== 'TXT' && preg_match('/^(.*\S)\s+(\d{1,5})$/', $value, $m)) {
+                [$value, $priority] = [$m[1], (int) $m[2]];
+            }
+            $dns[] = ['type' => $type, 'host' => $parts[1], 'value' => $value, 'priority' => $priority];
+        }
+
+        $fill = [
+            'provider_order_id' => ($data['provider_order_id'] ?? null) ?: $service->provider_order_id,
+            'username' => ($data['username'] ?? null) ?: $service->username,
+            'provider_data' => array_replace((array) $service->provider_data, [
+                'links' => array_filter(['webmail' => $data['webmail'] ?? null, 'admin' => $data['admin_link'] ?? null]),
+                'dns' => $dns,
+                'login_error' => null,
+            ]),
+        ];
+        if (filled($data['password'] ?? null)) {
+            $fill['password'] = $data['password'];
+        }
+        $activate = ($data['activate'] ?? false) && $service->status === 'pending';
+        if ($activate) {
+            $fill += ['status' => 'active', 'activated_at' => $service->activated_at ?? now(), 'provisioning_error' => null];
+        }
+        $service->forceFill($fill)->save();
+        Audit::log('service.email_details_saved', $service, ['order_id' => $service->provider_order_id, 'password' => filled($data['password'] ?? null) ? 'replaced' : 'unchanged', 'activated' => $activate]);
+
+        if ($activate) {
+            try {
+                \Illuminate\Support\Facades\Mail::to($service->user->email)->send(new \App\Mail\EmailServiceReady($service));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return back()->with('status', $activate ? 'Saved. The service is active and the client was emailed.' : 'Email details saved.');
+    }
+
     private function filteredQuery(Request $request): Builder
     {
         $q = trim((string) $request->query('q'));

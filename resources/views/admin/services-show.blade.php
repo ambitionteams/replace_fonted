@@ -4,7 +4,8 @@
     $staff = auth()->user();
     $billing = $staff->hasPermission('services.manage');
     $isVps = $service->isServer() || ($automation['module'] ?? null) === \App\Services\Provisioning\Provisioner::VPS_MODULE;
-    $built = $isVps ? filled($service->vm_id) : (bool) $service->server_id;
+    $isEmailProduct = \App\Services\Email\EmailProvisioner::handles($automation['module'] ?? null);
+    $built = $isEmailProduct ? (filled($service->provider_order_id) && $service->status === 'active') : ($isVps ? filled($service->vm_id) : (bool) $service->server_id);
     $canProvision = $automation && ! $built && in_array($service->status, ['active', 'pending'], true);
     if ($panel) {
         $pills = ['running' => ['Running', 'pill-good'], 'stopped' => ['Stopped', 'pill-muted'], 'suspended' => ['Suspended', 'pill-bad'], 'unknown' => ['Status unknown', 'pill-warn']]; // same classes ui.js writes on refresh
@@ -29,7 +30,7 @@
             <form id="svc-actions" method="POST" action="{{ route('admin.services.action', $service) }}" class="flex flex-wrap gap-2">
                 @csrf
                 @if ($canProvision)
-                    <x-ui.button variant="primary" name="action" value="provision" :icon="$service->provisioning_error ? 'rotate-cw' : 'plus'">{{ $service->provisioning_error ? 'Retry provisioning' : ($isVps ? 'Create VM now' : 'Create account') }}</x-ui.button>
+                    <x-ui.button variant="primary" name="action" value="provision" :icon="$service->provisioning_error ? 'rotate-cw' : 'plus'">{{ $isEmailProduct ? ($service->provisioning_error ? 'Retry purchase' : 'Buy at ResellerClub now') : ($service->provisioning_error ? 'Retry provisioning' : ($isVps ? 'Create VM now' : 'Create account')) }}</x-ui.button>
                 @endif
                 @if ($service->status === 'suspended')<x-ui.button variant="outline" name="action" value="unsuspend" icon="circle-play">Unsuspend</x-ui.button>@endif
             </form>
@@ -59,7 +60,55 @@
 @endif
 
 @if ($service->provisioning_error)
-    <x-ui.alert variant="destructive" title="Provisioning failed" class="mb-6"><span class="break-words">{{ $service->provisioning_error }}</span></x-ui.alert>
+    <x-ui.alert variant="destructive" :title="$service->isEmail() ? 'Email order waiting for staff (the client is not told why)' : 'Provisioning failed'" class="mb-6"><span class="break-words">{{ $service->provisioning_error }}</span></x-ui.alert>
+@endif
+
+@if ($service->isEmail())
+    @php
+        $setup = (array) $service->providerData('setup', []);
+        $dnsText = collect((array) $service->providerData('dns', []))->map(fn ($r) => trim(($r['type'] ?? '').' '.($r['host'] ?? '@').' '.($r['value'] ?? '').' '.($r['priority'] ?? '')))->implode("\n");
+    @endphp
+    <x-ui.card as="section" class="mb-6 min-w-0" aria-labelledby="h-email" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-email">Business email</x-ui.card.title>
+            <x-ui.card.description>{{ $service->quantity }} {{ str($service->group === 'workspace' ? 'user' : 'mailbox')->plural((int) $service->quantity) }} · {{ $isEmailProduct ? 'bought automatically from ResellerClub' : 'manual (set the plan\'s Provisioning at Pricing to automate it)' }}</x-ui.card.description>
+        </x-ui.card.header>
+        <dl class="grid divide-y divide-line-sky text-sm md:grid-cols-2 md:divide-y-0">
+            <div class="{{ $row }}"><dt>ResellerClub order</dt><dd class="font-semibold text-ink">{{ $service->provider_order_id ?: 'Not bought yet' }}</dd></div>
+            <div class="{{ $row }}"><dt>Admin login</dt><dd class="break-all font-semibold text-ink">{{ $service->username ?: (! empty($setup['username']) && $service->domain ? $setup['username'].'@'.$service->domain.' (asked for)' : '–') }}</dd></div>
+            <div class="{{ $row }}"><dt>Client's name</dt><dd class="font-semibold text-ink">{{ trim(($setup['first_name'] ?? '').' '.($setup['last_name'] ?? '')) ?: '–' }}</dd></div>
+            <div class="{{ $row }}"><dt>Recovery email</dt><dd class="break-all font-semibold text-ink">{{ $setup['alternate_email'] ?? '–' }}</dd></div>
+            @if ($balance = $service->providerData('balance_checked'))
+                <div class="{{ $row }}"><dt>Balance at order</dt><dd class="font-semibold text-ink">{{ trim(($balance['currency'] ?? '').' '.number_format((float) ($balance['available'] ?? 0), 2)) }}</dd></div>
+            @endif
+            @if ($loginError = $service->providerData('login_error'))
+                <div class="{{ $row }} md:col-span-2"><dt>Login note</dt><dd class="break-words font-semibold text-amber-strong">{{ $loginError }}</dd></div>
+            @endif
+        </dl>
+        @if ($billing)
+            <form method="POST" action="{{ route('admin.services.email', $service) }}" class="border-t border-line-sky" novalidate>
+                @csrf @method('PUT')
+                <div class="grid gap-4 p-6 md:grid-cols-2">
+                    <p class="text-sm md:col-span-2">Bought it by hand, or the login could not be made automatically? Save the details here: the client sees them in their dashboard (the password stays encrypted and is shown to them only on request).</p>
+                    <x-form.field name="provider_order_id" id="em-order" label="ResellerClub order ID" :value="old('provider_order_id', $service->provider_order_id)" spellcheck="false" />
+                    <x-form.field name="username" id="em-user" type="email" label="Admin login (email)" :value="old('username', $service->username)" spellcheck="false" />
+                    <x-form.field name="password" id="em-pass" type="password" label="Password" autocomplete="new-password" :placeholder="filled($service->password) ? 'Saved. Leave blank to keep it' : ''" />
+                    <x-form.field name="webmail" id="em-webmail" label="Webmail link" :value="old('webmail', $service->providerData('links.webmail'))" placeholder="Default for this product" spellcheck="false" />
+                    <x-form.field name="admin_link" id="em-admin" label="Email admin link" :value="old('admin_link', $service->providerData('links.admin'))" placeholder="Default for this product" spellcheck="false" />
+                    <div class="md:col-span-2">
+                        <x-ui.label for="em-dns">DNS records, one per line: TYPE HOST VALUE [PRIORITY]</x-ui.label>
+                        <textarea id="em-dns" name="dns" rows="4" class="mt-2 w-full rounded-lg border border-input bg-paper px-3 py-2 font-mono text-sm text-ink shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" placeholder="MX @ mx1.titan.email 10&#10;TXT @ v=spf1 include:spf.titan.email ~all">{{ old('dns', $dnsText) }}</textarea>
+                        <p class="mt-1 text-sm">Leave empty to show the product's standard records.</p>
+                        @error('dns')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    @if ($service->status === 'pending')
+                        <div class="md:col-span-2"><x-ui.checkbox name="activate" value="1" id="em-activate" label="Mark the service active and email the client that it is ready" /></div>
+                    @endif
+                </div>
+                <x-ui.card.footer><x-ui.button variant="primary" icon="check">Save email details</x-ui.button></x-ui.card.footer>
+            </form>
+        @endif
+    </x-ui.card>
 @endif
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">

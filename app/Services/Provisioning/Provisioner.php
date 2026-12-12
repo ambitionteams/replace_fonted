@@ -7,6 +7,8 @@ use App\Models\Server;
 use App\Models\Service;
 use App\Services\Provisioning\Drivers\CpanelDriver;
 use App\Services\Provisioning\Drivers\DirectAdminDriver;
+use App\Services\Email\EmailProviderException;
+use App\Services\Email\EmailProvisioner;
 use App\Mail\VpsReady;
 use App\Services\Virtualization\VirtualizationException;
 use App\Services\Virtualization\VpsManager;
@@ -41,7 +43,7 @@ class Provisioner
     {
         $plan = HostingPlan::where('slug', $slug ?? $service->plan_slug)->first(['server_module', 'server_package']);
 
-        return $plan && $plan->server_module && $plan->server_package
+        return $plan && $plan->server_module && ($plan->server_package || EmailProvisioner::handles($plan->server_module))
             ? ['module' => $plan->server_module, 'package' => $plan->server_package]
             : null;
     }
@@ -56,6 +58,9 @@ class Provisioner
         $auto = $this->automation($service);
         if (! $auto || in_array($service->status, ['terminated', 'cancelled'], true)) {
             return true;
+        }
+        if (EmailProvisioner::handles($auto['module'])) {
+            return app(EmailProvisioner::class)->create($service, $auto['module'], $auto['package']);
         }
         if ($auto['module'] === self::VPS_MODULE) {
             return $this->createVps($service, $auto['package']);
@@ -191,6 +196,18 @@ class Provisioner
             try {
                 $vm($vps);
             } catch (VirtualizationException|InvalidArgumentException $e) {
+                return $this->fail($service, $action, $e->getMessage());
+            }
+            if ($service->provisioning_error) {
+                $service->forceFill(['provisioning_error' => null])->save();
+            }
+
+            return true;
+        }
+        if ($service->provider_order_id && EmailProvisioner::handles($service->providerData('module'))) {
+            try {
+                app(EmailProvisioner::class)->lifecycle($service, $action);
+            } catch (EmailProviderException $e) {
                 return $this->fail($service, $action, $e->getMessage());
             }
             if ($service->provisioning_error) {

@@ -126,7 +126,7 @@
 @layer base {
     :root { --header-h: 4.125rem; } /* glass header height, for sticky offsets */
     /* Below lg the primary nav is a second header row: anchors stop that much lower. */
-    @media (max-width: 63.98rem) { html { scroll-padding-top: 2.75rem; } }
+    @media (min-width: 48rem) and (max-width: 63.98rem) { html { scroll-padding-top: 2.75rem; } }
     fieldset { min-inline-size: 0; } /* browsers default it to min-content, which lets long rows overflow a card */
     html {
         @apply bg-paper text-ink-soft antialiased;

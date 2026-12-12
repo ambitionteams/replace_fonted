@@ -23,9 +23,27 @@ class Cart
 
     public function __construct(private readonly Session $session, private readonly PricingService $pricing) {}
 
-    public function addPlan(string $slug, string $cycle): string
+    public function addPlan(string $slug, string $cycle, int $qty = 1): string
     {
-        return $this->push(['type' => 'plan', 'slug' => $slug, 'cycle' => $cycle]);
+        return $this->push(['type' => 'plan', 'slug' => $slug, 'cycle' => $cycle] + ($qty > 1 ? ['qty' => min(self::MAX_SEATS, $qty)] : []));
+    }
+
+    /** Most mailboxes / users one email line can order. */
+    public const MAX_SEATS = 300;
+
+    /** Number of mailboxes / users on an email line (email and workspace plans are priced per seat). */
+    public function setQuantity(string $id, int $qty): bool
+    {
+        $items = $this->raw();
+        $item = $items[$id] ?? null;
+        $plan = $item && $item['type'] === 'plan' ? $this->pricing->plan($item['slug']) : null;
+        if (! $plan || ! in_array($plan['group'], Service::SEAT_GROUPS, true) || $qty < 1 || $qty > self::MAX_SEATS) {
+            return false;
+        }
+        $items[$id]['qty'] = $qty;
+        $this->session->put(self::KEY, $items);
+
+        return true;
     }
 
     /** $epp (transfers only) is stored encrypted; sessions live in the database. */
@@ -164,17 +182,21 @@ class Cart
                 if (! $plan || ! $quote) {
                     continue;
                 }
-                $lines[] = $choice + [
+                // Email plans are priced per mailbox / user: every amount is multiplied by the number of seats.
+                $seats = in_array($plan['group'], Service::SEAT_GROUPS, true);
+                $qty = $seats ? max(1, min(self::MAX_SEATS, (int) ($item['qty'] ?? 1))) : 1;
+                $lines[] = ['qty' => $qty] + $choice + [
                     'id' => $id,
                     'group' => $plan['group'],
+                    'seats' => $seats,
                     'title' => $this->pricing->group($plan['group'])['name'].' — '.$plan['name'],
-                    'detail' => $quote['cycle_label'],
-                    'amount' => $quote['price'] + $quote['setup'],
-                    'price' => $quote['price'],
-                    'list' => $quote['list'] ?? $quote['price'],
+                    'detail' => $quote['cycle_label'].($seats ? ', '.$qty.' '.Str::plural($plan['group'] === 'workspace' ? 'user' : 'mailbox', $qty) : ''),
+                    'amount' => round($quote['price'] * $qty + $quote['setup'], 2),
+                    'price' => round($quote['price'] * $qty, 2),
+                    'list' => round(($quote['list'] ?? $quote['price']) * $qty, 2),
                     'setup' => (float) $quote['setup'],
                     'months' => $quote['months'],
-                    'renewal' => $quote['renewal'],
+                    'renewal' => round($quote['renewal'] * $qty, 2),
                 ];
             } else {
                 $first = $this->pricing->tldPrice($item['tld'], $item['action'], $currency);

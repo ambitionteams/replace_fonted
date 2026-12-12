@@ -7,6 +7,7 @@
         'admin-url' => $staff->can('settings.admin_path') ? ['Admin URL', 'link'] : null,
         'order-alerts' => isset($alerts) && $staff->can('settings.notifications') ? ['Order alerts', 'bell'] : null,
         'domain-search' => isset($domainSearch) && $staff->can('registrars.manage') ? ['Domain search', 'search'] : null,
+        'email-provider' => isset($emailProvider) && $staff->can('servers.manage') ? ['Email provider', 'mail'] : null,
     ]);
 @endphp
 
@@ -103,6 +104,10 @@
 
         @if (isset($domainSearch) && auth()->user()->can('registrars.manage'))
             @include('admin.partials.domain-search')
+        @endif
+
+        @if (isset($emailProvider) && auth()->user()->can('servers.manage'))
+            @include('admin.partials.email-provider')
         @endif
     </div>
 </div>

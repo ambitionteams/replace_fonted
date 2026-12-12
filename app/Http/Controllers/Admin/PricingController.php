@@ -44,7 +44,7 @@ class PricingController extends Controller
             // vps = a virtual machine on a VPS node (server_package = the panel plan id, see VpsManager::packageFor).
             // Package names loaded from each panel ("Load packages" at /{admin}/servers): the plan's package becomes a select.
             'serverPackages' => Server::packagesByModule(),
-            'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (Virtualizor / Proxmox / SolusVM)']],
+            'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (Virtualizor / Proxmox / SolusVM)']] + \App\Services\Email\EmailProvisioner::modules(),
         ]);
     }
 
@@ -60,7 +60,7 @@ class PricingController extends Controller
             'plans.*.name' => ['required', 'string', 'max:60'],
             'plans.*.tagline' => ['nullable', 'string', 'max:160'],
             'plans.*.free_domain' => ['nullable', 'string', 'max:24', 'regex:/^[a-z0-9.]+$/'],
-            'plans.*.server_module' => ['nullable', Rule::in([...array_keys(Server::MODULES), \App\Services\Provisioning\Provisioner::VPS_MODULE])],
+            'plans.*.server_module' => ['nullable', Rule::in([...array_keys(Server::MODULES), \App\Services\Provisioning\Provisioner::VPS_MODULE, ...array_keys(\App\Services\Email\EmailProvisioner::modules())])],
             'plans.*.server_package' => ['nullable', 'string', 'max:64'],
             'plans.*.resources' => ['nullable', 'string', 'max:4000'],
             'plans.*.prices' => ['array'],

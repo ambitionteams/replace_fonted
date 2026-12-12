@@ -59,6 +59,20 @@ class CartController extends Controller
         return redirect()->route('cart.index')->with('status', 'Billing period updated.');
     }
 
+    /** POST /cart/{id}/quantity: number of mailboxes / users on an email line. */
+    public function quantity(Request $request, string $id): RedirectResponse
+    {
+        $request->merge(['qty' => (int) $request->input('qty') + max(-1, min(1, (int) $request->input('step')))]);
+        $qty = (int) $request->validate(['qty' => ['required', 'integer', 'min:1', 'max:'.\App\Services\Cart\Cart::MAX_SEATS]], [
+            'qty.*' => 'Choose between 1 and '.\App\Services\Cart\Cart::MAX_SEATS.' mailboxes.',
+        ])['qty'];
+        if (! $this->cart->setQuantity($id, $qty)) {
+            throw ValidationException::withMessages(['qty' => 'This item has no mailbox count.']);
+        }
+
+        return redirect()->route('cart.index')->with('status', 'Number of mailboxes updated.');
+    }
+
     /** POST /cart/promo: validate a code against the current cart and keep it in the session. */
     public function applyPromo(Request $request, Promotions $promotions): RedirectResponse
     {

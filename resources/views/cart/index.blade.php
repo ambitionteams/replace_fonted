@@ -114,6 +114,25 @@
                                             @endif
                                         </div>
 
+                                        @if ($isPlan && ($line['seats'] ?? false))
+                                            @php $seatWord = $line['group'] === 'workspace' ? 'users' : 'mailboxes'; @endphp
+                                            <form method="POST" action="{{ route('cart.quantity', $line['id']) }}" class="mt-4 flex flex-wrap items-end gap-3" data-seat-form>
+                                                @csrf
+                                                <div>
+                                                    <label for="qty-{{ $line['id'] }}" class="text-sm font-semibold text-ink">Number of {{ $seatWord }}</label>
+                                                    <div class="mt-2 flex h-9.5 items-stretch overflow-hidden rounded-lg border border-line-strong bg-paper shadow-xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25">
+                                                        <button type="submit" name="step" value="-1" class="grid w-9 place-items-center text-ink-strong hover:bg-cloud hover:text-cobalt disabled:opacity-40" @disabled($line['qty'] <= 1) aria-label="One fewer"><x-lucide name="minus" class="size-4" /></button>
+                                                        <input id="qty-{{ $line['id'] }}" type="number" name="qty" min="1" max="{{ \App\Services\Cart\Cart::MAX_SEATS }}" value="{{ $line['qty'] }}" inputmode="numeric"
+                                                               class="w-16 border-x border-line-sky text-center text-sm font-semibold text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none" data-seat-input>
+                                                        <button type="submit" name="step" value="1" class="grid w-9 place-items-center text-ink-strong hover:bg-cloud hover:text-cobalt" aria-label="One more"><x-lucide name="plus" class="size-4" /></button>
+                                                    </div>
+                                                </div>
+                                                <x-ui.button variant="outline" size="sm" class="mb-0.5" data-seat-apply>Update</x-ui.button>
+                                                <p class="mb-1.5 text-sm">Price is per {{ $line['group'] === 'workspace' ? 'user' : 'mailbox' }}.</p>
+                                            </form>
+                                            @error('qty')<p class="field-error">{{ $message }}</p>@enderror
+                                        @endif
+
                                         @if ($isPlan && count($cycles[$line['id']] ?? []) > 1)
                                             <form method="POST" action="{{ route('cart.cycle', $line['id']) }}" class="mt-4">
                                                 @csrf
