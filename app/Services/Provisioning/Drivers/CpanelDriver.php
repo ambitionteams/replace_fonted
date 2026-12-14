@@ -78,6 +78,25 @@ class CpanelDriver implements ServerDriver
         return array_values(array_unique($names));
     }
 
+    public function accountStats(): array
+    {
+        $accounts = (array) ($this->call('listaccts', ['want' => 'user,suspended'])['acct'] ?? []);
+        $suspended = count(array_filter($accounts, fn ($a) => is_array($a) && (int) ($a['suspended'] ?? 0) === 1));
+
+        return ['total' => count($accounts), 'active' => count($accounts) - $suspended, 'suspended' => $suspended];
+    }
+
+    /** One-time WHM login for staff (whostmgrd session as the server's own user, usually root): no password typed. */
+    public function whmLoginUrl(): string
+    {
+        $data = $this->call('create_user_session', ['user' => $this->server->username ?: 'root', 'service' => 'whostmgrd']);
+        if (empty($data['url'])) {
+            throw new ProvisioningException('WHM did not return a login URL.');
+        }
+
+        return (string) $data['url'];
+    }
+
     public function ssoUrl(Service $service, string $target = 'panel'): string
     {
         // cpaneld = cPanel, webmaild = Webmail (Roundcube) for the account's main mailbox.

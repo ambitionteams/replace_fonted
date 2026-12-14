@@ -73,6 +73,14 @@ class DirectAdminDriver implements ServerDriver
         return array_values(array_unique($names));
     }
 
+    /** DirectAdmin's user list has no suspended flag, so only the total is known. */
+    public function accountStats(): array
+    {
+        $users = array_filter(array_map('strval', (array) ($this->post('CMD_API_SHOW_USERS')['list'] ?? [])));
+
+        return ['total' => count($users), 'active' => null, 'suspended' => null];
+    }
+
     public function ssoUrl(Service $service, string $target = 'panel'): string
     {
         try {

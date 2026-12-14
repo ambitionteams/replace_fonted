@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * password, DirectAdmin login key or password) is encrypted at rest, write-only in the form and never echoed.
  * auth_type (cPanel only): token = "Authorization: whm user:token" (preferred), password = HTTP Basic root:password.
  * packages: the panel's package names, loaded by "Load packages" for the plan => package map at /{admin}/pricing.
+ * account_stats: what the panel itself holds (total / active / suspended), read by Test connection or "Refresh account count".
  */
 class Server extends Model
 {
@@ -27,6 +28,7 @@ class Server extends Model
     protected $fillable = [
         'name', 'module', 'hostname', 'port', 'ip_address', 'username', 'auth_type', 'credentials', 'verify_tls',
         'nameservers', 'max_accounts', 'is_active', 'legacy_whmcs_server_id', 'packages', 'packages_loaded_at',
+        'account_stats', 'accounts_checked_at',
     ];
 
     protected $hidden = ['credentials'];
@@ -38,6 +40,8 @@ class Server extends Model
         'is_active' => 'boolean',
         'packages' => 'array',
         'packages_loaded_at' => 'datetime',
+        'account_stats' => 'array',
+        'accounts_checked_at' => 'datetime',
     ];
 
     /** WHM signed in to with the root password (HTTP Basic) instead of an API token. */

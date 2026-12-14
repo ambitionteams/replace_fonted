@@ -54,6 +54,44 @@ class ServerAuthTest extends BillingTestCase
         $this->get(route('admin.servers.edit', $server))->assertOk()->assertSee('ah_business')->assertSee('Load packages')->assertDontSee('WHMTOKEN123');
     }
 
+    public function test_account_count_is_read_from_whm_and_shown_on_the_servers_list(): void
+    {
+        $server = $this->whm(['max_accounts' => 500]);
+        Http::fake([
+            '*json-api/listaccts*' => Http::response(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['acct' => [
+                ['user' => 'alpha', 'suspended' => 0], ['user' => 'beta', 'suspended' => 1], ['user' => 'gamma', 'suspended' => 0],
+            ]]]),
+            '*json-api/version*' => Http::response(['metadata' => ['result' => 1], 'data' => ['version' => '11.136.0.58']]),
+        ]);
+
+        $this->actingAs($this->admin)->get(route('admin.servers'))->assertOk()->assertSee('Refresh account count')->assertSee('Server count not read yet', false);
+
+        $this->post(route('admin.servers.accounts', $server))->assertSessionHas('status', 'Mumbai 1: 3 accounts on the server (2 active, 1 suspended).');
+        $this->assertSame(['total' => 3, 'active' => 2, 'suspended' => 1], $server->fresh()->account_stats);
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/listaccts') && str_contains($r->url(), 'want=user%2Csuspended'));
+
+        $this->get(route('admin.servers'))->assertSee('3 / 500 total')->assertSee('2 active')->assertSee('1 suspended')->assertSee('0 linked to clients here');
+
+        // Test connection refreshes it too.
+        $server->update(['account_stats' => null]);
+        $this->post(route('admin.servers.test', $server))->assertSessionHas('status');
+        $this->assertSame(3, $server->fresh()->account_stats['total']);
+    }
+
+    public function test_log_in_to_whm_opens_a_one_time_session_without_the_root_login(): void
+    {
+        $server = $this->whm();
+        Http::fake(['*json-api/create_user_session*' => Http::response(['metadata' => ['result' => 1], 'data' => ['url' => 'https://web1.example.net:2087/cpsess123/login/?session=root:abc']])]);
+
+        $this->actingAs($this->admin)->get(route('admin.servers'))->assertSee('Log in to WHM')->assertSee(route('admin.servers.login', $server), false);
+        $this->post(route('admin.servers.login', $server))->assertRedirect('https://web1.example.net:2087/cpsess123/login/?session=root:abc');
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'service=whostmgrd') && str_contains($r->url(), 'user=root'));
+        $this->assertTrue(AuditLog::where('action', 'server.login')->exists());
+
+        $da = $this->whm(['name' => 'DA', 'module' => 'directadmin', 'hostname' => 'da.example.net']);
+        $this->post(route('admin.servers.login', $da))->assertNotFound();
+    }
+
     public function test_whm_root_password_uses_basic_auth_and_is_never_shown(): void
     {
         Http::fake([

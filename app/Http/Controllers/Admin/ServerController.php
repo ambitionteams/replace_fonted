@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Server;
+use App\Services\Provisioning\Drivers\CpanelDriver;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Provisioning\ProvisioningException;
 use App\Support\Audit;
@@ -60,8 +61,55 @@ class ServerController extends Controller
     {
         $result = $provisioner->driver($server)->testConnection();
         Audit::log('server.tested', $server, ['ok' => $result['ok']]);
+        if ($result['ok']) {
+            $this->loadStats($server, $provisioner); // a good connection also refreshes the account count
+        }
 
         return redirect()->route('admin.servers')->with($result['ok'] ? 'status' : 'error', "{$server->name}: {$result['message']}");
+    }
+
+    /** Opens WHM signed in (one-time session from the saved token): staff never type the root login. Audited. */
+    public function login(Server $server, Provisioner $provisioner): RedirectResponse
+    {
+        $driver = $provisioner->driver($server);
+        abort_unless($driver instanceof CpanelDriver, 404);
+        try {
+            $url = $driver->whmLoginUrl();
+        } catch (ProvisioningException $e) {
+            Audit::log('server.login_failed', $server, ['error' => $e->getMessage()]);
+
+            return redirect()->route('admin.servers')->with('error', "{$server->name}: {$e->getMessage()}");
+        }
+        Audit::log('server.login', $server);
+
+        return redirect()->away($url);
+    }
+
+    /** Reads how many accounts the panel holds (WHM listaccts: total, active, suspended) and keeps it on the server. */
+    public function accounts(Server $server, Provisioner $provisioner): RedirectResponse
+    {
+        if ($error = $this->loadStats($server, $provisioner)) {
+            return back()->with('error', "{$server->name}: {$error}");
+        }
+        $stats = $server->account_stats;
+
+        return back()->with('status', "{$server->name}: {$stats['total']} ".str('account')->plural($stats['total'])." on the server"
+            .($stats['suspended'] !== null ? " ({$stats['active']} active, {$stats['suspended']} suspended)." : '.'));
+    }
+
+    /** @return string|null the error, or null when the count was saved */
+    private function loadStats(Server $server, Provisioner $provisioner): ?string
+    {
+        try {
+            $stats = $provisioner->driver($server)->accountStats();
+        } catch (ProvisioningException $e) {
+            Audit::log('server.accounts_failed', $server, ['error' => $e->getMessage()]);
+
+            return $e->getMessage();
+        }
+        $server->update(['account_stats' => $stats, 'accounts_checked_at' => now()]);
+
+        return null;
     }
 
     /** Reads the package list from WHM (listpkgs) or DirectAdmin (CMD_API_PACKAGES_USER) and stores the names on the server. */

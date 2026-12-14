@@ -694,6 +694,17 @@ Earlier next steps, kept for reference:
 
 ---
 
+## Servers: account count from WHM + one-click WHM login (2026-12-14)
+
+- Migration `2026_12_21_000002`: `servers.account_stats` (JSON total/active/suspended) + `accounts_checked_at`.
+  `ServerDriver::accountStats()`: cPanel = WHM `listaccts want=user,suspended`; DirectAdmin = `CMD_API_SHOW_USERS` (total only).
+  Read by Test connection (on success) and the menu item "Refresh account count" (`admin.servers.accounts`).
+  The Servers list shows total (with max accounts bar), active / suspended badges, "N linked to clients here" and when checked.
+- "Log in to WHM" (`admin.servers.login`, cPanel only, servers.manage): `CpanelDriver::whmLoginUrl()` = `create_user_session
+  service=whostmgrd` for the server user, opens in a new tab, audited `server.login`. No password typed or shown.
+- Tests: `ServerAuthTest` (account count, WHM login).
+- **Next step:** on the server run `migrate --force`, press Refresh account count / Log in to WHM on each server.
+
 ## Admin "My profile": staff change their own login email (2026-12-14)
 
 - `/{admin}/profile` (`Admin\ProfileController`, routes `admin.profile*`, permission entry `[]` = every staff member): name, and the

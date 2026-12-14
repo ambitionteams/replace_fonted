@@ -29,6 +29,13 @@ interface ServerDriver
     /** @return list<string> hosting package names on the panel (WHM listpkgs, DirectAdmin CMD_API_PACKAGES_USER), sorted. */
     public function listPackages(): array;
 
+    /**
+     * Accounts on the panel itself (not only ours): suspended is null when the panel does not report it.
+     *
+     * @return array{total: int, active: int|null, suspended: int|null}
+     */
+    public function accountStats(): array;
+
     public const SSO_TARGETS = ['panel', 'webmail'];
 
     /** One-time URL that logs the client straight into their control panel ("panel") or webmail ("webmail"). */

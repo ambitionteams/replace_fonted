@@ -417,6 +417,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::delete('/servers/{server}', [Admin\ServerController::class, 'destroy'])->name('servers.destroy');
         Route::post('/servers/{server}/test', [Admin\ServerController::class, 'test'])->middleware('throttle:10,1,admin.servers.test')->name('servers.test');
         Route::post('/servers/{server}/packages', [Admin\ServerController::class, 'packages'])->middleware('throttle:10,1,admin.servers.packages')->name('servers.packages');
+        Route::post('/servers/{server}/accounts', [Admin\ServerController::class, 'accounts'])->middleware('throttle:10,1,admin.servers.accounts')->name('servers.accounts');
+        Route::post('/servers/{server}/login', [Admin\ServerController::class, 'login'])->middleware('throttle:10,1,admin.servers.login')->name('servers.login');
 
         Route::get('/registrars', [Admin\RegistrarController::class, 'index'])->name('registrars');
         Route::post('/registrars/buying', [Admin\RegistrarController::class, 'buying'])->name('registrars.buying');

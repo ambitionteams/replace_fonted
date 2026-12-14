@@ -27,11 +27,25 @@
             <td class="min-w-40 font-semibold text-ink">{{ $server->name }}</td>
             <td><x-ui.badge variant="outline">{{ $server->moduleLabel() }}</x-ui.badge></td>
             <td class="max-w-[12rem] truncate font-mono text-xs" title="{{ $server->hostname }}">{{ $server->hostname }}</td>
-            <td class="min-w-36">
-                @if ($server->max_accounts)
-                    <x-ui.progress :value="$server->services_count" :max="$server->max_accounts" label="Accounts" :show-value="$server->services_count.' / '.$server->max_accounts" />
+            <td class="min-w-48">
+                @php($stats = $server->account_stats)
+                @if (is_array($stats))
+                    {{-- What the panel itself holds (WHM listaccts), refreshed by Test connection or Refresh account count. --}}
+                    @if ($server->max_accounts)
+                        <x-ui.progress :value="$stats['total']" :max="$server->max_accounts" label="Accounts on the server" :show-value="$stats['total'].' / '.$server->max_accounts.' total'" />
+                    @else
+                        <span class="font-semibold text-ink">{{ $stats['total'] }} total</span>
+                    @endif
+                    @if (($stats['suspended'] ?? null) !== null)
+                        <span class="mt-1 flex flex-wrap gap-1">
+                            <x-ui.badge variant="success">{{ $stats['active'] }} active</x-ui.badge>
+                            <x-ui.badge :variant="$stats['suspended'] ? 'warning' : 'outline'">{{ $stats['suspended'] }} suspended</x-ui.badge>
+                        </span>
+                    @endif
+                    <span class="mt-1 block text-xs">{{ $server->services_count }} linked to clients here · checked {{ $server->accounts_checked_at?->diffForHumans() }}</span>
                 @else
-                    {{ $server->services_count }}
+                    <span class="block">{{ $server->services_count }} linked to clients here</span>
+                    <span class="block text-xs">Server count not read yet: use Refresh account count in the menu (…).</span>
                 @endif
             </td>
             <td>{{ $server->packages ? count($server->packages) : 'Not loaded' }}@if ($server->usesPassword())<span class="mt-0.5 block"><x-ui.badge variant="warning" icon="triangle-alert">Root password sign-in</x-ui.badge></span>@endif</td>
@@ -40,11 +54,20 @@
                 <div class="flex items-center justify-end gap-1">
                     <form id="server-test-{{ $server->id }}" method="POST" action="{{ route('admin.servers.test', $server) }}" class="hidden">@csrf</form>
                     <form id="server-pkgs-{{ $server->id }}" method="POST" action="{{ route('admin.servers.packages', $server) }}" class="hidden">@csrf</form>
+                    <form id="server-accts-{{ $server->id }}" method="POST" action="{{ route('admin.servers.accounts', $server) }}" class="hidden">@csrf</form>
+                    @if ($server->module === 'cpanel')
+                        {{-- One-time WHM session from the saved token: no root login typed (opens in a new tab). --}}
+                        <form method="POST" action="{{ route('admin.servers.login', $server) }}" target="_blank">
+                            @csrf
+                            <x-ui.button variant="secondary" size="sm" icon="log-in">Log in to WHM<span class="sr-only"> {{ $server->name }}</span></x-ui.button>
+                        </form>
+                    @endif
                     <x-ui.button variant="outline" size="sm" icon="pencil" :href="route('admin.servers.edit', $server)">Edit<span class="sr-only"> {{ $server->name }}</span></x-ui.button>
                     <x-ui.dropdown id="server-menu-{{ $server->id }}" :label="'More actions for '.$server->name">
                         <x-slot:trigger><x-lucide name="ellipsis" class="size-4" /></x-slot:trigger>
                         <x-ui.dropdown.item type="submit" :form="'server-test-'.$server->id" icon="plug-zap">Test connection<span class="sr-only"> {{ $server->name }}</span></x-ui.dropdown.item>
                         <x-ui.dropdown.item type="submit" :form="'server-pkgs-'.$server->id" icon="refresh-cw" aria-label="Load packages from {{ $server->name }}">Load packages</x-ui.dropdown.item>
+                        <x-ui.dropdown.item type="submit" :form="'server-accts-'.$server->id" icon="users" aria-label="Refresh account count of {{ $server->name }}">Refresh account count</x-ui.dropdown.item>
                     </x-ui.dropdown>
                 </div>
             </td>
