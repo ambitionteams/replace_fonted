@@ -458,6 +458,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
 
         Route::get('/migrate-whmcs', [Admin\MigrateController::class, 'index'])->name('migrate');
         Route::post('/migrate-whmcs', [Admin\MigrateController::class, 'store'])->middleware('throttle:6,1,admin.migrate')->name('migrate.store');
+        Route::post('/migrate-whmcs/sync', [Admin\MigrateController::class, 'sync'])->middleware('throttle:10,1,admin.migrate.sync')->name('migrate.sync');
+        Route::post('/migrate-whmcs/sync-now', [Admin\MigrateController::class, 'syncNow'])->middleware('throttle:6,1,admin.migrate.sync-now')->name('migrate.sync-now');
         Route::get('/migrate-whmcs/runs/{run}', [Admin\MigrateController::class, 'show'])->name('migrate.show');
     });
 });

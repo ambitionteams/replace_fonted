@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Jobs\RunWhmcsImport;
 use App\Models\ImportRun;
 use App\Services\Whmcs\WhmcsImporter;
+use App\Support\Audit;
+use App\Support\WhmcsSync;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -23,6 +25,7 @@ class MigrateController extends Controller
             'connection' => config('database.connections.'.config('whmcs.connection')),
             'mapped' => count(config('whmcs.products', [])) + \App\Models\HostingPlan::whereNotNull('legacy_whmcs_pid')->count(),
             'products' => $this->products($importer),
+            'sync' => ['on' => WhmcsSync::enabled(), 'minutes' => WhmcsSync::minutes(), 'last' => WhmcsSync::lastRun(), 'requested' => WhmcsSync::requested()],
         ]);
     }
 
@@ -39,6 +42,37 @@ class MigrateController extends Controller
     public function show(ImportRun $run): View
     {
         return view('admin.migrate-run', ['run' => $run->load('user')]);
+    }
+
+    /** Live sync on/off + interval (WhmcsSync). */
+    public function sync(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'enabled' => ['nullable', 'boolean'],
+            'minutes' => ['required', 'integer', Rule::in(array_keys(WhmcsSync::INTERVALS))],
+        ]);
+        $on = (bool) ($data['enabled'] ?? false);
+        WhmcsSync::set($on, (int) $data['minutes']);
+        Audit::log('whmcs.sync_settings', null, ['enabled' => $on, 'minutes' => (int) $data['minutes']]);
+
+        return redirect(route('admin.migrate').'#live-sync')->with('status', $on
+            ? 'Live sync is on: changes made in WHMCS come here '.strtolower(WhmcsSync::INTERVALS[(int) $data['minutes']]).'.'
+            : 'Live sync is off. This app now bills, reminds and suspends every client itself.');
+    }
+
+    /** Queues one sync for the scheduler (its own process, not the queue worker that sends mail and sets up orders). */
+    public function syncNow(WhmcsImporter $importer): RedirectResponse
+    {
+        if (! $importer->check()['ok']) {
+            return back()->with('error', 'The WHMCS database cannot be read. Check WHMCS_DB_* in .env.');
+        }
+        if (WhmcsSync::busy()) {
+            return back()->with('error', 'An import is already running. Wait for it to finish.');
+        }
+        WhmcsSync::request();
+        Audit::log('whmcs.sync_requested');
+
+        return redirect(route('admin.migrate').'#live-sync')->with('status', 'Sync starts within a minute. Refresh to see it under Runs.');
     }
 
     public function store(Request $request): RedirectResponse

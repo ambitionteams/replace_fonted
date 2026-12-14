@@ -15,6 +15,8 @@ Schedule::command('billing:send-reminders')->dailyAt('06:25')->timezone('Asia/Ko
 Schedule::command('billing:process-overdue')->dailyAt('06:40')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::command('domains:sync')->dailyAt('07:20')->timezone('Asia/Kolkata')->withoutOverlapping();
 // Telegram reminder for paid orders not active yet; each order at most once per interval set in admin settings (30 min).
+// WHMCS live sync: does work only when switched on at /admin/migrate-whmcs and its interval has passed.
+Schedule::command('whmcs:sync')->everyMinute()->withoutOverlapping(120)->runInBackground();
 Schedule::command('orders:remind-pending')->everyFiveMinutes()->withoutOverlapping();
 
 // Provisioning and mail jobs. Hosts without a process supervisor can rely on this; with Supervisor, run queue:work there instead.

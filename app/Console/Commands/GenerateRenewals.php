@@ -7,6 +7,7 @@ use App\Models\Domain;
 use App\Models\Service;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\RenewalReminders;
+use App\Support\WhmcsSync;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -36,6 +37,7 @@ class GenerateRenewals extends Command
 
             $services = Service::with('user')->whereIn('status', ['active', 'suspended'])
                 ->whereNotNull('next_due_at')->where('next_due_at', '<=', $horizon);
+            WhmcsSync::onlyOurs($services, 'legacy_whmcs_service_id'); // WHMCS still bills these while the live sync is on
             foreach ($services->lazyById(200) as $service) {
                 if ($service->openInvoice('renew_service')) {
                     continue;
@@ -45,6 +47,7 @@ class GenerateRenewals extends Command
 
             $domains = Domain::with('user')->where('status', 'active')->where('auto_renew', true)
                 ->whereNotNull('expires_at')->where('expires_at', '<=', $horizon)->withoutPendingRenewal();
+            WhmcsSync::onlyOurs($domains, 'legacy_whmcs_domain_id');
             foreach ($domains->lazyById(200) as $domain) {
                 if ($domain->openInvoice()) {
                     continue;

@@ -76,6 +76,7 @@ class RenewalReminders
         $query = Invoice::billable()->with('items', 'user')->where('status', 'unpaid')
             ->whereDate('due_at', '>', today())->whereDate('due_at', '<=', today()->addDays(max($stages)))
             ->whereHas('items', fn ($q) => $q->whereIn('kind', ['renew_service', 'renew_domain']));
+        \App\Support\WhmcsSync::onlyOurs($query, 'legacy_whmcs_invoice_id'); // WHMCS reminds its own clients while the live sync is on
 
         foreach ($query->lazyById(200) as $invoice) {
             $stage = $this->stageFor($invoice);

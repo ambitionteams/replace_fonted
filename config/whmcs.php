@@ -15,6 +15,9 @@ return [
 
     'chunk' => 500,
 
+    // Live sync (whmcs:sync, switched at /admin/migrate-whmcs): pause between batches so the website on the same server stays fast.
+    'sync_pause_ms' => (int) env('WHMCS_SYNC_PAUSE_MS', 200),
+
     // $cc_encryption_hash from the WHMCS configuration.php. Only needed to read the service passwords WHMCS keeps
     // encrypted (tblhosting.password); without it those passwords are not imported (everything else is).
     'cc_encryption_hash' => env('WHMCS_CC_ENCRYPTION_HASH'),

@@ -195,7 +195,9 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **Cache arrays, not objects:** `cache.serializable_classes = false`, so an object read back from the cache is
   `__PHP_Incomplete_Class`. Tests serialize the array store too (`tests/TestCase.php`) so this fails in CI, not in production.
 - **WHMCS import** is the only code that reads WHMCS: `WhmcsImporter` on the `whmcs` connection, matched on `legacy_whmcs_*`
-  (idempotent), chunked, `--dry-run` rolls back. Never call it from the site at runtime.
+  (idempotent), chunked, `--dry-run` rolls back. Never call it from the site at runtime. **Live sync** (owner 2026-12-14): `whmcs:sync`
+  (scheduler, every minute) re-runs it when on at `/{admin}/migrate-whmcs` and due (`App\Support\WhmcsSync`, or "Sync now"); while on,
+  billing crons skip rows with a `legacy_whmcs_*` id via `WhmcsSync::onlyOurs()` (WHMCS bills them). Switch it off at the switch-over.
 
 ## 5. Zero broken links rule
 

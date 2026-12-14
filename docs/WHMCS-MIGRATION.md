@@ -108,9 +108,24 @@ services (first payment / recurring / next due), domains, invoices and wallet ba
 Sign in at `/login` as three real clients with their **old WHMCS passwords** (ask them, or use test accounts). Each should land
 on the dashboard. Also enter each server's API token at `/admin/servers` and press "Test" before activating it.
 
+### 8a. Live sync until the switch-over (optional)
+
+While WHMCS still takes orders and payments, switch on **Live sync** at `/admin/migrate-whmcs` (pick every 15 / 30 / 60
+minutes, 3 / 6 hours or once a day). The scheduler (`whmcs:sync`, every minute, its own background process) re-runs the
+same import when it is due, so new clients, orders, renewals, paid invoices, suspensions, domains and ticket replies made in
+WHMCS follow here. "Sync now" runs one sync within a minute (also when the sync is off). It only reads WHMCS, runs at low CPU
+priority (`proc_nice`) and pauses 200 ms between batches (`WHMCS_SYNC_PAUSE_MS`), so the website on the same server stays fast.
+
+While it is on, WHMCS is the master for the rows it imported: our renewal invoices, reminders, overdue suspension and domain
+expiry skip every record with a `legacy_whmcs_*` id (`App\Support\WhmcsSync::onlyOurs()`), so nobody is billed or suspended
+twice. New orders placed here are billed here. An invoice paid here is never turned back to unpaid by a sync (the log asks
+you to mark it paid in WHMCS too). Rows deleted in WHMCS are not deleted here. Do not send clients to the new client area
+while the sync is on.
+
 ### 9. Switch over
 
-Run the import one last time (it only picks up changes), point the DNS of www.ambitionhost.in to this app, and keep WHMCS
+Run the import one last time (it only picks up changes), **switch Live sync off** (from then on this app bills, reminds and
+suspends every client itself), point the DNS of www.ambitionhost.in to this app, and keep WHMCS
 offline but its database untouched for a few weeks in case you need to look something up. The importer is never called by
 the site at runtime.
 

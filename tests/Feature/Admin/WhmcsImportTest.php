@@ -13,6 +13,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\Whmcs\WhmcsCrypt;
+use App\Support\WhmcsSync;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -118,6 +119,70 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertSame($counts, [User::count(), Service::count(), Domain::count(), Invoice::count(), Payment::count(), Ticket::count(), DB::table('ticket_messages')->count(), DB::table('invoice_items')->count()]);
         $this->assertSame('suspended', Service::where('legacy_whmcs_service_id', 10)->value('status'));
         $this->assertSame(2, ImportRun::where('status', 'completed')->count());
+    }
+
+    public function test_live_sync_runs_when_on_and_due_and_sync_now_runs_once(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->assertSame(0, ImportRun::count());                       // off by default
+
+        $this->actingAs($admin)->post(route('admin.migrate.sync'), ['enabled' => '1', 'minutes' => 60])->assertRedirect();
+        $this->assertTrue(WhmcsSync::enabled());
+        $this->get(route('admin.migrate'))->assertOk()->assertSee('Live sync')->assertSee('Sync now');
+
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $run = ImportRun::sole();
+        $this->assertSame(['completed', true], [$run->status, $run->options['sync']]);
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->assertSame(1, ImportRun::count());                       // not due yet
+
+        DB::connection('whmcs')->table('tblhosting')->where('id', 10)->update(['domainstatus' => 'Suspended']);
+        $this->travel(61)->minutes();
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->assertSame(2, ImportRun::count());
+        $this->assertSame('suspended', Service::where('legacy_whmcs_service_id', 10)->value('status'));
+
+        // Off: nothing on its own, but "Sync now" still runs one sync, once.
+        $this->post(route('admin.migrate.sync'), ['minutes' => 60])->assertRedirect();
+        $this->assertFalse(WhmcsSync::enabled());
+        $this->travel(2)->hours();
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->assertSame(2, ImportRun::count());
+        $this->post(route('admin.migrate.sync-now'))->assertRedirect();
+        $this->travel(1)->minutes();
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->assertSame(3, ImportRun::count());
+        $this->get(route('admin.migrate'))->assertSee('Live sync');
+    }
+
+    public function test_while_the_sync_is_on_whmcs_bills_its_own_clients_and_a_paid_invoice_stays_paid(): void
+    {
+        $this->artisan('whmcs:import')->assertSuccessful();
+        $service = Service::where('legacy_whmcs_service_id', 10)->firstOrFail();
+        $this->assertSame('active', $service->status);                   // next due 2025-03-01: long overdue here
+        $invoices = Invoice::count();
+
+        WhmcsSync::set(true, 60);
+        $this->artisan('billing:generate-renewals')->assertSuccessful();
+        $this->artisan('billing:process-overdue')->assertSuccessful();
+        $this->assertSame($invoices, Invoice::count());
+        $this->assertSame('active', $service->fresh()->status);
+
+        // Paid here (wallet) while WHMCS still says unpaid: the next sync keeps it paid.
+        $unpaid = Invoice::where('legacy_whmcs_invoice_id', 31)->firstOrFail();
+        $unpaid->forceFill(['status' => 'paid', 'paid_at' => now()])->save();
+        $this->artisan('whmcs:sync', ['--force' => true])->assertSuccessful();
+        $this->assertSame('paid', $unpaid->fresh()->status);
+        $this->assertStringContainsString('paid here but unpaid in WHMCS', ImportRun::latest('id')->first()->log);
+
+        // Sync off (WHMCS closed): this app takes over billing.
+        WhmcsSync::set(false, 60);
+        $this->artisan('billing:generate-renewals')->assertSuccessful();
+        $this->assertGreaterThan($invoices, Invoice::count());
     }
 
     public function test_dry_run_saves_nothing_but_reports_counts(): void

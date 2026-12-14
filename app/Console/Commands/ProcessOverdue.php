@@ -10,6 +10,7 @@ use App\Models\Service;
 use App\Services\Notify\OverdueAlerts;
 use App\Services\Provisioning\Provisioner;
 use App\Support\Audit;
+use App\Support\WhmcsSync;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -45,6 +46,7 @@ class ProcessOverdue extends Command
             $staffAlert = [];
 
             $overdue = Invoice::billable()->with('items', 'user')->where('status', 'unpaid')->whereDate('due_at', '<=', today());
+            WhmcsSync::onlyOurs($overdue, 'legacy_whmcs_invoice_id'); // WHMCS suspends its own clients while the live sync is on
             foreach ($overdue->lazyById(200) as $invoice) {
                 $days = (int) $invoice->due_at->copy()->startOfDay()->diffInDays(today());
 
@@ -118,7 +120,7 @@ class ProcessOverdue extends Command
             $n['alerted'] = count($staffAlert);
             $alerts->send($staffAlert);
 
-            $lapsed = Domain::where('status', 'active')->whereNotNull('expires_at')->where('expires_at', '<', now())->withoutPendingRenewal();
+            $lapsed = WhmcsSync::onlyOurs(Domain::where('status', 'active')->whereNotNull('expires_at')->where('expires_at', '<', now())->withoutPendingRenewal(), 'legacy_whmcs_domain_id');
             $n['expired'] = $lapsed->count();
             $dry || $lapsed->update(['status' => 'expired']);
 

@@ -120,7 +120,7 @@ class WhmcsImporter
     /**
      * @param  list<string>  $steps
      */
-    public function run(array $steps = self::STEPS, int $chunk = 500, bool $dryRun = false, ?callable $progress = null, ?int $userId = null): ImportRun
+    public function run(array $steps = self::STEPS, int $chunk = 500, bool $dryRun = false, ?callable $progress = null, ?int $userId = null, bool $sync = false): ImportRun
     {
         $steps = array_values(array_intersect(self::STEPS, $steps));
         if (! in_array('currencies', $steps, true)) {
@@ -132,7 +132,7 @@ class WhmcsImporter
 
         $run = ImportRun::create([
             'user_id' => $userId, 'status' => 'running', 'dry_run' => $dryRun,
-            'options' => ['steps' => $steps, 'chunk' => $chunk], 'started_at' => now(),
+            'options' => ['steps' => $steps, 'chunk' => $chunk] + ($sync ? ['sync' => true] : []), 'started_at' => now(),
         ]);
 
         if ($dryRun) {
@@ -536,6 +536,11 @@ class WhmcsImporter
                             'paid' => 'paid', 'cancelled', 'draft' => 'cancelled', 'refunded' => 'refunded',
                             default => 'unpaid', // Unpaid, Payment Pending, Collections
                         };
+                        // Paid here (wallet / gateway) while WHMCS still shows it unpaid: a sync never un-pays it.
+                        if ($status === 'unpaid' && ($existing[$row->id]->status ?? null) === 'paid') {
+                            $this->note('warn', "Invoice {$row->id}: paid here but unpaid in WHMCS; kept as paid. Mark it paid in WHMCS too.");
+                            $status = 'paid';
+                        }
                         $invoice = $existing[$row->id] ?? new Invoice;
                         $isNew = ! $invoice->exists;
                         $invoice->forceFill($this->invoiceAttributes($row, $user, $status, $invoice))->save();
@@ -723,7 +728,7 @@ class WhmcsImporter
                 : (isset($states[$user->state]) ? "{$user->state} - {$states[$user->state]}" : 'India'),
             'billing' => $invoice->billing ?? $user->billingSnapshot(),
             'due_at' => $this->date($row->duedate) ?? $this->date($row->date) ?? now(),
-            'paid_at' => $status === 'paid' ? ($this->date($row->datepaid) ?? $this->date($row->date)) : null,
+            'paid_at' => $status === 'paid' ? ($invoice->paid_at ?? $this->date($row->datepaid) ?? $this->date($row->date)) : null,
             'legacy_whmcs_invoice_id' => $row->id,
             'created_at' => $invoice->created_at ?? $this->date($row->date) ?? now(),
         ];

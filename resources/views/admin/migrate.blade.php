@@ -63,6 +63,48 @@
     </x-ui.card>
 </div>
 
+<x-ui.card as="section" id="live-sync" class="mt-6 min-w-0 scroll-mt-24" aria-labelledby="h-sync" :padding="false">
+    <x-ui.card.header border>
+        <x-ui.card.title id="h-sync">Live sync</x-ui.card.title>
+        <x-ui.card.description>While WHMCS is still running, changes made there (new clients, orders, renewals, paid invoices, suspensions, domains, ticket replies) come here by themselves.
+            It only reads WHMCS and runs in the background at low priority, so the website stays fast.</x-ui.card.description>
+        <x-ui.card.action>@if ($sync['on'])<x-ui.badge variant="success" dot>On</x-ui.badge>@else<x-ui.badge variant="muted" dot>Off</x-ui.badge>@endif</x-ui.card.action>
+    </x-ui.card.header>
+    <div class="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <form method="POST" action="{{ route('admin.migrate.sync') }}" class="grid content-start gap-4">
+            @csrf
+            <x-ui.switch name="enabled" value="1" id="sync-on" :checked="$sync['on']" label="Sync from WHMCS automatically"
+                description="Switch it off on the day you close WHMCS. From then on this app bills and suspends every client itself." />
+            <div class="grid gap-1.5">
+                <label for="sync-minutes" class="text-sm font-semibold text-ink">How often</label>
+                <x-ui.select id="sync-minutes" name="minutes" :options="\App\Support\WhmcsSync::INTERVALS" :selected="(string) $sync['minutes']" class="max-w-60" />
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <x-ui.button variant="primary" icon="save">Save</x-ui.button>
+            </div>
+        </form>
+        <div class="grid content-start gap-4">
+            <dl class="grid gap-2 text-sm">
+                <div class="flex flex-wrap gap-x-2"><dt class="font-semibold text-ink">Last sync:</dt>
+                    <dd>@if ($sync['last'])
+                        {{ $sync['last']->started_at->diffForHumans() }}, <x-status :status="$sync['last']->status" />
+                        @php $t = $sync['last']->totals(); @endphp
+                        <span class="block">{{ number_format($t['created']) }} new, {{ number_format($t['updated']) }} checked, <span @class(['font-semibold text-danger' => $t['errors'] > 0])>{{ number_format($t['errors']) }} errors</span>
+                            · <a href="{{ route('admin.migrate.show', $sync['last']) }}" class="font-semibold text-cobalt hover:underline">Details</a></span>
+                    @else Never @endif</dd></div>
+                @if ($sync['requested'])<div><x-ui.badge variant="info" dot>Sync requested: starts within a minute</x-ui.badge></div>@endif
+            </dl>
+            <form method="POST" action="{{ route('admin.migrate.sync-now') }}">
+                @csrf
+                <x-ui.button variant="outline" icon="refresh-cw" :disabled="! $check['ok'] || $sync['requested']">Sync now</x-ui.button>
+            </form>
+            <x-ui.alert variant="info" title="While the sync is on">WHMCS stays the master for the clients it holds: it raises their renewal invoices, reminders and suspensions,
+                and this app skips them so nobody is billed or suspended twice. New orders placed here are billed here as usual.
+                Something deleted in WHMCS is not deleted here.</x-ui.alert>
+        </div>
+    </div>
+</x-ui.card>
+
 @if ($products)
     <section class="mt-8" aria-labelledby="h-products">
         <h2 id="h-products" class="font-display text-xl font-semibold text-ink">Product mapping</h2>
@@ -92,7 +134,7 @@
             <tr>
                 <td class="font-semibold text-ink">#{{ $run->id }}</td>
                 <td class="whitespace-nowrap">{{ $run->started_at->format('j M Y, H:i') }}</td>
-                <td>{{ $run->user?->name ?? 'Command line' }}</td>
+                <td>{{ $run->user?->name ?? (($run->options['sync'] ?? false) ? 'Live sync' : 'Command line') }}</td>
                 <td><x-status :status="$run->status" /></td>
                 <td class="num whitespace-nowrap">{{ number_format($totals[0]) }} / {{ number_format($totals[1]) }} / {{ number_format($totals[2]) }} / <span @class(['font-semibold text-danger' => $totals[3] > 0])>{{ number_format($totals[3]) }}</span></td>
                 <td class="text-right"><x-ui.button variant="ghost" size="sm" icon-right="arrow-right" :href="route('admin.migrate.show', $run)">Details<span class="sr-only"> of run {{ $run->id }}</span></x-ui.button></td>
