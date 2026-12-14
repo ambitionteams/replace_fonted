@@ -447,14 +447,14 @@ class WhmcsImportTest extends BillingTestCase
     public function test_products_option_lists_the_mapping(): void
     {
         $this->artisan('whmcs:import', ['--products' => true])
-            ->expectsOutputToContain('NOT MAPPED')
+            ->expectsOutputToContain('NOT MAPPED')->expectsOutputToContain('Active/suspended')
             ->expectsOutputToContain('shared-plus')
             ->assertSuccessful();
         $this->assertSame(0, ImportRun::count());
 
         config(['admin.require_two_factor' => false]);
         $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.migrate'))
-            ->assertOk()->assertSee('Product mapping')->assertSee('Legacy Gold')->assertSee('Not mapped');
+            ->assertOk()->assertSee('Product mapping')->assertSee('Legacy Gold')->assertSee('Not mapped')->assertSee('Active / suspended');
     }
 
     private function buildWhmcs(): void

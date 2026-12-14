@@ -97,7 +97,7 @@ class WhmcsImporter
     /**
      * WHMCS products with their service count and the plan each maps to (null = not mapped), for the mapping step.
      *
-     * @return list<array{pid: int, name: string, group: string, services: int, plan: ?string}>
+     * @return list<array{pid: int, name: string, group: string, services: int, live: int, plan: ?string}>
      */
     public function products(): array
     {
@@ -105,6 +105,9 @@ class WhmcsImporter
         $groups = $src->getSchemaBuilder()->hasTable('tblproductgroups') ? $src->table('tblproductgroups')->pluck('name', 'id')->all() : [];
         $hasGid = $src->getSchemaBuilder()->hasColumn('tblproducts', 'gid');
         $services = $src->table('tblhosting')->selectRaw('packageid, count(*) as n')->groupBy('packageid')->pluck('n', 'packageid')->all();
+        // "live" = the services an import brings over (active / suspended); the rest are left out anyway.
+        $live = $src->table('tblhosting')->whereRaw('LOWER(domainstatus) IN (\''.implode("','", self::SERVICE_STATUSES).'\')')
+            ->selectRaw('packageid, count(*) as n')->groupBy('packageid')->pluck('n', 'packageid')->all();
         $map = $this->productMap();
 
         return $src->table('tblproducts')->orderBy('id')->get()->map(fn ($p) => [
@@ -112,6 +115,7 @@ class WhmcsImporter
             'name' => (string) $p->name,
             'group' => $hasGid ? (string) ($groups[$p->gid] ?? '') : '',
             'services' => (int) ($services[$p->id] ?? 0),
+            'live' => (int) ($live[$p->id] ?? 0),
             'plan' => isset($map[$p->id]) && $this->pricing->plan($map[$p->id]) ? $map[$p->id] : null,
         ])->all();
     }
@@ -439,7 +443,7 @@ class WhmcsImporter
         });
 
         foreach ($unmapped as $label) {
-            $this->note('warn', "Product {$label} is not mapped to a plan: set hosting_plans.legacy_whmcs_pid or WHMCS_PRODUCT_MAP, then run --only=services again.");
+            $this->note('warn', "Product {$label} is not mapped to a plan: map it under Product mapping (WHMCS import page), then run --only=services again.");
         }
         if ($passwords['no_key']) {
             $this->note('warn', "{$passwords['no_key']} service passwords were not copied: set WHMCS_CC_ENCRYPTION_HASH (from the WHMCS configuration.php) and run --only=services again.");

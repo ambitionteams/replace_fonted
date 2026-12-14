@@ -302,7 +302,7 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   product mapping (`whmcs_product_map`, pid => plan slug) merged into `whmcs.products`. Nothing saved = `.env` as before.
 - Routes `admin.migrate.source` (POST, Save and test), `admin.migrate.source.forget` (DELETE), `admin.migrate.products` (POST),
   covered by `admin.migrate*` (import.whmcs). Audited without secrets. View: Source database form + Remove dialog; mapping
-  table has a plan select per product (label "Group: Name (slug)") + Save mapping; `whmcs:import --map="pid:slug,..."` saves many from the shell. CLI hints point to the admin. Docs: `docs/WHMCS-MIGRATION.md` steps 1-3.
+  table has an Active / suspended count (what an import brings) and a plan select per product (label "Group: Name (slug)") + Save mapping; `whmcs:import --map="pid:slug,..."` saves many from the shell. CLI hints point to the admin. Docs: `docs/WHMCS-MIGRATION.md` steps 1-3.
 - Tests: `WhmcsImportTest` (mapping in the admin brings in the unmapped product; source saved encrypted, never shown or audited).
 - **Next step (owner):** cPanel of WHMCS > MySQL Databases: new user, SELECT only on the WHMCS DB; enter it at
   `/admin/migrate-whmcs` > Source database > Save and test; map products; dry run; import at night; then Live sync.

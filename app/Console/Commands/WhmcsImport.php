@@ -51,8 +51,8 @@ class WhmcsImport extends Command
         }
 
         if ($this->option('products') || $this->option('map') !== null) {
-            $this->table(['WHMCS pid', 'Product', 'Group', 'Services', 'Our plan'], collect($importer->products())
-                ->map(fn ($p) => [$p['pid'], $p['name'], $p['group'], $p['services'], $p['plan'] ?? 'NOT MAPPED'])->all());
+            $this->table(['WHMCS pid', 'Product', 'Group', 'Services', 'Active/suspended', 'Our plan'], collect($importer->products())
+                ->map(fn ($p) => [$p['pid'], $p['name'], $p['group'], $p['services'], $p['live'], $p['plan'] ?? ($p['live'] ? 'NOT MAPPED' : 'not mapped (nothing to import)')])->all());
             $this->line('Our plan slugs: '.\App\Models\HostingPlan::orderBy('slug')->pluck('slug')->implode(', '));
             $this->line('Map them in the admin: WHMCS import > Product mapping.');
 

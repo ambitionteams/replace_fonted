@@ -155,19 +155,20 @@
 @if ($products)
     <section class="mt-8" aria-labelledby="h-products">
         <h2 id="h-products" class="font-display text-xl font-semibold text-ink">Product mapping</h2>
-        <p class="mt-1 mb-4 max-w-3xl text-sm">Every WHMCS product with services needs a plan here. Pick the plan for each product, press Save mapping, then run the services step again.</p>
+        <p class="mt-1 mb-4 max-w-3xl text-sm">Only active and suspended services are imported, so only products with some in that column need a plan here. Pick the plan for each product, press Save mapping, then run the services step again.</p>
         <form method="POST" action="{{ route('admin.migrate.products') }}" id="product-map">@csrf</form>
         <x-ui.table label="WHMCS products">
-            <x-slot:head><th scope="col">WHMCS pid</th><th scope="col">Product</th><th scope="col" class="num">Services</th><th scope="col">Plan here</th></x-slot:head>
+            <x-slot:head><th scope="col">WHMCS pid</th><th scope="col">Product</th><th scope="col" class="num">Services</th><th scope="col" class="num">Active / suspended</th><th scope="col">Plan here</th></x-slot:head>
             @foreach ($products as $p)
                 <tr>
                     <td class="price font-semibold text-ink">{{ $p['pid'] }}</td>
                     <td>{{ $p['name'] }}@if ($p['group'])<span class="block text-xs">{{ $p['group'] }}</span>@endif</td>
                     <td class="num">{{ number_format($p['services']) }}</td>
+                    <td class="num">{{ number_format($p['live']) }}</td>
                     <td><div class="flex flex-wrap items-center gap-2">
                         <x-ui.select :id="'map-'.$p['pid']" :name="'map['.$p['pid'].']'" form="product-map" :aria-label="'Plan for '.$p['name']"
                             :options="['' => 'Not mapped'] + $plans" :selected="(string) $p['plan']" class="min-w-48 max-w-72" />
-                        @if (! $p['plan'] && $p['services'] > 0)<x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>@endif
+                        @if (! $p['plan'] && $p['live'] > 0)<x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>@endif
                     </div></td>
                 </tr>
             @endforeach
