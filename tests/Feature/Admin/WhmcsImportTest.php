@@ -394,6 +394,46 @@ class WhmcsImportTest extends BillingTestCase
             ->assertOk()->assertSee('Errors (row not imported')->assertSee('Service 12: Disk full');
     }
 
+    public function test_products_are_mapped_in_the_admin_without_env(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->post(route('admin.migrate.products'), ['map' => [1 => 'shared-plus', 2 => 'no-such-plan']])->assertSessionHasErrors('map.2');
+        $this->actingAs($admin)->post(route('admin.migrate.products'), ['map' => [1 => 'shared-plus', 2 => 'shared-plus']])->assertRedirect();
+
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+        $this->assertSame('shared-plus', Service::where('legacy_whmcs_service_id', 11)->value('plan_slug'));
+        $this->actingAs($admin)->get(route('admin.migrate'))->assertOk()->assertSee('Save mapping')->assertDontSee('WHMCS_PRODUCT_MAP');
+    }
+
+    public function test_source_database_is_entered_in_the_admin_and_the_password_is_never_shown(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $form = ['whmcs_db_host' => '127.0.0.1', 'whmcs_db_port' => 1, 'whmcs_db_database' => 'acct_whmcs', 'whmcs_db_username' => 'acct_reader'];
+
+        $this->actingAs($admin)->post(route('admin.migrate.source'), $form)->assertSessionHasErrors('whmcs_db_password');
+        $this->actingAs($admin)->post(route('admin.migrate.source'), $form + ['whmcs_db_password' => 'S3cret-Pass!', 'whmcs_cc_hash' => 'hash-xyz'])
+            ->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame('mysql', config('database.connections.whmcs.driver'));
+        $this->assertSame(['acct_whmcs', 'acct_reader', 'S3cret-Pass!', 'hash-xyz'], [config('database.connections.whmcs.database'),
+            config('database.connections.whmcs.username'), config('database.connections.whmcs.password'), config('whmcs.cc_encryption_hash')]);
+        $stored = \App\Models\SiteSetting::where('key', 'whmcs_db_password')->value('value');
+        $this->assertNotSame('S3cret-Pass!', $stored);
+        $this->assertStringNotContainsString('S3cret', json_encode(\App\Models\AuditLog::pluck('meta')));
+        $this->assertStringNotContainsString('hash-xyz', json_encode(\App\Models\AuditLog::pluck('meta')));
+
+        // Blank password keeps the saved one; the page never prints it.
+        $this->actingAs($admin)->post(route('admin.migrate.source'), $form)->assertSessionHasNoErrors();
+        $this->assertSame($stored, \App\Models\SiteSetting::where('key', 'whmcs_db_password')->value('value'));
+        $this->actingAs($admin)->get(route('admin.migrate'))->assertOk()->assertSee('acct_reader')->assertSee('Saved. Leave blank to keep it.')
+            ->assertDontSee('S3cret-Pass!')->assertDontSee('hash-xyz');
+
+        $this->actingAs($admin)->delete(route('admin.migrate.source.forget'))->assertRedirect();
+        $this->assertFalse(\App\Models\SiteSetting::whereIn('key', ['whmcs_db_password', 'whmcs_cc_hash', 'whmcs_db_username'])->exists());
+    }
+
     public function test_products_option_lists_the_mapping(): void
     {
         $this->artisan('whmcs:import', ['--products' => true])

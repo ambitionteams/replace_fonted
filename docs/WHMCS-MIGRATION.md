@@ -14,7 +14,7 @@ so a second run updates records and never makes duplicates.
 | Credit balance (`tblclients.credit`) | Wallet balance, as one "Imported from WHMCS" ledger line with transaction ID `WHMCS-CREDIT-{client id}` (no GST). |
 | — | A new random **6-digit support PIN** for every client (WHMCS has none). |
 | Services (`tblhosting`) | Plan (through the product map), domain, server, username, **dedicated IP** (a VPS keeps its IP, so its SSH details and control panel work), billing cycle (Free / One time kept, never renewed), **first payment amount**, **recurring amount**, registration date, next due date, status, suspension reason. WHMCS service id kept ("WHMCS #id" in admin). |
-| Service passwords | Copied (stored encrypted) only if you give `WHMCS_CC_ENCRYPTION_HASH`, see step 2. |
+| Service passwords | Copied (stored encrypted) only if you enter the WHMCS encryption hash, see step 2. |
 | Domains (`tbldomains`) | Name, registrar (through the registrar map), first payment amount, recurring amount (per year), registration date, expiry date, status, auto-renew (off when WHMCS "Do not renew" is ticked). |
 | Invoices + items | Paid invoices keep their **WHMCS invoice number** and are never renumbered. Unpaid ones stay proformas and get a new number only when paid here. GST split (CGST + SGST or IGST) is kept. Drafts are not imported. |
 | Payments (`tblaccounts`) | One payment per transaction, with the WHMCS gateway and transaction ID. |
@@ -36,44 +36,32 @@ options, affiliates, quotes, email templates, the WHMCS "DNS management" / "ID p
 
 ## Steps
 
-### 1. Get read access to the WHMCS database
+### 1. Make a read-only database user
 
-Either create a **read-only MySQL user** on the WHMCS server (`GRANT SELECT ON whmcs.* TO 'import'@'your-app-ip'`), or take a
-dump (`mysqldump --single-transaction whmcs > whmcs.sql`) and load it into a MySQL database next to this app.
+In the cPanel account that holds WHMCS: **MySQL Databases** > Add New User (strong password) > Add User To Database, pick the
+WHMCS database and tick **SELECT** only. That user can read WHMCS but never change it. (Or load a dump,
+`mysqldump --single-transaction whmcs > whmcs.sql`, into a MySQL database next to this app.)
 
-### 2. Fill in `.env`
+The WHMCS database name is the `$db_name` line in the WHMCS `configuration.php` (e.g. `account_whmcs`).
 
-```
-WHMCS_DB_HOST=127.0.0.1
-WHMCS_DB_PORT=3306
-WHMCS_DB_DATABASE=whmcs
-WHMCS_DB_USERNAME=import
-WHMCS_DB_PASSWORD=...
-WHMCS_CC_ENCRYPTION_HASH=...   # optional, see below
-```
+### 2. Enter it in the admin (no `.env`)
 
-`WHMCS_CC_ENCRYPTION_HASH` is the `$cc_encryption_hash` line in the WHMCS `configuration.php`. WHMCS keeps service
+`/admin/migrate-whmcs` > **Source database**: host (`localhost` when both sites are on one server), port `3306`, database name,
+the read-only username and its password, then **Save and test**. The badge turns **Connected** and the table counts appear.
+The password is stored encrypted and never shown again (blank = keep it); **Remove** forgets the details.
+
+**Encryption hash (optional):** the `$cc_encryption_hash` line in the WHMCS `configuration.php`. WHMCS keeps service
 (cPanel) passwords encrypted with it, so **without it service passwords are not copied** (everything else is). The run log
-says how many were copied or could not be read; those clients can reset the password in their control panel. Keep this key
-secret and remove it from `.env` after the migration.
+says how many were copied or could not be read. It is stored encrypted and write-only too.
 
-Then `php artisan config:clear`.
+(The old `.env` keys `WHMCS_DB_*` / `WHMCS_CC_ENCRYPTION_HASH` still work when nothing is saved in the admin.)
 
 ### 3. Map products to our plans
 
-```
-php artisan whmcs:import --products
-```
-
-This lists every WHMCS product (pid, name, group, number of services) and the plan it maps to, plus all our plan slugs.
-The same table is on `/admin/migrate-whmcs` under "Product mapping". Put each pid with services on a plan:
-
-```
-WHMCS_PRODUCT_MAP="1:shared-starter,2:shared-business,7:vps-2"
-```
-
-(or set the WHMCS product ID on the plan in the database: `hosting_plans.legacy_whmcs_pid`). Services of an unmapped product
-are skipped and named in the run log. Run `php artisan config:clear` after changing `.env`.
+`/admin/migrate-whmcs` > **Product mapping** lists every WHMCS product (pid, name, group, number of services). Pick the plan
+for each product with services and press **Save mapping**. (`php artisan whmcs:import --products` prints the same list;
+the old `.env` `WHMCS_PRODUCT_MAP` and `hosting_plans.legacy_whmcs_pid` still work.) Services of an unmapped product are
+skipped and named in the run log; map it and run the services step again.
 
 ### 4. Map registrars and departments
 

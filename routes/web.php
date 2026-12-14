@@ -458,6 +458,9 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
 
         Route::get('/migrate-whmcs', [Admin\MigrateController::class, 'index'])->name('migrate');
         Route::post('/migrate-whmcs', [Admin\MigrateController::class, 'store'])->middleware('throttle:6,1,admin.migrate')->name('migrate.store');
+        Route::post('/migrate-whmcs/source', [Admin\MigrateController::class, 'source'])->middleware('throttle:10,1,admin.migrate.source')->name('migrate.source');
+        Route::delete('/migrate-whmcs/source', [Admin\MigrateController::class, 'forgetSource'])->middleware('throttle:10,1,admin.migrate.source')->name('migrate.source.forget');
+        Route::post('/migrate-whmcs/products', [Admin\MigrateController::class, 'mapProducts'])->middleware('throttle:20,1,admin.migrate.products')->name('migrate.products');
         Route::post('/migrate-whmcs/sync', [Admin\MigrateController::class, 'sync'])->middleware('throttle:10,1,admin.migrate.sync')->name('migrate.sync');
         Route::post('/migrate-whmcs/sync-now', [Admin\MigrateController::class, 'syncNow'])->middleware('throttle:6,1,admin.migrate.sync-now')->name('migrate.sync-now');
         Route::post('/migrate-whmcs/switch-over', [Admin\MigrateController::class, 'switchOver'])->middleware('throttle:6,1,admin.migrate.switch-over')->name('migrate.switch-over');

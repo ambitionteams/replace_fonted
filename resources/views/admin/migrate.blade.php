@@ -9,12 +9,12 @@
 <x-ui.page-header icon="database" tone="cyan" title="WHMCS import" description="Copies clients, services, domains, invoices, payments and tickets from the WHMCS database into this app. It only reads WHMCS. Every row is matched on its WHMCS id, so running it again updates records instead of duplicating them. Start with a dry run." />
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
-    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-source" :padding="false">
+    <x-ui.card as="section" id="source" class="min-w-0 scroll-mt-24" aria-labelledby="h-source" :padding="false">
         <x-ui.card.header border>
             <x-ui.card.title id="h-source">Source database</x-ui.card.title>
             <x-ui.card.description>Connection <span class="font-semibold text-ink">{{ config('whmcs.connection') }}</span>
                 ({{ $connection['driver'] ?? 'not set' }}{{ isset($connection['host']) ? ', '.$connection['host'] : '' }}{{ isset($connection['database']) ? ' / '.basename((string) $connection['database']) : '' }}).
-                Set <code class="font-mono">WHMCS_DB_*</code> in <code class="font-mono">.env</code>; a read-only database user is enough.</x-ui.card.description>
+                Enter the WHMCS database below. Use a MySQL user with only the SELECT permission, so this app can read WHMCS but never change it.</x-ui.card.description>
             <x-ui.card.action>@if ($check['ok'])<x-ui.badge variant="success" dot>Connected</x-ui.badge>@else<x-ui.badge variant="danger" dot>Not connected</x-ui.badge>@endif</x-ui.card.action>
         </x-ui.card.header>
         <div class="p-6">
@@ -28,7 +28,38 @@
                 <x-ui.alert variant="destructive" title="Not connected"><span class="break-words">{{ $check['error'] }}</span></x-ui.alert>
             @endif
             <p class="mt-5 text-sm">Product mapping: {{ $mapped }} WHMCS {{ \Illuminate\Support\Str::plural('product', $mapped) }} mapped to plans
-                (<code class="font-mono">hosting_plans.legacy_whmcs_pid</code> or <code class="font-mono">WHMCS_PRODUCT_MAP</code>). Services of unmapped products are skipped and listed in the log.</p>
+                (map them under Product mapping below). Services of unmapped products are skipped and listed in the log.</p>
+
+            <form method="POST" action="{{ route('admin.migrate.source') }}" class="mt-6 grid gap-4 border-t border-line-sky pt-6" autocomplete="off">
+                @csrf
+                <div class="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
+                    <x-ui.field name="whmcs_db_host" label="Host" :value="$source['values']['whmcs_db_host']" required hint="Same server as WHMCS: localhost." />
+                    <x-ui.field name="whmcs_db_port" label="Port" type="number" :value="$source['values']['whmcs_db_port']" required min="1" max="65535" />
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-ui.field name="whmcs_db_database" label="Database name" :value="$source['values']['whmcs_db_database']" required hint="Full name from cPanel, e.g. account_whmcs." />
+                    <x-ui.field name="whmcs_db_username" label="Read-only username" :value="$source['values']['whmcs_db_username']" required autocomplete="off" />
+                </div>
+                <x-ui.field name="whmcs_db_password" label="Password" type="password" autocomplete="new-password" :required="! $source['password_saved']"
+                    :hint="$source['password_saved'] ? 'Saved. Leave blank to keep it.' : 'Stored encrypted. It is never shown again.'" />
+                <x-ui.field name="whmcs_cc_hash" label="Encryption hash (optional)" type="password" autocomplete="off"
+                    :hint="$source['hash_saved'] ? 'Saved. Leave blank to keep it.' : '$cc_encryption_hash from the WHMCS configuration.php. Needed only to bring over the hosting account passwords. Stored encrypted.'" />
+                <div class="flex flex-wrap gap-3">
+                    <x-ui.button variant="primary" icon="save">Save and test</x-ui.button>
+                    @if ($source['saved'])
+                        <x-ui.button type="button" variant="outline" icon="trash-2" data-dialog-open="forget-source">Remove</x-ui.button>
+                    @endif
+                </div>
+            </form>
+            @if ($source['saved'])
+                <x-ui.dialog id="forget-source" title="Remove the WHMCS database details?" description="Imports and Live sync stop until you enter them again. Imported records stay." size="sm">
+                    <form method="POST" action="{{ route('admin.migrate.source.forget') }}" id="forget-source-form">@csrf @method('DELETE')</form>
+                    <x-slot:footer>
+                        <x-ui.button type="button" variant="outline" data-dialog-close>Cancel</x-ui.button>
+                        <x-ui.button variant="destructive" icon="trash-2" form="forget-source-form">Remove</x-ui.button>
+                    </x-slot:footer>
+                </x-ui.dialog>
+            @endif
         </div>
     </x-ui.card>
 
@@ -124,9 +155,8 @@
 @if ($products)
     <section class="mt-8" aria-labelledby="h-products">
         <h2 id="h-products" class="font-display text-xl font-semibold text-ink">Product mapping</h2>
-        <p class="mt-1 mb-4 max-w-3xl text-sm">Every WHMCS product with services needs a plan here. Map it in <code class="font-mono">.env</code> as
-            <code class="break-all font-mono">WHMCS_PRODUCT_MAP="pid:plan-slug,pid:plan-slug"</code> (or set the plan's WHMCS product ID), then run the services step again.
-            Guide: <code class="font-mono">docs/WHMCS-MIGRATION.md</code>.</p>
+        <p class="mt-1 mb-4 max-w-3xl text-sm">Every WHMCS product with services needs a plan here. Pick the plan for each product, press Save mapping, then run the services step again.</p>
+        <form method="POST" action="{{ route('admin.migrate.products') }}" id="product-map">@csrf</form>
         <x-ui.table label="WHMCS products">
             <x-slot:head><th scope="col">WHMCS pid</th><th scope="col">Product</th><th scope="col" class="num">Services</th><th scope="col">Plan here</th></x-slot:head>
             @foreach ($products as $p)
@@ -134,10 +164,15 @@
                     <td class="price font-semibold text-ink">{{ $p['pid'] }}</td>
                     <td>{{ $p['name'] }}@if ($p['group'])<span class="block text-xs">{{ $p['group'] }}</span>@endif</td>
                     <td class="num">{{ number_format($p['services']) }}</td>
-                    <td>@if ($p['plan'])<x-ui.badge variant="outline" class="font-mono">{{ $p['plan'] }}</x-ui.badge>@elseif ($p['services'] > 0)<x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>@else<span class="text-sm">Not mapped (no services)</span>@endif</td>
+                    <td><div class="flex flex-wrap items-center gap-2">
+                        <x-ui.select :id="'map-'.$p['pid']" :name="'map['.$p['pid'].']'" form="product-map" :aria-label="'Plan for '.$p['name']"
+                            :options="['' => 'Not mapped'] + $plans" :selected="(string) $p['plan']" class="min-w-48 max-w-72" />
+                        @if (! $p['plan'] && $p['services'] > 0)<x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>@endif
+                    </div></td>
                 </tr>
             @endforeach
         </x-ui.table>
+        <div class="mt-4"><x-ui.button variant="primary" icon="save" form="product-map">Save mapping</x-ui.button></div>
     </section>
 @endif
 

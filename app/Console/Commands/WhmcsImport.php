@@ -9,7 +9,7 @@ use Symfony\Component\Console\Helper\ProgressBar;
 /**
  * php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services] [--products]
  *
- * Reads the WHMCS database on the "whmcs" connection (WHMCS_DB_* in .env) and copies it in. Safe to re-run: rows are
+ * Reads the WHMCS database on the "whmcs" connection (entered at /{admin}/migrate-whmcs, else WHMCS_DB_* in .env) and copies it in. Safe to re-run: rows are
  * matched on their legacy_whmcs_* id. Run with --dry-run first and read the log.
  */
 class WhmcsImport extends Command
@@ -27,7 +27,7 @@ class WhmcsImport extends Command
         $check = $importer->check();
         if (! $check['ok']) {
             $this->error('Cannot read the WHMCS database: '.$check['error']);
-            $this->line('Set WHMCS_DB_HOST, WHMCS_DB_DATABASE, WHMCS_DB_USERNAME and WHMCS_DB_PASSWORD in .env.');
+            $this->line('Enter the WHMCS database in the admin: WHMCS import > Source database (a read-only MySQL user is enough).');
 
             return self::FAILURE;
         }
@@ -37,7 +37,7 @@ class WhmcsImport extends Command
             $this->table(['WHMCS pid', 'Product', 'Group', 'Services', 'Our plan'], collect($importer->products())
                 ->map(fn ($p) => [$p['pid'], $p['name'], $p['group'], $p['services'], $p['plan'] ?? 'NOT MAPPED'])->all());
             $this->line('Our plan slugs: '.\App\Models\HostingPlan::orderBy('slug')->pluck('slug')->implode(', '));
-            $this->line('Map them in .env: WHMCS_PRODUCT_MAP="pid:slug,pid:slug" (or set hosting_plans.legacy_whmcs_pid), then php artisan config:clear.');
+            $this->line('Map them in the admin: WHMCS import > Product mapping.');
 
             return self::SUCCESS;
         }

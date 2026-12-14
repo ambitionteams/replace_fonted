@@ -200,6 +200,8 @@ nullable `legacy_whmcs_*` column used by that importer.
   press "WHMCS is closed" there (`WhmcsSync::closed()`), billing crons and mass mail skip rows with a `legacy_whmcs_*` id via
   `WhmcsSync::onlyOurs()`: imported clients get **no email** from this app and WHMCS keeps billing them. Only Active/Suspended services,
   live domains and Paid/Unpaid/Refunded invoices are brought over (rest counted `left_out`); rows already here always follow WHMCS.
+  The source database (read-only MySQL user), the `$cc_encryption_hash` and the product mapping are entered at `/{admin}/migrate-whmcs`
+  (`WhmcsSource`, site_settings, password + hash encrypted and write-only, applied at boot), not in `.env` (owner 2026-12-14).
 
 ## 5. Zero broken links rule
 

@@ -36,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
         // White-label: admin settings overlay config('ambition.*'), then the active theme's views are registered.
         $this->app->make(BrandService::class)->apply();
         $this->app->make(\App\Services\Mail\MailSettings::class)->apply(); // SMTP set in the admin (else .env)
+        $this->app->make(\App\Services\Whmcs\WhmcsSource::class)->apply(); // WHMCS database set in the admin (else .env)
         $this->app->make(ThemeManager::class)->boot();
     }
 }

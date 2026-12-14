@@ -296,6 +296,17 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### WHMCS database + product mapping entered in the admin, not .env (owner, 2026-12-14)
+- `app/Services/Whmcs/WhmcsSource.php`: host / port / database / read-only username + encrypted write-only password and
+  `$cc_encryption_hash` in site_settings, applied to the `whmcs` connection at boot (`AppServiceProvider`, 5 s connect timeout);
+  product mapping (`whmcs_product_map`, pid => plan slug) merged into `whmcs.products`. Nothing saved = `.env` as before.
+- Routes `admin.migrate.source` (POST, Save and test), `admin.migrate.source.forget` (DELETE), `admin.migrate.products` (POST),
+  covered by `admin.migrate*` (import.whmcs). Audited without secrets. View: Source database form + Remove dialog; mapping
+  table has a plan select per product + Save mapping. CLI hints point to the admin. Docs: `docs/WHMCS-MIGRATION.md` steps 1-3.
+- Tests: `WhmcsImportTest` (mapping in the admin brings in the unmapped product; source saved encrypted, never shown or audited).
+- **Next step (owner):** cPanel of WHMCS > MySQL Databases: new user, SELECT only on the WHMCS DB; enter it at
+  `/admin/migrate-whmcs` > Source database > Save and test; map products; dry run; import at night; then Live sync.
+
 ### DNS manager: own VPS with root login + client lock on live nameservers (owner, 2026-12-14)
 - New provider type `vps_bind` "Own VPS (root login)": `app/Services/Dns/{RemoteShell,SshShell,SshShellFactory}.php` +
   `Drivers/VpsBindDriver.php` (BIND over SSH: Set up server = install + authoritative-only config + port 53; zone file per domain
