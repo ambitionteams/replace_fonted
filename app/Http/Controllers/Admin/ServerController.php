@@ -63,6 +63,7 @@ class ServerController extends Controller
         Audit::log('server.tested', $server, ['ok' => $result['ok']]);
         if ($result['ok']) {
             $this->loadStats($server, $provisioner); // a good connection also refreshes the account count
+            $this->loadNameservers($server, $provisioner); // and the nameservers
         }
 
         return redirect()->route('admin.servers')->with($result['ok'] ? 'status' : 'error', "{$server->name}: {$result['message']}");
@@ -95,6 +96,33 @@ class ServerController extends Controller
 
         return back()->with('status', "{$server->name}: {$stats['total']} ".str('account')->plural($stats['total'])." on the server"
             .($stats['suspended'] !== null ? " ({$stats['active']} active, {$stats['suspended']} suspended)." : '.'));
+    }
+
+    /** Reads the server's default nameservers from the panel (WHM get_nameserver_config) and shows them on the list. */
+    public function nameservers(Server $server, Provisioner $provisioner): RedirectResponse
+    {
+        if ($error = $this->loadNameservers($server, $provisioner)) {
+            return back()->with('error', "{$server->name}: {$error}");
+        }
+
+        return back()->with('status', $server->nameservers
+            ? "{$server->name} nameservers: ".implode(', ', $server->nameservers).'.'
+            : "{$server->name}: the panel has no nameservers set.");
+    }
+
+    /** @return string|null the error, or null when they were saved (an empty answer keeps what was typed in the form) */
+    private function loadNameservers(Server $server, Provisioner $provisioner): ?string
+    {
+        try {
+            $ns = $provisioner->driver($server)->nameservers();
+        } catch (ProvisioningException $e) {
+            Audit::log('server.nameservers_failed', $server, ['error' => $e->getMessage()]);
+
+            return $e->getMessage();
+        }
+        $server->update(['nameservers' => $ns ?: $server->nameservers, 'nameservers_checked_at' => now()]);
+
+        return null;
     }
 
     /** @return string|null the error, or null when the count was saved */

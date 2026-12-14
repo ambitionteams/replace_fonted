@@ -86,6 +86,25 @@ class CpanelDriver implements ServerDriver
         return ['total' => count($accounts), 'active' => count($accounts) - $suspended, 'suspended' => $suspended];
     }
 
+    public function nameservers(): array
+    {
+        return self::cleanNameservers((array) ($this->call('get_nameserver_config')['nameservers'] ?? []));
+    }
+
+    /** @return list<string> lowercase hostnames, no trailing dot, no blanks or duplicates */
+    public static function cleanNameservers(array $names): array
+    {
+        $out = [];
+        foreach ($names as $ns) {
+            $ns = rtrim(strtolower(trim(is_string($ns) ? $ns : '')), '.');
+            if ($ns !== '' && preg_match('/^[a-z0-9.-]+$/', $ns)) {
+                $out[] = $ns;
+            }
+        }
+
+        return array_values(array_unique($out));
+    }
+
     /** One-time WHM login for staff (whostmgrd session as the server's own user, usually root): no password typed. */
     public function whmLoginUrl(): string
     {

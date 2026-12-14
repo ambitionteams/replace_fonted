@@ -694,6 +694,12 @@ Earlier next steps, kept for reference:
 
 ---
 
+## Servers: nameservers from WHM (2026-12-14)
+
+- `ServerDriver::nameservers()`: cPanel `get_nameserver_config`, DirectAdmin `CMD_API_ADMIN_SETTINGS` ns1/ns2 (cleaned by
+  `CpanelDriver::cleanNameservers()`). Saved to `servers.nameservers` + `nameservers_checked_at` (migration `2026_12_21_000003`) by Test
+  connection or the menu item "Check nameservers" (`admin.servers.nameservers`); shown under the host on /{admin}/servers. Test in `ServerAuthTest`.
+
 ## Servers: account count from WHM + one-click WHM login (2026-12-14)
 
 - Migration `2026_12_21_000002`: `servers.account_stats` (JSON total/active/suspended) + `accounts_checked_at`.

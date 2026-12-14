@@ -78,6 +78,26 @@ class ServerAuthTest extends BillingTestCase
         $this->assertSame(3, $server->fresh()->account_stats['total']);
     }
 
+    public function test_nameservers_are_read_from_whm_and_shown_on_the_servers_list(): void
+    {
+        $server = $this->whm(['nameservers' => ['old1.example.net']]);
+        Http::fake([
+            '*json-api/get_nameserver_config*' => Http::response(['metadata' => ['result' => 1], 'data' => ['nameservers' => ['NS1.Ambition.Example.', 'ns2.ambition.example', '', 'bad host!']]]),
+            '*json-api/version*' => Http::response(['metadata' => ['result' => 1], 'data' => ['version' => '11.136.0.58']]),
+        ]);
+
+        $this->actingAs($this->admin)->get(route('admin.servers'))->assertSee('Check nameservers')->assertSee('old1.example.net')->assertSee('Typed in by staff');
+
+        $this->post(route('admin.servers.nameservers', $server))->assertSessionHas('status', 'Mumbai 1 nameservers: ns1.ambition.example, ns2.ambition.example.');
+        $this->assertSame(['ns1.ambition.example', 'ns2.ambition.example'], $server->fresh()->nameservers);
+        $this->get(route('admin.servers'))->assertSee('ns2.ambition.example')->assertSee('From the panel')->assertDontSee('old1.example.net');
+
+        // Test connection refreshes them too.
+        $server->update(['nameservers' => null, 'nameservers_checked_at' => null]);
+        $this->post(route('admin.servers.test', $server))->assertSessionHas('status');
+        $this->assertSame(['ns1.ambition.example', 'ns2.ambition.example'], $server->fresh()->nameservers);
+    }
+
     public function test_log_in_to_whm_opens_a_one_time_session_without_the_root_login(): void
     {
         $server = $this->whm();

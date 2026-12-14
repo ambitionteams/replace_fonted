@@ -21,12 +21,24 @@
 </x-ui.card>
 
 <x-ui.table label="Servers" :empty="$servers->isEmpty()" empty-title="No servers yet" empty-text="Until you add one, hosting orders are set up by hand." empty-icon="hard-drive">
-    <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host</th><th scope="col">Accounts</th><th scope="col">Packages</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host &amp; nameservers</th><th scope="col">Accounts</th><th scope="col">Packages</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
     @foreach ($servers as $server)
         <tr>
             <td class="min-w-40 font-semibold text-ink">{{ $server->name }}</td>
             <td><x-ui.badge variant="outline">{{ $server->moduleLabel() }}</x-ui.badge></td>
-            <td class="max-w-[12rem] truncate font-mono text-xs" title="{{ $server->hostname }}">{{ $server->hostname }}</td>
+            <td class="max-w-[14rem]">
+                <span class="block truncate font-mono text-xs" title="{{ $server->hostname }}">{{ $server->hostname }}</span>
+                @if ($server->nameservers)
+                    <ul class="mt-1 grid gap-0.5" aria-label="Nameservers of {{ $server->name }}">
+                        @foreach ($server->nameservers as $ns)
+                            <li class="flex min-w-0 items-center gap-1 font-mono text-xs text-ink-strong"><x-lucide name="globe" class="size-3 shrink-0 text-cobalt" /><span class="truncate" title="{{ $ns }}">{{ $ns }}</span></li>
+                        @endforeach
+                    </ul>
+                    <span class="mt-0.5 block text-xs">{{ $server->nameservers_checked_at ? 'From the panel '.$server->nameservers_checked_at->diffForHumans() : 'Typed in by staff' }}</span>
+                @else
+                    <span class="mt-1 block text-xs">Nameservers not checked yet</span>
+                @endif
+            </td>
             <td class="min-w-48">
                 @php($stats = $server->account_stats)
                 @if (is_array($stats))
@@ -54,6 +66,7 @@
                 <div class="flex items-center justify-end gap-1">
                     <form id="server-test-{{ $server->id }}" method="POST" action="{{ route('admin.servers.test', $server) }}" class="hidden">@csrf</form>
                     <form id="server-pkgs-{{ $server->id }}" method="POST" action="{{ route('admin.servers.packages', $server) }}" class="hidden">@csrf</form>
+                    <form id="server-ns-{{ $server->id }}" method="POST" action="{{ route('admin.servers.nameservers', $server) }}" class="hidden">@csrf</form>
                     <form id="server-accts-{{ $server->id }}" method="POST" action="{{ route('admin.servers.accounts', $server) }}" class="hidden">@csrf</form>
                     @if ($server->module === 'cpanel')
                         {{-- One-time WHM session from the saved token: no root login typed (opens in a new tab). --}}
@@ -68,6 +81,7 @@
                         <x-ui.dropdown.item type="submit" :form="'server-test-'.$server->id" icon="plug-zap">Test connection<span class="sr-only"> {{ $server->name }}</span></x-ui.dropdown.item>
                         <x-ui.dropdown.item type="submit" :form="'server-pkgs-'.$server->id" icon="refresh-cw" aria-label="Load packages from {{ $server->name }}">Load packages</x-ui.dropdown.item>
                         <x-ui.dropdown.item type="submit" :form="'server-accts-'.$server->id" icon="users" aria-label="Refresh account count of {{ $server->name }}">Refresh account count</x-ui.dropdown.item>
+                        <x-ui.dropdown.item type="submit" :form="'server-ns-'.$server->id" icon="globe" aria-label="Check nameservers of {{ $server->name }}">Check nameservers</x-ui.dropdown.item>
                     </x-ui.dropdown>
                 </div>
             </td>

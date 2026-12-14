@@ -36,6 +36,9 @@ interface ServerDriver
      */
     public function accountStats(): array;
 
+    /** The panel's default nameservers (what new accounts are told to use). @return list<string> */
+    public function nameservers(): array;
+
     public const SSO_TARGETS = ['panel', 'webmail'];
 
     /** One-time URL that logs the client straight into their control panel ("panel") or webmail ("webmail"). */

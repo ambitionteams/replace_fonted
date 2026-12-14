@@ -73,6 +73,14 @@ class DirectAdminDriver implements ServerDriver
         return array_values(array_unique($names));
     }
 
+    /** DirectAdmin admin settings carry ns1 / ns2. */
+    public function nameservers(): array
+    {
+        $settings = $this->post('CMD_API_ADMIN_SETTINGS');
+
+        return CpanelDriver::cleanNameservers([$settings['ns1'] ?? '', $settings['ns2'] ?? '']);
+    }
+
     /** DirectAdmin's user list has no suspended flag, so only the total is known. */
     public function accountStats(): array
     {
