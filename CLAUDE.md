@@ -183,7 +183,10 @@ nullable `legacy_whmcs_*` column used by that importer.
   `NsLookup` (faked in tests). Zone editor UI = `components/dns/zone-editor` (+ `record-form`, `nameservers`) for admin and client.
 - **Email products (owner, 2026-12-12):** Titan Business Email / Google Workspace are bought from ResellerClub only through `EmailProvisioner` (plan Provisioning `titan` / `gworkspace`, package = ResellerClub plan ID; account at `/{admin}/settings#email-provider`, key encrypted + write-only). After payment it checks the ResellerClub balance, buys, activates and shows the login in the client dashboard; otherwise the service stays pending and the team gets Telegram + mail (`EmailOrderAlerts`). Never tell the client why an order waits (no "funds", no provider name). Passwords: encrypted in `services.password`, shown to the client only in the POST response. API paths live in `config/email_providers.php`.
 - **VPS control:** only through `VpsManager` (audits every action, returns `[ok, client message]`, technical errors go to the
-  audit log). New root/VNC passwords are shown only in the POST response: never stored, flashed or logged. The `simulator` driver
+  audit log). New root/VNC passwords are shown only in the POST response: never stored, flashed or logged. Exception (owner 2026-12-14):
+  a VPS built by hand gets its root login from staff at the admin service page (`loginDetails`): encrypted on `services.password`,
+  put in a "VPS login details" ticket for the client, never in an email or the audit log; unautomated server plans stay pending
+  after payment until then. The `simulator` driver
   is refused in production. Features a panel lacks are hidden via `supports()`.
 - **Cache arrays, not objects:** `cache.serializable_classes = false`, so an object read back from the cache is
   `__PHP_Incomplete_Class`. Tests serialize the array store too (`tests/TestCase.php`) so this fails in CI, not in production.

@@ -57,6 +57,56 @@
     @endif
 @endif
 
+{{-- ============================== SERVER LOGIN (VPS handed over by staff) ============================== --}}
+@if ($service->hasServerLogin())
+    @php
+        $sshPort = (int) $service->providerData('vps.port', 22);
+        $sshCommand = 'ssh '.$service->username.'@'.$service->ip_address.($sshPort !== 22 ? ' -p '.$sshPort : '');
+        $os = $service->providerData('vps.os');
+    @endphp
+    <section aria-labelledby="h-ssh" id="server-login" class="mb-6 scroll-mt-24 rounded-xl border border-cobalt/20 bg-paper p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div class="flex flex-wrap items-start gap-4">
+            <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="terminal" class="size-6" /></span>
+            <div class="min-w-0 flex-1">
+                <h2 id="h-ssh" class="font-display text-lg font-semibold text-ink">Server login (SSH)</h2>
+                <p class="text-sm">Use these details in PuTTY or any SSH client.@if ($os) Operating system: <span class="font-semibold text-ink">{{ $os }}</span>.@endif</p>
+            </div>
+            @if ($loginTicket)
+                <x-ui.button variant="outline" size="sm" icon="life-buoy" :href="route('dashboard.tickets.show', $loginTicket)">Ticket #{{ $loginTicket->number }}</x-ui.button>
+            @endif
+        </div>
+        @unless ($service->status === 'active')
+            <p class="mt-3 text-sm font-medium text-amber-strong">The server is suspended. Pay the open invoice to restore access.</p>
+        @endunless
+        <dl class="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>IP address</dt><dd class="mt-0.5"><x-copy :value="$service->ip_address" /></dd></div>
+            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>SSH port</dt><dd class="mt-0.5 font-mono font-semibold text-ink">{{ $sshPort }}</dd></div>
+            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>Username</dt><dd class="mt-0.5"><x-copy :value="$service->username" /></dd></div>
+            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>Root password</dt>
+                <dd class="mt-0.5">
+                    @if ($serverPassword)
+                        <x-copy :value="$serverPassword" data-server-password />
+                    @elseif ($service->status === 'active' && filled($service->password))
+                        <form method="POST" action="{{ route('dashboard.services.server-password', $service) }}">
+                            @csrf<x-ui.button size="sm" variant="secondary" icon="eye">Show password</x-ui.button>
+                        </form>
+                    @else
+                        <span class="text-ink">In your ticket</span>
+                    @endif
+                </dd>
+            </div>
+        </dl>
+        <div class="mt-4 rounded-lg border border-line-sky px-4 py-3 text-sm">
+            <p class="font-semibold text-ink">Connect</p>
+            <ul class="mt-1.5 space-y-1">
+                <li><span class="font-semibold text-ink">PuTTY:</span> Host Name {{ $service->ip_address }}, Port {{ $sshPort }}, Connection type SSH, then log in as {{ $service->username }}.</li>
+                <li class="flex flex-wrap items-center gap-2"><span class="font-semibold text-ink">Terminal:</span> <x-copy :value="$sshCommand" /></li>
+            </ul>
+            <p class="mt-2">After your first login, change the password with <span class="font-mono font-semibold text-ink">passwd</span>.</p>
+        </div>
+    </section>
+@endif
+
 {{-- ============================== BUSINESS EMAIL ============================== --}}
 @if ($service->isEmail())
     @php
@@ -291,8 +341,8 @@
                 <div class="flex justify-between gap-3"><dt>Activated</dt><dd class="font-semibold text-ink">{{ $service->activated_at?->format('j M Y') ?? 'Not yet' }}</dd></div>
                 <div class="flex justify-between gap-3"><dt>Ordered</dt><dd class="font-semibold text-ink">{{ $service->created_at->format('j M Y') }}</dd></div>
             </dl>
-            @unless ($service->hasPanel())
-                <p class="mt-4 text-sm">Control panel and server login details are emailed to you when the service is set up.</p>
+            @unless ($service->hasPanel() || $service->hasServerLogin())
+                <p class="mt-4 text-sm">{{ $service->isServer() ? 'Your server login details arrive in a support ticket when the server is set up.' : 'Control panel and server login details are emailed to you when the service is set up.' }}</p>
             @endunless
         </x-ui.card>
     </aside>

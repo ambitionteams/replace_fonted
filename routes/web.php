@@ -126,6 +126,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/services/{service}/sso', [Client\ServiceController::class, 'sso'])->middleware('throttle:10,1,services.sso')->name('services.sso');
         Route::post('/services/{service}/panel-password', [Client\ServiceController::class, 'panelPassword'])->middleware('throttle:5,10,services.panel-password')->name('services.panel-password');
         Route::post('/services/{service}/email-password', [Client\ServiceController::class, 'emailPassword'])->middleware('throttle:10,1,services.email-password')->name('services.email-password');
+        Route::post('/services/{service}/server-password', [Client\ServiceController::class, 'serverPassword'])->middleware('throttle:10,1,services.server-password')->name('services.server-password');
 
         Route::get('/domains', [Client\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/{domain}', [Client\DomainController::class, 'show'])->name('domains.show');
@@ -246,6 +247,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/services/bulk', [Admin\ServiceController::class, 'bulk'])->middleware('throttle:30,1,admin.services.bulk')->name('services.bulk');
         Route::post('/services/{service}/action', [Admin\ServiceController::class, 'action'])->name('services.action');
         Route::put('/services/{service}/email', [Admin\ServiceController::class, 'email'])->whereNumber('service')->name('services.email');
+        Route::put('/services/{service}/login-details', [Admin\ServiceController::class, 'loginDetails'])->whereNumber('service')->name('services.login-details');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/export', [Admin\DomainController::class, 'export'])->name('domains.export');
         Route::post('/domains/bulk', [Admin\DomainController::class, 'bulk'])->middleware('throttle:30,1,admin.domains.bulk')->name('domains.bulk');

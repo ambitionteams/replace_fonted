@@ -482,7 +482,10 @@ class BillingService
             'invoice_payment' => ($inv = Invoice::find($meta['invoice_id'] ?? 0)) && $inv->status === 'unpaid' && $this->markPaid(
                 $inv, 'mass_pay', "{$paymentId}#{$inv->id}", (float) $inv->total, $inv->currency, null, ['mass_pay_invoice_id' => $item->invoice_id],
             ),
-            'new_service' => ($s = Service::find($item->service_id)) && $s->status === 'pending' && $s->update([
+            // A VPS / server plan without automation stays pending after payment (owner 2026-12-14): staff build it and
+            // activate it with the login details (Admin\ServiceController::loginDetails); billing starts that day.
+            'new_service' => ($s = Service::find($item->service_id)) && $s->status === 'pending'
+                && ! ($s->isServer() && ! app(\App\Services\Provisioning\Provisioner::class)->automation($s)) && $s->update([
                 'status' => 'active',
                 'activated_at' => now(),
                 'next_due_at' => now()->addMonthsNoOverflow(BillingCycle::from($s->cycle)->months()),

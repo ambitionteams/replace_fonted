@@ -38,15 +38,17 @@
                 </x-ui.card.header>
                 <x-ui.card.content>
                     <dl class="grid grid-cols-2 gap-3 text-sm">
-                        <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-3 py-2"><dt>IPv4</dt><dd class="mt-0.5">@if ($status && $status->ipv4)<x-copy :value="$status->ipv4[0]" class="text-sm" />@else<span class="text-ink">–</span>@endif</dd></div>
+                        <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-3 py-2"><dt>IPv4</dt><dd class="mt-0.5">@if ($status && $status->ipv4)<x-copy :value="$status->ipv4[0]" class="text-sm" />@elseif ($service->hasServerLogin())<x-copy :value="$service->ip_address" class="text-sm" />@else<span class="text-ink">–</span>@endif</dd></div>
                         <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-3 py-2"><dt>Renews</dt><dd class="mt-0.5 font-semibold text-ink">{{ $service->next_due_at?->format('j M Y') ?? '–' }}</dd></div>
                     </dl>
                 </x-ui.card.content>
                 <x-ui.card.footer>
                     @if ($service->hasVpsControl() && $service->vpsNode?->is_active)
                         <x-ui.button size="sm" icon="terminal" :href="route('dashboard.vps.show', $service)">Manage server</x-ui.button>
+                    @elseif ($service->hasServerLogin())
+                        <x-ui.button size="sm" icon="terminal" :href="route('dashboard.services.show', $service).'#server-login'">Login details</x-ui.button>
                     @elseif ($service->status === 'pending')
-                        <p class="text-sm">Being set up. We'll email you the login details.</p>
+                        <p class="text-sm" data-vps-pending>Being set up by our team. Your login details will arrive in a support ticket.</p>
                     @else
                         <p class="text-sm">Server controls aren't connected for this service yet. <a href="{{ route('dashboard.tickets.create') }}" class="font-semibold text-cobalt hover:underline">Ask support</a>.</p>
                     @endif

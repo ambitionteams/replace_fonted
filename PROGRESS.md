@@ -304,6 +304,18 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - Tests: `DnsManagerTest` (VPS driver with a fake shell, client lock), `TestCase::nameserversAreOurs()`. 352 passing.
 - Server update: `git pull`, `composer install --no-dev -o`, `artisan migrate --force`, `optimize:clear`.
 
+### VPS handed over by hand: pending after payment, root login + ticket (owner, 2026-12-14)
+- A paid VPS / server plan without automation now stays **pending** (BillingService `new_service`), so the order waits for staff.
+- Admin service page card **VPS login details** (`PUT admin.services.login-details`, `Admin\ServiceController::loginDetails`): IP,
+  SSH port, username (root), root password (encrypted on `services.password`, write-only), OS, hostname; "Activate" sets active +
+  next due from today; "Open a ticket" creates a `support` ticket in the client's name "VPS login details: {IP}" with the login and
+  PuTTY / `ssh` instructions (owner asked for the password in the ticket) and sends `VpsLoginReady` mail (ticket number only, never
+  the password; `TicketReplied` is not sent). Audit `service.vps_login_saved` without the password.
+- Client: `Service::hasServerLogin()`; service page card "Server login (SSH)" (IP, port, username, Show password via POST
+  `dashboard.services.server-password`, PuTTY + terminal command, link to the ticket); VPS list shows the IP + "Login details";
+  pending text says the login arrives in a support ticket.
+- Test `Vps/ManualVpsHandoverTest`. 360 passing. No migration.
+
 ### Domains: buying mode per extension, renewal checkout; hosting: server per plan, cPanel password (owner, 2026-12-14)
 - **Buying per extension:** `/{admin}/registrars#buying` "How each extension is bought": Manual (default: paid order waits, staff
   Mark active / Mark renewed) or Automatic (paid register / renew go to the registrar API at once), plus the registrar per extension

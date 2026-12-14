@@ -111,6 +111,49 @@
     </x-ui.card>
 @endif
 
+@if ($isVps && ! $panel && ! $service->hasVpsControl())
+    {{-- Owner 2026-12-14: a KVM VPS built by hand. Staff hand over the root login here; the client sees it on their service page. --}}
+    @php $loginSaved = filled($service->ip_address) && filled($service->password); @endphp
+    <x-ui.card as="section" id="login-details" class="mb-6 min-w-0 scroll-mt-24" aria-labelledby="h-login" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-login" class="flex items-center gap-2"><x-lucide name="terminal" class="size-5 text-cobalt" />VPS login details</x-ui.card.title>
+            <x-ui.card.description>
+                @if ($service->status === 'pending')
+                    Build the server on your KVM node, then enter its IP and root login here and press Save and activate. The client gets a ticket with the login details for PuTTY / SSH.
+                @else
+                    The login the client sees on their service page. Leave the password empty to keep the saved one.
+                @endif
+            </x-ui.card.description>
+            @if ($loginSaved)<x-ui.card.action><x-ui.badge variant="success" icon="check">Handed over</x-ui.badge></x-ui.card.action>@endif
+        </x-ui.card.header>
+        @if ($billing)
+            <form method="POST" action="{{ route('admin.services.login-details', $service) }}" novalidate>
+                @csrf @method('PUT')
+                <div class="grid grid-cols-1 gap-4 p-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_7rem_minmax(0,1fr)_minmax(0,1.2fr)]">
+                    <x-form.field name="ip_address" id="vl-ip" label="IP address" :value="old('ip_address', $service->ip_address)" placeholder="203.0.113.10" required spellcheck="false" />
+                    <x-form.field name="ssh_port" id="vl-port" label="SSH port" type="number" min="1" max="65535" :value="old('ssh_port', $service->providerData('vps.port', 22))" required />
+                    <x-form.field name="username" id="vl-user" label="Username" :value="old('username', $service->username ?: 'root')" required spellcheck="false" />
+                    <x-form.field name="password" id="vl-pass" type="password" label="Root password" autocomplete="new-password" :required="! $loginSaved"
+                        :hint="$loginSaved ? 'Saved. Leave empty to keep it.' : null" />
+                    <x-form.field name="os" id="vl-os" label="Operating system (optional)" :value="old('os', $service->providerData('vps.os'))" placeholder="Ubuntu 24.04" />
+                    <x-form.field name="hostname" id="vl-host" label="Hostname (optional)" class="xl:col-span-2" :value="old('hostname', $service->domain)" placeholder="server1.example.com" spellcheck="false" />
+                </div>
+                <div class="grid gap-3 border-t border-line-sky px-6 py-4">
+                    @if ($service->status === 'pending')
+                        <x-ui.checkbox name="activate" value="1" id="vl-activate" :checked="true" label="Activate the service (the client can see it as active)" />
+                    @endif
+                    <x-ui.checkbox name="ticket" value="1" id="vl-ticket" :checked="! $loginSaved" :label="'Open a ticket for '.$service->user->name.' with these login details (PuTTY / SSH) and email them that it is there'" />
+                </div>
+                <x-ui.card.footer><x-ui.button variant="primary" icon="check">{{ $service->status === 'pending' ? 'Save and activate' : 'Save login details' }}</x-ui.button></x-ui.card.footer>
+            </form>
+        @else
+            <dl class="grid divide-y divide-line-sky text-sm">
+                <div class="{{ $row }}"><dt>IP address</dt><dd class="font-semibold text-ink">{{ $service->ip_address ?: '–' }}</dd></div>
+                <div class="{{ $row }}"><dt>Username</dt><dd class="font-semibold text-ink">{{ $service->username ?: '–' }}</dd></div>
+            </dl>
+        @endif
+    </x-ui.card>
+@endif
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
     <x-ui.card as="section" class="min-w-0" aria-labelledby="h-service" :padding="false">
         <x-ui.card.header border><x-ui.card.title id="h-service">Service</x-ui.card.title></x-ui.card.header>

@@ -34,8 +34,8 @@ class ServiceController extends Controller
         ]);
     }
 
-    /** $emailPassword is passed only by the POST that asked to see it (emailPassword()), never stored in the session. */
-    public function show(Service $service, ?string $emailPassword = null): View
+    /** $emailPassword / $serverPassword are passed only by the POST that asked to see them, never stored in the session. */
+    public function show(Service $service, ?string $emailPassword = null, ?string $serverPassword = null): View
     {
         $this->own($service);
         $email = $service->isEmail() ? app(EmailProvisioner::class) : null;
@@ -45,6 +45,10 @@ class ServiceController extends Controller
             'emailLinks' => $email?->links($service),
             'emailDns' => $email?->dnsRecords($service) ?? [],
             'emailPassword' => $emailPassword,
+            'serverPassword' => $serverPassword,
+            'loginTicket' => $service->hasServerLogin()
+                ? \App\Models\Ticket::where('user_id', $service->user_id)->where('service_id', $service->id)->where('subject', 'like', 'VPS login details%')->latest('id')->first()
+                : null,
             'upgrades' => $service->pending_plan_slug ? [] : $this->billing->upgradeOptions($service),
             'downgrades' => $this->billing->downgradeOptions($service),
             'pendingPlan' => $service->pending_plan_slug ? $this->pricing->plan($service->pending_plan_slug) : null,
@@ -60,6 +64,16 @@ class ServiceController extends Controller
         Audit::log('service.email_password_viewed', $service);
 
         return $this->show($service, (string) $service->password);
+    }
+
+    /** Shows the root password of a server staff handed over by hand, once, in this response only. */
+    public function serverPassword(Service $service): View
+    {
+        $this->own($service);
+        abort_unless($service->status === 'active' && $service->hasServerLogin() && filled($service->password), 404);
+        Audit::log('service.server_password_viewed', $service);
+
+        return $this->show($service, serverPassword: (string) $service->password);
     }
 
     public function renew(Service $service): RedirectResponse

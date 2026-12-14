@@ -67,6 +67,16 @@ class Service extends Model
     /** Groups sold per mailbox / user: the cart asks how many, the order asks for the email setup details. */
     public const SEAT_GROUPS = ['email', 'workspace'];
 
+    /**
+     * A server staff set up by hand and handed over with an IP and root login (owner 2026-12-14): the client sees the
+     * SSH details on the service page. Servers linked to a VPS panel use the full control panel instead.
+     */
+    public function hasServerLogin(): bool
+    {
+        return $this->isServer() && ! $this->hasVpsControl() && filled($this->ip_address) && filled($this->username)
+            && in_array($this->status, ['active', 'suspended'], true);
+    }
+
     public function isEmail(): bool
     {
         return in_array($this->group, self::SEAT_GROUPS, true);

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Mail\VpsLoginReady;
+use App\Services\Support\TicketService;
+use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
 use App\Models\Service;
 use App\Models\VpsNode;
@@ -153,6 +156,88 @@ class ServiceController extends Controller
         return back()->with($ok ? 'status' : 'error', $ok
             ? 'Done: '.$data['action'].' for service #'.$service->id.'.'
             : 'The control panel refused it: '.$service->fresh()->provisioning_error);
+    }
+
+    /**
+     * Owner 2026-12-14: a VPS built by hand (KVM, no panel link). Staff enter the IP, SSH port, username and root password
+     * (write-only: blank keeps the saved one); "activate" turns a pending service active; "ticket" opens a support ticket
+     * in the client's name with the login details (for PuTTY / SSH) and emails the client that it is there (the email
+     * itself never carries the password). The password is kept encrypted on the service; the audit log never has it.
+     */
+    public function loginDetails(Request $request, Service $service, TicketService $tickets): RedirectResponse
+    {
+        abort_unless($service->isServer() && ! $service->hasVpsControl(), 404);
+        $data = $request->validate([
+            'ip_address' => ['required', 'ip'],
+            'ssh_port' => ['required', 'integer', 'between:1,65535'],
+            'username' => ['required', 'string', 'max:32', 'regex:/^[a-z_][a-z0-9_-]*$/'],
+            'password' => [filled($service->password) ? 'nullable' : 'required', 'string', 'min:8', 'max:128'],
+            'os' => ['nullable', 'string', 'max:60'],
+            'hostname' => ['nullable', 'string', 'max:190'],
+            'activate' => ['nullable', 'boolean'],
+            'ticket' => ['nullable', 'boolean'],
+        ], ['username.regex' => 'Use a Linux user name such as root.']);
+
+        $fill = [
+            'ip_address' => $data['ip_address'],
+            'username' => $data['username'],
+            'domain' => ($data['hostname'] ?? null) ?: $service->domain,
+            'provider_data' => array_replace((array) $service->provider_data, ['vps' => ['port' => (int) $data['ssh_port'], 'os' => $data['os'] ?? null]]),
+        ];
+        if (filled($data['password'] ?? null)) {
+            $fill['password'] = $data['password'];
+        }
+        $activate = ($data['activate'] ?? false) && $service->status === 'pending';
+        if ($activate) {
+            $fill += ['status' => 'active', 'activated_at' => $service->activated_at ?? now(), 'provisioning_error' => null,
+                'next_due_at' => $service->next_due_at ?? now()->addMonthsNoOverflow(\App\Enums\BillingCycle::from($service->cycle instanceof \BackedEnum ? $service->cycle->value : $service->cycle)->months())];
+        }
+        $service->forceFill($fill)->save();
+
+        $ticket = null;
+        if ($data['ticket'] ?? false) {
+            $ticket = $tickets->openForClient($service->user, $request->user(), 'support', 'VPS login details: '.$service->ip_address,
+                $this->loginTicketBody($service, $request->user()->name), serviceId: $service->id, email: false);
+            try {
+                Mail::to($service->user->email)->send(new VpsLoginReady($service, $ticket));
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        Audit::log('service.vps_login_saved', $service, [
+            'ip' => $service->ip_address, 'username' => $service->username,
+            'password' => filled($data['password'] ?? null) ? 'replaced' : 'unchanged', 'activated' => $activate, 'ticket' => $ticket?->number,
+        ]);
+
+        return back()->with('status', 'Login details saved.'.($activate ? ' The service is active.' : '')
+            .($ticket ? " Ticket #{$ticket->number} with the login details was opened for the client." : ''));
+    }
+
+    private function loginTicketBody(Service $service, string $staffName): string
+    {
+        $port = (int) $service->providerData('vps.port', 22);
+        $os = $service->providerData('vps.os');
+
+        return implode("\n", array_filter([
+            'Hello '.$service->user->name.',',
+            '',
+            'Your server '.$service->name().' is ready. This is your login details:',
+            '',
+            'IP address: '.$service->ip_address,
+            'SSH port: '.$port,
+            'Username: '.$service->username,
+            'Password: '.$service->password,
+            $os ? 'Operating system: '.$os : null,
+            '',
+            'You can use these details in PuTTY or any SSH client:',
+            '- PuTTY: Host Name '.$service->ip_address.', Port '.$port.', Connection type SSH, then log in as '.$service->username.' with the password above.',
+            '- Terminal (Mac, Linux or Windows): ssh '.$service->username.'@'.$service->ip_address.($port !== 22 ? ' -p '.$port : ''),
+            '',
+            'For your security, change the password after your first login (run: passwd) and keep this ticket private.',
+            '',
+            'Regards,',
+            $staffName,
+        ], fn ($line) => $line !== null));
     }
 
     /**
