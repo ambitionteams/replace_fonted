@@ -694,6 +694,16 @@ Earlier next steps, kept for reference:
 
 ---
 
+## WHMCS import: servers added by hand + VPS IPs (2026-12-14)
+
+- `WhmcsImporter::servers()`: a WHMCS server whose hostname or IP matches a server staff already added at `/admin/servers`
+  (same module, not yet linked) is linked (`legacy_whmcs_server_id` set, token/packages kept, count `linked`) instead of a second,
+  inactive copy. A server already linked is never overwritten by a re-run (count `kept`).
+- `services()`: `tblhosting.dedicatedip` → `services.ip_address`, so an imported VPS gets its SSH details + control panel.
+- Test: `WhmcsImportTest::test_a_server_added_by_hand_is_linked_and_a_vps_keeps_its_ip`.
+- **Next step:** owner adds the WHM servers (same hostname as in WHMCS) with API tokens, sets Provisioning (module + package)
+  on each plan, then runs `whmcs:import --products` and sends the list for `WHMCS_PRODUCT_MAP`, then `--dry-run`.
+
 ## Architecture notes (current)
 
 - **No WHMCS at runtime.** Pricing, cart, domain checks and login are native.

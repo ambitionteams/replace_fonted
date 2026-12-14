@@ -13,13 +13,13 @@ so a second run updates records and never makes duplicates.
 | Client password | The WHMCS password hash. Clients sign in with their **old password**; it is upgraded to bcrypt at first login. |
 | Credit balance (`tblclients.credit`) | Wallet balance, as one "Imported from WHMCS" ledger line with transaction ID `WHMCS-CREDIT-{client id}` (no GST). |
 | — | A new random **6-digit support PIN** for every client (WHMCS has none). |
-| Services (`tblhosting`) | Plan (through the product map), domain, server, username, billing cycle (Free / One time kept, never renewed), **first payment amount**, **recurring amount**, registration date, next due date, status, suspension reason. WHMCS service id kept ("WHMCS #id" in admin). |
+| Services (`tblhosting`) | Plan (through the product map), domain, server, username, **dedicated IP** (a VPS keeps its IP, so its SSH details and control panel work), billing cycle (Free / One time kept, never renewed), **first payment amount**, **recurring amount**, registration date, next due date, status, suspension reason. WHMCS service id kept ("WHMCS #id" in admin). |
 | Service passwords | Copied (stored encrypted) only if you give `WHMCS_CC_ENCRYPTION_HASH`, see step 2. |
 | Domains (`tbldomains`) | Name, registrar (through the registrar map), first payment amount, recurring amount (per year), registration date, expiry date, status, auto-renew (off when WHMCS "Do not renew" is ticked). |
 | Invoices + items | Paid invoices keep their **WHMCS invoice number** and are never renumbered. Unpaid ones stay proformas and get a new number only when paid here. GST split (CGST + SGST or IGST) is kept. Drafts are not imported. |
 | Payments (`tblaccounts`) | One payment per transaction, with the WHMCS gateway and transaction ID. |
 | Tickets + replies | Number, department (support / billing / sales), subject, status, priority, the linked service, every reply with its date. |
-| Servers | Name, hostname, IP, module (cPanel / DirectAdmin). The API token is **not** copied: enter it at `/admin/servers`, then mark the server active. |
+| Servers | Name, hostname, IP, module (cPanel / DirectAdmin). The API token is **not** copied: enter it at `/admin/servers`, then mark the server active. A server you already added by hand at `/admin/servers` with the **same hostname or IP** is linked instead of copied (its token and packages are kept). Once a server is here, re-runs leave its details alone. |
 
 **Not imported:** credit card data, WHMCS admin users (create staff at `/admin/staff`), product add-ons, configurable
 options, affiliates, quotes, email templates, the WHMCS "DNS management" / "ID protection" flags, refunds

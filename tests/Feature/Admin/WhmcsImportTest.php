@@ -86,6 +86,25 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertTrue(Hash::check('old-whmcs-pass', $priya->fresh()->password));
     }
 
+    public function test_a_server_added_by_hand_is_linked_and_a_vps_keeps_its_ip(): void
+    {
+        config(['whmcs.products' => [1 => 'shared-plus', 2 => 'vps-dev-in-launch']]);
+        $mine = Server::create(['name' => 'My WHM', 'module' => 'cpanel', 'hostname' => 'in1.example.net', 'username' => 'root', 'credentials' => 'TOKEN', 'is_active' => true]);
+        DB::connection('whmcs')->table('tblhosting')->where('id', 11)->update(['server' => 0, 'username' => 'root', 'dedicatedip' => '198.51.100.7']);
+
+        $this->artisan('whmcs:import')->assertSuccessful();
+        $this->artisan('whmcs:import')->assertSuccessful();
+
+        $this->assertSame(1, Server::count());                          // no copy of the server added by hand
+        $mine->refresh();
+        $this->assertSame([5, true, 'TOKEN', 'My WHM'], [$mine->legacy_whmcs_server_id, $mine->is_active, $mine->credentials, $mine->name]);
+        $this->assertSame($mine->id, Service::where('legacy_whmcs_service_id', 10)->value('server_id'));
+
+        $vps = Service::where('legacy_whmcs_service_id', 11)->firstOrFail();
+        $this->assertSame(['vps', '198.51.100.7'], [$vps->group, $vps->ip_address]);
+        $this->assertTrue($vps->hasServerLogin());
+    }
+
     public function test_rerun_is_idempotent_and_picks_up_changes(): void
     {
         $this->artisan('whmcs:import')->assertSuccessful();
@@ -285,7 +304,7 @@ class WhmcsImportTest extends BillingTestCase
         $schema->create('tblhosting', function (Blueprint $t) {
             $t->id();
             $t->integer('userid'); $t->integer('packageid'); $t->integer('server')->default(0);
-            foreach (['domain', 'billingcycle', 'domainstatus', 'username', 'password', 'suspendreason', 'regdate', 'nextduedate'] as $c) {
+            foreach (['domain', 'billingcycle', 'domainstatus', 'username', 'password', 'suspendreason', 'regdate', 'nextduedate', 'dedicatedip'] as $c) {
                 $t->string($c)->default('');
             }
             $t->decimal('firstpaymentamount', 10, 2)->default(0);

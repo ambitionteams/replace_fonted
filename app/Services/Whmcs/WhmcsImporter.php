@@ -304,23 +304,40 @@ class WhmcsImporter
 
                 continue;
             }
-            $server = Server::firstOrNew(['legacy_whmcs_server_id' => $row->id]);
-            $isNew = ! $server->exists;
-            $server->fill([
+            $ip = filter_var($row->ipaddress, FILTER_VALIDATE_IP) ? $row->ipaddress : null;
+            if (Server::where('legacy_whmcs_server_id', $row->id)->exists()) {
+                // Already here: staff own its details now (token, hostname, packages), a re-run leaves it alone.
+                $this->count('servers', 'kept');
+
+                continue;
+            }
+            // A server staff already added here by hand (same hostname or IP) is linked, keeping its token and packages.
+            $server = Server::whereNull('legacy_whmcs_server_id')->where('module', $module)
+                ->where(fn ($q) => $q->when(filled($row->hostname), fn ($q) => $q->orWhere('hostname', $row->hostname))
+                    ->when($ip, fn ($q) => $q->orWhere('hostname', $ip)->orWhere('ip_address', $ip)))
+                ->when(blank($row->hostname) && ! $ip, fn ($q) => $q->whereRaw('1 = 0'))
+                ->first();
+            if ($server) {
+                $server->forceFill(['legacy_whmcs_server_id' => $row->id])->save();
+                $this->count('servers', 'linked');
+                $this->note('info', "Server {$server->name}: linked to WHMCS server {$row->id} (kept the token you entered).");
+
+                continue;
+            }
+            $server = new Server([
+                'legacy_whmcs_server_id' => $row->id,
                 'name' => Str::limit((string) $row->name, 80, '') ?: ($row->hostname ?: "Server {$row->id}"),
                 'module' => $module,
                 'hostname' => $row->hostname ?: $row->ipaddress,
-                'ip_address' => filter_var($row->ipaddress, FILTER_VALIDATE_IP) ? $row->ipaddress : null,
+                'ip_address' => $ip,
                 'username' => $row->username ?: 'root',
                 'max_accounts' => (int) ($row->maxaccounts ?? 0) ?: null,
             ]);
-            if ($isNew) {
-                // WHMCS encrypts server secrets with its own key: they cannot be copied. Inactive until a token is entered.
-                $server->fill(['credentials' => '', 'is_active' => false, 'verify_tls' => true]);
-                $this->note('info', "Server {$server->name}: enter its API token at /admin/servers, then mark it active.");
-            }
+            // WHMCS encrypts server secrets with its own key: they cannot be copied. Inactive until a token is entered.
+            $server->fill(['credentials' => '', 'is_active' => false, 'verify_tls' => true]);
+            $this->note('info', "Server {$server->name}: enter its API token at /admin/servers, then mark it active.");
             $server->save();
-            $this->count('servers', $isNew ? 'created' : 'updated');
+            $this->count('servers', 'created');
         }
     }
 
@@ -333,19 +350,20 @@ class WhmcsImporter
         $servers = Server::whereNotNull('legacy_whmcs_server_id')->pluck('id', 'legacy_whmcs_server_id')->all();
         $hasFirst = $schema->hasColumn('tblhosting', 'firstpaymentamount');
         $hasPassword = $schema->hasColumn('tblhosting', 'password');
+        $hasIp = $schema->hasColumn('tblhosting', 'dedicatedip');
         $crypt = filled(config('whmcs.cc_encryption_hash')) ? new WhmcsCrypt((string) config('whmcs.cc_encryption_hash')) : null;
         $total = $src->table('tblhosting')->count();
         $done = 0;
         $unmapped = [];
         $passwords = ['copied' => 0, 'unreadable' => 0, 'no_key' => 0];
 
-        $src->table('tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $hasFirst, $hasPassword, $crypt, $total, &$done, &$unmapped, &$passwords) {
-            DB::transaction(function () use ($rows, $products, $planByPid, $servers, $hasFirst, $hasPassword, $crypt, &$unmapped, &$passwords) {
+        $src->table('tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, $total, &$done, &$unmapped, &$passwords) {
+            DB::transaction(function () use ($rows, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, &$unmapped, &$passwords) {
                 $users = $this->usersFor($rows->pluck('userid'));
                 $existing = Service::whereIn('legacy_whmcs_service_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_service_id');
 
                 foreach ($rows as $row) {
-                    $this->attempt('services', "Service {$row->id}", function () use ($row, $users, $existing, $products, $planByPid, $servers, $hasFirst, $hasPassword, $crypt, &$unmapped, &$passwords) {
+                    $this->attempt('services', "Service {$row->id}", function () use ($row, $users, $existing, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, &$unmapped, &$passwords) {
                         $user = $users[$row->userid] ?? null;
                         $slug = $planByPid[$row->packageid] ?? null;
                         $plan = $slug ? $this->pricing->plan($slug) : null;
@@ -385,6 +403,9 @@ class WhmcsImporter
                             'next_due_at' => $recurring ? $this->date($row->nextduedate) : null,
                             'server_id' => $servers[$row->server] ?? null,
                             'username' => Str::limit((string) $row->username, 32, '') ?: null,
+                            // A VPS / server keeps its IP (WHMCS "Dedicated IP"), so its SSH details and control panel work.
+                            'ip_address' => $hasIp && filter_var(trim((string) $row->dedicatedip), FILTER_VALIDATE_IP)
+                                ? trim((string) $row->dedicatedip) : ($service->ip_address ?? null),
                             'suspension_reason' => Str::limit((string) ($row->suspendreason ?? ''), 160, '') ?: null,
                             'legacy_whmcs_service_id' => $row->id,
                         ]);
