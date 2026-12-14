@@ -46,7 +46,7 @@
                 @php $p = "plans[{$plan->id}]"; @endphp
                 <fieldset class="min-w-0 rounded-xl border border-line-sky bg-paper p-4 sm:p-5">
                     <legend class="flex items-center gap-2 px-1.5"><x-ui.badge variant="outline" class="font-mono">{{ $plan->slug }}</x-ui.badge>@unless ($plan->is_active)<x-ui.badge variant="muted">Off sale</x-ui.badge>@endunless @if ($plan->is_featured)<x-ui.badge variant="popular">Most popular</x-ui.badge>@endif</legend>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_8rem_10rem_minmax(0,1fr)]">
+                    <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_7rem_10rem_minmax(0,1fr)_minmax(0,1fr)]">
                         <x-form.field :name="$p.'[name]'" :id="'n-'.$plan->id" label="Plan name" :value="$plan->name" required />
                         <x-form.field :name="$p.'[tagline]'" :id="'t-'.$plan->id" label="Tagline" :value="$plan->tagline" />
                         <x-form.field :name="$p.'[free_domain]'" :id="'fd-'.$plan->id" label="Free domain" :value="$plan->free_domain" placeholder="in" />
@@ -57,6 +57,19 @@
                                 @foreach ($modules as $module => $info)<option value="{{ $module }}" @selected($plan->server_module === $module)>{{ $info['label'] }}</option>@endforeach
                             </select>
                         </div>
+                        @php $panelServers = $servers[$plan->server_module] ?? collect(); @endphp
+                        @if (isset(\App\Models\Server::MODULES[$plan->server_module]))
+                            <div>
+                                <label for="sv-{{ $plan->id }}" class="mb-2 block text-sm font-semibold text-ink">Server</label>
+                                <select id="sv-{{ $plan->id }}" name="{{ $p }}[server_id]" class="h-9.5 w-full min-w-0 cursor-pointer rounded-lg border border-input bg-paper px-2.5 text-sm text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-describedby="sv-{{ $plan->id }}-hint">
+                                    <option value="">Any server</option>
+                                    @foreach ($panelServers as $server)<option value="{{ $server->id }}" @selected($plan->server_id === $server->id)>{{ $server->name }}{{ $server->is_active ? '' : ' (off)' }}</option>@endforeach
+                                </select>
+                                <p id="sv-{{ $plan->id }}-hint" class="mt-2 text-sm">@if ($panelServers->isEmpty())<a href="{{ route('admin.servers') }}" class="font-semibold text-cobalt hover:underline">Add a server</a> first.@else New accounts go here. Any = least full.@endif</p>
+                            </div>
+                        @else
+                            <div class="hidden xl:block" aria-hidden="true"></div>
+                        @endif
                         @php $known = $serverPackages[$plan->server_module] ?? []; @endphp
                         @if ($known)
                             {{-- Packages loaded from this panel's servers (Servers > Load packages). Change the panel above, save, then pick. --}}
@@ -136,13 +149,13 @@
         </div>
         <x-ui.button variant="primary" icon="check">Save domain prices</x-ui.button>
     </div>
-    <p class="px-6 pt-4 text-sm"><strong class="text-ink">Auto-purchase:</strong> when on, a paid registration or renewal of that extension is placed straight away through the registrar API (charged to your registrar account) and goes live without staff. Transfers always wait for staff. If the registrar refuses, the order waits in Domains for staff as usual.</p>
+    <p class="px-6 pt-4 text-sm">Manual or automatic buying and the registrar of each extension are set under <a href="{{ route('admin.registrars') }}#buying" class="font-semibold text-cobalt hover:underline">Registrars: How each extension is bought</a>.</p>
     <div class="m-6 mt-4 max-h-[36rem] overflow-auto rounded-lg border border-line-sky" role="region" aria-label="Domain prices" tabindex="0">
         <table class="ui-table min-w-[56rem]" data-sticky>
             <caption class="sr-only">Domain prices</caption>
             <thead>
                 <tr>
-                    <th scope="col">TLD</th><th scope="col">Active</th><th scope="col">Featured</th><th scope="col"><abbr title="Register and renew through the registrar API as soon as it is paid" class="no-underline">Auto-purchase</abbr></th>
+                    <th scope="col">TLD</th><th scope="col">Active</th><th scope="col">Featured</th>
                     @foreach ($currencies as $currency)<th scope="col">{{ $currency->code }} register / renew / transfer</th>@endforeach
                 </tr>
             </thead>
@@ -152,7 +165,6 @@
                         <th scope="row" class="sticky left-0 z-[5] bg-paper text-sm font-semibold text-ink">.{{ $tld->tld }}</th>
                         <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_active]" value="1" class="ui-checkbox" @checked($tld->is_active) aria-label=".{{ $tld->tld }} active"></td>
                         <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_featured]" value="1" class="ui-checkbox" @checked($tld->is_featured) aria-label=".{{ $tld->tld }} featured"></td>
-                        <td><input type="checkbox" name="tlds[{{ $tld->id }}][auto_purchase]" value="1" class="ui-checkbox" @checked($tld->auto_purchase) aria-label=".{{ $tld->tld }} auto-purchase through the registrar API"></td>
                         @foreach ($currencies as $currency)
                             @php $row = $tld->prices->firstWhere('currency_code', $currency->code); $n = "tlds[{$tld->id}][prices][{$currency->code}]"; @endphp
                             <td>

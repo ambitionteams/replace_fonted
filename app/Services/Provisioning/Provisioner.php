@@ -41,10 +41,10 @@ class Provisioner
     /** cpanel/directadmin + package for the service's plan, or null when the plan is provisioned by hand. */
     public function automation(Service $service, ?string $slug = null): ?array
     {
-        $plan = HostingPlan::where('slug', $slug ?? $service->plan_slug)->first(['server_module', 'server_package']);
+        $plan = HostingPlan::where('slug', $slug ?? $service->plan_slug)->first(['server_module', 'server_package', 'server_id']);
 
         return $plan && $plan->server_module && ($plan->server_package || EmailProvisioner::handles($plan->server_module))
-            ? ['module' => $plan->server_module, 'package' => $plan->server_package]
+            ? ['module' => $plan->server_module, 'package' => $plan->server_package, 'server_id' => $plan->server_id]
             : null;
     }
 
@@ -72,9 +72,11 @@ class Provisioner
             return $this->fail($service, 'create', 'The order has no domain name for the hosting account.', pending: true);
         }
 
-        $server = $this->pickServer($auto['module']);
+        $server = $this->pickServer($auto['module'], $auto['server_id'] ?? null);
         if (! $server) {
-            return $this->fail($service, 'create', "No active {$auto['module']} server with free capacity.", pending: true);
+            return $this->fail($service, 'create', ! empty($auto['server_id'])
+                ? 'The server assigned to this plan is switched off, full or not a '.$auto['module'].' server. Change it under Pricing & TLDs, then retry.'
+                : "No active {$auto['module']} server with free capacity.", pending: true);
         }
 
         $username = $this->username($service->domain, $server);
@@ -179,6 +181,20 @@ class Provisioner
             fn (VpsManager $v) => $auto['module'] === self::VPS_MODULE && $v->resize($service, $auto['package'], $toSlug));
     }
 
+    /**
+     * Sets a new control panel password chosen by the client (cPanel passwd / DirectAdmin CMD_API_USER_PASSWD) and keeps
+     * it encrypted on the service. Throws ProvisioningException with the panel's reason; the password is never logged.
+     */
+    public function changePassword(Service $service, string $password): void
+    {
+        if (! $service->hasPanel() || ! $service->server) {
+            throw new ProvisioningException('This service has no control panel account yet.');
+        }
+        $this->driver($service->server)->changePassword($service, $password);
+        $service->forceFill(['password' => $password])->save();
+        Audit::log('service.panel_password_changed', $service);
+    }
+
     public function ssoUrl(Service $service, string $target = 'panel'): string
     {
         if (! $service->hasPanel() || ! $service->server) {
@@ -242,9 +258,11 @@ class Provisioner
         return false;
     }
 
-    private function pickServer(string $module): ?Server
+    /** The plan's assigned server (owner 2026-12-14: only that one), else the active server of that panel with the fewest accounts. */
+    private function pickServer(string $module, ?int $serverId = null): ?Server
     {
         return Server::where('module', $module)->where('is_active', true)
+            ->when($serverId, fn ($q) => $q->whereKey($serverId))
             ->withCount(['services' => fn ($q) => $q->whereIn('status', ['active', 'suspended'])])
             ->get()
             ->filter(fn (Server $s) => ! $s->max_accounts || $s->services_count < $s->max_accounts)

@@ -108,6 +108,55 @@ class Domain extends Model
         return [substr($this->name, 0, -strlen($tld) - 1), $tld];
     }
 
+    /**
+     * Whether the client can renew now and for how many years (owner 2026-12-14). Closed while the first registration or
+     * transfer waits for staff, while a paid renewal is being done, and once the grace period after expiry is over
+     * (registrars.renewal_grace_days: then only staff can restore it). Years stop where the registry's limit is
+     * (registrars.max_years, or the extension's own max_years when lower) counted from today.
+     *
+     * @return array{open: bool, reason: ?string, max_years: int, grace_until: ?CarbonInterface}
+     */
+    public function renewal(): array
+    {
+        $closed = fn (string $reason) => ['open' => false, 'reason' => $reason, 'max_years' => 0, 'grace_until' => null];
+        if (in_array($this->pending_action, ['register', 'transfer'], true) || in_array($this->status, ['pending', 'pending_transfer'], true)) {
+            return $closed('Renewal opens once the domain is registered and active.');
+        }
+        if ($this->pending_action === 'renew') {
+            return $closed('Your renewal is paid. Our domain team is renewing it at the registry; the new expiry date shows here once done.');
+        }
+        if (! in_array($this->status, ['active', 'expired'], true)) {
+            return $closed('This domain cannot be renewed from here. Open a ticket and our team will help.');
+        }
+
+        $graceUntil = null;
+        if ($this->expires_at && $this->expires_at->isPast()) {
+            $graceUntil = $this->expires_at->copy()->addDays(max(0, (int) config('registrars.renewal_grace_days', 30)));
+            if ($graceUntil->isPast()) {
+                return $closed('The renewal period ended on '.$graceUntil->format('j M Y').'. Open a ticket: our team will check whether the registry can still restore it (a restore fee may apply).');
+            }
+        }
+
+        $cap = (int) config('registrars.max_years', 10);
+        $tldMax = (int) DomainTld::where('tld', $this->tld ?: $this->parts()[1])->value('max_years');
+        if ($tldMax > 0) {
+            $cap = min($cap, $tldMax);
+        }
+        $left = $this->expires_at && $this->expires_at->isFuture() ? now()->floatDiffInYears($this->expires_at) : 0.0;
+        $max = max(0, $cap - (int) ceil($left - 0.001));
+        if ($max < 1) {
+            return $closed("This domain is already registered for the most years the registry allows ({$cap}).");
+        }
+
+        return ['open' => true, 'reason' => null, 'max_years' => $max, 'grace_until' => $graceUntil];
+    }
+
+    /** Expiry date after a renewal of $years: registries add the years to the current expiry date, even in the grace period. */
+    public function expiryAfterRenewal(int $years): CarbonInterface
+    {
+        return ($this->expires_at ?? now()->startOfDay())->copy()->addYears(max(1, $years));
+    }
+
     public function openInvoice(): ?Invoice
     {
         return Invoice::where('status', 'unpaid')

@@ -3,15 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\DomainTld;
 use App\Models\Registrar;
 use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** Registrar accounts. Secret fields are write-only (encrypted JSON); a blank secret on save keeps the stored one. */
+/**
+ * Registrar accounts. Secret fields are write-only (encrypted JSON); a blank secret on save keeps the stored one.
+ * "How each extension is bought" (owner 2026-12-14): per TLD, Manual (staff buy it and press Mark active) or Automatic
+ * (a paid registration / renewal goes straight to the picked registrar's API), plus the registrar its orders go to.
+ */
 class RegistrarController extends Controller
 {
     public function index(): View
@@ -21,7 +27,36 @@ class RegistrarController extends Controller
             'module' => $module, 'name' => $info['label'], 'sandbox' => true, 'is_active' => false,
         ]));
 
-        return view('admin.registrars', ['registrars' => $registrars]);
+        return view('admin.registrars', [
+            'registrars' => $registrars,
+            'tlds' => DomainTld::orderByDesc('is_active')->orderBy('sort_order')->orderBy('tld')->get(),
+            'active' => Registrar::where('is_active', true)->orderBy('name')->get(),
+            'default' => Registrar::where('is_active', true)->where('is_default', true)->first(),
+        ]);
+    }
+
+    /** Saves the buying mode (manual / automatic) and the registrar of every extension. */
+    public function buying(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'tlds' => ['required', 'array'],
+            'tlds.*.mode' => ['required', Rule::in(['manual', 'auto'])],
+            'tlds.*.registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
+        ]);
+        $changed = [];
+        foreach (DomainTld::whereIn('id', array_keys($data['tlds']))->get() as $tld) {
+            $input = $data['tlds'][$tld->id];
+            $values = ['auto_purchase' => $input['mode'] === 'auto', 'registrar_id' => ($input['registrar_id'] ?? null) ?: null];
+            if ($values['auto_purchase'] !== (bool) $tld->auto_purchase || $values['registrar_id'] !== $tld->registrar_id) {
+                $tld->update($values);
+                $changed[$tld->tld] = $input['mode'].($values['registrar_id'] ? ' #'.$values['registrar_id'] : '');
+            }
+        }
+        $changed && Audit::log('registrar.tld_buying', null, $changed);
+
+        return redirect()->to(route('admin.registrars').'#buying')->with('status', $changed
+            ? count($changed).' '.str('extension')->plural(count($changed)).' updated.'
+            : 'Nothing changed.');
     }
 
     public function update(Request $request, string $module): RedirectResponse

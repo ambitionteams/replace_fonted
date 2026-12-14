@@ -63,6 +63,13 @@ class CpanelDriver implements ServerDriver
         $this->call('changepackage', ['user' => $service->username, 'pkg' => $package]);
     }
 
+    public function changePassword(Service $service, string $password): void
+    {
+        // WHM API 1 passwd; db_pass_update keeps the account's MySQL password in step, like cPanel's own form.
+        // Sent as a POST form so the password never sits in a URL (web server logs, error messages).
+        $this->call('passwd', ['user' => $service->username, 'password' => $password, 'db_pass_update' => 1], post: true);
+    }
+
     public function listPackages(): array
     {
         $names = array_filter(array_map(fn ($pkg) => is_array($pkg) ? (string) ($pkg['name'] ?? '') : '', (array) ($this->call('listpkgs')['pkg'] ?? [])));
@@ -83,10 +90,12 @@ class CpanelDriver implements ServerDriver
     }
 
     /** @return array<string, mixed> the "data" block */
-    private function call(string $function, array $params = []): array
+    private function call(string $function, array $params = [], bool $post = false): array
     {
         try {
-            $response = $this->http()->get('/json-api/'.$function, ['api.version' => 1] + $params);
+            $response = $post
+                ? $this->http()->asForm()->post('/json-api/'.$function.'?api.version=1', $params)
+                : $this->http()->get('/json-api/'.$function, ['api.version' => 1] + $params);
         } catch (Throwable $e) {
             throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
         }

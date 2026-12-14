@@ -12,8 +12,9 @@ use Carbon\CarbonInterface;
 use Throwable;
 
 /**
- * Domain lifecycle against the registrar chosen for each domain: the one it is already on, else an active registrar
- * whose TLD list includes it, else the default registrar. Every method returns [bool ok, ?string message for the client].
+ * Domain lifecycle against the registrar chosen for each domain: the one it is already on, else the registrar picked for
+ * its extension (Registrars > How each extension is bought, domain_tlds.registrar_id), else an active registrar whose TLD
+ * list includes it, else the default registrar. Every method returns [bool ok, ?string message for the client].
  *
  * Policy (config/registrars.php):
  *  - Buying is MANUAL by default. A paid register / transfer / renew is not sent to a registrar API: the domain is
@@ -52,6 +53,10 @@ class DomainOperations
             return $domain->registrar?->is_active ? $domain->registrar : null;
         }
         $active = Registrar::where('is_active', true)->get();
+        $picked = DomainTld::where('tld', $domain->tld ?: $domain->parts()[1])->value('registrar_id');
+        if ($picked && ($registrar = $active->firstWhere('id', $picked))) {
+            return $registrar;
+        }
 
         return $active->first(fn (Registrar $r) => in_array($domain->tld, (array) $r->tlds, true))
             ?? $active->firstWhere('is_default', true);
@@ -139,7 +144,37 @@ class DomainOperations
         return $registrar;
     }
 
-    private function autoRegister(Domain $domain, Registrar $registrar): array
+    /**
+     * Staff pressed "Register / Renew now through the API" on a paid domain that waits for them (admin domain page).
+     * Same path as auto-purchase, but works whatever the extension's switch says. Transfers stay manual.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    public function purchaseNow(Domain $domain): array
+    {
+        $registrar = $this->apiRegistrarFor($domain);
+        if (! $registrar || ! in_array($domain->pending_action, ['register', 'renew'], true)) {
+            return [false, 'There is no paid registration or renewal here that a registrar API can place.'];
+        }
+        $domain->pending_action === 'renew'
+            ? $this->autoRenew($domain, $registrar, alert: false)
+            : $this->autoRegister($domain, $registrar, alert: false);
+        $domain->refresh();
+
+        return $domain->pending_action === null
+            ? [true, ($domain->status === 'active' ? 'Done at '.$registrar->label().'. ' : '').'Expires '.$domain->expires_at?->format('j M Y').'.']
+            : [false, 'The registrar refused: '.preg_replace('/^\S+ \S+ auto \w+: /', '', (string) $domain->sync_error)];
+    }
+
+    /** The API registrar a paid domain can be placed at from the admin (null = no API: staff do it by hand). */
+    public function apiRegistrarFor(Domain $domain): ?Registrar
+    {
+        $registrar = $this->registrarFor($domain);
+
+        return $registrar && ! $registrar->isManual() ? $registrar : null;
+    }
+
+    private function autoRegister(Domain $domain, Registrar $registrar, bool $alert = true): array
     {
         $years = max(1, (int) ($domain->pending_years ?: 1));
         $nameservers = $domain->expectedNameservers();
@@ -149,7 +184,7 @@ class DomainOperations
             }
             $this->driver($registrar)->register($domain, $years, $nameservers, $domain->user);
         } catch (Throwable $e) {
-            return $this->autoPurchaseFailed($domain, $registrar, 'registration', $e);
+            return $this->autoPurchaseFailed($domain, $registrar, 'registration', $e, $alert);
         }
 
         $domain->forceFill([
@@ -168,13 +203,13 @@ class DomainOperations
         return [true, 'Your domain is registered and active.'];
     }
 
-    private function autoRenew(Domain $domain, Registrar $registrar): array
+    private function autoRenew(Domain $domain, Registrar $registrar, bool $alert = true): array
     {
         $years = max(1, (int) ($domain->pending_years ?: 1));
         try {
             $this->driver($registrar)->renew($domain, $years);
         } catch (Throwable $e) {
-            return $this->autoPurchaseFailed($domain, $registrar, 'renewal', $e);
+            return $this->autoPurchaseFailed($domain, $registrar, 'renewal', $e, $alert);
         }
 
         $from = $domain->expires_at;
@@ -195,14 +230,14 @@ class DomainOperations
     }
 
     /** API refused: keep the paid order in the manual flow and tell the domain team. */
-    private function autoPurchaseFailed(Domain $domain, Registrar $registrar, string $what, Throwable $e): array
+    private function autoPurchaseFailed(Domain $domain, Registrar $registrar, string $what, Throwable $e, bool $alert = true): array
     {
         $error = mb_substr($e->getMessage(), 0, 500);
         $domain->forceFill(['sync_error' => now()->format('Y-m-d H:i')." auto {$what}: {$error}"])->save();
         $this->raiseManualTask($domain, "Automatic {$what} at {$registrar->label()} failed: complete it by hand");
         Audit::log('domain.auto_purchase_failed', $domain, ['action' => $what, 'registrar' => $registrar->module, 'error' => $error]);
         report($e);
-        app(DomainTeamAlerts::class)->autoPurchaseFailed($domain, $what, $error);
+        $alert && app(DomainTeamAlerts::class)->autoPurchaseFailed($domain, $what, $error);
 
         return [true, self::PENDING_MESSAGES[$what === 'renewal' ? 'renew' : 'register']];
     }

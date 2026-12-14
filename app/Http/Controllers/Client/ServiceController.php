@@ -13,6 +13,7 @@ use App\Services\Provisioning\ServerDriver;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /** Hosting services: specs, renewal, prorated upgrade, downgrade at renewal and control panel single sign-on. */
@@ -98,6 +99,36 @@ class ServiceController extends Controller
         return back()->with('status', $plan
             ? 'Downgrade scheduled. It takes effect at your next renewal, at the new price.'
             : 'Downgrade cancelled. You stay on your current plan.');
+    }
+
+    /** The client sets a new cPanel / DirectAdmin password. Never flashed, logged or shown back. */
+    public function panelPassword(Request $request, Service $service): RedirectResponse
+    {
+        $this->own($service);
+        abort_unless($service->status === 'active' && $service->hasPanel(), 404);
+        $password = $request->validateWithBag('panelPassword', [
+            'password' => ['required', 'confirmed', 'max:64', Password::min(12)->letters()->mixedCase()->numbers(),
+                'not_regex:/[\s"\'\\\\]/'],
+        ], [
+            'password.not_regex' => 'Leave out spaces, quotes and backslashes.',
+        ])['password'];
+        if ($service->username && stripos($password, (string) $service->username) !== false) {
+            return back()->withErrors(['password' => 'The password must not contain your username.'], 'panelPassword');
+        }
+
+        try {
+            $this->provisioner->changePassword($service, $password);
+        } catch (ProvisioningException $e) {
+            report($e);
+            $weak = (bool) preg_match('/strength|weak|dictionary/i', $e->getMessage());
+
+            return back()->withErrors(['password' => $weak
+                ? 'The control panel says this password is too weak. Try a longer one with a symbol.'
+                : 'We could not change the password right now. Please try again in a minute, or open a ticket.'], 'panelPassword');
+        }
+
+        return redirect()->to(route('dashboard.services.show', $service).'#h-panel')
+            ->with('status', 'Password changed. Use it with username '.$service->username.' to log in to the control panel directly; the one-click login keeps working.');
     }
 
     /** One-time control panel or webmail login (cPanel create_user_session / DirectAdmin login URL). */

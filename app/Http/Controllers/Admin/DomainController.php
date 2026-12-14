@@ -65,6 +65,7 @@ class DomainController extends Controller
         return view('admin.domains.show', [
             'domain' => $domain,
             'registrars' => Registrar::orderBy('name')->get(),
+            'apiRegistrar' => app(DomainOperations::class)->apiRegistrarFor($domain),
             'defaultNameservers' => array_values(config('billing.nameservers')),
             'logs' => AuditLog::with('user')
                 ->where('subject_type', Domain::class)
@@ -128,7 +129,7 @@ class DomainController extends Controller
     {
         $data = $request->validate([
             'action' => ['required', Rule::in([
-                'sync', 'mark_active', 'mark_renewed', 'task_done', 'expiry',
+                'sync', 'mark_active', 'mark_renewed', 'task_done', 'expiry', 'api_purchase',
                 'epp_sent', 'nameservers', 'toggle_auto_renew', 'toggle_lock',
             ])],
             'registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
@@ -156,6 +157,7 @@ class DomainController extends Controller
                 ? [true, $ops->markRenewed($domain, $expires)]
                 : [false, 'There is no paid renewal waiting for this domain.'],
             'task_done' => [true, $ops->clearManualTask($domain)],
+            'api_purchase' => $ops->purchaseNow($domain),
             'expiry' => [(bool) $domain->forceFill(['expires_at' => $expires])->save(), null],
             'epp_sent' => $epp->markSent($domain, $request->user()) ? [true, null] : [false, 'There is no open EPP code request for this domain.'],
             'nameservers' => $this->setNameservers($ops, $domain, $ns),
@@ -169,6 +171,7 @@ class DomainController extends Controller
             'mark_active' => 'marked active',
             'mark_renewed' => 'marked renewed',
             'task_done' => 'task marked done',
+            'api_purchase' => 'placed at the registrar. '.$message,
             'expiry' => 'expiry date saved',
             'epp_sent' => 'EPP code request closed',
             'nameservers' => 'nameservers saved',
@@ -176,7 +179,7 @@ class DomainController extends Controller
             'toggle_lock' => 'registrar lock turned '.($domain->fresh()->registrar_lock ? 'on' : 'off'),
         ][$data['action']];
 
-        return back()->with($ok ? 'status' : 'error', $ok ? "{$domain->name}: {$done}." : "{$domain->name}: ".($message ?? $domain->fresh()->sync_error));
+        return back()->with($ok ? 'status' : 'error', $ok ? "{$domain->name}: ".rtrim($done, '.').'.' : "{$domain->name}: ".($message ?? $domain->fresh()->sync_error));
     }
 
     public function bulk(Request $request, DomainOperations $ops): RedirectResponse

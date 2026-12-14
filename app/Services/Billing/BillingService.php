@@ -16,6 +16,7 @@ use App\Models\Service;
 use App\Models\User;
 use App\Services\Cart\Promotions;
 use App\Services\Pricing\PricingService;
+use App\Support\Audit;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -229,10 +230,17 @@ class BillingService
 
     public function renewDomain(Domain $domain, int $years = 1): Invoice
     {
+        $years = max(1, min((int) config('registrars.max_years', 10), $years));
         if ($open = $domain->openInvoice()) {
-            return $open;
+            // The client picked another number of years: replace the unpaid renewal invoice (only a plain one: one
+            // line, nothing paid on it). Anything else is kept and shown as it is.
+            $line = $open->items()->first();
+            if ((int) ($line?->meta['years'] ?? 1) === $years || $open->items()->count() > 1 || $open->payments()->exists()) {
+                return $open;
+            }
+            $open->update(['status' => 'cancelled']);
+            Audit::log('invoice.renewal_replaced', $open, ['domain' => $domain->name, 'years' => $years]);
         }
-        $years = max(1, min(10, $years));
         // WHMCS rule: the domain's own recurring amount (per year) wins; the TLD price is the fallback.
         $perYear = (float) $domain->recurring_amount > 0
             ? (float) $domain->recurring_amount
@@ -241,7 +249,8 @@ class BillingService
 
         return $this->raise($domain->user, $domain->currency, [[
             'kind' => 'renew_domain', 'domain_id' => $domain->id, 'amount' => round($amount, 2),
-            'description' => 'Domain renewal: '.$domain->name.' ('.$years.' '.Str::plural('year', $years).')',
+            'description' => 'Domain renewal: '.$domain->name.' ('.$years.' '.Str::plural('year', $years)
+                .($domain->expires_at ? ', new expiry '.$domain->expiryAfterRenewal($years)->format('j M Y') : '').')',
             'meta' => ['years' => $years],
         ]], dueAt: $domain->expires_at);
     }

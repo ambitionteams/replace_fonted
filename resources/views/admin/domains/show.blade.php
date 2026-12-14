@@ -64,7 +64,18 @@
             Paid {{ $domain->pending_since?->diffForHumans() }}:
             <strong>{{ ['register' => 'Register', 'transfer' => 'Transfer in', 'renew' => 'Renew'][$domain->pending_action] ?? $domain->pending_action }}</strong>
             for {{ $domain->pending_years ?? 1 }} {{ str('year')->plural($domain->pending_years ?? 1) }}.
+            @if ($domain->pending_action === 'renew' && $domain->expires_at)
+                Expires {{ $domain->expires_at->format('j M Y') }}, after renewal {{ $domain->expires_at->copy()->addYears($domain->pending_years ?? 1)->format('j M Y') }}.
+            @endif
         </p>
+        @if ($apiRegistrar && in_array($domain->pending_action, ['register', 'renew'], true))
+            <form method="POST" action="{{ route('admin.domains.action', $domain) }}" class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-line-sky bg-paper px-4 py-3">
+                @csrf
+                <p class="min-w-0 flex-1 text-sm"><strong class="text-ink">Automatic:</strong> place it now through the {{ $apiRegistrar->label() }} API (charged to that account).</p>
+                <x-ui.button variant="primary" name="action" value="api_purchase" icon="zap">{{ $domain->pending_action === 'renew' ? 'Renew' : 'Register' }} now at {{ $apiRegistrar->label() }}</x-ui.button>
+            </form>
+            <p class="mb-2 text-sm font-semibold text-ink">Or, bought by hand at the registrar:</p>
+        @endif
         @if ($domain->pending_action === 'renew')
             <form method="POST" action="{{ route('admin.domains.action', $domain) }}" class="flex flex-wrap items-end gap-3">
                 @csrf

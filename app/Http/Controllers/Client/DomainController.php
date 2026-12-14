@@ -9,6 +9,7 @@ use App\Models\DnsProvider;
 use App\Services\Billing\BillingService;
 use App\Services\Dns\DnsManager;
 use App\Services\Dns\RecordRules;
+use App\Services\Pricing\PricingService;
 use App\Services\Registrars\DomainOperations;
 use App\Services\Registrars\EppRequests;
 use App\Support\Audit;
@@ -28,7 +29,7 @@ class DomainController extends Controller
 {
     use Concerns;
 
-    public function __construct(private readonly BillingService $billing, private readonly DomainOperations $ops, private readonly DnsManager $dns) {}
+    public function __construct(private readonly BillingService $billing, private readonly DomainOperations $ops, private readonly DnsManager $dns, private readonly PricingService $pricing) {}
 
     public function index(Request $request): View
     {
@@ -201,14 +202,46 @@ class DomainController extends Controller
         return $this->afterDnsChange($domain, 'Record deleted.');
     }
 
+    /** Renewal checkout: pick the years, see the new expiry date and the price, then continue to payment. */
+    public function renewForm(Domain $domain): View
+    {
+        $this->own($domain);
+        $renewal = $domain->renewal();
+        $perYear = (float) $domain->recurring_amount > 0
+            ? (float) $domain->recurring_amount
+            : ($this->pricing->tldPrice($domain->tld, 'renew', $domain->currency) ?? 0.0);
+        $open = $domain->openInvoice();
+
+        return view('dashboard.domains.renew', [
+            'domain' => $domain,
+            'renewal' => $renewal,
+            'perYear' => $perYear,
+            // 1 to 5 years, plus 10 when the registry allows it: short list, the usual choices.
+            'options' => collect(range(1, max(1, min(5, $renewal['max_years']))))->when($renewal['max_years'] >= 10, fn ($c) => $c->push(10))->mapWithKeys(fn (int $y) => [$y => [
+                'expires' => $domain->expiryAfterRenewal($y),
+                'amount' => round($perYear * $y, 2),
+            ]])->all(),
+            'openInvoice' => $open,
+            'openYears' => (int) ($open?->items()->where('domain_id', $domain->id)->first()?->meta['years'] ?? 0),
+        ]);
+    }
+
     public function renew(Request $request, Domain $domain): RedirectResponse
     {
         $this->own($domain);
-        abort_unless(in_array($domain->status, ['active', 'expired'], true), 404);
-        $years = (int) $request->validate(['years' => ['required', 'integer', 'min:1', 'max:10']])['years'];
+        $renewal = $domain->renewal();
+        if (! $renewal['open']) {
+            return redirect()->route('dashboard.domains.renew.form', $domain)->with('error', $renewal['reason']);
+        }
+        $years = (int) $request->validate(['years' => ['required', 'integer', 'min:1', 'max:'.$renewal['max_years']]], [
+            'years.max' => 'You can add at most '.$renewal['max_years'].' '.str('year')->plural($renewal['max_years']).' to this domain now.',
+        ])['years'];
+        $invoice = $this->billing->renewDomain($domain, $years);
+        Audit::log('domain.renewal_requested', $domain, ['years' => $years, 'invoice' => $invoice->id]);
 
-        return redirect()->route('dashboard.invoices.show', $this->billing->renewDomain($domain, $years))
-            ->with('status', 'Renewal invoice ready. Pay it to extend '.$domain->name.'.');
+        return redirect()->route('dashboard.invoices.show', $invoice)
+            ->with('status', 'Renewal for '.$domain->name.' is ready: '.$years.' '.str('year')->plural($years)
+                .($domain->expires_at ? ', new expiry '.$domain->expiryAfterRenewal($years)->format('j M Y') : '').'. Pay below to confirm it.');
     }
 
     /**

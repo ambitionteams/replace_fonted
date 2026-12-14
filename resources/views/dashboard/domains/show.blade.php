@@ -4,7 +4,6 @@
     $ns = old('ns', $domain->nameservers ?: $defaultNameservers);
     $ns = array_pad(array_values($ns), 4, '');
     $active = $domain->status === 'active';
-    $years = collect([1, 2, 3, 5])->mapWithKeys(fn ($y) => [$y => $y.' '.\Illuminate\Support\Str::plural('year', $y)])->all();
 @endphp
 
 @section('client')
@@ -55,16 +54,21 @@
                 <noscript><x-ui.button size="sm" variant="secondary" class="mt-3">Save</x-ui.button></noscript>
             </form>
 
+            @php $renewal = $domain->renewal(); @endphp
             @if ($openInvoice)
                 <x-ui.alert variant="warning" icon="receipt-indian-rupee" title="Renewal invoice {{ $openInvoice->displayNumber() }} is waiting for payment">
-                    <x-slot:actions><x-ui.button size="sm" variant="outline" :href="route('dashboard.invoices.show', $openInvoice)">View and pay</x-ui.button></x-slot:actions>
+                    <x-slot:actions>
+                        <x-ui.button size="sm" variant="outline" :href="route('dashboard.invoices.show', $openInvoice)">View and pay</x-ui.button>
+                        @if ($renewal['open'])<x-ui.button size="sm" variant="ghost" :href="route('dashboard.domains.renew.form', $domain)">Change years</x-ui.button>@endif
+                    </x-slot:actions>
                 </x-ui.alert>
-            @elseif (in_array($domain->status, ['active', 'expired'], true))
-                <form method="POST" action="{{ route('dashboard.domains.renew', $domain) }}" class="flex flex-wrap items-end gap-3">
-                    @csrf
-                    <x-ui.field name="years" id="years" label="Renew for" type="select" :options="$years" class="w-40" />
-                    <x-ui.button icon="refresh-cw">Renew now</x-ui.button>
-                </form>
+            @elseif ($renewal['open'])
+                <div class="flex flex-wrap items-center gap-3">
+                    <x-ui.button icon="refresh-cw" :href="route('dashboard.domains.renew.form', $domain)">Renew now</x-ui.button>
+                    <p class="text-sm">Up to {{ $renewal['max_years'] }} {{ str('year')->plural($renewal['max_years']) }}@if ($renewal['grace_until']) · <span class="font-semibold text-amber-strong">expired: renew before {{ $renewal['grace_until']->format('j M Y') }}</span>@endif</p>
+                </div>
+            @elseif (! $domain->pending_action)
+                <p class="text-sm" data-renewal-closed>{{ $renewal['reason'] }}</p>
             @endif
         </x-ui.card.content>
     </x-ui.card>

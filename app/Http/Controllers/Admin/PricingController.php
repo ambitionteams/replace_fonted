@@ -44,6 +44,8 @@ class PricingController extends Controller
             // vps = a virtual machine on a VPS node (server_package = the panel plan id, see VpsManager::packageFor).
             // Package names loaded from each panel ("Load packages" at /{admin}/servers): the plan's package becomes a select.
             'serverPackages' => Server::packagesByModule(),
+            // Owner 2026-12-14: a hosting plan can be pinned to one WHM / DirectAdmin server (empty = any with free space).
+            'servers' => Server::orderBy('name')->get(['id', 'name', 'module', 'is_active'])->groupBy('module'),
             'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (Virtualizor / Proxmox / SolusVM)']] + \App\Services\Email\EmailProvisioner::modules(),
         ]);
     }
@@ -62,6 +64,7 @@ class PricingController extends Controller
             'plans.*.free_domain' => ['nullable', 'string', 'max:24', 'regex:/^[a-z0-9.]+$/'],
             'plans.*.server_module' => ['nullable', Rule::in([...array_keys(Server::MODULES), \App\Services\Provisioning\Provisioner::VPS_MODULE, ...array_keys(\App\Services\Email\EmailProvisioner::modules())])],
             'plans.*.server_package' => ['nullable', 'string', 'max:64'],
+            'plans.*.server_id' => ['nullable', 'integer', Rule::exists('servers', 'id')],
             'plans.*.resources' => ['nullable', 'string', 'max:4000'],
             'plans.*.prices' => ['array'],
             'plans.*.prices.*' => ['array'],
@@ -84,6 +87,7 @@ class PricingController extends Controller
                     'is_featured' => $request->boolean("plans.{$id}.is_featured"),
                     'server_module' => $input['server_module'] ?? null,
                     'server_package' => $input['server_package'] ?? null,
+                    'server_id' => $this->serverFor($input),
                     'resources' => $this->parseResources($input['resources'] ?? '') ?: $plan->resources,
                 ]);
 
@@ -133,12 +137,8 @@ class PricingController extends Controller
                 if (! $tld) {
                     continue;
                 }
-                $auto = $request->boolean("tlds.{$id}.auto_purchase");
-                if ($auto !== (bool) $tld->auto_purchase) {
-                    // Owner rule 3: paid registrations / renewals of this TLD go straight to the registrar API.
-                    Audit::log('pricing.tld_auto_purchase', null, ['tld' => $tld->tld, 'auto_purchase' => $auto]);
-                }
-                $tld->update(['is_active' => $request->boolean("tlds.{$id}.is_active"), 'is_featured' => $request->boolean("tlds.{$id}.is_featured"), 'auto_purchase' => $auto]);
+                // Buying mode (auto_purchase) and registrar live on Registrars > How each extension is bought.
+                $tld->update(['is_active' => $request->boolean("tlds.{$id}.is_active"), 'is_featured' => $request->boolean("tlds.{$id}.is_featured")]);
                 foreach ($input['prices'] ?? [] as $code => $p) {
                     if (! in_array($code, $codes, true)) {
                         continue;
@@ -193,6 +193,14 @@ class PricingController extends Controller
         Audit::log('pricing.exchange_rates_updated', null, $data['rates']);
 
         return redirect()->to(route('admin.pricing').'#currencies')->with('status', 'Exchange rates saved.');
+    }
+
+    /** The pinned server, kept only when it runs the plan's panel (another module clears it). */
+    private function serverFor(array $input): ?int
+    {
+        $id = (int) ($input['server_id'] ?? 0);
+
+        return $id && Server::whereKey($id)->where('module', $input['server_module'] ?? '')->exists() ? $id : null;
     }
 
     /** "cpu: 2 cores" lines -> ['cpu' => '2 cores']. */

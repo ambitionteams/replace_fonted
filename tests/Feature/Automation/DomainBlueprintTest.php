@@ -246,19 +246,19 @@ class DomainBlueprintTest extends BillingTestCase
 
     public function test_admin_toggles_auto_purchase_per_tld(): void
     {
+        // Owner 2026-12-14: the switch moved from Pricing to Registrars > How each extension is bought.
         $tld = DomainTld::where('tld', 'in')->firstOrFail();
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee('Auto-purchase')
-            ->assertSee('name="tlds['.$tld->id.'][auto_purchase]"', false);
+        $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee(route('admin.registrars').'#buying', false)
+            ->assertDontSee('name="tlds['.$tld->id.'][auto_purchase]"', false);
 
-        $this->post(route('admin.pricing.tlds'), ['tlds' => [$tld->id => ['is_active' => '1', 'auto_purchase' => '1']]])->assertRedirect();
+        $this->post(route('admin.registrars.buying'), ['tlds' => [$tld->id => ['mode' => 'auto']]])->assertRedirect();
         $this->assertTrue($tld->fresh()->auto_purchase);
-        $this->assertTrue(AuditLog::where('action', 'pricing.tld_auto_purchase')->exists());
-        $this->post(route('admin.pricing.tlds'), ['tlds' => [$tld->id => ['is_active' => '1']]]);
+        $this->post(route('admin.registrars.buying'), ['tlds' => [$tld->id => ['mode' => 'manual']]]);
         $this->assertFalse($tld->fresh()->auto_purchase);
 
-        // Staff without pricing.manage cannot change it.
-        $this->actingAs(User::factory()->create(['role' => 'support']))->post(route('admin.pricing.tlds'), ['tlds' => [$tld->id => ['auto_purchase' => '1']]])->assertForbidden();
+        // Staff without registrars.manage cannot change it.
+        $this->actingAs(User::factory()->create(['role' => 'support']))->post(route('admin.registrars.buying'), ['tlds' => [$tld->id => ['mode' => 'auto']]])->assertForbidden();
     }
 
     public function test_clients_keep_our_nameservers_unless_an_admin_allows_changes(): void

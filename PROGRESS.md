@@ -304,6 +304,26 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - Tests: `DnsManagerTest` (VPS driver with a fake shell, client lock), `TestCase::nameserversAreOurs()`. 352 passing.
 - Server update: `git pull`, `composer install --no-dev -o`, `artisan migrate --force`, `optimize:clear`.
 
+### Domains: buying mode per extension, renewal checkout; hosting: server per plan, cPanel password (owner, 2026-12-14)
+- **Buying per extension:** `/{admin}/registrars#buying` "How each extension is bought": Manual (default: paid order waits, staff
+  Mark active / Mark renewed) or Automatic (paid register / renew go to the registrar API at once), plus the registrar per extension
+  (`domain_tlds.registrar_id`, route `admin.registrars.buying`, audit `registrar.tld_buying`). The auto-purchase checkbox left
+  `/{admin}/pricing` (pricing saves no longer touch it). `DomainOperations::registrarFor()` order: domain's registrar > extension's
+  registrar > TLD list > default. Admin domain page: "Register / Renew now at {registrar}" (`action=api_purchase`,
+  `DomainOperations::purchaseNow()`) for a paid order waiting for staff; renewal card shows the expiry before and after.
+- **Renewal checkout:** `GET dashboard/domains/{domain}/renew` (`dashboard.domains.renew.form`, view `dashboard/domains/renew`):
+  1 to 5 years (+10 when allowed), each with the new expiry date and price, then Continue to payment = the invoice page.
+  `Domain::renewal()` closes it while a registration / transfer / paid renewal waits, after `registrars.renewal_grace_days` (30)
+  past expiry, and caps the years at `registrars.max_years` (10, or the extension's `max_years`) from today.
+  `Domain::expiryAfterRenewal()`. Choosing other years replaces a plain unpaid renewal invoice (`invoice.renewal_replaced`); the
+  invoice line says the new expiry. Domain list: Renew button within 60 days of expiry.
+- **Hosting:** `hosting_plans.server_id` (Pricing & TLDs > plan > Server, "Any server" = least full; a pinned server that is off or
+  full is not swapped, the order waits with a clear provisioning error). `/{admin}/servers` shows the 3 steps (add WHM, load
+  packages, assign to plans). Client service page: "Change cPanel password" (`dashboard.services.panel-password`, throttle 5/10 min,
+  12+ chars mixed case + number, not the username; `ServerDriver::changePassword()`: WHM `passwd` sent as a POST form, DirectAdmin
+  `CMD_API_USER_PASSWD`; stored encrypted, never logged). One-click cPanel / Webmail login was already there.
+- Migration `2026_12_20_000002`. Tests: `Automation/DomainBuyingAndHostingTest` (7). 359 passing.
+- Server update: `git pull`, `artisan migrate --force`, `optimize:clear`.
 ### ▶ Resume here (session paused 2026-12-12, owner: "बाकी कल करते हैं")
 Done today (all on `main`, 350 tests green): AmbitionHost-to-AmbitionHost transfers with recipient code (49cfc4e), admin SMTP
 (49cfc4e), offers follow the currency switcher (0ea5f22), branded no-link emails + welcome mail + password reset by code (86a51d3,

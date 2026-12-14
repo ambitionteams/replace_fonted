@@ -1,9 +1,24 @@
 @extends('layouts.admin', ['title' => 'Servers'])
 
 @section('admin')
-<x-ui.page-header icon="hard-drive" tone="cyan" title="Servers" description="cPanel/WHM and DirectAdmin servers that hosting accounts are created on. New accounts go to the least-full active server of the plan's type.">
+<x-ui.page-header icon="hard-drive" tone="cyan" title="Servers" description="cPanel/WHM and DirectAdmin servers that hosting accounts are created on. New accounts go to the server picked on the plan, or else the least-full active server of the plan's type.">
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.servers.create')">Add server</x-ui.button></x-slot:actions>
 </x-ui.page-header>
+
+{{-- Owner 2026-12-14: the whole hosting automation in three steps, so nobody has to guess. --}}
+<x-ui.card as="section" class="mb-6" aria-labelledby="h-auto-steps">
+    <x-ui.card.header>
+        <x-ui.card.title id="h-auto-steps">Automatic hosting in three steps</x-ui.card.title>
+        <x-ui.card.description>Once done, a client who pays gets the cPanel account at once, with one-click login and their own password change in the client area.</x-ui.card.description>
+    </x-ui.card.header>
+    <x-ui.card.content>
+        <ol class="grid gap-3 text-sm md:grid-cols-3">
+            <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">1. Add the WHM server</span><br>Press Add server, enter the hostname and a WHM API token, then Test connection.</li>
+            <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">2. Load packages</span><br>Open the server's menu (…) and press Load packages to read the packages you made in WHM.</li>
+            <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">3. Assign them to plans</span><br>In <a href="{{ route('admin.pricing') }}" class="font-semibold text-cobalt hover:underline">Pricing &amp; TLDs</a> set each plan's Provisioning to cPanel, save, then pick its Server and Package and save again. A plan left on Manual is set up by your team.</li>
+        </ol>
+    </x-ui.card.content>
+</x-ui.card>
 
 <x-ui.table label="Servers" :empty="$servers->isEmpty()" empty-title="No servers yet" empty-text="Until you add one, hosting orders are set up by hand." empty-icon="hard-drive">
     <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host</th><th scope="col">Accounts</th><th scope="col">Packages</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>

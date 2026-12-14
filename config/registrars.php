@@ -183,5 +183,13 @@ return [
     |   keep our default nameservers and manage their records in the zone editor; staff can still change them.
     */
     'epp_lock_days' => (int) env('DOMAIN_EPP_LOCK_DAYS', 60),
+
+    /*
+    | Renewals (owner 2026-12-14): an expired domain can be renewed by the client for renewal_grace_days after its
+    | expiry (registry grace period); after that it needs staff (redemption). A registry keeps a domain at most
+    | max_years ahead, so the years a client can add stop there.
+    */
+    'renewal_grace_days' => (int) env('DOMAIN_RENEWAL_GRACE_DAYS', 30),
+    'max_years' => 10,
     'clients_can_change_nameservers' => (bool) env('DOMAIN_CLIENTS_CAN_CHANGE_NAMESERVERS', false),
 ];

@@ -23,6 +23,9 @@ interface ServerDriver
 
     public function changePackage(Service $service, string $package): void;
 
+    /** New password for the hosting account (cPanel / DirectAdmin user). */
+    public function changePassword(Service $service, string $password): void;
+
     /** @return list<string> hosting package names on the panel (WHM listpkgs, DirectAdmin CMD_API_PACKAGES_USER), sorted. */
     public function listPackages(): array;
 

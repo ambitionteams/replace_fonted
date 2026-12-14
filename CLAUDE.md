@@ -147,9 +147,13 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **Automation:** provisioning goes through `Provisioner` (server drivers implement `ServerDriver`), registrar work through
   `DomainOperations` (drivers implement `RegistrarDriver`, DNS via `ManagesDns`). Both return a result and record the error on the
   record instead of throwing at the client. A plan is automated only when `server_module` + `server_package` are set.
-  `server_module = vps` builds a VM through `VpsManager::provision()` (node by plan location + capacity).
-- **Domain policy (owner, 2026-12-09):** buying (register / transfer / renew) is **manual**: paid domains keep `pending_action`
-  until staff press Mark active / Mark renewed in the admin. `DomainOperations` never calls `register/transfer/renew` on a driver.
+  `server_module = vps` builds a VM through `VpsManager::provision()` (node by plan location + capacity). `hosting_plans.server_id` pins a
+  plan to one WHM / DirectAdmin server (owner 2026-12-14). Clients change their panel password via `Provisioner::changePassword()`.
+- **Domain policy (owner, 2026-12-09, 2026-12-14):** buying (register / transfer / renew) is **manual** by default: paid domains keep
+  `pending_action` until staff press Mark active / Mark renewed (or "Register / Renew now at {registrar}", `purchaseNow()`) in the admin.
+  Per extension an admin can switch buying to Automatic and pick its registrar at `/{admin}/registrars#buying` (`domain_tlds.auto_purchase`
+  + `registrar_id`); transfers always stay manual. Client renewals go through `dashboard.domains.renew.form` and `Domain::renewal()`
+  (grace `registrars.renewal_grace_days`, cap `registrars.max_years`).
   Nameservers, DNS, lock, EPP and sync are **automatic** through the registrar API. **BigRock** (`'manual' => true`) is the only
   registrar where NS/DNS are also done by hand (a `manual_task` is raised). Registrar modules are listed in `config/registrars.php`
   (`class`, `fields`, `docs`, `manual`, `experimental`); a new registrar = one driver class + one config entry + an `Http::fake` test.

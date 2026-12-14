@@ -12,7 +12,7 @@ class HostingPlan extends Model
 
     protected $fillable = [
         'group', 'slug', 'name', 'tagline', 'specs', 'features', 'resources', 'free_domain', 'default_cycle',
-        'is_featured', 'is_active', 'sort_order', 'legacy_whmcs_pid', 'server_module', 'server_package',
+        'is_featured', 'is_active', 'sort_order', 'legacy_whmcs_pid', 'server_module', 'server_package', 'server_id',
     ];
 
     protected function casts(): array

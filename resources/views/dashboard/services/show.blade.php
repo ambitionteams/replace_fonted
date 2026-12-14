@@ -41,6 +41,20 @@
             </div>
         @endif
     </section>
+    @if ($service->status === 'active')
+        @php $directPort = $panelLabel === 'DirectAdmin' ? 2222 : 2083; @endphp
+        <details class="mb-6 rounded-xl border border-line-sky bg-paper px-5 py-4 shadow-[var(--shadow-card)] sm:px-6" id="panel-password" @if ($errors->panelPassword->any()) open @endif>
+            <summary class="flex cursor-pointer items-center gap-2 font-semibold text-ink"><x-lucide name="key-round" class="size-4 text-cobalt" />Change {{ $panelLabel }} password</summary>
+            <p class="mt-2 text-sm">Only needed to log in directly at <span class="font-mono font-semibold text-ink">{{ $service->server->hostname }}:{{ $directPort }}</span> or from FTP and other apps. The one-click login above never needs it.</p>
+            <form method="POST" action="{{ route('dashboard.services.panel-password', $service) }}" class="mt-4 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2" novalidate>
+                @csrf
+                <x-form.field name="password" id="panel-pass" type="password" label="New password" bag="panelPassword" autocomplete="new-password" required aria-describedby="panel-pass-rule" />
+                <x-form.field name="password_confirmation" id="panel-pass-confirm" type="password" label="Type it again" bag="panelPassword" autocomplete="new-password" required />
+                <p id="panel-pass-rule" class="text-sm sm:col-span-2">12 or more characters with upper and lower case letters and a number. No spaces or quotes.</p>
+                <div class="sm:col-span-2"><x-ui.button variant="primary" icon="check">Change password</x-ui.button></div>
+            </form>
+        </details>
+    @endif
 @endif
 
 {{-- ============================== BUSINESS EMAIL ============================== --}}

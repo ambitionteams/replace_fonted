@@ -31,7 +31,14 @@
                 @endif
             </td>
             <td>@if ($domain->auto_renew)<x-ui.badge variant="success" dot>On</x-ui.badge>@else<x-ui.badge variant="muted">Off</x-ui.badge>@endif</td>
-            <td class="text-right"><x-ui.button size="sm" variant="outline" :href="route('dashboard.domains.show', $domain)">Manage<span class="sr-only"> {{ $domain->name }}</span></x-ui.button></td>
+            <td class="text-right">
+                <div class="flex justify-end gap-2">
+                    @if ($domain->expires_at && $domain->expires_at->isBefore(now()->addDays(60)) && $domain->renewal()['open'])
+                        <x-ui.button size="sm" variant="secondary" icon="refresh-cw" :href="route('dashboard.domains.renew.form', $domain)">Renew<span class="sr-only"> {{ $domain->name }}</span></x-ui.button>
+                    @endif
+                    <x-ui.button size="sm" variant="outline" :href="route('dashboard.domains.show', $domain)">Manage<span class="sr-only"> {{ $domain->name }}</span></x-ui.button>
+                </div>
+            </td>
         </tr>
     @endforeach
 </x-ui.table>

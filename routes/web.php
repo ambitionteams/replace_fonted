@@ -124,6 +124,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/services/{service}/upgrade', [Client\ServiceController::class, 'upgrade'])->name('services.upgrade');
         Route::post('/services/{service}/downgrade', [Client\ServiceController::class, 'downgrade'])->name('services.downgrade');
         Route::post('/services/{service}/sso', [Client\ServiceController::class, 'sso'])->middleware('throttle:10,1,services.sso')->name('services.sso');
+        Route::post('/services/{service}/panel-password', [Client\ServiceController::class, 'panelPassword'])->middleware('throttle:5,10,services.panel-password')->name('services.panel-password');
         Route::post('/services/{service}/email-password', [Client\ServiceController::class, 'emailPassword'])->middleware('throttle:10,1,services.email-password')->name('services.email-password');
 
         Route::get('/domains', [Client\DomainController::class, 'index'])->name('domains');
@@ -137,6 +138,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/domains/{domain}/dns/enable', [Client\DomainController::class, 'enableDns'])->middleware('throttle:5,1,domains.dns.enable')->name('domains.dns.enable');
         Route::delete('/domains/{domain}/dns/{record}', [Client\DomainController::class, 'destroyDns'])->middleware('throttle:30,1,domains.dns.destroy')->name('domains.dns.destroy');
         Route::post('/domains/{domain}/epp', [Client\DomainController::class, 'epp'])->middleware('throttle:5,1,domains.epp')->name('domains.epp');
+        Route::get('/domains/{domain}/renew', [Client\DomainController::class, 'renewForm'])->name('domains.renew.form');
         Route::post('/domains/{domain}/renew', [Client\DomainController::class, 'renew'])->name('domains.renew');
 
         Route::get('/wallet', [Client\WalletController::class, 'index'])->name('wallet');
@@ -400,6 +402,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/servers/{server}/packages', [Admin\ServerController::class, 'packages'])->middleware('throttle:10,1,admin.servers.packages')->name('servers.packages');
 
         Route::get('/registrars', [Admin\RegistrarController::class, 'index'])->name('registrars');
+        Route::post('/registrars/buying', [Admin\RegistrarController::class, 'buying'])->name('registrars.buying');
         Route::put('/registrars/{module}', [Admin\RegistrarController::class, 'update'])->name('registrars.update');
         Route::post('/registrars/{module}/test', [Admin\RegistrarController::class, 'test'])->middleware('throttle:10,1,admin.registrars.test')->name('registrars.test');
 

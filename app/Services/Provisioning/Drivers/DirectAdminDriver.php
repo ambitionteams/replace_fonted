@@ -60,6 +60,11 @@ class DirectAdminDriver implements ServerDriver
         $this->post('CMD_API_MODIFY_USER', ['action' => 'package', 'user' => $service->username, 'package' => $package]);
     }
 
+    public function changePassword(Service $service, string $password): void
+    {
+        $this->post('CMD_API_USER_PASSWD', ['username' => $service->username, 'passwd' => $password, 'passwd2' => $password]);
+    }
+
     public function listPackages(): array
     {
         $names = array_filter(array_map('strval', (array) ($this->post('CMD_API_PACKAGES_USER')['list'] ?? [])));

@@ -1,11 +1,91 @@
 @extends('layouts.admin', ['title' => 'Registrars'])
 
 @section('admin')
-<x-ui.page-header icon="globe-lock" tone="emerald-strong" title="Registrars" description="Domains go to the registrar whose TLD list includes them, otherwise to the default. API keys are stored encrypted and never shown again; leave a key empty to keep it." />
+<x-ui.page-header icon="globe-lock" tone="emerald-strong" title="Registrars" description="Choose how each domain extension is bought, then connect the registrar accounts below. API keys are stored encrypted and never shown again; leave a key empty to keep it." />
+
+{{-- ============================== HOW EACH EXTENSION IS BOUGHT ============================== --}}
+@php
+    $canManage = auth()->user()->hasPermission('registrars.manage');
+    $resolve = function ($tld) use ($active, $default) {
+        return ($tld->registrar_id ? $active->firstWhere('id', $tld->registrar_id) : null)
+            ?? $active->first(fn ($r) => in_array($tld->tld, (array) $r->tlds, true))
+            ?? $default;
+    };
+    $autoCount = $tlds->where('auto_purchase', true)->count();
+@endphp
+<x-ui.card as="section" id="buying" class="mb-6 min-w-0 scroll-mt-24" aria-labelledby="h-buying" :padding="false">
+    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line-sky px-6 py-5">
+        <div class="flex min-w-0 items-center gap-3">
+            <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-emerald-tint text-emerald-strong"><x-lucide name="shopping-cart" class="size-5" /></span>
+            <div class="min-w-0">
+                <h2 id="h-buying" class="font-display text-lg font-semibold text-ink">How each extension is bought</h2>
+                <p class="text-sm">{{ $autoCount }} automatic, {{ $tlds->count() - $autoCount }} manual</p>
+            </div>
+        </div>
+    </div>
+    <div class="grid gap-3 px-6 pt-5 text-sm sm:grid-cols-2">
+        <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3">
+            <p class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="hand" class="size-4 text-cobalt" />Manual (default)</p>
+            <p class="mt-1">A paid order waits in <a href="{{ route('admin.domains', ['status' => 'pending']) }}" class="font-semibold text-cobalt hover:underline">Domains</a>. Your team buys it at the registrar, then presses Mark active or Mark renewed.</p>
+        </div>
+        <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3">
+            <p class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="zap" class="size-4 text-emerald-strong" />Automatic</p>
+            <p class="mt-1">As soon as it is paid, registration and renewal go to the registrar's API (charged to your registrar account). If the registrar refuses, the order waits for your team. Transfers always stay manual.</p>
+        </div>
+    </div>
+
+    @if ($tlds->isEmpty())
+        <p class="px-6 py-5 text-sm">No extensions yet. Add them under Pricing &amp; TLDs.</p>
+    @else
+        <form method="POST" action="{{ route('admin.registrars.buying') }}" novalidate>
+            @csrf
+            <div class="m-6 mb-0 max-h-[32rem] overflow-auto rounded-lg border border-line-sky" role="region" aria-label="Buying mode per extension" tabindex="0">
+                <table class="ui-table min-w-[44rem]" data-sticky>
+                    <caption class="sr-only">Buying mode and registrar per extension</caption>
+                    <thead><tr><th scope="col">Extension</th><th scope="col">Buying</th><th scope="col">Registrar</th><th scope="col">What happens after payment</th></tr></thead>
+                    <tbody>
+                        @foreach ($tlds as $tld)
+                            @php $goesTo = $resolve($tld); $api = $goesTo && ! $goesTo->isManual(); @endphp
+                            <tr>
+                                <th scope="row" class="text-sm font-semibold text-ink">.{{ $tld->tld }} @unless ($tld->is_active)<x-ui.badge variant="muted">Not on sale</x-ui.badge>@endunless</th>
+                                <td>
+                                    <x-ui.select name="tlds[{{ $tld->id }}][mode]" aria-label=".{{ $tld->tld }} buying" :disabled="! $canManage" class="w-36">
+                                        <option value="manual" @selected(! $tld->auto_purchase)>Manual</option>
+                                        <option value="auto" @selected($tld->auto_purchase)>Automatic</option>
+                                    </x-ui.select>
+                                </td>
+                                <td>
+                                    <x-ui.select name="tlds[{{ $tld->id }}][registrar_id]" aria-label=".{{ $tld->tld }} registrar" :disabled="! $canManage" class="w-52">
+                                        <option value="">Default{{ $default ? ' ('.$default->label().')' : '' }}</option>
+                                        @foreach ($active as $registrar)<option value="{{ $registrar->id }}" @selected($tld->registrar_id === $registrar->id)>{{ $registrar->label() }}</option>@endforeach
+                                    </x-ui.select>
+                                </td>
+                                <td class="text-sm">
+                                    @if (! $tld->auto_purchase)
+                                        <x-ui.badge variant="muted" icon="hand">Waits for your team</x-ui.badge>
+                                    @elseif ($api)
+                                        <x-ui.badge variant="success" icon="zap">Bought at {{ $goesTo->label() }}</x-ui.badge>
+                                    @else
+                                        <x-ui.badge variant="warning" icon="triangle-alert">{{ $goesTo ? $goesTo->label().' has no API' : 'No active registrar' }}: waits for your team</x-ui.badge>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            @if ($canManage)
+                <x-ui.card.footer class="mt-6"><x-ui.button variant="primary" icon="check">Save buying modes</x-ui.button></x-ui.card.footer>
+            @else
+                <div class="h-6"></div>
+            @endif
+        </form>
+    @endif
+</x-ui.card>
 
 <x-ui.alert variant="info" class="mb-6">
-    Buying (register, transfer, renew) is always done by hand: staff place the order at the registrar and press Mark active in <a href="{{ route('admin.domains') }}">Domains</a>.
-    Nameservers, DNS, lock and EPP codes go through the API; a registrar without an API raises a task for staff instead.
+    Nameservers, DNS, lock and EPP codes always go through the registrar's API. A registrar without an API raises a task for your team instead.
+    An inactive registrar is skipped: turn it on and press Test connection first.
 </x-ui.alert>
 
 <nav aria-label="Registrars" class="mb-6 flex flex-wrap gap-2">
