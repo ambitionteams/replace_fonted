@@ -104,7 +104,7 @@ class AdminTest extends BillingTestCase
             'domain' => 'old-client.in', 'status' => 'active', 'activated_at' => now(), 'currency' => 'INR', 'recurring_amount' => 999]);
 
         $this->actingAs($this->staff())->get(route('admin.pricing'))->assertOk()
-            ->assertSee('agent-maple')->assertSee('agency-starter')->assertSee('.co.in')
+            ->assertSee('agent-maple')->assertSee('agency-starter')->assertDontSee('AI Hosting')
             ->assertDontSee('reseller-pro')->assertDontSee('ssl-dv')->assertSee('2 old plans no longer sold are hidden here');
 
         $sold = HostingPlan::whereIn('slug', ['shared-plus', 'agent-maple'])->count();
@@ -123,8 +123,9 @@ class AdminTest extends BillingTestCase
         $plan = HostingPlan::where('slug', 'shared-plus')->first();
         $tld = DomainTld::where('tld', 'in')->first();
 
-        $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee('shared-plus')->assertSee('.co.in')
-            ->assertSee('name="plans['.$plan->id.'][prices][INR][annually][price]" value="199"', false);
+        $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee('shared-plus')->assertSee(route('admin.pricing.plan', $plan), false);
+        $this->get(route('admin.pricing.plan', $plan))->assertOk()->assertSee('name="prices[INR][annually][price]" value="199"', false);
+        $this->get(route('admin.pricing.domains'))->assertOk()->assertSee('.co.in');
 
         $this->post(route('admin.pricing.plans', 'shared'), ['plans' => [$plan->id => [
             'name' => 'Business Plus', 'tagline' => 'More sites', 'free_domain' => '.in', 'is_active' => '1', 'is_featured' => '1',

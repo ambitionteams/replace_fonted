@@ -454,6 +454,62 @@ function initServerTerminal() {
     });
 }
 
+/**
+ * Admin plan page, Set-up tab (admin/pricing/edit): Manual / Automatic shows the automatic fields; the server list follows
+ * the panel, and the package list follows the server (packages read by Servers > Load packages, in data-packages).
+ */
+function initPlanSetup() {
+    document.querySelectorAll('form[data-plan-setup]').forEach((form) => {
+        const auto = form.querySelector('[data-setup-auto]');
+        const moduleField = form.querySelector('[data-setup-module]');
+        const server = form.querySelector('[data-setup-server]');
+        const pkg = form.querySelector('[data-setup-package]');
+        let byServer = {};
+        try { byServer = JSON.parse(form.dataset.packages || '{}'); } catch { byServer = {}; }
+
+        const syncMode = () => {
+            const checked = form.querySelector('[data-setup-mode]:checked');
+            if (auto && checked) auto.hidden = checked.value !== 'auto';
+        };
+        form.querySelectorAll('[data-setup-mode]').forEach((r) => r.addEventListener('change', syncMode));
+
+        const syncServers = () => {
+            if (!server || !moduleField) return;
+            const mod = moduleField.value;
+            server.querySelectorAll('option[data-module]').forEach((o) => {
+                const fits = o.dataset.module === mod;
+                o.hidden = !fits;
+                o.disabled = !fits;
+            });
+            if (server.selectedOptions[0]?.disabled) server.value = '';
+        };
+
+        const syncPackages = () => {
+            if (!pkg) return;
+            const mod = moduleField?.value;
+            const sid = server?.value;
+            const names = new Set();
+            Object.entries(byServer).forEach(([id, info]) => {
+                if ((sid && id === sid) || (!sid && info.module === mod)) (info.packages || []).forEach((n) => names.add(n));
+            });
+            const current = pkg.value || pkg.dataset.current || '';
+            const sorted = [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+            pkg.replaceChildren(new Option(sorted.length ? 'Choose a package' : 'No packages loaded for this server yet', ''));
+            if (current && !names.has(current)) pkg.add(new Option(`${current} (not found on the server)`, current));
+            sorted.forEach((n) => pkg.add(new Option(n, n)));
+            pkg.value = current;
+            form.querySelectorAll('[data-setup-load] [data-server]').forEach((b) => {
+                b.hidden = b.dataset.module !== mod || (sid && b.dataset.server !== sid);
+            });
+        };
+        pkg?.addEventListener('change', () => { pkg.dataset.current = pkg.value; });
+
+        moduleField?.addEventListener('change', () => { syncServers(); syncPackages(); });
+        server?.addEventListener('change', syncPackages);
+        syncMode();
+    });
+}
+
 export function initUi() {
     initTransferLookup();
     initAnchorSettle();
@@ -462,6 +518,7 @@ export function initUi() {
     initCopy();
     initVpsStatus();
     initServerTerminal();
+    initPlanSetup();
     initForms();
     initRazorpay();
     initSpecsSync();

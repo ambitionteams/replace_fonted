@@ -30,6 +30,8 @@ class PricingSeeder extends Seeder
         'ssl-dv', 'ssl-wildcard', 'ssl-ov', 'ssl-ev',
         'optimised-nano', 'optimised-micro', 'optimised-quantum', 'optimised-fusion', 'optimised-hyper', 'optimised-omega',
         'reseller-starter', 'reseller-pro', 'reseller-agency',
+        // AI Hosting: its page was retired on 2026-12-12 (/ai-hosting 301 -> AI Agent VPS), so its plans are no longer sold.
+        'ai-starter', 'ai-builder', 'ai-scale',
     ];
 
     public function run(CatalogCompiler $compiler): void

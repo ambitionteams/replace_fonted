@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\FlushesPricingCache;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class HostingPlan extends Model
@@ -24,6 +25,12 @@ class HostingPlan extends Model
             'is_featured' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    /** The WHM / DirectAdmin server new accounts of this plan are created on (null = any active server with space). */
+    public function server(): BelongsTo
+    {
+        return $this->belongsTo(Server::class);
     }
 
     public function prices(): HasMany

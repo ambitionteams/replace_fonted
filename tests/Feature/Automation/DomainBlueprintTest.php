@@ -249,7 +249,7 @@ class DomainBlueprintTest extends BillingTestCase
         // Owner 2026-12-14: the switch moved from Pricing to Registrars > How each extension is bought.
         $tld = DomainTld::where('tld', 'in')->firstOrFail();
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee(route('admin.registrars').'#buying', false)
+        $this->actingAs($admin)->get(route('admin.pricing.domains'))->assertOk()->assertSee(route('admin.registrars').'#buying', false)
             ->assertDontSee('name="tlds['.$tld->id.'][auto_purchase]"', false);
 
         $this->post(route('admin.registrars.buying'), ['tlds' => [$tld->id => ['mode' => 'auto']]])->assertRedirect();

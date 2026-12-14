@@ -87,7 +87,7 @@
 
 <x-product.why-us set="vps" surface="bg-cloud" />
 
-<x-product.cross-sell :items="['vps', 'vps-managed', 'ai', 'domains']" title="More ways to run your stack" />
+<x-product.cross-sell :items="['vps', 'vps-managed', 'domains']" title="More ways to run your stack" />
 
 <x-product.faq-section :items="$copy['faq']" title="AI Agent VPS questions" />
 

@@ -70,9 +70,9 @@
             </div>
             <div class="rounded-lg border border-line-sky bg-ice/60 p-4 text-sm md:col-span-2">
                 <p class="font-semibold text-ink">Link your plans</p>
-                <p class="mt-1">At <a href="{{ route('admin.pricing') }}" class="font-semibold text-cobalt hover:underline">Pricing</a>, set each email plan's Provisioning to
+                <p class="mt-1">At <a href="{{ route('admin.pricing') }}" class="font-semibold text-cobalt hover:underline">Products &amp; pricing</a>, open each email plan, go to Set-up, choose Automatic with
                     @foreach ($ep['modules'] as $module)<span class="font-semibold text-ink">{{ $module['label'] }}</span>@if (! $loop->last) or @endif @endforeach
-                    and its Server package to the ResellerClub plan ID. Your prices stay as you set them.</p>
+                    and enter the ResellerClub plan ID. Your prices stay as you set them.</p>
             </div>
         </div>
         <x-ui.card.footer>

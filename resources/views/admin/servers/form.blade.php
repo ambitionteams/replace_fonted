@@ -51,7 +51,7 @@
     <x-ui.card as="section" class="mt-6" aria-labelledby="h-packages" :padding="false">
         <x-ui.card.header border>
             <x-ui.card.title id="h-packages">Packages on this server</x-ui.card.title>
-            <x-ui.card.description>Load the {{ $server->module === 'cpanel' ? 'WHM' : 'DirectAdmin' }} packages, then choose one per plan under Pricing &amp; TLDs (Provisioning, Server package).
+            <x-ui.card.description>Load the {{ $server->module === 'cpanel' ? 'WHM' : 'DirectAdmin' }} packages, then choose one per plan under Products &amp; pricing (open the plan, Set-up tab).
                 {{ $server->packages_loaded_at ? 'Last loaded '.$server->packages_loaded_at->diffForHumans().'.' : 'Not loaded yet.' }}</x-ui.card.description>
             <x-ui.card.action>
                 <form method="POST" action="{{ route('admin.servers.packages', $server) }}">@csrf<x-ui.button variant="secondary" size="sm" icon="refresh-cw">Load packages</x-ui.button></form>

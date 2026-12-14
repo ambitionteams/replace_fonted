@@ -8,116 +8,107 @@ use App\Models\Currency;
 use App\Models\DomainTld;
 use App\Models\HostingPlan;
 use App\Models\Server;
+use App\Services\Email\EmailProvisioner;
+use App\Services\Pricing\CatalogCompiler;
+use App\Services\Provisioning\Provisioner;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Pricing Manager: every plan's prices per currency and cycle, specs and provisioning package, plus TLD
- * register/renew/transfer rates and exchange rates, on one screen. Prices are entered per month (per year for
- * yearly products such as SSL) and stored as cycle totals, as PricingService expects. Saves flush the pricing cache.
+ * Products & pricing, laid out like WHMCS (owner 2026-12-14): a list of products per group, one edit page per plan
+ * (Details / Pricing / Setup: manual or automatic, panel, server, package / Specs), and domain pricing on its own page.
+ * Prices are entered per month (per year for yearly products) and stored as cycle totals, as PricingService expects.
+ * Saves flush the pricing cache (model events).
  */
 class PricingController extends Controller
 {
+    /** How a group is set up automatically: hosting panels, a VPS node, an email provider, or never (an add-on). */
+    private const KIND = [
+        'vps' => 'vps', 'agent' => 'vps',
+        'email' => 'email', 'workspace' => 'email',
+        'vps-managed' => 'addon',
+    ];
+
     public function index(): View
     {
         $groups = config('ambition_pricing.groups');
         // Only plans the catalogue sells (config/ambition_pricing.php). Retired plans a client service still uses stay in
-        // the database for renewals but are hidden here (migration 2026_12_16_000004 deleted the unused ones).
-        $catalogue = array_keys(app(\App\Services\Pricing\CatalogCompiler::class)->fromConfig()['plans']);
-        $all = HostingPlan::with('prices')->orderBy('sort_order')->get();
+        // the database for renewals but are hidden here.
+        $catalogue = array_keys(app(CatalogCompiler::class)->fromConfig()['plans']);
+        $all = HostingPlan::with(['prices', 'server:id,name'])->orderBy('sort_order')->get();
         $plans = $all->whereIn('slug', $catalogue)->groupBy('group');
-        $hiddenRetired = $all->whereNotIn('slug', $catalogue)->count();
-        $currencies = Currency::orderByDesc('is_default')->orderBy('sort_order')->get();
 
-        return view('admin.pricing', [
-            'groups' => array_intersect_key($groups, $plans->all()) + array_diff_key($plans->all(), $groups),
-            'groupNames' => $groups,
+        return view('admin.pricing.index', [
+            'groups' => array_intersect_key($groups, $plans->all()),
             'plans' => $plans,
-            'currencies' => $currencies,
-            'cycles' => BillingCycle::cases(),
-            'hiddenRetired' => $hiddenRetired,
-            'tlds' => DomainTld::with('prices')->orderBy('sort_order')->orderBy('tld')->get(),
-            // vps = a virtual machine on a VPS node (server_package = the panel plan id, see VpsManager::packageFor).
-            // Package names loaded from each panel ("Load packages" at /{admin}/servers): the plan's package becomes a select.
-            'serverPackages' => Server::packagesByModule(),
-            // Owner 2026-12-14: a hosting plan can be pinned to one WHM / DirectAdmin server (empty = any with free space).
-            'servers' => Server::orderBy('name')->get(['id', 'name', 'module', 'is_active'])->groupBy('module'),
-            'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (own KVM / Proxmox / Virtualizor / SolusVM)']] + \App\Services\Email\EmailProvisioner::modules(),
+            'hiddenRetired' => $all->whereNotIn('slug', $catalogue)->count(),
+            'currency' => Currency::where('is_default', true)->first() ?? Currency::first(),
+            'modules' => $this->allModules(),
         ]);
     }
 
+    public function edit(HostingPlan $plan): View
+    {
+        $plan->load('prices');
+        $group = config("ambition_pricing.groups.{$plan->group}") ?? ['name' => ucfirst($plan->group)];
+        $perYear = ($group['per'] ?? 'month') === 'year';
+        $used = $plan->prices->map(fn ($r) => $r->billing_cycle->value)->unique()->all();
+        $wanted = $perYear ? ['annually', 'biennially', 'triennially'] : ['monthly', 'annually', 'triennially'];
+        $kind = $this->kind($plan->group);
+
+        return view('admin.pricing.edit', [
+            'plan' => $plan,
+            'group' => $group,
+            'perYear' => $perYear,
+            'currencies' => Currency::orderByDesc('is_default')->orderBy('sort_order')->get(),
+            'cycles' => array_values(array_filter(BillingCycle::cases(), fn ($c) => in_array($c->value, array_merge($used, $wanted), true))),
+            'kind' => $kind,
+            'modules' => $this->modulesFor($kind, $plan->server_module),
+            // Hosting: every panel server with the packages read by "Load packages" (the package list follows the server).
+            'servers' => Server::orderBy('name')->get(['id', 'name', 'module', 'hostname', 'is_active', 'packages', 'packages_loaded_at']),
+            'siblings' => HostingPlan::where('group', $plan->group)->orderBy('sort_order')->get(['id', 'name', 'slug']),
+        ]);
+    }
+
+    public function update(Request $request, HostingPlan $plan): RedirectResponse
+    {
+        $input = $request->validate($this->planRules(''));
+        $this->savePlan($plan, $input, $request->boolean('is_active'), $request->boolean('is_featured'));
+        Audit::log('pricing.plan_updated', $plan, ['slug' => $plan->slug, 'setup' => $plan->server_module ?: 'manual', 'server_id' => $plan->server_id, 'package' => $plan->server_package]);
+
+        return redirect()->route('admin.pricing.plan', $plan)->with('status', "{$plan->name} saved. The site shows the new prices now.");
+    }
+
+    /** Older bulk form (one group at once): kept for API-style posts and existing tools. */
     public function plans(Request $request, string $group): RedirectResponse
     {
         $plans = HostingPlan::where('group', $group)->with('prices')->get()->keyBy('id');
         abort_if($plans->isEmpty(), 404);
-        $codes = Currency::pluck('code')->all();
-        $cycles = array_column(BillingCycle::cases(), 'value');
+        $data = $request->validate(['plans' => ['required', 'array']] + $this->planRules('plans.*.'));
 
-        $data = $request->validate([
-            'plans' => ['required', 'array'],
-            'plans.*.name' => ['required', 'string', 'max:60'],
-            'plans.*.tagline' => ['nullable', 'string', 'max:160'],
-            'plans.*.free_domain' => ['nullable', 'string', 'max:24', 'regex:/^[a-z0-9.]+$/'],
-            'plans.*.server_module' => ['nullable', Rule::in([...array_keys(Server::MODULES), \App\Services\Provisioning\Provisioner::VPS_MODULE, ...array_keys(\App\Services\Email\EmailProvisioner::modules())])],
-            'plans.*.server_package' => ['nullable', 'string', 'max:64'],
-            'plans.*.server_id' => ['nullable', 'integer', Rule::exists('servers', 'id')],
-            'plans.*.resources' => ['nullable', 'string', 'max:4000'],
-            'plans.*.prices' => ['array'],
-            'plans.*.prices.*' => ['array'],
-            'plans.*.prices.*.*.price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
-            'plans.*.prices.*.*.renewal' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
-        ]);
-        $perYear = (config("ambition_pricing.groups.{$group}.per") ?? 'month') === 'year';
-
-        DB::transaction(function () use ($data, $plans, $codes, $cycles, $perYear, $request) {
+        DB::transaction(function () use ($data, $plans, $request) {
             foreach ($data['plans'] as $id => $input) {
-                $plan = $plans->get((int) $id);
-                if (! $plan) {
-                    continue;
-                }
-                $plan->update([
-                    'name' => $input['name'],
-                    'tagline' => $input['tagline'] ?? null,
-                    'free_domain' => ($input['free_domain'] ?? null) ? ltrim($input['free_domain'], '.') : null,
-                    'is_active' => $request->boolean("plans.{$id}.is_active"),
-                    'is_featured' => $request->boolean("plans.{$id}.is_featured"),
-                    'server_module' => $input['server_module'] ?? null,
-                    'server_package' => $input['server_package'] ?? null,
-                    'server_id' => $this->serverFor($input),
-                    'resources' => $this->parseResources($input['resources'] ?? '') ?: $plan->resources,
-                ]);
-
-                foreach ($input['prices'] ?? [] as $code => $byCycle) {
-                    foreach ((array) $byCycle as $cycle => $amounts) {
-                        if (! in_array($code, $codes, true) || ! in_array($cycle, $cycles, true)) {
-                            continue;
-                        }
-                        $units = BillingCycle::from($cycle)->months() / ($perYear ? 12 : 1);
-                        $row = $plan->prices->first(fn ($p) => $p->currency_code === $code && $p->billing_cycle === BillingCycle::from($cycle));
-                        $price = $amounts['price'] ?? null;
-                        $renewal = $amounts['renewal'] ?? null;
-
-                        if ($price === null || $price === '') {
-                            $row?->delete(); // empty = cycle not offered in this currency (auto-converted if the default has it)
-
-                            continue;
-                        }
-                        $values = [
-                            'price' => round((float) $price * $units, 2),
-                            'renewal_price' => round((float) ($renewal !== null && $renewal !== '' ? $renewal : $price) * $units, 2),
-                        ];
-                        $row ? $row->update($values) : $plan->prices()->create($values + ['currency_code' => $code, 'billing_cycle' => $cycle]);
-                    }
+                if ($plan = $plans->get((int) $id)) {
+                    $this->savePlan($plan, $input, $request->boolean("plans.{$id}.is_active"), $request->boolean("plans.{$id}.is_featured"));
                 }
             }
         });
         Audit::log('pricing.plans_updated', null, ['group' => $group, 'plans' => count($data['plans'])]);
 
-        return redirect()->to(route('admin.pricing').'#group-'.$group)->with('status', ($this->groupName($group)).' saved. The site shows the new prices now.');
+        return redirect()->route('admin.pricing')->with('status', $this->groupName($group).' saved. The site shows the new prices now.');
+    }
+
+    public function domains(): View
+    {
+        return view('admin.pricing.domains', [
+            'currencies' => Currency::orderByDesc('is_default')->orderBy('sort_order')->get(),
+            'tlds' => DomainTld::with('prices')->orderBy('sort_order')->orderBy('tld')->get(),
+        ]);
     }
 
     public function tlds(Request $request): RedirectResponse
@@ -160,7 +151,7 @@ class PricingController extends Controller
         });
         Audit::log('pricing.tlds_updated', null, ['tlds' => count($data['tlds'])]);
 
-        return redirect()->to(route('admin.pricing').'#tlds')->with('status', 'Domain prices saved.');
+        return redirect()->route('admin.pricing.domains')->with('status', 'Domain prices saved.');
     }
 
     public function addTld(Request $request): RedirectResponse
@@ -176,7 +167,7 @@ class PricingController extends Controller
         DomainTld::create(['tld' => $name, 'category' => $data['category'], 'is_active' => false, 'sort_order' => 999]);
         Audit::log('pricing.tld_added', null, ['tld' => $name]);
 
-        return redirect()->to(route('admin.pricing').'#tlds')->with('status', ".{$name} added as inactive. Enter its prices, tick Active and save.");
+        return redirect()->route('admin.pricing.domains')->with('status', ".{$name} added as inactive. Enter its prices, tick Active and save.");
     }
 
     public function currencies(Request $request): RedirectResponse
@@ -192,15 +183,116 @@ class PricingController extends Controller
         }
         Audit::log('pricing.exchange_rates_updated', null, $data['rates']);
 
-        return redirect()->to(route('admin.pricing').'#currencies')->with('status', 'Exchange rates saved.');
+        return redirect()->to(route('admin.pricing.domains').'#currencies')->with('status', 'Exchange rates saved.');
+    }
+
+    private function planRules(string $prefix): array
+    {
+        return [
+            $prefix.'name' => ['required', 'string', 'max:60'],
+            $prefix.'tagline' => ['nullable', 'string', 'max:160'],
+            $prefix.'free_domain' => ['nullable', 'string', 'max:24', 'regex:/^\.?[a-z0-9.]+$/'],
+            $prefix.'setup' => ['nullable', Rule::in(['manual', 'auto'])],
+            $prefix.'server_module' => ['nullable', Rule::in(array_keys($this->allModules()))],
+            $prefix.'server_package' => ['nullable', 'string', 'max:64'],
+            $prefix.'server_id' => ['nullable', 'integer', Rule::exists('servers', 'id')],
+            $prefix.'resources' => ['nullable', 'string', 'max:4000'],
+            $prefix.'prices' => ['array'],
+            $prefix.'prices.*' => ['array'],
+            $prefix.'prices.*.*.price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            $prefix.'prices.*.*.renewal' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+        ];
+    }
+
+    private function savePlan(HostingPlan $plan, array $input, bool $active, bool $featured): void
+    {
+        // setup = manual clears the automation; auto needs a module and a package (old forms send no setup: use the module).
+        $setup = $input['setup'] ?? (filled($input['server_module'] ?? null) ? 'auto' : 'manual');
+        $module = $setup === 'auto' ? ($input['server_module'] ?? null) : null;
+        $package = $module ? trim((string) ($input['server_package'] ?? '')) : '';
+        if ($setup === 'auto' && ! $module) {
+            throw ValidationException::withMessages(['server_module' => 'Choose how this plan is set up automatically, or pick Manual.']);
+        }
+        if ($setup === 'auto' && $package === '' && isset($input['setup'])) {
+            throw ValidationException::withMessages(['server_package' => 'Choose the package new accounts are created with.']);
+        }
+        $codes = Currency::pluck('code')->all();
+        $cycles = array_column(BillingCycle::cases(), 'value');
+        $perYear = (config("ambition_pricing.groups.{$plan->group}.per") ?? 'month') === 'year';
+
+        DB::transaction(function () use ($plan, $input, $active, $featured, $module, $package, $codes, $cycles, $perYear) {
+            $plan->update([
+                'name' => $input['name'],
+                'tagline' => $input['tagline'] ?? null,
+                'free_domain' => ($input['free_domain'] ?? null) ? ltrim($input['free_domain'], '.') : null,
+                'is_active' => $active,
+                'is_featured' => $featured,
+                'server_module' => $module,
+                'server_package' => $package !== '' ? $package : null,
+                'server_id' => $module ? $this->serverFor($input, $module) : null,
+                'resources' => array_key_exists('resources', $input) ? ($this->parseResources($input['resources'] ?? '') ?: $plan->resources) : $plan->resources,
+            ]);
+
+            $plan->loadMissing('prices');
+            foreach ($input['prices'] ?? [] as $code => $byCycle) {
+                foreach ((array) $byCycle as $cycle => $amounts) {
+                    if (! in_array($code, $codes, true) || ! in_array($cycle, $cycles, true)) {
+                        continue;
+                    }
+                    $units = BillingCycle::from($cycle)->months() / ($perYear ? 12 : 1);
+                    $row = $plan->prices->first(fn ($p) => $p->currency_code === $code && $p->billing_cycle === BillingCycle::from($cycle));
+                    $price = $amounts['price'] ?? null;
+                    $renewal = $amounts['renewal'] ?? null;
+
+                    if ($price === null || $price === '') {
+                        $row?->delete(); // empty = cycle not offered in this currency (auto-converted if the default has it)
+
+                        continue;
+                    }
+                    $values = [
+                        'price' => round((float) $price * $units, 2),
+                        'renewal_price' => round((float) ($renewal !== null && $renewal !== '' ? $renewal : $price) * $units, 2),
+                    ];
+                    $row ? $row->update($values) : $plan->prices()->create($values + ['currency_code' => $code, 'billing_cycle' => $cycle]);
+                }
+            }
+        });
     }
 
     /** The pinned server, kept only when it runs the plan's panel (another module clears it). */
-    private function serverFor(array $input): ?int
+    private function serverFor(array $input, string $module): ?int
     {
         $id = (int) ($input['server_id'] ?? 0);
 
-        return $id && Server::whereKey($id)->where('module', $input['server_module'] ?? '')->exists() ? $id : null;
+        return $id && Server::whereKey($id)->where('module', $module)->exists() ? $id : null;
+    }
+
+    private function kind(string $group): string
+    {
+        return self::KIND[$group] ?? 'hosting';
+    }
+
+    /** @return array<string, array{label: string}> */
+    private function allModules(): array
+    {
+        return Server::MODULES + [Provisioner::VPS_MODULE => ['label' => 'VPS node (own KVM / Proxmox / Virtualizor / SolusVM)']] + EmailProvisioner::modules();
+    }
+
+    /** The automatic set-ups that fit a group (plus the plan's current one, so nothing is lost on save). */
+    private function modulesFor(string $kind, ?string $current): array
+    {
+        $all = $this->allModules();
+        $fit = match ($kind) {
+            'vps' => array_intersect_key($all, [Provisioner::VPS_MODULE => 1]),
+            'email' => EmailProvisioner::modules(),
+            'addon' => [],
+            default => array_map(fn ($m) => ['label' => $m['label']], Server::MODULES),
+        };
+        if ($current && isset($all[$current]) && ! isset($fit[$current])) {
+            $fit[$current] = $all[$current];
+        }
+
+        return $fit;
     }
 
     /** "cpu: 2 cores" lines -> ['cpu' => '2 cores']. */

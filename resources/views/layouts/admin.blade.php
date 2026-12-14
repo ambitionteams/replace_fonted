@@ -34,7 +34,7 @@
             ['admin.tickets', 'Tickets', 'life-buoy', 'admin.tickets*', ['tickets.view'], 'tickets'],
         ],
         'Catalogue & servers' => [
-            ['admin.pricing', 'Pricing & TLDs', 'tags', 'admin.pricing*', ['pricing.view'], null],
+            ['admin.pricing', 'Products & pricing', 'tags', 'admin.pricing*', ['pricing.view'], null],
             ['admin.servers', 'Servers', 'hard-drive', 'admin.servers*', ['servers.view'], null],
             ['admin.registrars', 'Registrars', 'globe-lock', 'admin.registrars*', ['registrars.view'], null],
             ['admin.vps-nodes', 'VPS nodes', 'cpu', 'admin.vps-nodes*', ['vps_nodes.view'], null],

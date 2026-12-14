@@ -219,13 +219,13 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         $pinned = Server::create(['name' => 'Pinned', 'module' => 'cpanel', 'hostname' => 'web2.example.net', 'username' => 'root', 'credentials' => 'T2', 'is_active' => true]);
         Http::fake(['*/json-api/createacct*' => Http::response(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => []]), '*' => Http::response('', 404)]);
 
-        // Admin assigns the server on Pricing & TLDs.
+        // Admin assigns the server on the plan page (Products & pricing > plan > Set-up).
         $plan = HostingPlan::where('slug', 'shared-plus')->firstOrFail();
         $admin = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee('name="plans['.$plan->id.'][server_id]"', false);
-        $this->post(route('admin.pricing.plans', $plan->group), ['plans' => [$plan->id => [
-            'name' => $plan->name, 'server_module' => 'cpanel', 'server_package' => 'ah_business', 'server_id' => $pinned->id, 'is_active' => '1',
-        ]]])->assertRedirect();
+        $this->actingAs($admin)->get(route('admin.pricing.plan', $plan))->assertOk()->assertSee('name="server_id"', false)->assertSee('Pinned (web2.example.net)');
+        $this->put(route('admin.pricing.plan.update', $plan), [
+            'name' => $plan->name, 'setup' => 'auto', 'server_module' => 'cpanel', 'server_package' => 'ah_business', 'server_id' => $pinned->id, 'is_active' => '1',
+        ])->assertRedirect(route('admin.pricing.plan', $plan));
         $this->assertSame($pinned->id, $plan->fresh()->server_id);
 
         $user = User::factory()->billedIn('29')->create();

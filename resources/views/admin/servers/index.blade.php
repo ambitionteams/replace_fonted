@@ -15,7 +15,7 @@
         <ol class="grid gap-3 text-sm md:grid-cols-3">
             <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">1. Add the WHM server</span><br>Press Add server, enter the hostname and a WHM API token, then Test connection.</li>
             <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">2. Load packages</span><br>Open the server's menu (…) and press Load packages to read the packages you made in WHM.</li>
-            <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">3. Assign them to plans</span><br>In <a href="{{ route('admin.pricing') }}" class="font-semibold text-cobalt hover:underline">Pricing &amp; TLDs</a> set each plan's Provisioning to cPanel, save, then pick its Server and Package and save again. A plan left on Manual is set up by your team.</li>
+            <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">3. Assign them to plans</span><br>In <a href="{{ route('admin.pricing') }}" class="font-semibold text-cobalt hover:underline">Products &amp; pricing</a> open a plan, go to Set-up, choose Automatic, then pick the Server and its Package and save. A plan left on Manual is set up by your team.</li>
         </ol>
     </x-ui.card.content>
 </x-ui.card>

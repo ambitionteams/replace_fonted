@@ -80,8 +80,8 @@ class AgentVpsTest extends TestCase
         config(['admin.require_two_factor' => false]);
         $plan = HostingPlan::where('slug', 'agent-maple')->first();
 
-        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.pricing'))->assertOk()
-            ->assertSee('AI Agent VPS')->assertSee('name="plans['.$plan->id.'][prices][INR][monthly][price]" value="799"', false);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.pricing'))->assertOk()->assertSee('AI Agent VPS');
+        $this->get(route('admin.pricing.plan', $plan))->assertOk()->assertSee('name="prices[INR][monthly][price]" value="799"', false);
 
         $this->post(route('admin.pricing.plans', 'agent'), ['plans' => [$plan->id => [
             'name' => 'Maple', 'tagline' => 'A compact starting point.', 'is_active' => '1',

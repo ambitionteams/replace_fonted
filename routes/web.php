@@ -370,6 +370,10 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
 
     Route::middleware('staff:admin')->group(function () {
         Route::get('/pricing', [Admin\PricingController::class, 'index'])->name('pricing');
+        // Like WHMCS: product list, one edit page per plan (Details / Pricing / Setup / Specs), domain pricing on its own page.
+        Route::get('/pricing/products/{plan}', [Admin\PricingController::class, 'edit'])->whereNumber('plan')->name('pricing.plan');
+        Route::put('/pricing/products/{plan}', [Admin\PricingController::class, 'update'])->whereNumber('plan')->name('pricing.plan.update');
+        Route::get('/pricing/domains', [Admin\PricingController::class, 'domains'])->name('pricing.domains');
         Route::post('/pricing/plans/{group}', [Admin\PricingController::class, 'plans'])->name('pricing.plans');
         Route::post('/pricing/tlds', [Admin\PricingController::class, 'tlds'])->name('pricing.tlds');
         Route::post('/pricing/tlds/add', [Admin\PricingController::class, 'addTld'])->name('pricing.tlds.add');

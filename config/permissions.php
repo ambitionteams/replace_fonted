@@ -210,6 +210,8 @@ return [
         'admin.tickets.*' => 'tickets.manage',
 
         'admin.pricing' => 'pricing.view',
+        'admin.pricing.plan' => 'pricing.view',           // read-only views; saving needs pricing.manage
+        'admin.pricing.domains' => 'pricing.view',
         'admin.pricing.*' => 'pricing.manage',
 
         'admin.servers' => 'servers.view',

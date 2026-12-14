@@ -178,10 +178,10 @@ class ServerAuthTest extends BillingTestCase
         $other = HostingPlan::where('slug', 'shared-starter')->firstOrFail();
         $other->update(['server_module' => null, 'server_package' => null]);
 
-        $page = $this->get(route('admin.pricing'))->assertOk();
-        $page->assertSee('<select id="pk-'.$plan->id.'"', false)->assertSee('<optgroup label="DA Delhi">', false)
-            ->assertSee('<option value="da_pro" selected', false);
-        $page->assertSee('<input id="pk-'.$other->id.'"', false); // manual plan keeps the free-text field
+        // The plan page lists the packages of the panel's servers, with the plan's own package picked.
+        $this->get(route('admin.pricing.plan', $plan))->assertOk()->assertSee('<select id="p-package"', false)
+            ->assertSee('<option value="da_pro" selected', false)->assertSee('<option value="da_starter"', false)->assertSee('Reload packages from DA Delhi');
+        $this->get(route('admin.pricing.plan', $other))->assertOk()->assertSee('value="manual" class="ui-radio mt-0.5" data-setup-mode checked', false);
 
         // A panel error is shown and the old list is kept.
         $this->post(route('admin.servers.packages', $da))->assertSessionHas('error');

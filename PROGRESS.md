@@ -694,6 +694,21 @@ Earlier next steps, kept for reference:
 
 ---
 
+## Products & pricing like WHMCS + AI Hosting retired (2026-12-14)
+
+- `/{admin}/pricing` = product list per group (plan, price, "Set-up after payment": Automatic with panel/server/package or
+  Manual, status, Edit). `/{admin}/pricing/products/{plan}` (`admin.pricing.plan`, view = pricing.view; `admin.pricing.plan.update`
+  PUT = pricing.manage) = one plan with tabs Details / Pricing / Set-up / Specs and a sticky Save. Set-up: Manual or Automatic;
+  Automatic = Panel, 1. Server (or any with space), 2. Package (list follows the server: `initPlanSetup` in ui.js, packages from
+  Servers > Load packages; "Reload packages from X" buttons). Automatic without a package is refused; Manual clears module/server/package.
+  VPS groups = VPS node + panel plan id, email groups = Titan / Google Workspace + ResellerClub plan id, vps-managed = always manual.
+  `/{admin}/pricing/domains` = TLD prices, add extension, exchange rates. Old bulk POST `admin.pricing.plans` still works.
+  Views: `admin/pricing/{index,edit,domains,nav}`. Sidebar label "Products & pricing".
+- AI Hosting (group `ai`) removed from `config/ambition_pricing.php`; seeder retires `ai-*`; migration `2026_12_21_000004`
+  takes them off sale (rows kept for renewals). Agent VPS cross-sell no longer lists it.
+- Tests: `tests/Feature/Admin/ProductPricingTest.php` + updated Admin/Agent/Domain/Server tests.
+- **Next step:** on the server `migrate --force`; then per hosting plan: Edit > Set-up > Automatic > server > package > Save.
+
 ## Servers: nameservers from WHM (2026-12-14)
 
 - `ServerDriver::nameservers()`: cPanel `get_nameserver_config`, DirectAdmin `CMD_API_ADMIN_SETTINGS` ns1/ns2 (cleaned by

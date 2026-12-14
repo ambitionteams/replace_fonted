@@ -54,13 +54,13 @@ class CurrencyAndCartTest extends TestCase
 
     public function test_add_plan_to_cart_uses_server_price(): void
     {
-        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'ai-builder', 'cycle' => 'annually'])
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'shared-plus', 'cycle' => 'annually'])
             ->assertRedirect(route('cart.index'));
 
         $this->get(route('cart.index'))
             ->assertOk()
-            ->assertSee('AI Hosting')->assertSee('AI Builder')
-            ->assertSee('₹27,588.00');   // 2,299 x 12
+            ->assertSee('Premium Hosting')->assertSee('Plus')
+            ->assertSee('₹2,388.00');   // 199 x 12
     }
 
     public function test_cart_rejects_unknown_plan_and_cycle(): void

@@ -75,7 +75,7 @@ class Provisioner
         $server = $this->pickServer($auto['module'], $auto['server_id'] ?? null);
         if (! $server) {
             return $this->fail($service, 'create', ! empty($auto['server_id'])
-                ? 'The server assigned to this plan is switched off, full or not a '.$auto['module'].' server. Change it under Pricing & TLDs, then retry.'
+                ? 'The server assigned to this plan is switched off, full or not a '.$auto['module'].' server. Change it under Products & pricing (the plan Set-up tab), then retry.'
                 : "No active {$auto['module']} server with free capacity.", pending: true);
         }
 

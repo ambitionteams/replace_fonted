@@ -35,7 +35,7 @@
     </div>
 
     @if ($tlds->isEmpty())
-        <p class="px-6 py-5 text-sm">No extensions yet. Add them under Pricing &amp; TLDs.</p>
+        <p class="px-6 py-5 text-sm">No extensions yet. Add them under Products &amp; pricing > Domain pricing.</p>
     @else
         <form method="POST" action="{{ route('admin.registrars.buying') }}" novalidate>
             @csrf

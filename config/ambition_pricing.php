@@ -206,7 +206,6 @@ return [
         'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.cloud', 'legacy_path' => '/cloud-hosting'],
         'vps' => ['name' => 'Self-Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'anchor' => 'plans', 'legacy_path' => '/vps-hosting'],
         'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.managed-vps', 'legacy_path' => '/managed-vps'],
-        'ai' => ['name' => 'AI Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.ai'],
         'agent' => ['name' => 'AI Agent VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agent'],
         'agency' => ['name' => 'Agency Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agency', 'legacy_path' => '/agency.php'],
         'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/business-email'],
@@ -386,45 +385,6 @@ return [
                 'specs' => [],
                 'features' => ['Control panel (cPanel & WHM)', 'LiteSpeed', 'Imunify360', 'Softaculous', 'CloudLinux OS', 'Weekly report', 'Complete setup', 'Server team support', '50 GB free backup', 'Valid on all VPS'],
                 'rates' => $live(3000, 35988),
-            ],
-        ],
-
-        'ai' => [
-            [
-                'slug' => 'ai-starter', 'name' => 'AI Starter', 'featured' => false,
-                'tagline' => 'Run small open models and your first AI agents privately.',
-                'specs' => ['cpu' => '4 vCPU', 'ram' => '16 GB', 'storage' => '200 GB NVMe', 'models' => 'Up to ~8B (4-bit, CPU)', 'ip' => '1 IPv4'],
-                'features' => ['Ollama + Open WebUI preinstalled', 'n8n for agent workflows', 'Full root access', 'Data stays in India', 'Weekly snapshots'],
-                'resources' => ['cpu' => '4 vCPU (AMD EPYC)', 'ram' => '16 GB DDR5 ECC', 'storage' => '200 GB NVMe Gen4', 'inference' => 'CPU (llama.cpp / Ollama)', 'network' => '1 Gbps port', 'virt' => 'KVM, full root', 'backups' => 'Weekly snapshots'],
-                'list' => ['INR' => 2499, 'USD' => 49.99],
-                'rates' => [
-                    'monthly' => ['INR' => [1499, 1799], 'USD' => [29.99, 35.99]],
-                    'annually' => ['INR' => [1199, 1599], 'USD' => [23.99, 31.99]],
-                ],
-            ],
-            [
-                'slug' => 'ai-builder', 'name' => 'AI Builder', 'featured' => true,
-                'tagline' => 'RAG apps, chatbots and automations for a whole team.',
-                'specs' => ['cpu' => '8 vCPU', 'ram' => '32 GB', 'storage' => '400 GB NVMe', 'models' => 'Up to ~14B (4-bit, CPU)', 'ip' => '1 IPv4'],
-                'features' => ['Everything in AI Starter', 'Qdrant vector database', 'Flowise visual agent builder', 'Daily snapshots', 'Priority support'],
-                'resources' => ['cpu' => '8 vCPU (AMD EPYC)', 'ram' => '32 GB DDR5 ECC', 'storage' => '400 GB NVMe Gen4', 'inference' => 'CPU (llama.cpp / Ollama)', 'network' => '1 Gbps port', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots'],
-                'list' => ['INR' => 4499, 'USD' => 89.99],
-                'rates' => [
-                    'monthly' => ['INR' => [2799, 3299], 'USD' => [55.99, 65.99]],
-                    'annually' => ['INR' => [2299, 2999], 'USD' => [45.99, 59.99]],
-                ],
-            ],
-            [
-                'slug' => 'ai-scale', 'name' => 'AI Scale', 'featured' => false,
-                'tagline' => 'Several models side by side, served over your own API.',
-                'specs' => ['cpu' => '16 vCPU', 'ram' => '64 GB', 'storage' => '800 GB NVMe', 'models' => 'Up to ~32B (4-bit, CPU)', 'ip' => '2 IPv4'],
-                'features' => ['Everything in AI Builder', 'OpenAI-compatible API endpoint', 'Private networking', 'Daily snapshots', 'Onboarding call with an engineer'],
-                'resources' => ['cpu' => '16 vCPU (AMD EPYC)', 'ram' => '64 GB DDR5 ECC', 'storage' => '800 GB NVMe Gen4', 'inference' => 'CPU (llama.cpp / Ollama)', 'network' => '1 Gbps port, private network', 'virt' => 'KVM, full root', 'backups' => 'Daily snapshots'],
-                'list' => ['INR' => 8999, 'USD' => 179.99],
-                'rates' => [
-                    'monthly' => ['INR' => [5499, 6299], 'USD' => [109.99, 125.99]],
-                    'annually' => ['INR' => [4499, 5799], 'USD' => [89.99, 115.99]],
-                ],
             ],
         ],
 

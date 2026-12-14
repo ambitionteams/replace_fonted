@@ -154,7 +154,7 @@ class ServerController extends Controller
         Audit::log('server.packages_loaded', $server, ['count' => count($packages)]);
 
         return back()->with('status', $packages
-            ? "{$server->name}: ".count($packages).' '.str('package')->plural(count($packages)).' loaded. Pick them per plan under Pricing & TLDs.'
+            ? "{$server->name}: ".count($packages).' '.str('package')->plural(count($packages)).' loaded. Pick them on each plan under Products & pricing > Set-up.'
             : "{$server->name} has no packages yet. Create them in the panel first.");
     }
 

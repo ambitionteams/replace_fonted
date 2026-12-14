@@ -31,7 +31,9 @@ nullable `legacy_whmcs_*` column used by that importer.
 
 - **Never hardcode a price, renewal rate, TLD price or currency symbol in Blade, JS or a controller.**
 - Live data lives in the DB tables: `currencies`, `hosting_plans`, `hosting_plan_prices`, `domain_tlds`, `domain_tld_prices`.
-  The Admin Pricing Manager (`/admin/pricing`) edits these (inputs per month, stored as cycle totals). Model saves flush the pricing cache automatically.
+  The Admin Pricing Manager edits these (inputs per month, stored as cycle totals), laid out like WHMCS (owner 2026-12-14): `/admin/pricing`
+  = product list, `/admin/pricing/products/{plan}` = one plan (Details / Pricing / Set-up: Manual or Automatic > server > package / Specs),
+  `/admin/pricing/domains` = TLD prices + exchange rates. AI Hosting (group `ai`) is retired. Model saves flush the pricing cache automatically.
 - `config/ambition_pricing.php` is the **seed + fallback** catalogue only (`php artisan db:seed --class=PricingSeeder`).
   If the DB is empty or unreachable, `PricingService` falls back to it, so the site always renders prices.
 - **One read path:** `App\Services\Pricing\PricingService` (singleton). In Blade use the components:
