@@ -19,6 +19,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ClientController extends Controller
 {
+    /** "Using us" filter: none = active client accounts with no active hosting/service and no active domain (follow-up list). */
+    public const USAGE = ['' => 'Any', 'none' => 'No active service or domain', 'using' => 'Has an active service or domain'];
+
     public function index(Request $request): View
     {
         $perPage = AdminTable::perPage($request);
@@ -34,11 +37,11 @@ class ClientController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request);
-        Audit::log('client.exported', null, ['filters' => $request->only(['q', 'role'])]);
+        Audit::log('client.exported', null, ['filters' => $request->only(['q', 'role', 'usage'])]);
 
         // Never export passwords, 2FA secrets, or support PINs in CSV spreadsheets.
         return AdminTable::streamCsv(
-            'clients-'.now()->format('Y-m-d').'.csv',
+            ($request->query('usage') === 'none' ? 'clients-no-active-service-' : 'clients-').now()->format('Y-m-d').'.csv',
             [
                 'Client #', 'Name', 'Email', 'Company', 'Phone', 'Account Type', 'GSTIN',
                 'Location', 'Role', 'Status', 'Active Services', 'Active Domains',
@@ -253,6 +256,12 @@ class ClientController extends Controller
 
         return User::search($q) // name, email, company, GSTIN, phone, domain, client number, support PIN
             ->when($request->query('role'), fn ($query, $role) => $query->where('role', $role))
+            ->when($request->query('usage') === 'none', fn ($query) => $query->where('role', 'client')->where('status', 'active')
+                ->whereDoesntHave('services', fn ($s) => $s->where('status', 'active'))
+                ->whereDoesntHave('domains', fn ($d) => $d->where('status', 'active')))
+            ->when($request->query('usage') === 'using', fn ($query) => $query->where(fn ($w) => $w
+                ->whereHas('services', fn ($s) => $s->where('status', 'active'))
+                ->orWhereHas('domains', fn ($d) => $d->where('status', 'active'))))
             ->withCount(['services' => fn ($s) => $s->where('status', 'active'), 'domains' => fn ($d) => $d->where('status', 'active')])
             ->latest('id');
     }

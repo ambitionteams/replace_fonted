@@ -261,6 +261,31 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertStringContainsString('pid 2', $run->log);         // unmapped product explained
     }
 
+    public function test_the_same_email_twice_is_merged_into_one_account_with_all_its_services(): void
+    {
+        DB::connection('whmcs')->table('tblclients')->insert([
+            ['id' => 3, 'firstname' => 'Priya', 'lastname' => 'Again', 'email' => ' PRIYA@Example.in ', 'country' => 'IN', 'status' => 'Active'],
+        ]);
+        DB::connection('whmcs')->table('tblhosting')->insert([
+            ['id' => 16, 'userid' => 3, 'packageid' => 1, 'server' => 5, 'domain' => 'second.priya.in', 'billingcycle' => 'Annually', 'domainstatus' => 'Active',
+                'username' => 'priya2', 'password' => '', 'regdate' => '2024-03-01', 'nextduedate' => '2027-03-01', 'firstpaymentamount' => 900, 'amount' => 900],
+        ]);
+
+        $run = app(\App\Services\Whmcs\WhmcsImporter::class)->run(['currencies', 'clients', 'servers', 'services'], 50);
+
+        $this->assertSame(0, $run->totals()['errors']);
+        $this->assertSame(1, $run->totals()['merged']);
+        $priya = User::where('email', 'priya@example.in')->sole();
+        $this->assertSame(1, (int) $priya->legacy_whmcs_client_id);
+        $this->assertSame($priya->id, Service::where('legacy_whmcs_service_id', 16)->value('user_id'));
+        $this->assertStringContainsString('same email as WHMCS client 1: merged', (string) $run->log);
+
+        // A second run changes nothing.
+        $again = app(\App\Services\Whmcs\WhmcsImporter::class)->run(['clients', 'services'], 50);
+        $this->assertSame(0, $again->totals()['errors']);
+        $this->assertSame(1, DB::table('whmcs_client_aliases')->count());
+    }
+
     public function test_only_option_and_existing_accounts_are_linked(): void
     {
         $existing = User::factory()->create(['email' => 'priya@example.in']);

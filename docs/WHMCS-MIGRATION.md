@@ -73,6 +73,8 @@ skipped and named in the run log; map it and run the services step again.
 - Ticket departments go by name: "bill / account / payment" become Billing, "sales" becomes Sales, everything else Support
   (`config/whmcs.php` → `departments`).
 
+**Same email twice in WHMCS** (e.g. `Ravi@gmail.com` and `ravi@gmail.com`, one inbox): here one email logs in to one account, so the second WHMCS client is merged into the first (counted "Merged", named in the log) with all its services, domains, invoices and tickets.
+
 ### 5. Dry run
 
 ```

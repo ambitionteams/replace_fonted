@@ -296,6 +296,12 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Domains: renewal list by dates (owner, 2026-12-14)
+- `/admin/domains` filters **Expires from / to** (date range, e.g. all of December) and Expiry window **Next 2 / 3 months**; Export CSV keeps them (`domain-renewals-FROM-to-TO.csv`) and now has a Client Phone column for the follow-up team. Test in `AdminDomainsTest`.
+
+### Clients: "Using us" filter + follow-up export (owner, 2026-12-14)
+- `/admin/clients` filter **Using us**: `none` = active client accounts with no active service and no active domain ("dead" clients to follow up / send an offer), `using` = has one. Export CSV keeps the filter (file `clients-no-active-service-YYYY-MM-DD.csv`, opens in Excel, phone included, no secrets). `ClientController::USAGE`, test in `HighScaleAdminOpsTest`.
+
 ### WHMCS database + product mapping entered in the admin, not .env (owner, 2026-12-14)
 - `app/Services/Whmcs/WhmcsSource.php`: host / port / database / read-only username + encrypted write-only password and
   `$cc_encryption_hash` in site_settings, applied to the `whmcs` connection at boot (`AppServiceProvider`, 5 s connect timeout);
@@ -304,6 +310,7 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   covered by `admin.migrate*` (import.whmcs). Audited without secrets. View: Source database form + Remove dialog; mapping
   table has an Active / suspended count (what an import brings) and a plan select per product (label "Group: Name (slug)") + Save mapping; `whmcs:import --map="pid:slug,..."` saves many from the shell. CLI hints point to the admin. Docs: `docs/WHMCS-MIGRATION.md` steps 1-3.
 - Tests: `WhmcsImportTest` (mapping in the admin brings in the unmapped product; source saved encrypted, never shown or audited).
+- Fix after the owner's first dry run (22,148 clients): a WHMCS client with the same email as another (often only the letter case differs) is now **merged** into that account (table `whmcs_client_aliases`, migration `2026_12_21_000005`; `usersFor()` resolves it, so its services, domains, invoices and tickets come too), counted "Merged", instead of a duplicate-key error or a skip.
 - **Next step (owner):** cPanel of WHMCS > MySQL Databases: new user, SELECT only on the WHMCS DB; enter it at
   `/admin/migrate-whmcs` > Source database > Save and test; map products; dry run; import at night; then Live sync.
 

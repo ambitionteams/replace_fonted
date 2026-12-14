@@ -82,6 +82,31 @@ class AdminDomainsTest extends BillingTestCase
         $this->assertTrue(AuditLog::where('action', 'domain.exported')->exists());
     }
 
+    public function test_renewal_list_by_expiry_dates_and_months_exports_for_excel(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-01 10:00'));
+        $admin = $this->admin();
+        $client = User::factory()->billedIn()->create(['phone' => '+91 99887 76655']);
+        $this->makeDomain($client, ['name' => 'dec-renew.in', 'expires_at' => '2026-12-20']);
+        $this->makeDomain($client, ['name' => 'jan-renew.in', 'expires_at' => '2027-01-15']);
+        $this->makeDomain($client, ['name' => 'feb-renew.in', 'expires_at' => '2027-02-25']);
+        $this->makeDomain($client, ['name' => 'later.in', 'expires_at' => '2027-06-01']);
+
+        $this->actingAs($admin)->get(route('admin.domains', ['from' => '2026-12-01', 'to' => '2026-12-31']))->assertOk()
+            ->assertSee('dec-renew.in')->assertDontSee('jan-renew.in')->assertSee('Expires from');
+        $this->get(route('admin.domains', ['expiring' => '60']))->assertOk()->assertSee('jan-renew.in')->assertDontSee('feb-renew.in');
+        $this->get(route('admin.domains', ['expiring' => '90']))->assertOk()->assertSee('feb-renew.in')->assertDontSee('later.in');
+        $this->get(route('admin.domains', ['from' => 'not-a-date']))->assertOk()->assertSee('later.in');
+
+        $res = $this->get(route('admin.domains.export', ['from' => '2026-12-01', 'to' => '2027-01-31']))->assertOk();
+        $this->assertStringContainsString('domain-renewals-2026-12-01-to-2027-01-31.csv', (string) $res->headers->get('content-disposition'));
+        $csv = $res->streamedContent();
+        $this->assertStringContainsString('dec-renew.in', $csv);
+        $this->assertStringContainsString('jan-renew.in', $csv);
+        $this->assertStringContainsString('99887', $csv);
+        $this->assertStringNotContainsString('feb-renew.in', $csv);
+    }
+
     public function test_bulk_actions_and_row_toggles_update_domains(): void
     {
         $admin = $this->admin();

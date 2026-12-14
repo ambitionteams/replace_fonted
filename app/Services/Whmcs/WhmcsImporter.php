@@ -215,9 +215,19 @@ class WhmcsImporter
                             return $this->skip('clients', "Client {$row->id}: invalid email \"{$email}\".");
                         }
                         $user = $byLegacy[$row->id] ?? null;
-                        if (! $user && ($existing = $byEmail[$email] ?? null)) {
+                        // Not in the batch lookup: an account created earlier in this same batch (WHMCS has the same email twice,
+                        // sometimes in another letter case) or one the database collation matches. Checked here so it is skipped, not an error.
+                        if (! $user && ($existing = $byEmail[$email] ?? User::where('email', $email)->first())) {
                             if ($existing->legacy_whmcs_client_id) {
-                                return $this->skip('clients', "Client {$row->id}: {$email} already belongs to WHMCS client {$existing->legacy_whmcs_client_id}.");
+                                // Same inbox as another WHMCS client (often only the letter case differs): merge into that account,
+                                // so this client's services, domains, invoices and tickets are not lost.
+                                if ((int) $existing->legacy_whmcs_client_id !== (int) $row->id) {
+                                    DB::table('whmcs_client_aliases')->updateOrInsert(['legacy_whmcs_client_id' => $row->id],
+                                        ['user_id' => $existing->id, 'email' => Str::limit(trim((string) $row->email), 250, ''), 'updated_at' => now(), 'created_at' => now()]);
+                                    $this->note('info', "Client {$row->id} (".trim((string) $row->email).") has the same email as WHMCS client {$existing->legacy_whmcs_client_id}: merged into that account (Client #{$existing->client_number}).");
+                                }
+
+                                return $this->count('clients', 'merged');
                             }
                             $user = $existing; // an account created here before the import: link it
                             $this->note('info', "Client {$row->id}: linked to the existing account {$email}.");
@@ -763,7 +773,21 @@ class WhmcsImporter
     /** @return Collection<int, User> keyed by WHMCS client id */
     private function usersFor(Collection $legacyIds): Collection
     {
-        return User::whereIn('legacy_whmcs_client_id', $legacyIds->filter()->unique())->get()->keyBy('legacy_whmcs_client_id');
+        $ids = $legacyIds->filter()->unique();
+        $users = User::whereIn('legacy_whmcs_client_id', $ids)->get()->keyBy('legacy_whmcs_client_id');
+        // WHMCS clients merged into another account because they share its email (whmcs_client_aliases).
+        $missing = $ids->reject(fn ($id) => isset($users[$id]))->values();
+        if ($missing->isNotEmpty()) {
+            $aliases = DB::table('whmcs_client_aliases')->whereIn('legacy_whmcs_client_id', $missing)->pluck('user_id', 'legacy_whmcs_client_id');
+            $owners = User::whereIn('id', $aliases->unique())->get()->keyBy('id');
+            foreach ($aliases as $legacy => $userId) {
+                if (isset($owners[$userId])) {
+                    $users[$legacy] = $owners[$userId];
+                }
+            }
+        }
+
+        return $users;
     }
 
     /** Indian state name (or code) from WHMCS -> GST state code. */

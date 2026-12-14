@@ -10,7 +10,7 @@
             <x-ui.button variant="outline" icon="network" :href="route('admin.dns')">DNS Manager</x-ui.button>
         @endif
         <form method="GET" action="{{ route('admin.domains.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'tasks', 'epp', 'errors']) as $k => $v)
+            @foreach (request()->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors']) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="primary" icon="download">Export CSV</x-ui.button>
@@ -44,7 +44,7 @@
 
 {{-- Clear labeled filter bar --}}
 <form method="GET" action="{{ route('admin.domains') }}" class="mb-4 rounded-xl border border-line-sky bg-paper p-4 shadow-xs" role="search">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(0,1.5fr)_repeat(6,minmax(0,1fr))]">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(0,1.5fr)_repeat(8,minmax(0,1fr))]">
         <div class="grid gap-1.5">
             <x-ui.label for="f-q">Search domain or client</x-ui.label>
             <x-ui.input id="f-q" name="q" type="search" icon="search" :value="$q" placeholder="Domain, email, name or #" />
@@ -69,7 +69,15 @@
         </div>
         <div class="grid gap-1.5">
             <x-ui.label for="f-expiring">Expiry window</x-ui.label>
-            <x-ui.select id="f-expiring" name="expiring" :selected="request('expiring', '')" :options="['' => 'Any time', '7' => 'Next 7 days', '30' => 'Next 30 days', 'expired' => 'Already expired']" />
+            <x-ui.select id="f-expiring" name="expiring" :selected="request('expiring', '')" :options="['' => 'Any time', '7' => 'Next 7 days', '30' => 'Next 30 days', '60' => 'Next 2 months', '90' => 'Next 3 months', 'expired' => 'Already expired']" />
+        </div>
+        <div class="grid gap-1.5">
+            <x-ui.label for="f-from">Expires from</x-ui.label>
+            <x-ui.input id="f-from" name="from" type="date" :value="request('from')" />
+        </div>
+        <div class="grid gap-1.5">
+            <x-ui.label for="f-to">Expires to</x-ui.label>
+            <x-ui.input id="f-to" name="to" type="date" :value="request('to')" />
         </div>
         <div class="grid gap-1.5">
             <x-ui.label for="f-tasks">Staff queue</x-ui.label>
@@ -83,10 +91,11 @@
     <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-sky pt-3">
         <div class="flex flex-wrap items-center gap-2">
             <x-ui.button type="submit" variant="primary" size="sm" icon="list-filter">Apply filters</x-ui.button>
-            @if (collect(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'tasks', 'epp', 'errors'])->contains(fn ($k) => filled(request($k))))
+            @if (collect(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors'])->contains(fn ($k) => filled(request($k))))
                 <x-ui.button variant="ghost" size="sm" :href="route('admin.domains')">Reset</x-ui.button>
             @endif
         </div>
+        <p class="w-full text-xs text-ink-soft sm:w-auto">Renewal list: pick Expires from / to (or Next 2 or 3 months), Apply, then Export CSV. Add Status Active to leave out expired ones.</p>
         <p class="text-xs text-ink-soft">
             Showing <span class="font-semibold text-ink">{{ $domains->firstItem() ?? 0 }}–{{ $domains->lastItem() ?? 0 }}</span>
             of <span class="font-semibold text-ink">{{ number_format($domains->total()) }}</span> domains

@@ -134,6 +134,37 @@ class HighScaleAdminOpsTest extends BillingTestCase
         ])->count());
     }
 
+    public function test_clients_with_no_active_service_or_domain_can_be_listed_and_exported(): void
+    {
+        $hosting = User::factory()->billedIn()->create(['email' => 'hosting@example.com']);
+        $domainOnly = User::factory()->billedIn()->create(['email' => 'domain@example.com']);
+        $idle = User::factory()->billedIn()->create(['email' => 'idle@example.com', 'phone' => '+91 98765 43210']);
+        $lapsed = User::factory()->billedIn()->create(['email' => 'lapsed@example.com']);
+        User::factory()->billedIn()->create(['email' => 'closed@example.com', 'status' => 'closed']);
+        $order = Order::create(['user_id' => $hosting->id, 'number' => 'ORD-USE-1', 'currency' => 'INR', 'status' => 'active', 'total' => 0]);
+        Service::create(['user_id' => $hosting->id, 'order_id' => $order->id, 'plan_slug' => 'starter', 'group' => 'shared', 'cycle' => 'monthly',
+            'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 500]);
+        Service::create(['user_id' => $lapsed->id, 'order_id' => $order->id, 'plan_slug' => 'starter', 'group' => 'shared', 'cycle' => 'monthly',
+            'status' => 'terminated', 'currency' => 'INR', 'recurring_amount' => 500]);
+        \App\Models\Domain::create(['user_id' => $domainOnly->id, 'name' => 'usingus.in', 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 699]);
+        \App\Models\Domain::create(['user_id' => $lapsed->id, 'name' => 'gone.in', 'tld' => 'in', 'status' => 'expired', 'currency' => 'INR', 'recurring_amount' => 699]);
+
+        $this->actingAs($this->sales());
+        $this->get(route('admin.clients', ['usage' => 'none']))->assertOk()->assertSee('idle@example.com')->assertSee('lapsed@example.com')
+            ->assertDontSee('hosting@example.com')->assertDontSee('domain@example.com')->assertDontSee('closed@example.com')->assertSee('people to follow up');
+
+        $response = $this->get(route('admin.clients.export', ['usage' => 'none']))->assertOk();
+        $this->assertStringContainsString('clients-no-active-service-', (string) $response->headers->get('content-disposition'));
+        $csv = $response->streamedContent();
+        $this->assertStringContainsString('idle@example.com', $csv);
+        $this->assertStringContainsString('98765', $csv);
+        $this->assertStringContainsString('lapsed@example.com', $csv);
+        $this->assertStringNotContainsString('hosting@example.com', $csv);
+        $this->assertStringNotContainsString('domain@example.com', $csv);
+
+        $this->get(route('admin.clients', ['usage' => 'using']))->assertOk()->assertSee('hosting@example.com')->assertSee('domain@example.com')->assertDontSee('idle@example.com');
+    }
+
     public function test_bulk_actions_work_and_enforce_permissions_and_safeguards(): void
     {
         Mail::fake();

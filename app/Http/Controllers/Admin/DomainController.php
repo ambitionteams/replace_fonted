@@ -223,16 +223,20 @@ class DomainController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request)->with('dnsProvider');
-        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'tasks', 'epp', 'errors'])]);
+        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors'])]);
 
-        $filename = 'domains-'.now()->format('Y-m-d').'.csv';
+        $from = $this->day($request, 'from');
+        $to = $this->day($request, 'to');
+        $filename = ($from || $to)
+            ? 'domain-renewals-'.($from?->format('Y-m-d') ?? 'start').'-to-'.($to?->format('Y-m-d') ?? 'end').'.csv'
+            : 'domains-'.now()->format('Y-m-d').'.csv';
 
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             // UTF-8 BOM so Microsoft Excel opens Rupee/Unicode characters cleanly.
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, [
-                'ID', 'Domain', 'TLD', 'Client #', 'Client Name', 'Client Email', 'Registrar', 'Status',
+                'ID', 'Domain', 'TLD', 'Client #', 'Client Name', 'Client Email', 'Client Phone', 'Registrar', 'Status',
                 'Registered Date', 'Expiry Date', 'Auto-Renew', 'Registrar Lock', 'First Payment',
                 'Recurring Amount', 'Currency', 'Nameservers', 'DNS Provider', 'Pending Action',
             ]);
@@ -245,6 +249,7 @@ class DomainController extends Controller
                     $domain->user?->client_number ? '#'.$domain->user->client_number : '',
                     $domain->user?->name ?? '',
                     $domain->user?->email ?? '',
+                    $domain->user?->phone ?? '',
                     $domain->registrar?->label() ?? 'Manual',
                     $domain->status,
                     $domain->registered_at?->toDateString() ?? '',
@@ -292,6 +297,20 @@ class DomainController extends Controller
         return response($view)->header('Cache-Control', 'no-store, private');
     }
 
+    /** A Y-m-d date from the query string, or null when blank or not a date. */
+    private function day(Request $request, string $key): ?\Illuminate\Support\Carbon
+    {
+        $value = trim((string) $request->query($key));
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        try {
+            return \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $value);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function filteredQuery(Request $request): Builder
     {
         $q = trim((string) $request->query('q'));
@@ -309,10 +328,15 @@ class DomainController extends Controller
                 match ($exp) {
                     '7' => $query->whereBetween('expires_at', [now()->startOfDay(), now()->addDays(7)->endOfDay()]),
                     '30' => $query->whereBetween('expires_at', [now()->startOfDay(), now()->addDays(30)->endOfDay()]),
+                    '60' => $query->whereBetween('expires_at', [now()->startOfDay(), now()->addMonthsNoOverflow(2)->endOfDay()]),
+                    '90' => $query->whereBetween('expires_at', [now()->startOfDay(), now()->addMonthsNoOverflow(3)->endOfDay()]),
                     'expired' => $query->whereNotNull('expires_at')->where('expires_at', '<', now()->startOfDay()),
                     default => null,
                 };
             })
+            // Renewal list (owner 2026-12-14): domains expiring between two dates, e.g. all of December, for Export CSV.
+            ->when($this->day($request, 'from'), fn ($query, $from) => $query->where('expires_at', '>=', $from->startOfDay()))
+            ->when($this->day($request, 'to'), fn ($query, $to) => $query->where('expires_at', '<=', $to->endOfDay()))
             ->when($request->boolean('errors'), fn ($query) => $query->whereNotNull('sync_error'))
             ->when($request->boolean('tasks'), fn ($query) => $query->where($work))
             ->when($request->boolean('epp'), fn ($query) => $query->whereNotNull('epp_requested_at'))
