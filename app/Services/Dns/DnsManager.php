@@ -8,6 +8,7 @@ use App\Models\Domain;
 use App\Models\Service;
 use App\Services\Dns\Drivers\CloudflareDriver;
 use App\Services\Dns\Drivers\PowerDnsDriver;
+use App\Services\Dns\Drivers\VpsBindDriver;
 use App\Services\Dns\Drivers\WhmDnsDriver;
 use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
@@ -29,6 +30,7 @@ class DnsManager
             'whm_dns' => new WhmDnsDriver($provider),
             'cloudflare' => new CloudflareDriver($provider),
             'powerdns' => new PowerDnsDriver($provider),
+            'vps_bind' => new VpsBindDriver($provider),
             default => throw new DnsException("Unknown DNS driver {$provider->driver}."),
         };
     }
@@ -58,7 +60,8 @@ class DnsManager
         [$ok, $message] = $this->push($domain->refresh());
 
         $nsMessage = '';
-        if ($domain->status === 'active' && $zone['nameservers']) {
+        $norm = fn ($list) => collect($list)->map(fn ($n) => strtolower(rtrim((string) $n, '.')))->filter()->sort()->values()->all();
+        if ($domain->status === 'active' && $zone['nameservers'] && $norm($zone['nameservers']) !== $norm($domain->nameservers ?? [])) {
             [$nsOk] = $this->registrars->setNameservers($domain, $zone['nameservers']);
             if ($nsOk) {
                 $domain->update(['nameservers' => $zone['nameservers']]);

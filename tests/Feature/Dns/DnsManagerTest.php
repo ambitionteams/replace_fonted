@@ -132,6 +132,7 @@ class DnsManagerTest extends BillingTestCase
     {
         $domain = $this->domain();
         $domain->dnsRecords()->create(['type' => 'A', 'name' => 'www', 'content' => '203.0.113.10', 'ttl' => 3600]);
+        $this->nameserversAreOurs($domain);
         $this->actingAs($domain->user);
         $url = route('dashboard.domains.dns.store', $domain);
 
@@ -193,7 +194,7 @@ class DnsManagerTest extends BillingTestCase
         $this->assertSame('203.0.113.20', $record->fresh()->content);
         $this->assertStringContainsString("@\t300\tIN\tA\t203.0.113.20", $this->get(route('dashboard.domains.dns.export', $domain))->getContent());
 
-        $this->post(route('dashboard.domains.dns.enable', $domain))->assertSessionHas('status');
+        // Nameservers are live and a default provider exists: the first change creates the zone there.
         $this->assertSame('zone-1', $domain->fresh()->dns_zone_id);
         $this->get(route('dashboard.domains.show', $domain))->assertSee('Not pointing here yet')->assertSee('ada.ns.cloudflare.com');
 
@@ -287,5 +288,163 @@ class DnsManagerTest extends BillingTestCase
 
         app(\App\Services\Dns\DnsManager::class)->driver($provider)->deleteZone('myshop.in', 'myshop.in');
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/json-api/killdns') && $r['domain'] === 'myshop.in');
+    }
+
+    /** In-memory stand-in for SSH to the DNS VPS: remembers the zone files the driver writes. */
+    private function fakeVps(): object
+    {
+        $shell = new class implements \App\Services\Dns\RemoteShell
+        {
+            public array $scripts = [];
+
+            public array $files = [];
+
+            public bool $bind = false;
+
+            public function run(string $script, int $timeout = 60): array
+            {
+                $this->scripts[] = $script;
+                if (str_contains($script, 'SETUP_OK')) {
+                    $this->bind = true;
+
+                    return [0, "SETUP_OK\n"];
+                }
+                if (str_contains($script, 'BIND_READY')) {
+                    return [0, ($this->bind ? 'BIND_READY' : 'BIND_MISSING')."\ndns1\n"];
+                }
+                if (str_contains($script, 'NEEDS_SETUP') && ! $this->bind) {
+                    return [4, "NEEDS_SETUP\n"];
+                }
+                if (preg_match("/base64 -d > \"\\\$Z\/\\.tmp-\"'([a-z0-9.-]+)'/", $script, $m) && preg_match("/printf '%s' '([A-Za-z0-9+\/=]+)'/", $script, $b)) {
+                    if (! str_contains($script, 'if [ -f') || ! isset($this->files[$m[1]])) {
+                        $this->files[$m[1]] = base64_decode($b[1]);
+                    }
+                }
+                if (preg_match("/^cat \"\\\$Z\/\"'([a-z0-9.-]+)'\.db/m", $script, $m)) {
+                    return isset($this->files[$m[1]]) ? [0, $this->files[$m[1]]] : [1, 'No such file'];
+                }
+                if (str_contains($script, 'rm -f "$Z/"') && preg_match("/rm -f \"\\\$Z\/\"'([a-z0-9.-]+)'/", $script, $m)) {
+                    unset($this->files[$m[1]]);
+                }
+
+                return [0, "OK\n"];
+            }
+        };
+        $this->app->instance(\App\Services\Dns\SshShellFactory::class, new class($shell) extends \App\Services\Dns\SshShellFactory
+        {
+            public function __construct(private readonly \App\Services\Dns\RemoteShell $shell) {}
+
+            public function make(DnsProvider $provider): \App\Services\Dns\RemoteShell
+            {
+                return $this->shell;
+            }
+        });
+
+        return $shell;
+    }
+
+    public function test_own_vps_with_root_login_installs_dns_and_writes_zone_files(): void
+    {
+        $shell = $this->fakeVps();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.dns.providers'))->assertOk()->assertSee('Add own VPS (root login)');
+        $this->get(route('admin.dns.providers.create', ['driver' => 'vps_bind']))->assertOk()->assertSee('Server IP')->assertSee('Root password');
+
+        $this->post(route('admin.dns.providers.store'), [
+            'name' => 'DNS VPS', 'driver' => 'vps_bind', 'api_url' => 'https://not-an-ip/', 'account_id' => 'root',
+            'credentials' => 'R00t-Secret!', 'nameservers' => 'ns1.ambitionhost.in, ns2.ambitionhost.in', 'is_active' => '1', 'is_default' => '1',
+        ])->assertSessionHasErrors('api_url');
+        $this->post(route('admin.dns.providers.store'), [
+            'name' => 'DNS VPS', 'driver' => 'vps_bind', 'api_url' => '203.0.113.53', 'account_id' => 'root',
+            'credentials' => 'R00t-Secret!', 'nameservers' => 'ns1.ambitionhost.in, ns2.ambitionhost.in', 'is_active' => '1', 'is_default' => '1',
+        ])->assertRedirect(route('admin.dns.providers'));
+        $provider = DnsProvider::where('driver', 'vps_bind')->sole();
+        $this->assertSame('R00t-Secret!', $provider->credentials);
+        $this->get(route('admin.dns.providers.edit', $provider))->assertOk()->assertDontSee('R00t-Secret!');
+        $this->get(route('admin.dns.providers'))->assertSee('Set up server');
+
+        // Before setup a zone cannot be written; Test says what to do.
+        $this->post(route('admin.dns.providers.test', $provider))->assertSessionHas('status', fn ($m) => str_contains($m, 'press Set up server'));
+        $domain = $this->domain();
+        [$ok] = app(\App\Services\Dns\DnsManager::class)->enable($domain, $provider);
+        $this->assertFalse($ok);
+        $this->assertStringContainsString('Set up server', $domain->fresh()->dns_error);
+
+        $this->post(route('admin.dns.providers.setup', $provider))->assertSessionHas('status');
+        $this->assertTrue($shell->bind);
+        $this->post(route('admin.dns.providers.test', $provider))->assertSessionHas('status', fn ($m) => str_contains($m, 'ready'));
+
+        $domain->dnsRecords()->createMany([
+            ['type' => 'A', 'name' => '@', 'content' => '203.0.113.10', 'ttl' => 3600],
+            ['type' => 'MX', 'name' => '@', 'content' => 'mail.myshop.in', 'ttl' => 3600, 'priority' => 10],
+            ['type' => 'TXT', 'name' => '@', 'content' => 'v=spf1 a mx "quoted" ~all', 'ttl' => 3600],
+            ['type' => 'SRV', 'name' => '_sip._tcp', 'content' => '5 5060 sip.myshop.in', 'ttl' => 3600, 'priority' => 1],
+        ]);
+        [$ok, $message] = app(\App\Services\Dns\DnsManager::class)->enable($domain->fresh(), $provider);
+        $this->assertTrue($ok, $message);
+        $this->assertSame(['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], $domain->fresh()->dns_nameservers);
+
+        $zone = $shell->files['myshop.in'];
+        $this->assertStringContainsString("@\t3600\tIN\tNS\tns1.ambitionhost.in.", $zone);
+        $this->assertStringContainsString("@\t3600\tIN\tMX\t10 mail.myshop.in.", $zone);
+        $this->assertStringContainsString('"v=spf1 a mx \"quoted\" ~all"', $zone);
+        $this->assertStringContainsString("_sip._tcp\t3600\tIN\tSRV\t1 5 5060 sip.myshop.in.", $zone);
+        $this->assertNotEmpty(collect($shell->scripts)->first(fn ($s) => str_contains($s, 'named-checkzone -q')), 'zone is checked before it goes live');
+
+        // Reading back gives the same records (import keeps them).
+        [$ok] = app(\App\Services\Dns\DnsManager::class)->import($domain->fresh());
+        $this->assertTrue($ok);
+        $this->assertSame('v=spf1 a mx "quoted" ~all', $domain->dnsRecords()->where('type', 'TXT')->value('content'));
+        $this->assertSame('5 5060 sip.myshop.in', $domain->dnsRecords()->where('type', 'SRV')->value('content'));
+        $this->assertSame(10, $domain->dnsRecords()->where('type', 'MX')->value('priority'));
+
+        // A new IP or a re-entered password forgets the remembered SSH host key.
+        $provider->forceFill(['host_key' => 'SHA256:old'])->save();
+        $this->put(route('admin.dns.providers.update', $provider), [
+            'name' => 'DNS VPS', 'driver' => 'vps_bind', 'api_url' => '203.0.113.54:2222', 'account_id' => 'root', 'credentials' => '',
+            'nameservers' => 'ns1.ambitionhost.in, ns2.ambitionhost.in', 'is_active' => '1', 'is_default' => '1',
+        ])->assertRedirect(route('admin.dns.providers'));
+        $this->assertNull($provider->fresh()->host_key);
+        $this->assertSame('R00t-Secret!', $provider->fresh()->credentials);
+        $this->assertSame(['203.0.113.54', 2222], \App\Services\Dns\SshShell::hostAndPort('203.0.113.54:2222'));
+
+        app(\App\Services\Dns\DnsManager::class)->disable($domain->fresh());
+        $this->assertArrayNotHasKey('myshop.in', $shell->files);
+        $this->assertFalse(AuditLog::where('meta', 'like', '%R00t-Secret%')->exists());
+    }
+
+    public function test_client_dns_opens_only_when_the_live_nameservers_are_ours_and_records_go_to_our_zone(): void
+    {
+        $shell = $this->fakeVps();
+        $shell->bind = true;
+        config(['billing.nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in']]);
+        DnsProvider::create(['name' => 'DNS VPS', 'driver' => 'vps_bind', 'api_url' => '203.0.113.53', 'account_id' => 'root', 'credentials' => 'x',
+            'nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], 'is_default' => true, 'is_active' => true]);
+        $domain = $this->domain();
+        $domain->update(['nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in']]);
+        $add = ['type' => 'A', 'name' => 'www', 'content' => '203.0.113.10', 'ttl' => 3600];
+
+        // Still on the old nameservers: no zone editor, a wait message, and saving is refused.
+        app(NsLookup::class)->answer = ['dns1.oldhost.net', 'dns2.oldhost.net'];
+        $this->actingAs($domain->user)->get(route('dashboard.domains.show', $domain))->assertOk()
+            ->assertSee('Please wait: we are confirming your DNS')->assertSee('ns1.ambitionhost.in')->assertDontSee('Add record');
+        $this->post(route('dashboard.domains.dns.store', $domain), $add)->assertSessionHas('error');
+        $this->assertSame(0, $domain->dnsRecords()->count());
+
+        // Lookup failed: still closed.
+        app(NsLookup::class)->answer = [];
+        $this->get(route('dashboard.domains.show', $domain))->assertSee('Please wait: we are confirming your DNS');
+
+        // Live on our nameservers: the editor opens and the record is written to the zone on our DNS server.
+        app(NsLookup::class)->answer = ['ns1.ambitionhost.in', 'ns2.ambitionhost.in'];
+        $this->get(route('dashboard.domains.show', $domain))->assertDontSee('Please wait: we are confirming your DNS')->assertSee('Add record');
+        $this->post(route('dashboard.domains.dns.store', $domain), $add)->assertSessionHas('status');
+        $this->assertTrue($domain->fresh()->hasDnsZone());
+        $this->assertStringContainsString("www\t3600\tIN\tA\t203.0.113.10", $shell->files['myshop.in']);
+        $record = $domain->dnsRecords()->sole();
+        $this->put(route('dashboard.domains.dns.update', [$domain, $record]), ['content' => '203.0.113.20'] + $add)->assertSessionHas('status');
+        $this->assertStringContainsString("www\t3600\tIN\tA\t203.0.113.20", $shell->files['myshop.in']);
+        $this->delete(route('dashboard.domains.dns.destroy', [$domain, $record]))->assertSessionHas('status');
+        $this->assertStringNotContainsString('203.0.113.20', $shell->files['myshop.in']);
     }
 }

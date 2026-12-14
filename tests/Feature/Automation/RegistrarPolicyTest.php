@@ -161,6 +161,7 @@ class RegistrarPolicyTest extends BillingTestCase
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', '', '']])
             ->assertSessionHas('status', fn ($m) => str_contains($m, 'within a few hours'));
         $this->put(route('dashboard.domains.lock', $domain), ['registrar_lock' => '0'])->assertSessionHas('status');
+        $this->nameserversAreOurs($domain);
         $this->post(route('dashboard.domains.dns.store', $domain), ['type' => 'A', 'name' => 'www', 'content' => '203.0.113.10', 'ttl' => 3600])->assertSessionHas('status');
 
         Http::assertNothingSent();

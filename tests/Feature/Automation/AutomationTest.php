@@ -140,6 +140,7 @@ class AutomationTest extends BillingTestCase
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', '', '']])->assertSessionHas('status');
         Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.dns.setCustom' && $r['SLD'] === 'myshop' && $r['TLD'] === 'co.in');
 
+        $this->nameserversAreOurs($domain);
         $this->post(route('dashboard.domains.dns.store', $domain), ['type' => 'A', 'name' => 'www', 'content' => '999.1.1.1', 'ttl' => 3600])->assertSessionHasErrors('content', null, 'dns');
         $this->post(route('dashboard.domains.dns.store', $domain), ['type' => 'A', 'name' => 'www', 'content' => '203.0.113.10', 'ttl' => 3600])->assertSessionHas('status');
         $this->post(route('dashboard.domains.dns.store', $domain), ['type' => 'MX', 'name' => '@', 'content' => 'mail.myshop.co.in', 'ttl' => 3600, 'priority' => 10])->assertSessionHas('status');

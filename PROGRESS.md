@@ -293,6 +293,17 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### DNS manager: own VPS with root login + client lock on live nameservers (owner, 2026-12-14)
+- New provider type `vps_bind` "Own VPS (root login)": `app/Services/Dns/{RemoteShell,SshShell,SshShellFactory}.php` +
+  `Drivers/VpsBindDriver.php` (BIND over SSH: Set up server = install + authoritative-only config + port 53; zone file per domain
+  in `/var/lib/bind/ambition` or `/var/named/ambition`, list in `ambition-zones.conf`, checked by `named-checkzone`, `rndc reload`).
+  Composer: `phpseclib/phpseclib ^3`. Migration `2026_12_20_000001` (`dns_providers.host_key`). Route `admin.dns.providers.setup`.
+- WHM / cPanel Zone-Only DNS (`whm_dns`, from 2026-12-10) stays: records go only to the WHM zone editor.
+- Client domain page: nameservers panel always shown; zone editor only when the live NS match, else "Please wait: we are confirming
+  your DNS"; store/update/delete refused until then; the first change creates the zone at the default provider.
+- Tests: `DnsManagerTest` (VPS driver with a fake shell, client lock), `TestCase::nameserversAreOurs()`. 352 passing.
+- Server update: `git pull`, `composer install --no-dev -o`, `artisan migrate --force`, `optimize:clear`.
+
 ### ▶ Resume here (session paused 2026-12-12, owner: "बाकी कल करते हैं")
 Done today (all on `main`, 350 tests green): AmbitionHost-to-AmbitionHost transfers with recipient code (49cfc4e), admin SMTP
 (49cfc4e), offers follow the currency switcher (0ea5f22), branded no-link emails + welcome mail + password reset by code (86a51d3,

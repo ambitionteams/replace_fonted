@@ -6,13 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Where DNS zones are hosted: the Cloudflare API, or a PowerDNS server on our own VPS (a DNS cluster with our
- * nameservers). The API secret is encrypted at rest and write-only in the admin form.
+ * Where DNS zones are hosted: the zone editor of a WHM / cPanel server, a small VPS of ours reached with its root login
+ * (BIND), the Cloudflare API, or a PowerDNS server API. The secret is encrypted at rest and write-only in the admin form.
  */
 class DnsProvider extends Model
 {
     public const DRIVERS = [
         'whm_dns' => ['label' => 'WHM / cPanel Zone-Only DNS', 'credential' => 'WHM API token (or password:rootpass)', 'account' => 'WHM username (usually root)', 'url' => true],
+        'vps_bind' => ['label' => 'Own VPS (root login)', 'credential' => 'Root password', 'account' => 'SSH username (usually root)', 'url' => true],
         'cloudflare' => ['label' => 'Cloudflare', 'credential' => 'API token (Zone:Edit, DNS:Edit)', 'account' => 'Account ID', 'url' => false],
         'powerdns' => ['label' => 'PowerDNS on a VPS', 'credential' => 'API key (X-API-Key)', 'account' => 'Server ID (usually localhost)', 'url' => true],
     ];

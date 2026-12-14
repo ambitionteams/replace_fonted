@@ -29,4 +29,10 @@ abstract class TestCase extends BaseTestCase
             }
         });
     }
+
+    /** The live nameserver lookup answers with the domain's expected nameservers (the client zone editor is open). */
+    protected function nameserversAreOurs(\App\Models\Domain $domain): void
+    {
+        app(\App\Services\Dns\NsLookup::class)->answer = collect($domain->expectedNameservers())->map(fn ($n) => strtolower(rtrim($n, '.')))->sort()->values()->all();
+    }
 }

@@ -8,6 +8,7 @@ use App\Models\SiteSetting;
 use App\Services\Brand\BrandService;
 use App\Services\Dns\DnsException;
 use App\Services\Dns\DnsManager;
+use App\Services\Dns\Drivers\VpsBindDriver;
 use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,7 @@ class DnsProviderController extends Controller
         $driver = array_key_exists($request->query('driver'), DnsProvider::DRIVERS) ? $request->query('driver') : 'cloudflare';
         $defaultAccount = match ($driver) {
             'powerdns' => 'localhost',
-            'whm_dns' => 'root',
+            'whm_dns', 'vps_bind' => 'root',
             default => null,
         };
 
@@ -71,7 +72,10 @@ class DnsProviderController extends Controller
     public function update(Request $request, DnsProvider $provider, BrandService $brand): RedirectResponse
     {
         $data = $this->validated($request, $provider);
-        $provider->update($data);
+        if (array_key_exists('credentials', $data) || ($data['api_url'] ?? null) !== $provider->api_url) {
+            $data['host_key'] = null; // new IP or password re-entered: trust the server key on the next login
+        }
+        $provider->forceFill($data)->save();
         $this->singleDefault($provider, $brand);
         Audit::log('dns.provider_updated', $provider, ['credential_changed' => array_key_exists('credentials', $data)]);
 
@@ -86,6 +90,25 @@ class DnsProviderController extends Controller
             $result = ['ok' => false, 'message' => $e->getMessage()];
         }
         Audit::log('dns.provider_tested', $provider, ['ok' => $result['ok']]);
+
+        return back()->with($result['ok'] ? 'status' : 'error', "{$provider->name}: {$result['message']}");
+    }
+
+    /** Root-login VPS: installs and configures the DNS server (BIND) over SSH. Safe to press again. */
+    public function setup(DnsProvider $provider, DnsManager $dns): RedirectResponse
+    {
+        $driver = $dns->driver($provider);
+        if (! $driver instanceof VpsBindDriver) {
+            abort(404);
+        }
+        @set_time_limit(360);
+
+        try {
+            $result = $driver->setup();
+        } catch (DnsException $e) {
+            $result = ['ok' => false, 'message' => $e->getMessage()];
+        }
+        Audit::log('dns.provider_setup', $provider, ['ok' => $result['ok']]);
 
         return back()->with($result['ok'] ? 'status' : 'error', "{$provider->name}: {$result['message']}");
     }
@@ -121,18 +144,24 @@ class DnsProviderController extends Controller
     private function validated(Request $request, ?DnsProvider $provider): array
     {
         $driver = (string) $request->input('driver');
-        $needsCluster = in_array($driver, ['powerdns', 'whm_dns'], true);
+        $needsCluster = in_array($driver, ['powerdns', 'whm_dns', 'vps_bind'], true);
+        $urlRule = $driver === 'vps_bind'
+            ? 'regex:/^(\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(:\d{1,5})?$/'
+            : 'url:https,http';
         $data = $request->validate([
             'name' => ['required', 'string', 'max:80'],
             'driver' => ['required', Rule::in(array_keys(DnsProvider::DRIVERS))],
-            'api_url' => [Rule::requiredIf($needsCluster), 'nullable', 'url:https,http', 'max:255'],
+            'api_url' => [Rule::requiredIf($needsCluster), 'nullable', $urlRule, 'max:255'],
             'account_id' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
             'credentials' => [$provider ? 'nullable' : 'required', 'string', 'max:2000'],
             'nameservers' => [Rule::requiredIf($needsCluster), 'nullable', 'string', 'max:600'],
         ], [
-            'api_url.required' => $driver === 'whm_dns'
-                ? 'WHM needs the server URL, like https://whm.example.net:2087.'
-                : 'PowerDNS needs the API URL, like https://dns1.example.net:8081.',
+            'api_url.required' => match ($driver) {
+                'whm_dns' => 'WHM needs the server URL, like https://whm.example.net:2087.',
+                'vps_bind' => 'Enter the VPS IP address, like 203.0.113.10.',
+                default => 'PowerDNS needs the API URL, like https://dns1.example.net:8081.',
+            },
+            'api_url.regex' => 'Enter an IP address or hostname, with :port only if SSH does not use 22.',
         ]);
 
         $data['is_default'] = $request->boolean('is_default');

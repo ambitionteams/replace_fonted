@@ -2,10 +2,10 @@
 
 @section('admin')
 <x-ui.page-header icon="network" tone="cyan" title="Providers & nameservers" :breadcrumb="[['DNS manager', route('admin.dns')], ['Providers']]"
-    description="Choose where client DNS zones live: WHM/cPanel Zone-Only DNS (no cPanel accounts created), Cloudflare API, or PowerDNS on your own 2GB VPS.">
+    description="Choose where client DNS zones live: the zone editor of a WHM/cPanel server (no cPanel accounts created), a small VPS of your own with only its root login, Cloudflare, or a PowerDNS API.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="shield-check" :href="route('admin.dns.providers.create', ['driver' => 'whm_dns'])">Add WHM/cPanel DNS</x-ui.button>
-        <x-ui.button variant="outline" icon="server" :href="route('admin.dns.providers.create', ['driver' => 'powerdns'])">Add 2GB VPS PowerDNS</x-ui.button>
+        <x-ui.button variant="outline" icon="terminal" :href="route('admin.dns.providers.create', ['driver' => 'vps_bind'])">Add own VPS (root login)</x-ui.button>
         <x-ui.button variant="primary" icon="cloud" :href="route('admin.dns.providers.create', ['driver' => 'cloudflare'])">Add Cloudflare</x-ui.button>
     </x-slot:actions>
 </x-ui.page-header>
@@ -22,6 +22,9 @@
             <td class="whitespace-nowrap"><x-status :status="$provider->is_active ? 'active' : 'inactive'" /></td>
             <td class="whitespace-nowrap">
                 <div class="flex justify-end gap-1.5">
+                    @if ($provider->driver === 'vps_bind')
+                        <form method="POST" action="{{ route('admin.dns.providers.setup', $provider) }}">@csrf<x-ui.button variant="secondary" size="sm" icon="wrench">Set up server<span class="sr-only"> {{ $provider->name }}</span></x-ui.button></form>
+                    @endif
                     <form method="POST" action="{{ route('admin.dns.providers.test', $provider) }}">@csrf<x-ui.button variant="secondary" size="sm" icon="plug-zap">Test<span class="sr-only"> {{ $provider->name }}</span></x-ui.button></form>
                     <x-ui.button variant="outline" size="sm" icon="pencil" :href="route('admin.dns.providers.edit', $provider)">Edit<span class="sr-only"> {{ $provider->name }}</span></x-ui.button>
                 </div>
@@ -65,7 +68,15 @@
                 </ol>
             </div>
             <div class="py-4">
-                <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="cloud" class="size-5 text-cobalt" />2. Cloudflare API</h3>
+                <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="terminal" class="size-5 text-cobalt" />2. Own VPS with the root login</h3>
+                <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
+                    <li>Take any small fresh VPS (Ubuntu, Debian, AlmaLinux or Rocky; 1 GB RAM is enough).</li>
+                    <li>Add it here with its IP, root password and your nameservers, then press <strong>Set up server</strong>: the DNS server is installed over SSH.</li>
+                    <li>At your registrar, create glue records for those nameservers pointing at the VPS IP, and mark the provider Default.</li>
+                </ol>
+            </div>
+            <div class="py-4">
+                <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="cloud" class="size-5 text-cobalt" />3. Cloudflare API</h3>
                 <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
                     <li>In Cloudflare, create an API token with Zone: Edit and DNS: Edit for your account.</li>
                     <li>Copy your Account ID from the account home page.</li>
@@ -73,12 +84,13 @@
                 </ol>
             </div>
             <div class="pt-4">
-                <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="server" class="size-5 text-cobalt" />3. 2GB VPS PowerDNS (1-Click)</h3>
+                <h3 class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="server" class="size-5 text-cobalt" />4. PowerDNS API (advanced)</h3>
                 <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
                     <li>Run <code class="font-mono">sudo bash scripts/dns-vps/install-powerdns.sh</code> on any 2GB RAM Ubuntu/Debian VPS.</li>
                     <li>Create glue records for <code class="font-mono">ns1</code>/<code class="font-mono">ns2</code> at your registrar pointing at the VPS IP.</li>
                     <li>Paste the printed API URL, key and nameservers here, mark Default, and press Test.</li>
                 </ol>
+                <x-ui.button variant="outline" size="sm" icon="server" class="mt-3" :href="route('admin.dns.providers.create', ['driver' => 'powerdns'])">Add PowerDNS API</x-ui.button>
             </div>
         </div>
     </x-ui.card>

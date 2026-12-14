@@ -41,6 +41,7 @@ class DomainController extends Controller
     {
         $this->own($domain);
         $domain->loadMissing('dnsProvider');
+        $nsStatus = $this->dns->nameserverStatus($domain, request()->boolean('check'));
 
         return view('dashboard.domains.show', [
             'domain' => $domain,
@@ -49,7 +50,8 @@ class DomainController extends Controller
             'defaultNameservers' => $domain->expectedNameservers(),
             'records' => $domain->dnsRecords()->get(),
             'connected' => $this->ops->hasApi($domain),
-            'nsStatus' => $this->dns->nameserverStatus($domain, request()->boolean('check')),
+            'nsStatus' => $nsStatus,
+            'dnsReady' => $nsStatus['state'] === 'ok',
             'dnsAvailable' => ! $domain->hasDnsZone() && DnsProvider::default() !== null,
         ]);
     }
@@ -138,6 +140,10 @@ class DomainController extends Controller
         abort_unless($domain->status === 'active', 404);
         abort_if($domain->dnsRecords()->count() >= config('dns.max_records'), 422, 'Too many records.');
 
+        if ($locked = $this->dnsLocked($domain)) {
+            return $locked;
+        }
+
         $record = $domain->dnsRecords()->create(RecordRules::validate($request, $domain));
         Audit::log('dns.record_added', $domain, $record->only(['type', 'name', 'content']));
 
@@ -148,6 +154,10 @@ class DomainController extends Controller
     {
         $this->own($domain);
         abort_unless($domain->status === 'active' && $record->domain_id === $domain->id, 404);
+
+        if ($locked = $this->dnsLocked($domain)) {
+            return $locked;
+        }
 
         $before = $record->only(['type', 'name', 'content']);
         $record->update(RecordRules::validate($request, $domain, ignore: $record));
@@ -182,6 +192,9 @@ class DomainController extends Controller
     {
         $this->own($domain);
         abort_unless($record->domain_id === $domain->id, 404);
+        if ($locked = $this->dnsLocked($domain)) {
+            return $locked;
+        }
         $record->delete();
         Audit::log('dns.record_deleted', $domain, $record->only(['type', 'name', 'content']));
 
@@ -198,9 +211,29 @@ class DomainController extends Controller
             ->with('status', 'Renewal invoice ready. Pay it to extend '.$domain->name.'.');
     }
 
+    /**
+     * Owner rule: the client manages DNS only once the domain answers from our nameservers (live lookup). Until then
+     * the zone editor stays closed and the page asks them to wait for the nameserver update.
+     */
+    private function dnsLocked(Domain $domain): ?RedirectResponse
+    {
+        if ($this->dns->nameserverStatus($domain)['state'] === 'ok') {
+            return null;
+        }
+
+        return redirect()->to(route('dashboard.domains.show', $domain).'#h-dns')
+            ->with('error', 'Please wait: DNS management opens once your nameservers point to us. Press Check again after you update them.');
+    }
+
     private function afterDnsChange(Domain $domain, string $done): RedirectResponse
     {
-        [$ok, $message] = $this->dns->push($domain);
+        // Nameservers are ours: the records live in our DNS zone (WHM zone editor, our VPS or Cloudflare), never at the registrar.
+        if (! $domain->hasDnsZone() && DnsProvider::default()) {
+            [$ok] = $this->dns->enable($domain);
+            $message = 'Saved here, but the DNS server did not accept the change yet. Our team has been alerted.';
+        } else {
+            [$ok, $message] = $this->dns->push($domain);
+        }
 
         return redirect()->to(route('dashboard.domains.show', $domain).'#h-dns')
             ->with($ok ? 'status' : 'error', $ok ? $done.' Changes can take up to an hour to show worldwide.' : $message);

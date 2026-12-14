@@ -181,8 +181,7 @@
                 @if ($domain->hasDnsZone())
                     Hosted on our DNS. Changes are published straight away and reach visitors as the old TTL expires.
                 @else
-                    Used while the domain points at our nameservers ({{ implode(', ', $defaultNameservers) }}).
-                    @unless ($connected) Our team publishes changes, usually within an hour. @endunless
+                    Opens once the domain points at our nameservers ({{ implode(', ', $defaultNameservers) }}). Records are saved on our DNS.
                 @endif
             </x-ui.card.description>
             @if ($active && $dnsAvailable)
@@ -192,12 +191,18 @@
             @endif
         </x-ui.card.header>
         <x-ui.card.content>
-            @if ($domain->hasDnsZone())
-                <x-dns.nameservers :domain="$domain" :status="$nsStatus" :check-url="route('dashboard.domains.show', [$domain, 'check' => 1]).'#h-dns'" />
-            @endif
+            <x-dns.nameservers :domain="$domain" :status="$nsStatus" :check-url="route('dashboard.domains.show', [$domain, 'check' => 1]).'#h-dns'" />
 
-            <x-dns.zone-editor :class="$domain->hasDnsZone() ? 'mt-5' : ''" :domain="$domain" :records="$records" routes="dashboard.domains.dns" :editable="$active"
-                :can-proxy="$domain->dnsProvider?->driver === 'cloudflare'" :export-url="route('dashboard.domains.dns.export', $domain)" />
+            @if ($dnsReady)
+                <x-dns.zone-editor class="mt-5" :domain="$domain" :records="$records" routes="dashboard.domains.dns" :editable="$active"
+                    :can-proxy="$domain->dnsProvider?->driver === 'cloudflare'" :export-url="route('dashboard.domains.dns.export', $domain)" />
+            @else
+                <x-ui.alert variant="warning" icon="hourglass" title="Please wait: we are confirming your DNS" class="mt-5" data-dns-waiting>
+                    DNS management opens here once {{ $domain->name }} uses the nameservers above. Set them at your domain registrar
+                    if you have not yet. A nameserver update can take up to 24 hours to go live; press Check again to look now.
+                    Your records are then saved on our DNS servers.
+                </x-ui.alert>
+            @endif
         </x-ui.card.content>
     </x-ui.card>
 </div>

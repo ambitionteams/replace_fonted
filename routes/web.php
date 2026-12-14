@@ -334,6 +334,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/{provider}', [Admin\DnsProviderController::class, 'update'])->whereNumber('provider')->name('.update');
         Route::delete('/{provider}', [Admin\DnsProviderController::class, 'destroy'])->name('.destroy');
         Route::post('/{provider}/test', [Admin\DnsProviderController::class, 'test'])->middleware('throttle:10,1,admin.dns.providers.test')->name('.test');
+        Route::post('/{provider}/setup', [Admin\DnsProviderController::class, 'setup'])->middleware('throttle:5,1,admin.dns.providers.setup')->name('.setup');
         Route::put('/nameserver-policy', [Admin\DnsProviderController::class, 'policy'])->name('.policy');
         Route::put('/nameservers', [Admin\DnsProviderController::class, 'nameservers'])->name('.nameservers');
     });

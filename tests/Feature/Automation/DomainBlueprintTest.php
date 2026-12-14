@@ -285,6 +285,7 @@ class DomainBlueprintTest extends BillingTestCase
             ['type' => 'SRV', 'name' => '_sip._tcp', 'content' => '5 5060 sip.myshop.in', 'ttl' => 3600, 'priority' => 10],
             ['type' => 'CAA', 'name' => '@', 'content' => '0 issue "letsencrypt.org"', 'ttl' => 3600],
         ];
+        $this->nameserversAreOurs($domain);
         foreach ($records as $record) {
             $this->post(route('dashboard.domains.dns.store', $domain), $record)->assertSessionHasNoErrors()->assertSessionHas('status');
         }

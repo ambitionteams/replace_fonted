@@ -166,10 +166,15 @@ nullable `legacy_whmcs_*` column used by that importer.
   `domains:sync`, plus `queue:work --stop-when-empty` every minute. Production needs `* * * * * php artisan schedule:run`.
 - **Pay all:** `BillingService::massPay()` raises an `invoices.type = mass_pay` invoice of `invoice_payment` items (no GST, never
   an FY number); paying it runs `markPaid` on each original. Revenue, overdue and invoice lists use `Invoice::billable()` (type `tax`).
-- **DNS hosting:** only through `DnsManager` (`app/Services/Dns`). A zone lives at a `DnsProvider` (`cloudflare` API token +
-  account ID, or `powerdns` on our VPS: API URL + key + cluster nameservers); credentials are `encrypted`, write-only. Our `dns_records`
-  table is the source of truth: every add/edit/delete is validated by `RecordRules` and published with `push()` (Cloudflare per-record
-  reconcile with `remote_id`; PowerDNS RRset REPLACE/DELETE). Domains without a zone still push to the registrar DNS. Default
+- **DNS hosting:** only through `DnsManager` (`app/Services/Dns`). A zone lives at a `DnsProvider`: `whm_dns` (WHM / cPanel zone editor
+  only: `adddns` / `addzonerecord`, never a cPanel account or addon domain), `vps_bind` (owner 2026-12-14: any small VPS with only its
+  root login; SSH via phpseclib `SshShell`, host key remembered in `dns_providers.host_key`, "Set up server" installs BIND, one zone file
+  per domain written from our records, `named-checkzone` before it goes live; remote commands are quoted with `SshShell::q()`, never
+  `escapeshellarg`), `cloudflare` (API token + account ID) or `powerdns` (API URL + key); credentials are `encrypted`, write-only. Our
+  `dns_records` table is the source of truth: every add/edit/delete is validated by `RecordRules` and published with `push()`.
+  **Client zone editor opens only when the live nameservers (`NsLookup`) match the expected ones** (owner 2026-12-14); otherwise the page
+  shows "Please wait: we are confirming your DNS" and record routes refuse. The first client change creates the zone at the default
+  provider. Domains without a zone and with no provider still push to the registrar DNS. Default
   nameservers = `billing.nameservers`, edited at `/admin/dns/providers` (site_settings `nameservers`). Live NS checks go through
   `NsLookup` (faked in tests). Zone editor UI = `components/dns/zone-editor` (+ `record-form`, `nameservers`) for admin and client.
 - **Email products (owner, 2026-12-12):** Titan Business Email / Google Workspace are bought from ResellerClub only through `EmailProvisioner` (plan Provisioning `titan` / `gworkspace`, package = ResellerClub plan ID; account at `/{admin}/settings#email-provider`, key encrypted + write-only). After payment it checks the ResellerClub balance, buys, activates and shows the login in the client dashboard; otherwise the service stays pending and the team gets Telegram + mail (`EmailOrderAlerts`). Never tell the client why an order waits (no "funds", no provider name). Passwords: encrypted in `services.password`, shown to the client only in the POST response. API paths live in `config/email_providers.php`.
