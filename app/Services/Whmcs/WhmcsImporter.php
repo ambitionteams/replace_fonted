@@ -54,6 +54,11 @@ class WhmcsImporter
         'one time' => 'onetime', 'onetime' => 'onetime', 'free account' => 'free', 'free' => 'free',
     ];
 
+    /** WHMCS statuses brought over (owner, 2026-12-14). A row already here is always updated, so a later cancel follows. */
+    public const SERVICE_STATUSES = ['active', 'suspended'];
+
+    public const DOMAIN_STATUSES = ['active', 'pending transfer', 'grace', 'redemption'];
+
     /** Count keys shown in every report, in this order. */
     public const COUNT_KEYS = ['created', 'updated', 'skipped', 'errors'];
 
@@ -364,6 +369,10 @@ class WhmcsImporter
 
                 foreach ($rows as $row) {
                     $this->attempt('services', "Service {$row->id}", function () use ($row, $users, $existing, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, &$unmapped, &$passwords) {
+                        $whmcsStatus = strtolower(trim((string) $row->domainstatus));
+                        if (! isset($existing[$row->id]) && ! in_array($whmcsStatus, self::SERVICE_STATUSES, true)) {
+                            return $this->count('services', 'left_out'); // owner: only active and suspended services come over
+                        }
                         $user = $users[$row->userid] ?? null;
                         $slug = $planByPid[$row->packageid] ?? null;
                         $plan = $slug ? $this->pricing->plan($slug) : null;
@@ -392,7 +401,7 @@ class WhmcsImporter
                             'group' => $plan['group'],
                             'cycle' => $cycle,
                             'domain' => strtolower(trim((string) $row->domain)) ?: null,
-                            'status' => match (strtolower((string) $row->domainstatus)) {
+                            'status' => match ($whmcsStatus) {
                                 'active' => 'active', 'suspended' => 'suspended', 'pending' => 'pending',
                                 'terminated', 'completed' => 'terminated', default => 'cancelled', // Cancelled, Fraud
                             },
@@ -460,6 +469,9 @@ class WhmcsImporter
 
                 foreach ($rows as $row) {
                     $this->attempt('domains', "Domain {$row->id}", function () use ($row, $users, $existing, $registrars, $moduleMap, $hasFirst, &$unknown) {
+                        if (! isset($existing[$row->id]) && ! in_array(strtolower(trim((string) $row->status)), self::DOMAIN_STATUSES, true)) {
+                            return $this->count('domains', 'left_out'); // cancelled, expired, transferred away, fraud, unpaid
+                        }
                         $user = $users[$row->userid] ?? null;
                         $name = strtolower(trim((string) $row->domain));
                         if (! $user || ! str_contains($name, '.')) {
@@ -529,8 +541,8 @@ class WhmcsImporter
                             return $this->skip('invoices', "Invoice {$row->id}: client {$row->userid} was not imported.");
                         }
                         $whmcsStatus = strtolower((string) $row->status);
-                        if ($whmcsStatus === 'draft' && ! isset($existing[$row->id])) {
-                            return $this->skip('invoices', "Invoice {$row->id}: a WHMCS draft (never sent to the client).");
+                        if (! isset($existing[$row->id]) && in_array($whmcsStatus, ['draft', 'cancelled', 'refunded'], true)) {
+                            return $this->count('invoices', 'left_out'); // owner: only paid and unpaid invoices come over
                         }
                         $status = match ($whmcsStatus) {
                             'paid' => 'paid', 'cancelled', 'draft' => 'cancelled', 'refunded' => 'refunded',
@@ -596,7 +608,7 @@ class WhmcsImporter
                     $this->attempt('payments', "Payment {$row->id}", function () use ($row, $invoices, $existing) {
                         $invoice = $invoices[$row->invoiceid] ?? null;
                         if (! $invoice) {
-                            return $this->skip('payments', "Payment {$row->id}: invoice {$row->invoiceid} was not imported.");
+                            return $this->count('payments', 'left_out'); // its invoice was left out (cancelled, refunded, draft)
                         }
                         if (isset($existing["whmcs-{$row->id}"])) {
                             return $this->count('payments', 'updated'); // already here, nothing to change

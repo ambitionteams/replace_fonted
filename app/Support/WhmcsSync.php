@@ -12,9 +12,10 @@ use Illuminate\Database\Eloquent\Builder;
  * N minutes, so clients, services, domains, invoices, payments and tickets changed in WHMCS follow here. Switched at
  * /{admin}/migrate-whmcs (site_settings whmcs_sync + whmcs_sync_minutes).
  *
- * While it is on, WHMCS is the master for the records it imported: our renewal invoices, reminders, overdue suspension
- * and domain expiry skip every row with a legacy_whmcs_* id (WHMCS bills and suspends those), so nothing is billed or
- * suspended twice. Switch it off on the day WHMCS is closed; from then on this app runs everything.
+ * Until staff press "WHMCS is closed" there (site_settings whmcs_closed), WHMCS stays the master for every record it
+ * imported, whether the sync is on or off: our renewal invoices, reminders, overdue suspension, domain expiry and mass
+ * mail skip every row with a legacy_whmcs_* id, so imported clients get no email from this app and nothing is billed or
+ * suspended twice (owner, 2026-12-14: clients do not know the new site yet). Closing WHMCS also switches the sync off.
  */
 final class WhmcsSync
 {
@@ -78,9 +79,23 @@ final class WhmcsSync
         return self::enabled() && (! $last || $last->started_at->lte(now()->subMinutes(self::minutes())->addSeconds(30)));
     }
 
-    /** Leaves out rows WHMCS still bills (legacy id set) while the sync is on; no change once it is off. */
+    /** Staff pressed "WHMCS is closed": this app now bills, reminds, suspends and emails imported clients too. */
+    public static function closed(): bool
+    {
+        return filter_var(app(BrandService::class)->saved()['whmcs_closed'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public static function close(bool $closed): void
+    {
+        SiteSetting::updateOrCreate(['key' => 'whmcs_closed'], ['value' => $closed ? '1' : '0']);
+        if ($closed) {
+            SiteSetting::updateOrCreate(['key' => 'whmcs_sync'], ['value' => '0']);
+        }
+    }
+
+    /** Leaves out rows imported from WHMCS (legacy id set) until WHMCS is closed; no change for anything made here. */
     public static function onlyOurs(Builder $query, string $column): Builder
     {
-        return $query->when(self::enabled(), fn ($q) => $q->whereNull($column));
+        return $query->when(! self::closed(), fn ($q) => $q->whereNull($column));
     }
 }

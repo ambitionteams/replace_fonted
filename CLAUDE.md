@@ -196,8 +196,10 @@ nullable `legacy_whmcs_*` column used by that importer.
   `__PHP_Incomplete_Class`. Tests serialize the array store too (`tests/TestCase.php`) so this fails in CI, not in production.
 - **WHMCS import** is the only code that reads WHMCS: `WhmcsImporter` on the `whmcs` connection, matched on `legacy_whmcs_*`
   (idempotent), chunked, `--dry-run` rolls back. Never call it from the site at runtime. **Live sync** (owner 2026-12-14): `whmcs:sync`
-  (scheduler, every minute) re-runs it when on at `/{admin}/migrate-whmcs` and due (`App\Support\WhmcsSync`, or "Sync now"); while on,
-  billing crons skip rows with a `legacy_whmcs_*` id via `WhmcsSync::onlyOurs()` (WHMCS bills them). Switch it off at the switch-over.
+  (scheduler, every minute) re-runs it when on at `/{admin}/migrate-whmcs` and due (`App\Support\WhmcsSync`, or "Sync now"); until staff
+  press "WHMCS is closed" there (`WhmcsSync::closed()`), billing crons and mass mail skip rows with a `legacy_whmcs_*` id via
+  `WhmcsSync::onlyOurs()`: imported clients get **no email** from this app and WHMCS keeps billing them. Only Active/Suspended services,
+  live domains and Paid/Unpaid invoices are brought over (rest counted `left_out`); rows already here always follow WHMCS.
 
 ## 5. Zero broken links rule
 

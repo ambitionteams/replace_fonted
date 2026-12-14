@@ -40,6 +40,7 @@
                 <span class="text-sm font-semibold text-ink">Matched recipients</span>
                 <x-ui.badge :variant="$recipientCount > 0 ? 'info' : 'muted'" dot>{{ number_format($recipientCount) }} {{ str('client')->plural($recipientCount) }}</x-ui.badge>
             </div>
+            @unless (\App\Support\WhmcsSync::closed())<p class="mt-2 text-xs text-ink-soft">Clients imported from WHMCS are left out until WHMCS is closed (WHMCS import page).</p>@endunless
             @if ($sampleRecipients->isNotEmpty())
                 <ul class="mt-3 divide-y divide-line-sky text-xs">
                     @foreach ($sampleRecipients as $r)

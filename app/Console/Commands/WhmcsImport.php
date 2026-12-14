@@ -70,9 +70,9 @@ class WhmcsImport extends Command
         $bar?->finish();
         $this->newLine(2);
 
-        $rows = collect($run->counts ?? [])->map(fn ($c, $step) => [ucfirst($step), $c['created'] ?? 0, $c['updated'] ?? 0, $c['skipped'] ?? 0, $c['errors'] ?? 0])->values();
+        $rows = collect($run->counts ?? [])->map(fn ($c, $step) => [ucfirst($step), $c['created'] ?? 0, $c['updated'] ?? 0, $c['skipped'] ?? 0, $c['left_out'] ?? 0, $c['errors'] ?? 0])->values();
         $totals = $run->totals();
-        $this->table(['Step', 'Created', 'Updated', 'Skipped', 'Errors'], $rows->push(['Total', $totals['created'], $totals['updated'], $totals['skipped'], $totals['errors']])->all());
+        $this->table(['Step', 'Created', 'Updated', 'Skipped', 'Left out', 'Errors'], $rows->push(['Total', $totals['created'], $totals['updated'], $totals['skipped'], $totals['left_out'], $totals['errors']])->all());
         foreach (array_slice(explode("\n", (string) $run->log), 0, 60) as $line) {
             if ($line !== '') {
                 $this->line('  '.$line);

@@ -6,14 +6,16 @@
     <div class="mt-2"><x-status :status="$run->status" /></div>
 </x-ui.page-header>
 
+<p class="mb-4 max-w-3xl text-sm">Left out on purpose: services that are not active or suspended, domains that are cancelled, expired or transferred away, and cancelled, refunded or draft invoices (with their payments). One already here still follows WHMCS.</p>
+
 <x-ui.table label="Counts per step" :empty="! $run->counts" :empty-title="$run->status === 'running' ? 'Still running.' : 'Nothing was processed.'" empty-icon="database">
-    <x-slot:head><th scope="col">Step</th><th scope="col" class="num">Created</th><th scope="col" class="num">Updated</th><th scope="col" class="num">Skipped</th><th scope="col" class="num">Errors</th></x-slot:head>
+    <x-slot:head><th scope="col">Step</th><th scope="col" class="num">Created</th><th scope="col" class="num">Updated</th><th scope="col" class="num">Skipped</th><th scope="col" class="num">Left out</th><th scope="col" class="num">Errors</th></x-slot:head>
     @foreach ($run->counts ?? [] as $step => $c)
-        <tr><td class="font-semibold text-ink">{{ ucfirst($step) }}</td><td class="num">{{ number_format($c['created'] ?? 0) }}</td><td class="num">{{ number_format($c['updated'] ?? 0) }}</td><td class="num">{{ number_format($c['skipped'] ?? 0) }}</td><td @class(['num', 'font-semibold text-danger' => ($c['errors'] ?? 0) > 0])>{{ number_format($c['errors'] ?? 0) }}</td></tr>
+        <tr><td class="font-semibold text-ink">{{ ucfirst($step) }}</td><td class="num">{{ number_format($c['created'] ?? 0) }}</td><td class="num">{{ number_format($c['updated'] ?? 0) }}</td><td class="num">{{ number_format($c['skipped'] ?? 0) }}</td><td class="num">{{ number_format($c['left_out'] ?? 0) }}</td><td @class(['num', 'font-semibold text-danger' => ($c['errors'] ?? 0) > 0])>{{ number_format($c['errors'] ?? 0) }}</td></tr>
     @endforeach
     @if ($run->counts)
         @php $t = $run->totals(); @endphp
-        <x-slot:foot><tr><th scope="row" class="bg-transparent px-4 py-3 text-left text-sm text-ink">Total</th><td class="num">{{ number_format($t['created']) }}</td><td class="num">{{ number_format($t['updated']) }}</td><td class="num">{{ number_format($t['skipped']) }}</td><td class="num">{{ number_format($t['errors']) }}</td></tr></x-slot:foot>
+        <x-slot:foot><tr><th scope="row" class="bg-transparent px-4 py-3 text-left text-sm text-ink">Total</th><td class="num">{{ number_format($t['created']) }}</td><td class="num">{{ number_format($t['updated']) }}</td><td class="num">{{ number_format($t['skipped']) }}</td><td class="num">{{ number_format($t['left_out']) }}</td><td class="num">{{ number_format($t['errors']) }}</td></tr></x-slot:foot>
     @endif
 </x-ui.table>
 

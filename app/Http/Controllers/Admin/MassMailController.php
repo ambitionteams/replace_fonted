@@ -104,7 +104,8 @@ class MassMailController extends Controller
 
     private function recipientsQuery(array $filters): Builder
     {
-        return User::where('role', 'client')
+        // Clients imported from WHMCS do not know this site yet: left out until WHMCS is closed (WhmcsSync).
+        return \App\Support\WhmcsSync::onlyOurs(User::where('role', 'client'), 'legacy_whmcs_client_id')
             ->when($filters['status'] !== '', fn (Builder $q) => $q->where('status', $filters['status']))
             ->when($filters['currency'] !== '', function (Builder $q) use ($filters) {
                 $cur = $filters['currency'];

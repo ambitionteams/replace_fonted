@@ -21,6 +21,11 @@ class WhmcsSync extends Command
 
     public function handle(WhmcsImporter $importer): int
     {
+        if (Sync::closed() && ! $this->option('force')) {
+            $this->line('WHMCS is closed: this app is the master now, nothing to sync.');
+
+            return self::SUCCESS;
+        }
         if (! $this->option('force') && ! Sync::due()) {
             $this->line(Sync::enabled() ? 'Not due yet.' : 'Live sync is off.');
 

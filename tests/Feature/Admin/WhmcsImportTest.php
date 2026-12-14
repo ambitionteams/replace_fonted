@@ -179,10 +179,72 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertSame('paid', $unpaid->fresh()->status);
         $this->assertStringContainsString('paid here but unpaid in WHMCS', ImportRun::latest('id')->first()->log);
 
-        // Sync off (WHMCS closed): this app takes over billing.
+        // Sync off but WHMCS not closed yet: imported clients still get nothing from here.
         WhmcsSync::set(false, 60);
         $this->artisan('billing:generate-renewals')->assertSuccessful();
+        $this->assertSame($invoices, Invoice::count());
+
+        // "WHMCS is closed": this app takes over billing, and the sync stops.
+        WhmcsSync::set(true, 60);
+        WhmcsSync::close(true);
+        $this->assertFalse(WhmcsSync::enabled());
+        $this->artisan('billing:generate-renewals')->assertSuccessful();
         $this->assertGreaterThan($invoices, Invoice::count());
+    }
+
+    public function test_only_live_records_come_over_and_imported_clients_get_no_email(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $db = DB::connection('whmcs');
+        $db->table('tblhosting')->insert([
+            ['id' => 13, 'userid' => 1, 'packageid' => 1, 'server' => 5, 'domain' => 'old.priya.in', 'billingcycle' => 'Annually', 'domainstatus' => 'Terminated',
+                'username' => 'oldpriya', 'password' => '', 'regdate' => '2020-03-01', 'nextduedate' => '2021-03-01', 'firstpaymentamount' => 900, 'amount' => 900],
+            ['id' => 14, 'userid' => 1, 'packageid' => 1, 'server' => 5, 'domain' => 'gone.priya.in', 'billingcycle' => 'Annually', 'domainstatus' => 'Cancelled',
+                'username' => 'gone', 'password' => '', 'regdate' => '2020-03-01', 'nextduedate' => '2021-03-01', 'firstpaymentamount' => 900, 'amount' => 900],
+            ['id' => 15, 'userid' => 1, 'packageid' => 1, 'server' => 5, 'domain' => 'late.priya.in', 'billingcycle' => 'Annually', 'domainstatus' => 'Suspended',
+                'username' => 'late', 'password' => '', 'regdate' => '2020-03-01', 'nextduedate' => '2021-03-01', 'firstpaymentamount' => 900, 'amount' => 900],
+        ]);
+        $db->table('tbldomains')->insert([
+            ['id' => 21, 'userid' => 1, 'domain' => 'expired.in', 'registrar' => 'namecheap', 'status' => 'Expired', 'donotrenew' => 0,
+                'registrationdate' => '2020-03-01', 'expirydate' => '2021-03-01', 'nextduedate' => '2021-03-01', 'firstpaymentamount' => 799, 'recurringamount' => 799, 'registrationperiod' => 1],
+            ['id' => 22, 'userid' => 1, 'domain' => 'gone.in', 'registrar' => 'namecheap', 'status' => 'Cancelled', 'donotrenew' => 0,
+                'registrationdate' => '2020-03-01', 'expirydate' => '2021-03-01', 'nextduedate' => '2021-03-01', 'firstpaymentamount' => 799, 'recurringamount' => 799, 'registrationperiod' => 1],
+        ]);
+        $db->table('tblinvoices')->insert([
+            ['id' => 33, 'userid' => 1, 'invoicenum' => '', 'status' => 'Cancelled', 'date' => '2024-08-01', 'duedate' => '2024-08-08',
+                'datepaid' => '0000-00-00 00:00:00', 'subtotal' => 5, 'tax' => 0, 'tax2' => 0, 'total' => 5, 'taxrate' => 0, 'taxrate2' => 0],
+            ['id' => 34, 'userid' => 1, 'invoicenum' => 'R-1', 'status' => 'Refunded', 'date' => '2024-08-01', 'duedate' => '2024-08-08',
+                'datepaid' => '2024-08-02 00:00:00', 'subtotal' => 5, 'tax' => 0, 'tax2' => 0, 'total' => 5, 'taxrate' => 0, 'taxrate2' => 0],
+        ]);
+        $db->table('tblaccounts')->insert([['id' => 72, 'userid' => 1, 'invoiceid' => 34, 'gateway' => 'razorpay', 'transid' => 'pay_R', 'date' => '2024-08-02', 'amountin' => 5]]);
+
+        $this->artisan('whmcs:import')->assertSuccessful();
+
+        $this->assertSame([10, 12, 15], Service::whereNotNull('legacy_whmcs_service_id')->orderBy('legacy_whmcs_service_id')->pluck('legacy_whmcs_service_id')->all());
+        $this->assertSame([20], Domain::pluck('legacy_whmcs_domain_id')->all());
+        $this->assertSame([30, 31], Invoice::orderBy('legacy_whmcs_invoice_id')->pluck('legacy_whmcs_invoice_id')->all());
+        $this->assertSame(0, Payment::where('gateway_payment_id', 'whmcs-72')->count());
+        $run = ImportRun::latest('id')->first();
+        $this->assertSame([2, 2, 3], [$run->counts['services']['left_out'], $run->counts['domains']['left_out'], $run->counts['invoices']['left_out']]);
+
+        // Terminated later in WHMCS: the one already here follows.
+        $db->table('tblhosting')->where('id', 10)->update(['domainstatus' => 'Terminated']);
+        $db->table('tblinvoices')->where('id', 31)->update(['status' => 'Cancelled']);
+        $this->artisan('whmcs:import')->assertSuccessful();
+        $this->assertSame('terminated', Service::where('legacy_whmcs_service_id', 10)->value('status'));
+        $this->assertSame('cancelled', Invoice::where('legacy_whmcs_invoice_id', 31)->value('status'));
+
+        // Daily billing jobs and mass mail leave imported clients alone until WHMCS is closed.
+        $this->travel(1)->days();
+        $this->artisan('billing:generate-renewals')->assertSuccessful();
+        $this->artisan('billing:send-reminders')->assertSuccessful();
+        $this->artisan('billing:process-overdue')->assertSuccessful();
+        \Illuminate\Support\Facades\Mail::assertNothingOutgoing();
+        $this->assertSame('suspended', Service::where('legacy_whmcs_service_id', 15)->value('status'));
+
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.mass-mail'))
+            ->assertOk()->assertSee('left out until WHMCS is closed')->assertDontSee('priya@example.in');
     }
 
     public function test_dry_run_saves_nothing_but_reports_counts(): void

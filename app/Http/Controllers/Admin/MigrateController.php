@@ -25,7 +25,7 @@ class MigrateController extends Controller
             'connection' => config('database.connections.'.config('whmcs.connection')),
             'mapped' => count(config('whmcs.products', [])) + \App\Models\HostingPlan::whereNotNull('legacy_whmcs_pid')->count(),
             'products' => $this->products($importer),
-            'sync' => ['on' => WhmcsSync::enabled(), 'minutes' => WhmcsSync::minutes(), 'last' => WhmcsSync::lastRun(), 'requested' => WhmcsSync::requested()],
+            'sync' => ['closed' => WhmcsSync::closed(), 'on' => WhmcsSync::enabled(), 'minutes' => WhmcsSync::minutes(), 'last' => WhmcsSync::lastRun(), 'requested' => WhmcsSync::requested()],
         ]);
     }
 
@@ -52,12 +52,27 @@ class MigrateController extends Controller
             'minutes' => ['required', 'integer', Rule::in(array_keys(WhmcsSync::INTERVALS))],
         ]);
         $on = (bool) ($data['enabled'] ?? false);
+        if ($on && WhmcsSync::closed()) {
+            return back()->with('error', 'WHMCS is marked closed, so there is nothing to sync. Undo "WHMCS is closed" first.');
+        }
         WhmcsSync::set($on, (int) $data['minutes']);
         Audit::log('whmcs.sync_settings', null, ['enabled' => $on, 'minutes' => (int) $data['minutes']]);
 
         return redirect(route('admin.migrate').'#live-sync')->with('status', $on
             ? 'Live sync is on: changes made in WHMCS come here '.strtolower(WhmcsSync::INTERVALS[(int) $data['minutes']]).'.'
-            : 'Live sync is off. This app now bills, reminds and suspends every client itself.');
+            : 'Live sync is off. Imported clients still get nothing from this app until you press "WHMCS is closed".');
+    }
+
+    /** Switch-over: "WHMCS is closed" hands billing and client emails for imported clients to this app (undo allowed). */
+    public function switchOver(Request $request): RedirectResponse
+    {
+        $closed = $request->boolean('closed');
+        WhmcsSync::close($closed);
+        Audit::log('whmcs.switch_over', null, ['closed' => $closed]);
+
+        return redirect(route('admin.migrate').'#live-sync')->with('status', $closed
+            ? 'Done: this app now bills, reminds and suspends imported clients too, and emails them. Live sync is off.'
+            : 'Undone: imported clients are left to WHMCS again and get no email from this app.');
     }
 
     /** Queues one sync for the scheduler (its own process, not the queue worker that sends mail and sets up orders). */
@@ -65,6 +80,9 @@ class MigrateController extends Controller
     {
         if (! $importer->check()['ok']) {
             return back()->with('error', 'The WHMCS database cannot be read. Check WHMCS_DB_* in .env.');
+        }
+        if (WhmcsSync::closed()) {
+            return back()->with('error', 'WHMCS is marked closed: a sync would overwrite what changed here since.');
         }
         if (WhmcsSync::busy()) {
             return back()->with('error', 'An import is already running. Wait for it to finish.');

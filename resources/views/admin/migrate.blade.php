@@ -74,7 +74,7 @@
         <form method="POST" action="{{ route('admin.migrate.sync') }}" class="grid content-start gap-4">
             @csrf
             <x-ui.switch name="enabled" value="1" id="sync-on" :checked="$sync['on']" label="Sync from WHMCS automatically"
-                description="Switch it off on the day you close WHMCS. From then on this app bills and suspends every client itself." />
+                description="Reads only active and suspended services, live domains, and paid or unpaid invoices. It stops by itself when you press WHMCS is closed below." />
             <div class="grid gap-1.5">
                 <label for="sync-minutes" class="text-sm font-semibold text-ink">How often</label>
                 <x-ui.select id="sync-minutes" name="minutes" :options="\App\Support\WhmcsSync::INTERVALS" :selected="(string) $sync['minutes']" class="max-w-60" />
@@ -98,10 +98,26 @@
                 @csrf
                 <x-ui.button variant="outline" icon="refresh-cw" :disabled="! $check['ok'] || $sync['requested']">Sync now</x-ui.button>
             </form>
-            <x-ui.alert variant="info" title="While the sync is on">WHMCS stays the master for the clients it holds: it raises their renewal invoices, reminders and suspensions,
-                and this app skips them so nobody is billed or suspended twice. New orders placed here are billed here as usual.
-                Something deleted in WHMCS is not deleted here.</x-ui.alert>
+            <p class="text-sm">Something deleted in WHMCS is not deleted here. A service cancelled or terminated in WHMCS is updated here.</p>
         </div>
+    </div>
+    <div class="grid gap-4 border-t border-line-sky p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+        @if ($sync['closed'])
+            <x-ui.alert variant="success" title="WHMCS is closed">This app bills, reminds, suspends and emails every client, imported ones too. Live sync is off.</x-ui.alert>
+            <form method="POST" action="{{ route('admin.migrate.switch-over') }}">@csrf<input type="hidden" name="closed" value="0">
+                <x-ui.button variant="outline" icon="undo-2">Undo</x-ui.button></form>
+        @else
+            <x-ui.alert variant="info" title="Imported clients get nothing from this app yet">Until you press "WHMCS is closed", clients imported from WHMCS get no email from here
+                (no invoices, reminders, overdue notices or mass mail) and are never billed or suspended here: WHMCS still does that. New clients who sign up here are handled here as usual.</x-ui.alert>
+            <x-ui.button type="button" variant="primary" icon="power" data-dialog-open="whmcs-closed">WHMCS is closed</x-ui.button>
+            <x-ui.dialog id="whmcs-closed" title="Close WHMCS and take over here?" description="Press this only on the day WHMCS stops. Run one last sync first. From then on this app raises renewal invoices, sends reminders and suspends overdue services for every imported client, and Live sync is switched off." size="sm">
+                <form method="POST" action="{{ route('admin.migrate.switch-over') }}" id="whmcs-closed-form">@csrf<input type="hidden" name="closed" value="1"></form>
+                <x-slot:footer>
+                    <x-ui.button type="button" variant="outline" data-dialog-close>Cancel</x-ui.button>
+                    <x-ui.button variant="primary" icon="power" form="whmcs-closed-form">Yes, WHMCS is closed</x-ui.button>
+                </x-slot:footer>
+            </x-ui.dialog>
+        @endif
     </div>
 </x-ui.card>
 

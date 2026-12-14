@@ -21,6 +21,15 @@ so a second run updates records and never makes duplicates.
 | Tickets + replies | Number, department (support / billing / sales), subject, status, priority, the linked service, every reply with its date. |
 | Servers | Name, hostname, IP, module (cPanel / DirectAdmin). The API token is **not** copied: enter it at `/admin/servers`, then mark the server active. A server you already added by hand at `/admin/servers` with the **same hostname or IP** is linked instead of copied (its token and packages are kept). Once a server is here, re-runs leave its details alone. |
 
+**Only live records (owner, 2026-12-14):** services that are Active or Suspended, domains that are Active, Pending
+Transfer, Grace or Redemption, and invoices that are Paid or Unpaid (with their payments). Cancelled / terminated /
+pending services, cancelled / expired / transferred-away domains and cancelled / refunded / draft invoices are counted
+as "Left out" in the run report. A record already here always follows WHMCS (terminated or cancelled later = updated here).
+
+**No email to imported clients:** the import sends nothing. Until staff press **"WHMCS is closed"** at
+`/admin/migrate-whmcs`, renewal invoices, reminders, overdue notices / suspension, domain expiry and mass mail skip every
+client, service, domain and invoice that came from WHMCS (`App\Support\WhmcsSync::onlyOurs()`), whether Live sync is on or off.
+
 **Not imported:** credit card data, WHMCS admin users (create staff at `/admin/staff`), product add-ons, configurable
 options, affiliates, quotes, email templates, the WHMCS "DNS management" / "ID protection" flags, refunds
 (`tblaccounts.amountout`) and guest tickets.
@@ -116,16 +125,16 @@ same import when it is due, so new clients, orders, renewals, paid invoices, sus
 WHMCS follow here. "Sync now" runs one sync within a minute (also when the sync is off). It only reads WHMCS, runs at low CPU
 priority (`proc_nice`) and pauses 200 ms between batches (`WHMCS_SYNC_PAUSE_MS`), so the website on the same server stays fast.
 
-While it is on, WHMCS is the master for the rows it imported: our renewal invoices, reminders, overdue suspension and domain
-expiry skip every record with a `legacy_whmcs_*` id (`App\Support\WhmcsSync::onlyOurs()`), so nobody is billed or suspended
-twice. New orders placed here are billed here. An invoice paid here is never turned back to unpaid by a sync (the log asks
+Until "WHMCS is closed" is pressed, WHMCS is the master for the rows it imported: our renewal invoices, reminders, overdue
+suspension, domain expiry and mass mail skip every record with a `legacy_whmcs_*` id (`App\Support\WhmcsSync::onlyOurs()`),
+so nobody is billed, suspended or emailed twice. New orders placed here are billed here. An invoice paid here is never turned back to unpaid by a sync (the log asks
 you to mark it paid in WHMCS too). Rows deleted in WHMCS are not deleted here. Do not send clients to the new client area
 while the sync is on.
 
 ### 9. Switch over
 
-Run the import one last time (it only picks up changes), **switch Live sync off** (from then on this app bills, reminds and
-suspends every client itself), point the DNS of www.ambitionhost.in to this app, and keep WHMCS
+Run the import one last time (it only picks up changes), press **"WHMCS is closed"** at `/admin/migrate-whmcs` (it switches
+Live sync off; from then on this app bills, reminds, suspends and emails imported clients too; Undo is there), point the DNS of www.ambitionhost.in to this app, and keep WHMCS
 offline but its database untouched for a few weeks in case you need to look something up. The importer is never called by
 the site at runtime.
 
