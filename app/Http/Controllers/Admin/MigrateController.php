@@ -27,7 +27,8 @@ class MigrateController extends Controller
             'mapped' => count(config('whmcs.products', [])) + \App\Models\HostingPlan::whereNotNull('legacy_whmcs_pid')->count(),
             'products' => $this->products($importer),
             'source' => $source->form(),
-            'plans' => \App\Models\HostingPlan::orderBy('sort_order')->orderBy('name')->pluck('name', 'slug')->all(),
+            'plans' => \App\Models\HostingPlan::orderBy('group')->orderBy('sort_order')->get(['slug', 'name', 'group'])
+                ->mapWithKeys(fn ($p) => [$p->slug => ucfirst(str_replace('-', ' ', $p->group)).': '.$p->name.' ('.$p->slug.')'])->all(),
             'sync' => ['closed' => WhmcsSync::closed(), 'on' => WhmcsSync::enabled(), 'minutes' => WhmcsSync::minutes(), 'last' => WhmcsSync::lastRun(), 'requested' => WhmcsSync::requested()],
         ]);
     }

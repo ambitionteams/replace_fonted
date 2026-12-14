@@ -59,7 +59,8 @@ says how many were copied or could not be read. It is stored encrypted and write
 ### 3. Map products to our plans
 
 `/admin/migrate-whmcs` > **Product mapping** lists every WHMCS product (pid, name, group, number of services). Pick the plan
-for each product with services and press **Save mapping**. (`php artisan whmcs:import --products` prints the same list;
+for each product with services and press **Save mapping**, or save many at once from the shell with
+`php artisan whmcs:import --map="5:unlimited-grow,32:shared-basic"` (`pid:` clears one). (`php artisan whmcs:import --products` prints the same list;
 the old `.env` `WHMCS_PRODUCT_MAP` and `hosting_plans.legacy_whmcs_pid` still work.) Services of an unmapped product are
 skipped and named in the run log; map it and run the services step again.
 

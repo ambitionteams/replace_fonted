@@ -7,7 +7,7 @@ use Illuminate\Console\Command;
 use Symfony\Component\Console\Helper\ProgressBar;
 
 /**
- * php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services] [--products]
+ * php artisan whmcs:import [--chunk=500] [--dry-run] [--only=clients,services] [--products] [--map="pid:plan-slug,..."]
  *
  * Reads the WHMCS database on the "whmcs" connection (entered at /{admin}/migrate-whmcs, else WHMCS_DB_* in .env) and copies it in. Safe to re-run: rows are
  * matched on their legacy_whmcs_* id. Run with --dry-run first and read the log.
@@ -18,7 +18,8 @@ class WhmcsImport extends Command
         {--chunk= : Rows per batch (default config whmcs.chunk, 500)}
         {--dry-run : Run everything inside a transaction that is rolled back}
         {--only= : Comma-separated steps: '.'currencies,clients,servers,services,domains,invoices,payments,tickets}
-        {--products : List the WHMCS products, their service count and the plan each maps to, then stop}';
+        {--products : List the WHMCS products, their service count and the plan each maps to, then stop}
+        {--map= : Save product mappings "pid:plan-slug,pid:plan-slug" (same as Product mapping in the admin; "pid:" clears one), then list them}';
 
     protected $description = 'Import clients, services, domains, invoices, payments and tickets from a WHMCS database';
 
@@ -33,7 +34,23 @@ class WhmcsImport extends Command
         }
         $this->table(['WHMCS table', 'Rows'], collect($check['counts'])->map(fn ($n, $t) => [$t, $n ?? 'missing'])->values());
 
-        if ($this->option('products')) {
+        if ($this->option('map') !== null) {
+            $map = app(\App\Services\Whmcs\WhmcsSource::class)->productMap();
+            $slugs = \App\Models\HostingPlan::pluck('slug')->all();
+            foreach (array_filter(array_map('trim', explode(',', (string) $this->option('map')))) as $pair) {
+                [$pid, $slug] = array_pad(array_map('trim', explode(':', $pair, 2)), 2, '');
+                if (! ctype_digit($pid) || ($slug !== '' && ! in_array($slug, $slugs, true))) {
+                    $this->error("Not saved, check \"$pair\": the plan slug must exist here.");
+
+                    return self::INVALID;
+                }
+                $map[(int) $pid] = $slug;
+            }
+            app(\App\Services\Whmcs\WhmcsSource::class)->saveMap($map);
+            $this->info('Product mapping saved.');
+        }
+
+        if ($this->option('products') || $this->option('map') !== null) {
             $this->table(['WHMCS pid', 'Product', 'Group', 'Services', 'Our plan'], collect($importer->products())
                 ->map(fn ($p) => [$p['pid'], $p['name'], $p['group'], $p['services'], $p['plan'] ?? 'NOT MAPPED'])->all());
             $this->line('Our plan slugs: '.\App\Models\HostingPlan::orderBy('slug')->pluck('slug')->implode(', '));

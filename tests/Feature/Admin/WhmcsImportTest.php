@@ -434,6 +434,16 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertFalse(\App\Models\SiteSetting::whereIn('key', ['whmcs_db_password', 'whmcs_cc_hash', 'whmcs_db_username'])->exists());
     }
 
+    public function test_map_option_saves_the_mapping_from_the_shell(): void
+    {
+        $this->artisan('whmcs:import', ['--map' => '2:no-such-plan'])->assertExitCode(2);
+        $this->artisan('whmcs:import', ['--map' => '2:shared-plus'])->expectsOutputToContain('Product mapping saved')->assertSuccessful();
+        $this->assertSame([2 => 'shared-plus'], app(\App\Services\Whmcs\WhmcsSource::class)->productMap());
+        $this->artisan('whmcs:import', ['--map' => '2:'])->assertSuccessful();
+        $this->assertSame([], app(\App\Services\Whmcs\WhmcsSource::class)->productMap());
+        $this->assertSame(0, ImportRun::count());
+    }
+
     public function test_products_option_lists_the_mapping(): void
     {
         $this->artisan('whmcs:import', ['--products' => true])
