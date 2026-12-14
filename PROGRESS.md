@@ -694,6 +694,15 @@ Earlier next steps, kept for reference:
 
 ---
 
+## Admin "My profile": staff change their own login email (2026-12-14)
+
+- `/{admin}/profile` (`Admin\ProfileController`, routes `admin.profile*`, permission entry `[]` = every staff member): name, and the
+  login email. New email = current password + a 6-digit `OneTimeCode` (purpose `email_change`, sent to the NEW address via
+  `$context['to']`), then confirm; audited `staff.email_change_requested` / `staff.email_changed` (old/new). A mail failure shows
+  "outgoing email is not working". Admin user menu "My profile" now opens it (was the client account page, where email is locked).
+- Test: `tests/Feature/Admin/AdminProfileTest.php`.
+- **Next step:** owner sets SMTP, changes the admin email at My profile, then switches on two-step at Password & two-factor.
+
 ## WHMCS import: servers added by hand + VPS IPs (2026-12-14)
 
 - `WhmcsImporter::servers()`: a WHMCS server whose hostname or IP matches a server staff already added at `/admin/servers`

@@ -22,6 +22,7 @@ class OneTimeCodeMail extends Mailable
             'login' => 'login code',
             'transfer_in' => 'code to receive a transfer',
             'password_reset' => 'password reset code',
+            'email_change' => 'code to confirm your new email',
             default => 'transfer verification code',
         };
 

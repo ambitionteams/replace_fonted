@@ -176,7 +176,7 @@
             <div class="ui-menu-sep"></div>
             <ul>
                 <li><a href="{{ route('dashboard.security') }}" class="menu-item"><x-lucide name="shield-check" />Password & two-factor<span class="ml-auto">@if ($staff->hasTwoFactor())<span class="pill-good">On</span>@else<span class="pill-warn">Off</span>@endif</span></a></li>
-                <li><a href="{{ route('dashboard.account') }}" class="menu-item"><x-lucide name="user-round" />My profile</a></li>
+                <li><a href="{{ route('admin.profile') }}" class="menu-item"><x-lucide name="user-round" />My profile</a></li>
                 <li><a href="{{ route('dashboard') }}" class="menu-item"><x-lucide name="layout-grid" />Client area</a></li>
                 <li><a href="{{ route('home') }}" target="_blank" rel="noopener" class="menu-item"><x-lucide name="external-link" />View website</a></li>
             </ul>

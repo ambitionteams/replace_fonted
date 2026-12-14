@@ -27,9 +27,11 @@ class OneTimeCode
         // Emailed to the account that RECEIVES a service/domain; the sender types it in (owner, 2026-12-12).
         'transfer_in' => 'transfer',
         'password_reset' => 'password reset',
+        // A staff member moving their login to a new mailbox: sent to the NEW address ($context['to']).
+        'email_change' => 'email change',
     ];
 
-    /** $context: extra lines for the mail (transfer_in: from, label). */
+    /** $context: extra lines for the mail (transfer_in: from, label; email_change: to = the address the code goes to). */
     public function send(User $user, string $purpose, array $context = []): void
     {
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
@@ -40,7 +42,7 @@ class OneTimeCode
             'sent' => now()->timestamp,
         ], now()->addMinutes(self::TTL_MINUTES + 1));
 
-        Mail::to($user->email)->send(new OneTimeCodeMail($user, $code, $purpose, $context));
+        Mail::to($context['to'] ?? $user->email)->send(new OneTimeCodeMail($user, $code, $purpose, $context));
     }
 
     /** Seconds until another code may be sent (0 = now). */

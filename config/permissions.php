@@ -140,6 +140,7 @@ return [
     'routes' => [
         'admin.dashboard' => [],
         'admin.ui' => [],                                  // UI kit style guide (read-only)
+        'admin.profile*' => [],                            // own name + login email: every staff member
         'admin.reports*' => 'reports.view',
         'admin.staff*' => 'staff.manage',
 

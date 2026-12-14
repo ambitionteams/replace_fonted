@@ -228,6 +228,12 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
     // Living style guide of the UI kit (resources/views/components/ui, docs/UI-KIT.md): any staff member.
     Route::view('/ui', 'admin.ui')->name('ui');
+    // Own profile (any staff member): name, and the login email (password + code sent to the new address, audited).
+    Route::get('/profile', [Admin\ProfileController::class, 'show'])->name('profile');
+    Route::put('/profile', [Admin\ProfileController::class, 'update'])->middleware('throttle:20,1,admin.profile.update')->name('profile.update');
+    Route::post('/profile/email', [Admin\ProfileController::class, 'requestEmail'])->middleware('throttle:5,10,admin.profile.email')->name('profile.email');
+    Route::post('/profile/email/confirm', [Admin\ProfileController::class, 'confirmEmail'])->middleware('throttle:10,10,admin.profile.email.confirm')->name('profile.email.confirm');
+    Route::delete('/profile/email', [Admin\ProfileController::class, 'cancelEmail'])->name('profile.email.cancel');
     // Plan-wise sales + status report and its CSV (config/permissions.php: reports.view).
     Route::get('/reports/sales', [Admin\ReportController::class, 'sales'])->name('reports.sales');
     Route::get('/reports/sales.csv', [Admin\ReportController::class, 'export'])->middleware('throttle:20,1,admin.reports.sales.export')->name('reports.sales.export');
