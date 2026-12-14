@@ -10,6 +10,8 @@ use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -22,6 +24,14 @@ use Illuminate\View\View;
 class LoginController extends Controller
 {
     private const CHALLENGE = 'login.two_factor';
+
+    /** Wrong passwords allowed per typed email (from any IP) before that email is locked for LOCK_SECONDS. */
+    public const MAX_FAILURES = 5;
+
+    public const LOCK_SECONDS = 900;
+
+    /** Wrong two-step codes allowed per sign-in before it must start again. */
+    public const MAX_CODE_FAILURES = 5;
 
     public function show(): View
     {
@@ -57,15 +67,31 @@ class LoginController extends Controller
         ]);
         $credentials['email'] = strtolower(trim($credentials['email']));
 
+        // Brute force from many IPs: the route throttle counts per IP, this counts per typed email. Keyed on the
+        // email as typed, so it says nothing about whether an account exists.
+        $lockKey = 'login-email:'.sha1($credentials['email']);
+        if (RateLimiter::tooManyAttempts($lockKey, self::MAX_FAILURES)) {
+            $minutes = max(1, (int) ceil(RateLimiter::availableIn($lockKey) / 60));
+            Audit::log('login.locked', null, ['email' => $credentials['email']]);
+            throw ValidationException::withMessages([
+                'email' => "Too many wrong passwords for this email. For your safety, try again in {$minutes} minutes or reset your password.",
+            ]);
+        }
+
         $provider = Auth::getProvider();
         $user = $provider->retrieveByCredentials(['email' => $credentials['email']]);
+        if (! $user) {
+            Hash::check($credentials['password'], self::dummyHash()); // same time as a real check: no account probing by timing
+        }
 
         if (! $user || ! $provider->validateCredentials($user, $credentials) || ($staffOnly && ! $user->isStaff())) {
+            RateLimiter::hit($lockKey, self::LOCK_SECONDS);
             Audit::log($staffOnly ? 'admin.login.failed' : 'login.failed', $user, ['email' => $credentials['email']], $user?->id);
             throw ValidationException::withMessages([
                 'email' => 'That email and password don\'t match an account. Check both and try again.',
             ]);
         }
+        RateLimiter::clear($lockKey);
 
         if ($user->isClosed()) {
             throw ValidationException::withMessages(['email' => 'This account is closed. Contact support if you need it reopened.']);
@@ -122,6 +148,13 @@ class LoginController extends Controller
         return back()->with('status', 'We sent a new code. Check your inbox (and spam folder).');
     }
 
+    private static function dummyHash(): string
+    {
+        static $hash;
+
+        return $hash ??= Hash::make('not-a-real-password');
+    }
+
     /** r***l@gmail.com */
     private static function mask(string $email): string
     {
@@ -147,6 +180,13 @@ class LoginController extends Controller
             }
         } elseif (! $user || ! $twoFactor->verify($user, $data['code'])) {
             Audit::log('login.two_factor_failed', $user, [], $user?->id);
+            $failures = (int) ($pending['failures'] ?? 0) + 1;
+            if ($failures >= self::MAX_CODE_FAILURES) {
+                $request->session()->forget(self::CHALLENGE);
+
+                return redirect()->route($pending['admin'] ?? false ? 'admin.login' : 'login')->with('error', 'Too many wrong codes. Please sign in again.');
+            }
+            $request->session()->put(self::CHALLENGE.'.failures', $failures);
             throw ValidationException::withMessages(['code' => 'That code didn\'t work. Use the current code from your app, or a recovery code.']);
         }
 

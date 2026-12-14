@@ -75,6 +75,7 @@ class PasswordResetController extends Controller
         }
 
         $user->forceFill(['password' => $data['password'], 'legacy_password' => null, 'remember_token' => Str::random(60)])->save();
+        \Illuminate\Support\Facades\RateLimiter::clear('login-email:'.sha1(strtolower(trim((string) $user->email))));
         event(new PasswordReset($user));
         Audit::log('auth.password_reset', $user, ['by' => 'email code'], $user->id);
         $request->session()->forget(self::SESSION);

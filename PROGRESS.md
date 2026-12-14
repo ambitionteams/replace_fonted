@@ -304,6 +304,19 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - Tests: `DnsManagerTest` (VPS driver with a fake shell, client lock), `TestCase::nameserversAreOurs()`. 352 passing.
 - Server update: `git pull`, `composer install --no-dev -o`, `artisan migrate --force`, `optimize:clear`.
 
+### Security pass: SQL injection + login hardening (owner, 2026-12-14)
+- Raw SQL review: every `*Raw()` / `DB::raw` is a constant or uses bound `?` values; no request value reaches a column name or
+  `orderBy`. Live probe on the dev server (44 injection requests on login, admin login, forgot password, domain check): 0 server
+  errors, 0 SQL error text, 0 logins, CSRF-less post = 419, throttle = 429.
+- Login: per-email lock after 5 wrong passwords from any IP for 15 min (`LoginController::MAX_FAILURES`, RateLimiter key
+  `login-email:sha1(email)`, same message for unknown emails, cleared on success and on password reset); dummy hash check when the
+  email has no account (no timing probe); two-step code: 5 wrong codes end the sign-in.
+- `App\Http\Middleware\SecurityHeaders` (web group): X-Frame-Options SAMEORIGIN, nosniff, Referrer-Policy, Permissions-Policy,
+  HSTS on HTTPS in production. `session.secure` defaults to true when APP_URL is https.
+- Test `Security/LoginAttackTest` (6). 370 passing.
+- Production `.env` must have `APP_ENV=production`, `APP_DEBUG=false`, https `APP_URL`.
+- Next step (owner): WHMCS import on the server per `docs/WHMCS-MIGRATION.md` (read-only DB user, product map, dry run, run).
+
 ### SSH control panel for handed-over VPS + dedicated node size (owner, 2026-12-14)
 - No dedicated server yet, so a VPS handed over with its root login gets its own panel at `/dashboard/servers/{service}`
   (`Client\ServerController`, `App\Services\Servers\ServerTools`, `SshServerShell` via `ServerShellFactory`, faked in tests):
