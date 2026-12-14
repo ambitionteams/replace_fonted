@@ -541,8 +541,8 @@ class WhmcsImporter
                             return $this->skip('invoices', "Invoice {$row->id}: client {$row->userid} was not imported.");
                         }
                         $whmcsStatus = strtolower((string) $row->status);
-                        if (! isset($existing[$row->id]) && in_array($whmcsStatus, ['draft', 'cancelled', 'refunded'], true)) {
-                            return $this->count('invoices', 'left_out'); // owner: only paid and unpaid invoices come over
+                        if (! isset($existing[$row->id]) && in_array($whmcsStatus, ['draft', 'cancelled'], true)) {
+                            return $this->count('invoices', 'left_out'); // owner: paid, unpaid and refunded invoices come over
                         }
                         $status = match ($whmcsStatus) {
                             'paid' => 'paid', 'cancelled', 'draft' => 'cancelled', 'refunded' => 'refunded',
@@ -608,7 +608,7 @@ class WhmcsImporter
                     $this->attempt('payments', "Payment {$row->id}", function () use ($row, $invoices, $existing) {
                         $invoice = $invoices[$row->invoiceid] ?? null;
                         if (! $invoice) {
-                            return $this->count('payments', 'left_out'); // its invoice was left out (cancelled, refunded, draft)
+                            return $this->count('payments', 'left_out'); // its invoice was left out (cancelled, draft)
                         }
                         if (isset($existing["whmcs-{$row->id}"])) {
                             return $this->count('payments', 'updated'); // already here, nothing to change
@@ -716,7 +716,7 @@ class WhmcsImporter
         };
         $states = config('billing.states');
         $number = null;
-        if ($status === 'paid' || $invoice->number) {
+        if (in_array($status, ['paid', 'refunded'], true) || $invoice->number) { // a refunded invoice was paid: keeps its number
             $number = $invoice->number ?? (trim((string) $row->invoicenum) ?: (string) $row->id);
             if (! $invoice->number && Invoice::where('number', $number)->exists()) {
                 $number = "WHMCS-{$number}";
@@ -740,7 +740,7 @@ class WhmcsImporter
                 : (isset($states[$user->state]) ? "{$user->state} - {$states[$user->state]}" : 'India'),
             'billing' => $invoice->billing ?? $user->billingSnapshot(),
             'due_at' => $this->date($row->duedate) ?? $this->date($row->date) ?? now(),
-            'paid_at' => $status === 'paid' ? ($invoice->paid_at ?? $this->date($row->datepaid) ?? $this->date($row->date)) : null,
+            'paid_at' => in_array($status, ['paid', 'refunded'], true) ? ($invoice->paid_at ?? $this->date($row->datepaid) ?? $this->date($row->date)) : null,
             'legacy_whmcs_invoice_id' => $row->id,
             'created_at' => $invoice->created_at ?? $this->date($row->date) ?? now(),
         ];

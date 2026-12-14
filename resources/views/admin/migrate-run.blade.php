@@ -6,7 +6,7 @@
     <div class="mt-2"><x-status :status="$run->status" /></div>
 </x-ui.page-header>
 
-<p class="mb-4 max-w-3xl text-sm">Left out on purpose: services that are not active or suspended, domains that are cancelled, expired or transferred away, and cancelled, refunded or draft invoices (with their payments). One already here still follows WHMCS.</p>
+<p class="mb-4 max-w-3xl text-sm">Left out on purpose: services that are not active or suspended, domains that are cancelled, expired or transferred away, and cancelled or draft invoices (with their payments). One already here still follows WHMCS.</p>
 
 <x-ui.table label="Counts per step" :empty="! $run->counts" :empty-title="$run->status === 'running' ? 'Still running.' : 'Nothing was processed.'" empty-icon="database">
     <x-slot:head><th scope="col">Step</th><th scope="col" class="num">Created</th><th scope="col" class="num">Updated</th><th scope="col" class="num">Skipped</th><th scope="col" class="num">Left out</th><th scope="col" class="num">Errors</th></x-slot:head>

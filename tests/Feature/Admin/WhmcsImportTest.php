@@ -222,10 +222,12 @@ class WhmcsImportTest extends BillingTestCase
 
         $this->assertSame([10, 12, 15], Service::whereNotNull('legacy_whmcs_service_id')->orderBy('legacy_whmcs_service_id')->pluck('legacy_whmcs_service_id')->all());
         $this->assertSame([20], Domain::pluck('legacy_whmcs_domain_id')->all());
-        $this->assertSame([30, 31], Invoice::orderBy('legacy_whmcs_invoice_id')->pluck('legacy_whmcs_invoice_id')->all());
-        $this->assertSame(0, Payment::where('gateway_payment_id', 'whmcs-72')->count());
+        $this->assertSame([30, 31, 34], Invoice::orderBy('legacy_whmcs_invoice_id')->pluck('legacy_whmcs_invoice_id')->all());
+        $refunded = Invoice::where('legacy_whmcs_invoice_id', 34)->firstOrFail();
+        $this->assertSame(['refunded', 'R-1'], [$refunded->status, $refunded->number]); // shown to the client, with its payment
+        $this->assertSame(1, Payment::where('gateway_payment_id', 'whmcs-72')->count());
         $run = ImportRun::latest('id')->first();
-        $this->assertSame([2, 2, 3], [$run->counts['services']['left_out'], $run->counts['domains']['left_out'], $run->counts['invoices']['left_out']]);
+        $this->assertSame([2, 2, 2], [$run->counts['services']['left_out'], $run->counts['domains']['left_out'], $run->counts['invoices']['left_out']]);
 
         // Terminated later in WHMCS: the one already here follows.
         $db->table('tblhosting')->where('id', 10)->update(['domainstatus' => 'Terminated']);

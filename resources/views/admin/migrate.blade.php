@@ -74,7 +74,7 @@
         <form method="POST" action="{{ route('admin.migrate.sync') }}" class="grid content-start gap-4">
             @csrf
             <x-ui.switch name="enabled" value="1" id="sync-on" :checked="$sync['on']" label="Sync from WHMCS automatically"
-                description="Reads only active and suspended services, live domains, and paid or unpaid invoices. It stops by itself when you press WHMCS is closed below." />
+                description="Reads only active and suspended services, live domains, and paid, unpaid or refunded invoices. It stops by itself when you press WHMCS is closed below." />
             <div class="grid gap-1.5">
                 <label for="sync-minutes" class="text-sm font-semibold text-ink">How often</label>
                 <x-ui.select id="sync-minutes" name="minutes" :options="\App\Support\WhmcsSync::INTERVALS" :selected="(string) $sync['minutes']" class="max-w-60" />

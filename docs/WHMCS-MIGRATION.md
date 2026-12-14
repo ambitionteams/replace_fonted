@@ -22,8 +22,8 @@ so a second run updates records and never makes duplicates.
 | Servers | Name, hostname, IP, module (cPanel / DirectAdmin). The API token is **not** copied: enter it at `/admin/servers`, then mark the server active. A server you already added by hand at `/admin/servers` with the **same hostname or IP** is linked instead of copied (its token and packages are kept). Once a server is here, re-runs leave its details alone. |
 
 **Only live records (owner, 2026-12-14):** services that are Active or Suspended, domains that are Active, Pending
-Transfer, Grace or Redemption, and invoices that are Paid or Unpaid (with their payments). Cancelled / terminated /
-pending services, cancelled / expired / transferred-away domains and cancelled / refunded / draft invoices are counted
+Transfer, Grace or Redemption, and invoices that are Paid, Unpaid or Refunded (with their payments; a refunded invoice keeps its WHMCS number). Cancelled / terminated /
+pending services, cancelled / expired / transferred-away domains and cancelled / draft invoices are counted
 as "Left out" in the run report. A record already here always follows WHMCS (terminated or cancelled later = updated here).
 
 **No email to imported clients:** the import sends nothing. Until staff press **"WHMCS is closed"** at

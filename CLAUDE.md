@@ -199,7 +199,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   (scheduler, every minute) re-runs it when on at `/{admin}/migrate-whmcs` and due (`App\Support\WhmcsSync`, or "Sync now"); until staff
   press "WHMCS is closed" there (`WhmcsSync::closed()`), billing crons and mass mail skip rows with a `legacy_whmcs_*` id via
   `WhmcsSync::onlyOurs()`: imported clients get **no email** from this app and WHMCS keeps billing them. Only Active/Suspended services,
-  live domains and Paid/Unpaid invoices are brought over (rest counted `left_out`); rows already here always follow WHMCS.
+  live domains and Paid/Unpaid/Refunded invoices are brought over (rest counted `left_out`); rows already here always follow WHMCS.
 
 ## 5. Zero broken links rule
 
