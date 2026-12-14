@@ -46,7 +46,7 @@
                     @if ($service->hasVpsControl() && $service->vpsNode?->is_active)
                         <x-ui.button size="sm" icon="terminal" :href="route('dashboard.vps.show', $service)">Manage server</x-ui.button>
                     @elseif ($service->hasServerLogin())
-                        <x-ui.button size="sm" icon="terminal" :href="route('dashboard.services.show', $service).'#server-login'">Login details</x-ui.button>
+                        <x-ui.button size="sm" icon="terminal" :href="route('dashboard.servers.show', $service)">Manage server</x-ui.button>
                     @elseif ($service->status === 'pending')
                         <p class="text-sm" data-vps-pending>Being set up by our team. Your login details will arrive in a support ticket.</p>
                     @else

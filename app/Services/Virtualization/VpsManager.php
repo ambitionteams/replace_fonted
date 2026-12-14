@@ -172,12 +172,13 @@ class VpsManager
     public function pickNode(Service $service, string $package): ?VpsNode
     {
         $location = strtolower(trim((string) ($this->planResources($service)['location'] ?? '')));
+        $need = $this->planSize((string) $service->plan_slug);
 
         return VpsNode::where('is_active', true)->get()
             ->filter(fn (VpsNode $n) => ! ($n->driver === 'simulator' && app()->isProduction()))
             ->filter(fn (VpsNode $n) => self::packageFor($package, $n->driver) !== null)
             ->filter(fn (VpsNode $n) => $location === '' || str_contains(strtolower((string) $n->location), $location))
-            ->filter(fn (VpsNode $n) => $n->hasCapacity())
+            ->filter(fn (VpsNode $n) => $n->hasCapacity($need))
             ->sortBy(fn (VpsNode $n) => $n->usedSlots())
             ->first();
     }
@@ -249,6 +250,19 @@ class VpsManager
         $driver->resize((string) $service->vm_id, $this->spec($service, $panelPackage, '', '', $toSlug));
         Cache::forget("vps-status:{$service->id}");
         Audit::log('vps.resized', $service, ['vm_id' => $service->vm_id, 'plan' => $toSlug, 'package' => $panelPackage]);
+    }
+
+    /**
+     * A plan's size from its technical data ("4 vCPU", "8 GB RAM", "160 GB NVMe"): what a VM of this plan takes from a node.
+     *
+     * @return array{cores: ?int, ram: ?int, disk: ?int} vCPU, RAM GB, disk GB (null when the plan doesn't say)
+     */
+    public function planSize(string $slug): array
+    {
+        $plan = app(\App\Services\Pricing\PricingService::class)->plan($slug) ?? [];
+        $r = (array) ($plan['resources'] ?? []) + (array) ($plan['specs'] ?? []);
+
+        return ['cores' => self::number($r['cpu'] ?? null), 'ram' => self::gigabytes($r['ram'] ?? null), 'disk' => self::gigabytes($r['storage'] ?? null)];
     }
 
     /** True when the service runs on a VM this app can drive. */

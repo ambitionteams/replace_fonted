@@ -394,6 +394,66 @@ function initTransferLookup() {
     });
 }
 
+/**
+ * Web console for a server managed over SSH: [data-server-terminal] posts each command (JSON) to the form's action and
+ * prints the output. A plain cd moves the working folder (kept in the hidden cwd field). Up/Down walk the history.
+ */
+function initServerTerminal() {
+    document.querySelectorAll('[data-server-terminal]').forEach((root) => {
+        const form = root.querySelector('[data-term-form]');
+        const out = root.querySelector('[data-term-output]');
+        const input = form.querySelector('input[name=command]');
+        const cwdField = form.querySelector('input[name=cwd]');
+        const promptEl = root.querySelector('[data-term-prompt]');
+        const mark = promptEl.textContent.trim().slice(-1);
+        const history = [];
+        let at = 0;
+        const line = (text, cls = '') => {
+            const el = document.createElement('div');
+            if (cls) el.className = cls;
+            el.textContent = text;
+            out.append(el);
+            out.scrollTop = out.scrollHeight;
+        };
+        const setPrompt = (cwd) => { promptEl.textContent = `${root.dataset.prompt}:${cwd}${mark}`; };
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowUp' && at > 0) { at -= 1; input.value = history[at]; e.preventDefault(); }
+            if (e.key === 'ArrowDown') { at = Math.min(history.length, at + 1); input.value = history[at] ?? ''; e.preventDefault(); }
+        });
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const command = input.value.trim();
+            if (!command || form.dataset.busy) return;
+            if (command === 'clear') { out.textContent = ''; input.value = ''; return; }
+            history.push(command); at = history.length;
+            line(`${promptEl.textContent} ${command}`, 'font-semibold text-cobalt');
+            input.value = '';
+            form.dataset.busy = '1';
+            input.disabled = true;
+            const wait = document.createElement('div');
+            wait.className = 'text-ink-soft';
+            wait.textContent = 'Running…';
+            out.append(wait);
+            fetch(form.action, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content ?? '' },
+                body: JSON.stringify({ command, cwd: cwdField.value }),
+            }).then(async (r) => {
+                wait.remove();
+                if (r.status === 429) return line('Too many commands in a minute. Wait a moment and try again.', 'text-danger');
+                const d = r.ok ? await r.json() : null;
+                if (!d) return line('The command could not be sent. Reload the page and try again.', 'text-danger');
+                if (d.output) line(d.output, d.ok ? '' : 'text-danger');
+                if (d.ok && d.exit) line(`[exit code ${d.exit}]`, 'text-amber-strong');
+                cwdField.value = d.cwd || '~';
+                setPrompt(cwdField.value);
+            }).catch(() => { wait.remove(); line('No connection. Check your internet and try again.', 'text-danger'); })
+                .finally(() => { delete form.dataset.busy; input.disabled = false; input.focus(); });
+        });
+    });
+}
+
 export function initUi() {
     initTransferLookup();
     initAnchorSettle();
@@ -401,6 +461,7 @@ export function initUi() {
     initZoneEditor();
     initCopy();
     initVpsStatus();
+    initServerTerminal();
     initForms();
     initRazorpay();
     initSpecsSync();

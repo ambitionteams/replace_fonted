@@ -71,9 +71,12 @@
                 <h2 id="h-ssh" class="font-display text-lg font-semibold text-ink">Server login (SSH)</h2>
                 <p class="text-sm">Use these details in PuTTY or any SSH client.@if ($os) Operating system: <span class="font-semibold text-ink">{{ $os }}</span>.@endif</p>
             </div>
-            @if ($loginTicket)
-                <x-ui.button variant="outline" size="sm" icon="life-buoy" :href="route('dashboard.tickets.show', $loginTicket)">Ticket #{{ $loginTicket->number }}</x-ui.button>
-            @endif
+            <div class="flex flex-wrap gap-2">
+                <x-ui.button size="sm" icon="layout-dashboard" :href="route('dashboard.servers.show', $service)">Control panel</x-ui.button>
+                @if ($loginTicket)
+                    <x-ui.button variant="outline" size="sm" icon="life-buoy" :href="route('dashboard.tickets.show', $loginTicket)">Ticket #{{ $loginTicket->number }}</x-ui.button>
+                @endif
+            </div>
         </div>
         @unless ($service->status === 'active')
             <p class="mt-3 text-sm font-medium text-amber-strong">The server is suspended. Pay the open invoice to restore access.</p>

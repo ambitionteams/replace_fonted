@@ -46,7 +46,7 @@ class PricingController extends Controller
             'serverPackages' => Server::packagesByModule(),
             // Owner 2026-12-14: a hosting plan can be pinned to one WHM / DirectAdmin server (empty = any with free space).
             'servers' => Server::orderBy('name')->get(['id', 'name', 'module', 'is_active'])->groupBy('module'),
-            'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (Virtualizor / Proxmox / SolusVM)']] + \App\Services\Email\EmailProvisioner::modules(),
+            'modules' => Server::MODULES + [\App\Services\Provisioning\Provisioner::VPS_MODULE => ['label' => 'VPS node (own KVM / Proxmox / Virtualizor / SolusVM)']] + \App\Services\Email\EmailProvisioner::modules(),
         ]);
     }
 

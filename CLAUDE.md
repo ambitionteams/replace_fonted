@@ -186,7 +186,9 @@ nullable `legacy_whmcs_*` column used by that importer.
   audit log). New root/VNC passwords are shown only in the POST response: never stored, flashed or logged. Exception (owner 2026-12-14):
   a VPS built by hand gets its root login from staff at the admin service page (`loginDetails`): encrypted on `services.password`,
   put in a "VPS login details" ticket for the client, never in an email or the audit log; unautomated server plans stay pending
-  after payment until then. The `simulator` driver
+  after payment until then. Such a server gets an SSH control panel (`/dashboard/servers/{service}`, `ServerTools` over `ServerShellFactory`):
+  usage, reboot, password reset, web console (commands never logged) and a force-restart ticket; no start / power off / VNC.
+  Dedicated nodes carry a size (`max_cores` / `max_ram_gb` / `max_disk_gb`); `pickNode()` skips a node a plan does not fit. The `simulator` driver
   is refused in production. Features a panel lacks are hidden via `supports()`.
 - **Cache arrays, not objects:** `cache.serializable_classes = false`, so an object read back from the cache is
   `__PHP_Incomplete_Class`. Tests serialize the array store too (`tests/TestCase.php`) so this fails in CI, not in production.

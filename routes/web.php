@@ -153,6 +153,15 @@ Route::middleware('auth')->group(function () {
         Route::post('/vps/{service}/reinstall', [Client\VpsController::class, 'reinstall'])->middleware('throttle:3,10,dashboard.vps.reinstall')->name('vps.reinstall');
         Route::post('/vps/{service}/password', [Client\VpsController::class, 'password'])->middleware('throttle:3,10,dashboard.vps.password')->name('vps.password');
         Route::post('/vps/{service}/console', [Client\VpsController::class, 'console'])->middleware('throttle:10,1,dashboard.vps.console')->name('vps.console');
+        // A VPS handed over with its root login (owner 2026-12-14): control panel over SSH.
+        Route::get('/servers/{service}', [Client\ServerController::class, 'show'])->name('servers.show');
+        Route::get('/servers/{service}/status', [Client\ServerController::class, 'status'])->middleware('throttle:30,1,dashboard.servers.status')->name('servers.status');
+        Route::post('/servers/{service}/reveal', [Client\ServerController::class, 'reveal'])->middleware('throttle:10,1,dashboard.servers.reveal')->name('servers.reveal');
+        Route::post('/servers/{service}/reboot', [Client\ServerController::class, 'reboot'])->middleware('throttle:5,10,dashboard.servers.reboot')->name('servers.reboot');
+        Route::post('/servers/{service}/password', [Client\ServerController::class, 'password'])->middleware('throttle:3,10,dashboard.servers.password')->name('servers.password');
+        Route::post('/servers/{service}/saved-password', [Client\ServerController::class, 'savePassword'])->middleware('throttle:5,10,dashboard.servers.saved-password')->name('servers.saved-password');
+        Route::post('/servers/{service}/terminal', [Client\ServerController::class, 'terminal'])->middleware('throttle:30,1,dashboard.servers.terminal')->name('servers.terminal');
+        Route::post('/servers/{service}/force-restart', [Client\ServerController::class, 'forceRestart'])->middleware('throttle:3,60,dashboard.servers.force-restart')->name('servers.force-restart');
         Route::post('/ssh-keys', [Client\SshKeyController::class, 'store'])->middleware('throttle:10,1,dashboard.ssh-keys.store')->name('ssh-keys.store');
         Route::delete('/ssh-keys/{key}', [Client\SshKeyController::class, 'destroy'])->name('ssh-keys.destroy');
 

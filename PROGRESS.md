@@ -304,6 +304,24 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - Tests: `DnsManagerTest` (VPS driver with a fake shell, client lock), `TestCase::nameserversAreOurs()`. 352 passing.
 - Server update: `git pull`, `composer install --no-dev -o`, `artisan migrate --force`, `optimize:clear`.
 
+### SSH control panel for handed-over VPS + dedicated node size (owner, 2026-12-14)
+- No dedicated server yet, so a VPS handed over with its root login gets its own panel at `/dashboard/servers/{service}`
+  (`Client\ServerController`, `App\Services\Servers\ServerTools`, `SshServerShell` via `ServerShellFactory`, faked in tests):
+  live usage over SSH (CPU, RAM, disk, I/O, traffic since boot, uptime, OS; cached 20 s, polled by `initVpsStatus`), **Reboot**
+  (detached `systemctl reboot`, sudo when not root), **Force restart** = urgent `support` ticket "Force restart request: {IP}"
+  (one per day), **Reset password** (`chpasswd`, new password stored encrypted, shown in the POST response), "Changed it with passwd?"
+  form (checked by logging in, then saved), **Web console** (`initServerTerminal` in ui.js: one command per request, 45 s `timeout`,
+  no stdin, ANSI stripped, 64 KB cap, `cd` tracked; audit `server.terminal` with the exit code only, never the command).
+  Host key remembered in `provider_data.vps.host_key` (admin re-saving the login resets it). No start / power off / VNC: there is
+  no hypervisor; the page says so. The production host must allow outgoing SSH (port 22 or the VPS port) for this to work.
+  VPS list button "Manage server" and service page "Control panel" link to it; sidebar keeps VPS active.
+- Dedicated server later: `vps_nodes.max_cores / max_ram_gb / max_disk_gb` (migration `2026_12_21_000001`), `VpsNode::allocated()`
+  sums plan sizes (`VpsManager::planSize()`), `hasCapacity($need)` + `pickNode()` skip a node without room. Node form "Size of this
+  server"; nodes list "Given out" column + 4-step guide (install `scripts/kvm-agent`, add node, Pricing Provisioning = VPS node,
+  orders build themselves).
+- Test `Vps/SshServerPanelTest` (4). 364 passing. Server update: `git pull`, `artisan migrate --force`, `optimize:clear`.
+- Next step: when the dedicated server is ready, install the KVM agent, add the node with its size, test one VPS end to end.
+
 ### VPS handed over by hand: pending after payment, root login + ticket (owner, 2026-12-14)
 - A paid VPS / server plan without automation now stays **pending** (BillingService `new_service`), so the order waits for staff.
 - Admin service page card **VPS login details** (`PUT admin.services.login-details`, `Admin\ServiceController::loginDetails`): IP,

@@ -56,7 +56,7 @@
     "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-W1a03Px3.css",
+    "file": "assets/app-eesFRd0u.css",
     "name": "app",
     "names": [
       "app.css"
@@ -81,7 +81,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-BvIGhLYN.js",
+    "file": "assets/app-C2VJ88td.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true

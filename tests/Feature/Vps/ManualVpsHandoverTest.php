@@ -67,7 +67,7 @@ class ManualVpsHandoverTest extends BillingTestCase
         $this->assertStringNotContainsString(self::PASSWORD, json_encode(AuditLog::where('action', 'service.vps_login_saved')->sole()->toArray()));
 
         // 4. The client sees the SSH details; the password only after pressing Show password.
-        $this->actingAs($client)->get(route('dashboard.vps'))->assertSee('Login details')->assertSee('203.0.113.10');
+        $this->actingAs($client)->get(route('dashboard.vps'))->assertSee('Manage server')->assertSee(route('dashboard.servers.show', $service))->assertSee('203.0.113.10');
         $this->get(route('dashboard.services.show', $service))->assertOk()
             ->assertSee('Server login (SSH)')->assertSee('203.0.113.10')->assertSee('Ticket #'.$ticket->number)
             ->assertSee('Show password')->assertDontSee(self::PASSWORD);

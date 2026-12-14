@@ -53,8 +53,13 @@
     </x-ui.card>
 
     <x-ui.card title="Automatic VPS creation" :description="'Paid orders for plans set to VPS node at Pricing are built on an active node in the plan\'s location (the location above must contain it, e.g. Mumbai, India for India plans) that still has room. The VM gets the '.(config('virtualization.os')[config('virtualization.default_os')] ?? config('virtualization.default_os')).' template above.'">
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <x-form.field name="max_vms" label="Maximum VMs (optional)" type="number" :value="$node->max_vms" hint="Blank = no limit. Full nodes are skipped for new orders." />
+        <p class="text-sm font-semibold text-ink">Size of this server</p>
+        <p class="mt-1 text-sm">What the dedicated server can give out. Every VPS order takes its plan's vCPU, RAM and disk from these; when one runs out, new orders go to another node (or wait for your team). Blank = not checked.</p>
+        <div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
+            <x-form.field name="max_cores" label="vCPU to give out" type="number" :value="$node->max_cores" hint="e.g. 64 (32 cores × 2 threads)" />
+            <x-form.field name="max_ram_gb" label="RAM to give out (GB)" type="number" :value="$node->max_ram_gb" hint="Leave 4–8 GB for the host." />
+            <x-form.field name="max_disk_gb" label="Disk to give out (GB)" type="number" :value="$node->max_disk_gb" hint="Storage pool size." />
+            <x-form.field name="max_vms" label="Maximum VMs" type="number" :value="$node->max_vms" hint="Blank = no limit." />
         </div>
         @foreach (\App\Models\VpsNode::CREATE_OPTIONS as $key => $options)
             @continue($options === [] || ! isset($drivers[$key]))

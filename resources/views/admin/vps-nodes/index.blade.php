@@ -5,8 +5,17 @@
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.vps-nodes.create')">Add VPS node</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 
+<x-ui.card class="mb-6" title="Your own dedicated server for VPS, no licence" description="Until a node is added, VPS orders wait as pending and your team hands each one over with its root login on the service page (the client gets an SSH control panel and a ticket).">
+    <ol class="grid gap-3 text-sm md:grid-cols-4">
+        <li class="rounded-lg border border-line-sky bg-ice/60 p-3"><span class="font-semibold text-ink">1. Prepare the server.</span> Ubuntu 24.04 or Debian 12 on a dedicated server with virtualization on. Run <span class="font-mono">scripts/kvm-agent/install.sh</span>: it prints an API token.</li>
+        <li class="rounded-lg border border-line-sky bg-ice/60 p-3"><span class="font-semibold text-ink">2. Add it here.</span> Add VPS node, panel Self-Hosted KVM (License-Free), the token, OS templates and the size it can give out (vCPU, RAM, disk).</li>
+        <li class="rounded-lg border border-line-sky bg-ice/60 p-3"><span class="font-semibold text-ink">3. Point the plans at it.</span> At Pricing set the VPS plans' Provisioning to VPS node. The location must match (India plans need a node whose location contains India).</li>
+        <li class="rounded-lg border border-line-sky bg-ice/60 p-3"><span class="font-semibold text-ink">4. Orders build themselves.</span> After payment the VPS is carved out of the node with its plan size and the client gets the full panel: power, console, reinstall, usage.</li>
+    </ol>
+</x-ui.card>
+
 <x-ui.table label="VPS nodes" :empty="$nodes->isEmpty()" empty-title="No VPS nodes yet" empty-text="Until you add one, VPS clients manage their servers through support tickets." empty-icon="cpu">
-    <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host</th><th scope="col">Location</th><th scope="col" class="num">Servers</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host</th><th scope="col">Location</th><th scope="col" class="num">Servers</th><th scope="col">Given out</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
     @foreach ($nodes as $node)
         <tr>
             <td class="font-semibold text-ink">{{ $node->name }}</td>
@@ -14,6 +23,14 @@
             <td class="max-w-[14rem] font-mono text-xs"><span class="block truncate" title="{{ $node->hostname }}">{{ $node->hostname }}</span></td>
             <td>{{ $node->location ?: '–' }}</td>
             <td class="num">{{ $node->services_count }}</td>
+            <td class="text-sm">
+                @php $used = $node->allocated(); $names = ['cores' => 'vCPU', 'ram' => 'GB RAM', 'disk' => 'GB disk']; @endphp
+                @forelse ($node->limits() as $key => $limit)
+                    <span @class(['block whitespace-nowrap', 'font-semibold text-danger' => $used[$key] >= $limit])>{{ $used[$key] }} / {{ $limit }} {{ $names[$key] }}</span>
+                @empty
+                    <span>No size set</span>
+                @endforelse
+            </td>
             <td><x-status :status="$node->is_active ? 'active' : 'inactive'" /></td>
             <td>
                 <div class="flex justify-end gap-1.5">

@@ -18,7 +18,7 @@
         ['dashboard', 'Dashboard overview', 'layout-dashboard', 'dashboard', null],
         ['dashboard.services', 'My services', 'server', 'dashboard.services*', null],
         ['dashboard.domains', 'My domains', 'globe', 'dashboard.domains*', null],
-        ['dashboard.vps', 'VPS & cloud servers', 'cloud', 'dashboard.vps*', null],
+        ['dashboard.vps', 'VPS & cloud servers', 'cloud', ['dashboard.vps*', 'dashboard.servers*'], null],
         ['dashboard.invoices', 'Billing & GST invoices', 'receipt-indian-rupee', 'dashboard.invoices*', 'invoices'],
         ['dashboard.quotes', 'Quotes', 'file-text', 'dashboard.quotes*', null],
         ['dashboard.wallet', 'Wallet', 'wallet', 'dashboard.wallet*', null],

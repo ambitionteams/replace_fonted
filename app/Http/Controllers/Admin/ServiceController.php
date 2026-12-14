@@ -193,6 +193,7 @@ class ServiceController extends Controller
                 'next_due_at' => $service->next_due_at ?? now()->addMonthsNoOverflow(\App\Enums\BillingCycle::from($service->cycle instanceof \BackedEnum ? $service->cycle->value : $service->cycle)->months())];
         }
         $service->forceFill($fill)->save();
+        \Illuminate\Support\Facades\Cache::forget("server-status:{$service->id}");
 
         $ticket = null;
         if ($data['ticket'] ?? false) {

@@ -50,7 +50,7 @@ class VpsNode extends Model
         'simulator' => [],
     ];
 
-    protected $fillable = ['name', 'driver', 'hostname', 'port', 'credentials', 'verify_tls', 'location', 'max_vms', 'os_templates', 'create_options', 'is_active'];
+    protected $fillable = ['name', 'driver', 'hostname', 'port', 'credentials', 'verify_tls', 'location', 'max_vms', 'max_cores', 'max_ram_gb', 'max_disk_gb', 'os_templates', 'create_options', 'is_active'];
 
     protected $hidden = ['credentials'];
 
@@ -59,6 +59,9 @@ class VpsNode extends Model
         'os_templates' => 'array',
         'create_options' => 'array',
         'max_vms' => 'integer',
+        'max_cores' => 'integer',
+        'max_ram_gb' => 'integer',
+        'max_disk_gb' => 'integer',
         'verify_tls' => 'boolean',
         'is_active' => 'boolean',
     ];
@@ -116,8 +119,52 @@ class VpsNode extends Model
         return $this->services()->whereNotNull('vm_id')->whereIn('status', ['active', 'suspended', 'pending'])->count();
     }
 
-    public function hasCapacity(): bool
+    /**
+     * vCPU, RAM (GB) and disk (GB) already given to the VPS services on this node, from each one's plan size.
+     *
+     * @return array{cores: int, ram: int, disk: int}
+     */
+    public function allocated(): array
     {
-        return ! $this->max_vms || $this->usedSlots() < $this->max_vms;
+        $vps = app(\App\Services\Virtualization\VpsManager::class);
+        $sum = ['cores' => 0, 'ram' => 0, 'disk' => 0];
+        $this->services()->whereNotNull('vm_id')->whereIn('status', ['active', 'suspended', 'pending'])->pluck('plan_slug')
+            ->each(function (?string $slug) use ($vps, &$sum) {
+                foreach ($vps->planSize((string) $slug) as $key => $value) {
+                    $sum[$key] += (int) $value;
+                }
+            });
+
+        return $sum;
+    }
+
+    /** @return array<string, int> resource => limit, only the limits that are set */
+    public function limits(): array
+    {
+        return array_filter(['cores' => $this->max_cores, 'ram' => $this->max_ram_gb, 'disk' => $this->max_disk_gb]);
+    }
+
+    /**
+     * Room for one more VM: under max_vms and, when $need (a plan size) is given, enough vCPU, RAM and disk left
+     * under the limits set for this server. A limit left blank is not checked.
+     *
+     * @param  array{cores?: ?int, ram?: ?int, disk?: ?int}  $need
+     */
+    public function hasCapacity(array $need = []): bool
+    {
+        if ($this->max_vms && $this->usedSlots() >= $this->max_vms) {
+            return false;
+        }
+        if (! $limits = $this->limits()) {
+            return true;
+        }
+        $used = $this->allocated();
+        foreach ($limits as $key => $limit) {
+            if ($used[$key] + (int) ($need[$key] ?? 0) > $limit) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

@@ -112,6 +112,9 @@ class VpsNodeController extends Controller
             'os_templates' => ['array'],
             'os_templates.*' => ['nullable', 'string', 'max:64'],
             'max_vms' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'max_cores' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'max_ram_gb' => ['nullable', 'integer', 'min:1', 'max:10000000'],
+            'max_disk_gb' => ['nullable', 'integer', 'min:1', 'max:10000000'],
             'create_options' => ['array'],
             'create_options.*' => ['nullable', 'string', 'max:120', 'regex:/^[A-Za-z0-9 ._:\/=,@-]*$/'],
         ],['hostname.regex' => 'Enter the panel hostname or IP, like vz1.example.net.']);
@@ -134,7 +137,9 @@ class VpsNodeController extends Controller
         // Inputs are named create_options[{driver}_{option}]; only the selected driver's options are kept.
         $options = array_keys(VpsNode::CREATE_OPTIONS[$data['driver']] ?? []);
         $data['create_options'] = array_filter(array_combine($options, array_map(fn ($o) => $data['create_options'][$data['driver'].'_'.$o] ?? null, $options)) ?: [], 'filled') ?: null;
-        $data['max_vms'] = $data['max_vms'] ?? null;
+        foreach (['max_vms', 'max_cores', 'max_ram_gb', 'max_disk_gb'] as $limit) {
+            $data[$limit] = $data[$limit] ?? null;
+        }
         $data['verify_tls'] = $request->boolean('verify_tls');
         $data['is_active'] = $request->boolean('is_active');
 
