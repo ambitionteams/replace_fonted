@@ -131,7 +131,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/domains', [Client\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/{domain}', [Client\DomainController::class, 'show'])->name('domains.show');
         Route::put('/domains/{domain}/nameservers', [Client\DomainController::class, 'nameservers'])->name('domains.nameservers');
-        Route::put('/domains/{domain}/auto-renew', [Client\DomainController::class, 'autoRenew'])->name('domains.auto-renew');
         Route::put('/domains/{domain}/lock', [Client\DomainController::class, 'lock'])->middleware('throttle:10,1,domains.lock')->name('domains.lock');
         Route::post('/domains/{domain}/dns', [Client\DomainController::class, 'storeDns'])->middleware('throttle:30,1,domains.dns.store')->name('domains.dns.store');
         Route::put('/domains/{domain}/dns/{record}', [Client\DomainController::class, 'updateDns'])->middleware('throttle:30,1,domains.dns.update')->name('domains.dns.update');
@@ -267,6 +266,12 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/services/{service}/login-details', [Admin\ServiceController::class, 'loginDetails'])->whereNumber('service')->name('services.login-details');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/export', [Admin\DomainController::class, 'export'])->name('domains.export');
+        Route::get('/domains/mapping', [Admin\DomainMappingController::class, 'index'])->name('domains.mapping');
+        Route::post('/domains/mapping', [Admin\DomainMappingController::class, 'store'])->middleware('throttle:20,1,admin.domains.mapping.store')->name('domains.mapping.store');
+        Route::get('/domains/mapping/{domain}', [Admin\DomainMappingController::class, 'show'])->whereNumber('domain')->name('domains.mapping.show');
+        Route::post('/domains/mapping/{domain}', [Admin\DomainMappingController::class, 'map'])->whereNumber('domain')->middleware('throttle:30,1,admin.domains.mapping.map')->name('domains.mapping.map');
+        Route::put('/domains/mapping/{domain}/nameservers', [Admin\DomainMappingController::class, 'nameservers'])->whereNumber('domain')->middleware('throttle:30,1,admin.domains.mapping.ns')->name('domains.mapping.nameservers');
+        Route::delete('/domains/mapping/{domain}', [Admin\DomainMappingController::class, 'unmap'])->whereNumber('domain')->name('domains.mapping.unmap');
         Route::post('/domains/bulk', [Admin\DomainController::class, 'bulk'])->middleware('throttle:30,1,admin.domains.bulk')->name('domains.bulk');
         Route::get('/domains/{domain}', [Admin\DomainController::class, 'show'])->whereNumber('domain')->name('domains.show');
         Route::put('/domains/{domain}', [Admin\DomainController::class, 'update'])->whereNumber('domain')->name('domains.update');
@@ -295,6 +300,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/wallet', [Admin\WalletController::class, 'index'])->name('wallet');
         Route::get('/transactions', [Admin\TransactionController::class, 'index'])->name('transactions');
         Route::get('/transactions/export', [Admin\TransactionController::class, 'export'])->name('transactions.export');
+        Route::get('/transactions/proofs', [Admin\TransactionController::class, 'proofs'])->name('transactions.proofs');
         Route::get('/wallet/export', [Admin\WalletController::class, 'export'])->name('wallet.export');
         Route::post('/clients/{user}/wallet', [Admin\WalletController::class, 'store'])->middleware('throttle:30,1,admin.clients.wallet')->name('clients.wallet');
 

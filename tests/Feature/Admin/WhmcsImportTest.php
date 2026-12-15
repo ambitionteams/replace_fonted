@@ -308,8 +308,10 @@ class WhmcsImportTest extends BillingTestCase
 
         $this->get(route('admin.transactions'))->assertOk()
             ->assertSee('Razorpay')->assertSee('pay_X')->assertSee('Paid in WHMCS')
-            ->assertSee('Opening balance (WHMCS credit)')->assertSee('Carried over from WHMCS')
+            ->assertDontSee('Carried over from WHMCS') // opening balances are not payments (owner 2026-12-15)
             ->assertDontSee('whmcs-70')->assertDontSee('WHMCS-CREDIT-1')->assertDontSee('Imported from WHMCS');
+        $this->get(route('admin.transactions', ['kind' => 'opening']))->assertOk()
+            ->assertSee('Opening balance (WHMCS credit)')->assertSee('Carried over from WHMCS')->assertDontSee('pay_X')->assertDontSee('WHMCS-CREDIT-1');
         $this->get(route('admin.transactions', ['q' => 'pay_X']))->assertOk()->assertSee('pay_X');
         $csv = $this->get(route('admin.transactions.export'))->assertOk()->streamedContent();
         $this->assertStringContainsString('pay_X', $csv);
@@ -604,7 +606,7 @@ class WhmcsImportTest extends BillingTestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']));
 
         $this->get(route('admin.wallet'))->assertOk()
-            ->assertSee('Carried over from WHMCS (INR)')->assertSee('250.50')->assertSee('Added or used here (INR)');
+            ->assertSee('credit they already had in WHMCS')->assertSee('250.50')->assertSee('WHMCS credit');
         $this->artisan('whmcs:verify', ['--credit' => true])
             ->expectsOutputToContain('Overpayment on Invoice #30')->expectsOutputToContain('Credit Balance')->assertSuccessful();
     }

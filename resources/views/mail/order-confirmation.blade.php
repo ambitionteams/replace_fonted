@@ -6,8 +6,8 @@ Hello {{ $invoice->billing['name'] ?? $invoice->user->name }},
 
 Thank you for your order {{ $order->number }}. Here is what it includes:
 
-@foreach ($invoice->items as $item)
-- {{ $item->description }}: {{ $money($item->amount) }}
+@foreach ($invoice->billedItems() as $item)
+- {{ $item->publicDescription() }}: {{ $money($item->amount) }}
 @endforeach
 
 Total{{ $invoice->taxTotal() > 0 ? ' incl. GST' : '' }}: {{ $money($invoice->total) }}

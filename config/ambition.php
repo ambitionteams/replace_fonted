@@ -820,7 +820,7 @@ return [
     'domain_faq' => [
         ['Which extension should I choose?', 'If your customers are in India, a .in or .co.in builds local trust. If you sell worldwide, pick .com. Many businesses register both so nobody else can take their name.'],
         ['How long does registration take?', 'Most domains are active within minutes of payment. Some country extensions take a little longer while the registry checks your details.'],
-        ['What will the domain cost to renew?', 'The renewal price is shown next to every registration price in the table above. We email reminders before expiry, and you can turn on auto-renew.'],
+        ['What will the domain cost to renew?', 'The renewal price is shown next to every registration price in the table above. We email a renewal invoice and reminders before expiry; pay it and our team renews the domain for you.'],
         ['Is WHOIS privacy included?', 'Yes, for free on every extension whose registry allows it. Some extensions, such as .in, do not publish personal details anyway.'],
         ['Can I use my domain with another host?', 'Yes. Point the nameservers anywhere, or edit DNS records in your dashboard to connect any website or email service.'],
         ['Can I transfer my domain to you?', 'Yes. Unlock it at your current registrar, get the EPP code and start the transfer here. One year is added to the registration.'],

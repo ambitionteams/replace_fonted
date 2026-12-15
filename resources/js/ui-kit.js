@@ -11,6 +11,9 @@
  *  [data-sidebar]                admin/client shell: mobile off-canvas ([data-sidebar-open|close], overlay, Esc) and the
  *                                desktop icon rail ([data-sidebar-toggle], saved in localStorage 'ah_sidebar')
  *  [data-command-search]         "/" or Ctrl/Cmd+K focuses the shell search
+ *  [data-auto-from="id"]          admin pricing: an empty USD / EUR box shows the default-currency box (#id) times
+ *                                data-rate as its placeholder, live while typing (empty = converted on the site too);
+ *                                [data-auto-clear] empties every such box in its form (all prices back to automatic)
  */
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -170,7 +173,37 @@ function initCommandSearch() {
     });
 }
 
+function initAutoConvert() {
+    const boxes = () => document.querySelectorAll('[data-auto-from]');
+    // The source is the same box in the main currency; data-auto-fallback names the box it copies when empty
+    // (a renewal or renew price left empty = the first price).
+    const sourceValue = (box) => {
+        const own = document.getElementById(box.dataset.autoFrom)?.value ?? '';
+        const fallback = box.dataset.autoFallback ? document.getElementById(box.dataset.autoFallback)?.value ?? '' : '';
+        return parseFloat(own !== '' ? own : fallback);
+    };
+    const paint = (box) => {
+        const value = sourceValue(box);
+        const rate = parseFloat(box.dataset.rate);
+        box.placeholder = Number.isFinite(value) && Number.isFinite(rate) ? (Math.round(value * rate * 100) / 100).toFixed(2) : '';
+        box.title = box.value === '' ? 'Automatic: converted from the main currency' : 'Fixed price (empty it to convert automatically)';
+    };
+    if (!boxes().length) return;
+    boxes().forEach(paint);
+    document.addEventListener('input', (e) => {
+        if (e.target instanceof HTMLInputElement) boxes().forEach(paint);
+    });
+    document.addEventListener('click', (e) => {
+        const clear = e.target.closest('[data-auto-clear]');
+        if (!clear) return;
+        e.preventDefault();
+        (clear.closest('form') ?? document).querySelectorAll('[data-auto-from]').forEach((box) => { box.value = ''; paint(box); });
+        window.uiToast?.('Every converted price is automatic again. Save to keep it.', { tone: 'info' });
+    });
+}
+
 export function initUiKit() {
+    initAutoConvert();
     initDialogs();
     initMenus();
     initTooltips();

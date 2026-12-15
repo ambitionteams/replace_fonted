@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Domains'])
 
 @section('admin')
-<x-ui.page-header icon="globe" tone="emerald-strong" title="Domains" description="Manage 10,000+ client domains in one compact table: registrar assignments, auto-renew, lock, expiry, nameservers, EPP requests, bulk updates and Excel/CSV export.">
+<x-ui.page-header icon="globe" tone="emerald-strong" title="Domains" description="Manage 10,000+ client domains in one compact table: registrar assignments, mapping, lock, expiry, nameservers, EPP requests, bulk updates and Excel/CSV export.">
     <x-slot:actions>
         @if (auth()->user()->hasPermission('registrars.view'))
             <x-ui.button variant="outline" icon="globe-lock" :href="route('admin.registrars')">Registrars API</x-ui.button>
@@ -10,7 +10,7 @@
             <x-ui.button variant="outline" icon="network" :href="route('admin.dns')">DNS Manager</x-ui.button>
         @endif
         <form method="GET" action="{{ route('admin.domains.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld']) as $k => $v)
+            @foreach (request()->only(['q', 'status', 'registrar', 'mapped', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld']) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="primary" icon="download">Export CSV</x-ui.button>
@@ -32,9 +32,9 @@
         <span class="block text-xs font-medium text-ink-soft">Expiring in 30 days</span>
         <span class="price mt-1 block font-display text-2xl font-bold {{ $expiring30 ? 'text-amber-strong' : 'text-ink' }}">{{ number_format($expiring30) }}</span>
     </a>
-    <a href="{{ route('admin.domains', ['auto_renew' => '1']) }}" class="rounded-xl border border-line-sky bg-paper px-4 py-3 shadow-xs transition hover:border-cobalt/50">
-        <span class="block text-xs font-medium text-ink-soft">Auto-renew on</span>
-        <span class="price mt-1 block font-display text-2xl font-bold text-cobalt">{{ number_format($autoRenewCount) }}</span>
+    <a href="{{ route('admin.domains.mapping', ['mapped' => '0']) }}" class="rounded-xl border border-line-sky bg-paper px-4 py-3 shadow-xs transition hover:border-cobalt/50">
+        <span class="block text-xs font-medium text-ink-soft">Mapped to a registrar</span>
+        <span class="price mt-1 block font-display text-2xl font-bold text-cobalt">{{ number_format($mappedCount) }} <span class="text-sm font-semibold text-ink-soft">of {{ number_format($activeCount) }}</span></span>
     </a>
     <a href="{{ route('admin.domains', ['tasks' => '1']) }}" class="col-span-2 rounded-xl border border-line-sky bg-paper px-4 py-3 shadow-xs transition hover:border-cobalt/50 sm:col-span-1">
         <span class="block text-xs font-medium text-ink-soft">Needs staff action</span>
@@ -81,8 +81,8 @@
             </x-ui.select>
         </div>
         <div class="grid gap-1.5">
-            <x-ui.label for="f-autorenew">Auto-renew</x-ui.label>
-            <x-ui.select id="f-autorenew" name="auto_renew" :selected="request('auto_renew', '')" :options="['' => 'Any', '1' => 'Auto-renew on', '0' => 'Auto-renew off']" />
+            <x-ui.label for="f-mapped">Mapping</x-ui.label>
+            <x-ui.select id="f-mapped" name="mapped" :selected="request('mapped', '')" :options="['' => 'Any', '1' => 'Mapped', '0' => 'Not mapped']" />
         </div>
         <div class="grid gap-1.5">
             <x-ui.label for="f-expiring">Expiry window</x-ui.label>
@@ -124,7 +124,7 @@
     <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-sky pt-3">
         <div class="flex flex-wrap items-center gap-2">
             <x-ui.button type="submit" variant="primary" size="sm" icon="list-filter">Apply filters</x-ui.button>
-            @if (collect(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld'])->contains(fn ($k) => filled(request($k))))
+            @if (collect(['q', 'status', 'registrar', 'mapped', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld'])->contains(fn ($k) => filled(request($k))))
                 <x-ui.button variant="ghost" size="sm" :href="route('admin.domains')">Reset</x-ui.button>
             @endif
         </div>
@@ -248,8 +248,6 @@
         @csrf
         <span class="text-xs font-semibold text-ink-soft">With selected:</span>
         <x-ui.select name="bulk_action" size="sm" aria-label="Bulk action for selected domains" :options="[
-            'auto_renew_on' => 'Enable auto-renew',
-            'auto_renew_off' => 'Disable auto-renew',
             'lock_on' => 'Lock domains',
             'lock_off' => 'Unlock domains',
             'sync' => 'Sync with registrar',
@@ -268,7 +266,7 @@
         <th scope="col">Live nameservers</th>
         <th scope="col">Expiry</th>
         <th scope="col" class="num">Recurring</th>
-        <th scope="col">Auto-renew · Lock</th>
+        <th scope="col">Mapping · Lock</th>
         <th scope="col">Status</th>
         <th scope="col" class="text-right">Actions</th>
     </x-slot:head>
@@ -305,12 +303,9 @@
             </td>
             <td class="whitespace-nowrap">
                 <div class="flex items-center gap-1.5">
-                    <form method="POST" action="{{ route('admin.domains.action', $domain) }}">
-                        @csrf
-                        <x-ui.button type="submit" name="action" value="toggle_auto_renew" size="sm" icon="refresh-cw" class="h-7 px-2 text-xs" :variant="$domain->auto_renew ? 'secondary' : 'outline'" :title="'Auto-renew '.($domain->auto_renew ? 'on: click to turn off' : 'off: click to turn on')">
-                            {{ $domain->auto_renew ? 'On' : 'Off' }}<span class="sr-only"> auto-renew for {{ $domain->name }}</span>
-                        </x-ui.button>
-                    </form>
+                    <a href="{{ route('admin.domains.mapping.show', $domain) }}" title="Domain mapping">
+                        @if ($domain->mapped_at && $domain->registrar && ! $manualRegistrar)<x-ui.badge variant="success" dot>Mapped</x-ui.badge>@else<x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>@endif
+                    </a>
                     <form method="POST" action="{{ route('admin.domains.action', $domain) }}">
                         @csrf
                         <x-ui.button type="submit" name="action" value="toggle_lock" size="sm" class="h-7 px-2 text-xs" :icon="$domain->registrar_lock ? 'lock' : 'lock-open'" :variant="$domain->registrar_lock ? 'secondary' : 'outline'" :title="$domain->registrar_lock ? 'Registrar lock on: click to unlock' : 'Unlocked: click to lock'">

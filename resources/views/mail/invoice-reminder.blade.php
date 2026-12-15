@@ -23,8 +23,8 @@ Invoice {{ $invoice->displayNumber() }} was due on {{ $due }} and is still unpai
 Unpaid services are suspended {{ $suspendWhen }}.
 @endif
 
-@foreach ($invoice->items as $item)
-- {{ $item->description }}
+@foreach ($invoice->billedItems() as $item)
+- {{ $item->publicDescription() }}
 @endforeach
 
 Amount due: {{ app(\App\Services\Pricing\PricingService::class)->format((float) $invoice->total, $invoice->currency, 2) }}

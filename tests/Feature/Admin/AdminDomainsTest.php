@@ -55,10 +55,10 @@ class AdminDomainsTest extends BillingTestCase
             ->assertSee('beta-cloud.com')
             ->assertSee('Export CSV');
 
-        // Filter by client number, registrar, auto_renew, and expiry window
+        // Filter by client number, registrar, mapping, and expiry window
         $this->get(route('admin.domains', ['q' => '5001']))->assertOk()->assertSee('alpha-store.in')->assertDontSee('beta-cloud.com');
         $this->get(route('admin.domains', ['registrar' => $reg->id]))->assertOk()->assertSee('alpha-store.in')->assertDontSee('beta-cloud.com');
-        $this->get(route('admin.domains', ['auto_renew' => '0']))->assertOk()->assertSee('beta-cloud.com')->assertDontSee('alpha-store.in');
+        $this->get(route('admin.domains', ['mapped' => '0']))->assertOk()->assertSee('beta-cloud.com')->assertSee('alpha-store.in')->assertDontSee('Auto-renew');
         $this->get(route('admin.domains', ['expiring' => '30']))->assertOk()->assertSee('alpha-store.in')->assertDontSee('beta-cloud.com');
         $this->get(route('admin.domains', ['expiring' => 'expired']))->assertOk()->assertSee('beta-cloud.com')->assertDontSee('alpha-store.in');
     }
@@ -114,15 +114,10 @@ class AdminDomainsTest extends BillingTestCase
         $d1 = $this->makeDomain($client, ['name' => 'bulk-one.in', 'auto_renew' => true, 'registrar_lock' => true]);
         $d2 = $this->makeDomain($client, ['name' => 'bulk-two.in', 'auto_renew' => true, 'registrar_lock' => true]);
 
-        $this->actingAs($admin)->post(route('admin.domains.bulk'), [
-            'bulk_action' => 'auto_renew_off',
-            'ids' => [$d1->id, $d2->id],
-        ])->assertSessionHas('status');
-
-        $this->assertFalse($d1->fresh()->auto_renew);
-        $this->assertFalse($d2->fresh()->auto_renew);
-
-        $this->post(route('admin.domains.action', $d1), ['action' => 'toggle_auto_renew'])->assertSessionHas('status');
+        // Auto-renew is gone from the admin (owner 2026-12-15: renewals are done by hand).
+        $this->actingAs($admin)->post(route('admin.domains.bulk'), ['bulk_action' => 'auto_renew_off', 'ids' => [$d1->id, $d2->id]])->assertSessionHasErrors('bulk_action');
+        $this->post(route('admin.domains.bulk'), ['bulk_action' => 'lock_off', 'ids' => [$d2->id]])->assertSessionHas('status');
+        $this->assertFalse($d2->fresh()->registrar_lock);
         $this->assertTrue($d1->fresh()->auto_renew);
 
         $this->post(route('admin.domains.action', $d1), ['action' => 'toggle_lock'])->assertSessionHas('status');

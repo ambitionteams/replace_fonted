@@ -69,10 +69,10 @@
                 <tr><th scope="col" class="py-2.5 pl-3 pr-3 font-semibold">#</th><th scope="col" class="py-2.5 pr-3 font-semibold">Description</th><th scope="col" class="py-2.5 pr-3 text-right font-semibold">Taxable value</th></tr>
             </thead>
             <tbody>
-                @foreach ($invoice->items as $item)
+                @foreach ($invoice->billedItems() as $item)
                     <tr class="border-b border-line-sky align-top">
                         <td class="py-3 pl-3 pr-3">{{ $loop->iteration }}</td>
-                        <td class="py-3 pr-3 text-ink">{{ $item->description }}</td>
+                        <td class="py-3 pr-3 text-ink">{{ $item->publicDescription() }}</td>
                         <td class="price py-3 pr-3 text-right text-ink"><x-money :amount="$item->amount" :currency="$invoice->currency" /></td>
                     </tr>
                 @endforeach
@@ -102,7 +102,7 @@
             <h2 id="h-payments" class="text-sm font-semibold text-ink-soft">Payments</h2>
             <ul class="mt-2 space-y-1 text-sm">
                 @foreach ($captured as $payment)
-                    <li class="flex flex-wrap justify-between gap-3"><span>{{ $payment->updated_at->format('j M Y, g:i a') }} · {{ ucfirst($payment->gateway) }} · {{ $payment->gateway_payment_id }}</span><x-money :amount="$payment->amount" :currency="$payment->currency" class="font-semibold text-ink" /></li>
+                    <li class="flex flex-wrap justify-between gap-3"><span>{{ $payment->updated_at->format('j M Y, g:i a') }} · {{ $payment->methodLabel() }}@if ($payment->reference() !== '') · {{ $payment->reference() }}@endif</span><x-money :amount="$payment->amount" :currency="$payment->currency" class="font-semibold text-ink" /></li>
                 @endforeach
             </ul>
         </section>

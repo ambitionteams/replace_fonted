@@ -51,6 +51,23 @@ class Invoice extends Model
         return $this->hasMany(InvoiceItem::class);
     }
 
+    /**
+     * The lines a client sees (owner 2026-12-15): a WHMCS line that held only a web address and no amount (a payment
+     * screenshot link and the like) is a staff note, listed apart by staffLinks(), never on the invoice.
+     *
+     * @return \Illuminate\Support\Collection<int, InvoiceItem>
+     */
+    public function billedItems(): \Illuminate\Support\Collection
+    {
+        return $this->items->reject(fn (InvoiceItem $item) => $item->isStaffNote())->values();
+    }
+
+    /** @return list<string> every web address written on this invoice's lines (staff only) */
+    public function staffLinks(): array
+    {
+        return $this->items->flatMap(fn (InvoiceItem $item) => $item->links())->unique()->values()->all();
+    }
+
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

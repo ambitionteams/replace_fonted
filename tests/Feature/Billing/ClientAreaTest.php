@@ -145,8 +145,6 @@ class ClientAreaTest extends BillingTestCase
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['NS1.Cloudflare.com', 'ns2.cloudflare.com', '', '']])->assertSessionHas('status');
         $this->assertSame(['ns1.cloudflare.com', 'ns2.cloudflare.com'], $domain->fresh()->nameservers);
 
-        $this->put(route('dashboard.domains.auto-renew', $domain), ['auto_renew' => '0']);
-        $this->assertFalse($domain->fresh()->auto_renew);
 
         $this->post(route('dashboard.domains.renew', $domain), ['years' => 2]);
         $invoice = Invoice::sole();

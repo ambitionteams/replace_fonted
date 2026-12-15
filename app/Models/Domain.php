@@ -15,7 +15,7 @@ class Domain extends Model
         'nameservers', 'epp_code', 'registered_at', 'expires_at', 'registrar_id', 'registrar_lock', 'sync_error',
         'legacy_whmcs_domain_id', 'dns_provider_id', 'dns_zone_id', 'dns_nameservers', 'dns_synced_at', 'dns_error',
         'pending_action', 'pending_years', 'pending_since', 'manual_task', 'manual_task_at',
-        'epp_requested_at', 'epp_request_count', 'epp_sent_at', 'epp_ticket_id',
+        'epp_requested_at', 'epp_request_count', 'epp_sent_at', 'epp_ticket_id', 'mapped_at', 'mapped_by',
     ];
 
     protected $hidden = ['epp_code'];
@@ -28,6 +28,7 @@ class Domain extends Model
         'nameservers' => 'array',
         'epp_code' => 'encrypted',
         'registered_at' => 'datetime',
+        'mapped_at' => 'datetime',
         'expires_at' => 'datetime',
         'dns_nameservers' => 'array',
         'ns_live' => 'array',

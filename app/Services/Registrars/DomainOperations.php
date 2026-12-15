@@ -73,6 +73,21 @@ class DomainOperations
         return $saved !== null ? filter_var($saved, FILTER_VALIDATE_BOOLEAN) : (bool) config('registrars.clients_can_change_nameservers', false);
     }
 
+    /**
+     * Mapped (owner 2026-12-15): staff linked the domain to its registrar account at /{admin}/domains/mapping and the
+     * registrar confirmed it. Still true only while that registrar is active with an API.
+     */
+    public function isMapped(Domain $domain): bool
+    {
+        return $domain->mapped_at !== null && $domain->registrar_id !== null && $this->hasApi($domain);
+    }
+
+    /** Clients change nameservers themselves when the admin allows it for everyone, or on a mapped, active domain. */
+    public function clientCanChangeNameservers(Domain $domain): bool
+    {
+        return self::clientsCanChangeNameservers() || ($domain->status === 'active' && $this->isMapped($domain));
+    }
+
     /** True when changes to this domain reach a registrar API (an active registrar that is not a manual module). */
     public function hasApi(Domain $domain): bool
     {

@@ -53,6 +53,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   cookie, which `ResolveCurrency` middleware reads (cookie > session > default) and mirrors into the session.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
 - Prices displayed with `.price` (tabular numerals). The cart always recalculates from `PricingService`; never trust a posted amount.
+- Admin price boxes: staff type the default currency only; other-currency boxes show the converted figure (`data-auto-from`) and stay empty = auto. A multi-year domain costs the first-year price x years.
 - Promo codes are evaluated only by `Promotions::evaluate()` on priced lines (cart, checkout, and again under a lock in
   `BillingService::placeOrder()`); the discount is a negative `discount` invoice item, so GST is charged on the discounted amount.
 
@@ -107,6 +108,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   `awaiting_admin`, staff set currency + renewal price and
   complete it at `/admin/transfers/{id}` (`approve()` / `reject()`).
   `service_transfers` rows are a permanent log: never delete them. Staff view: `/admin/transfers` + the client page Transfers tab.
+- Invoice lines are printed with `$invoice->billedItems()` + `$item->publicDescription()` (web addresses are staff-only: Payment proofs page); payments with `$payment->methodLabel()` / `reference()`.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
 
 ## 4b. White-label, security and automation rules (Phase 5)
@@ -156,6 +158,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   Per extension an admin can switch buying to Automatic and pick its registrar at `/{admin}/registrars#buying` (`domain_tlds.auto_purchase`
   + `registrar_id`); transfers always stay manual. Client renewals go through `dashboard.domains.renew.form` and `Domain::renewal()`
   (grace `registrars.renewal_grace_days`, cap `registrars.max_years`).
+  **Domain mapping** (owner 2026-12-15, `/{admin}/domains/mapping`): staff link a domain to its client + registrar API account; mapped only after the registrar confirms it (`domains.mapped_at`); a mapped active domain takes NS changes from the client. No auto-renew toggle anywhere (renewal invoices still go out; staff renew by hand).
   Nameservers, DNS, lock, EPP and sync are **automatic** through the registrar API. Live NS of every domain: `domains:check-ns` (every 30 min) +
   `NameserverCheck` (ours / waiting / other / none, `domains.ns_status`), shown and filtered at `/{admin}/domains`. **BigRock** (`'manual' => true`) is the only
   registrar where NS/DNS are also done by hand (a `manual_task` is raised). Registrar modules are listed in `config/registrars.php`

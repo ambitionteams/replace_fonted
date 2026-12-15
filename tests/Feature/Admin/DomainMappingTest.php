@@ -1,0 +1,134 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\AuditLog;
+use App\Models\Domain;
+use App\Models\Registrar;
+use App\Models\User;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Tests\Feature\Billing\BillingTestCase;
+
+/** Domain mapping (owner 2026-12-15): client + registrar account, confirmed by the registrar API, then NS through the API. */
+class DomainMappingTest extends BillingTestCase
+{
+    private function namecheap(): Registrar
+    {
+        return Registrar::create([
+            'module' => 'namecheap', 'name' => 'Namecheap', 'sandbox' => true, 'is_active' => true,
+            'credentials' => ['api_user' => 'ahuser', 'api_key' => 'NCKEY', 'username' => 'ahuser', 'client_ip' => '203.0.113.5'],
+        ]);
+    }
+
+    /** Namecheap sandbox: knows only $known; getInfo answers with an expiry and two nameservers. */
+    private function fakeNamecheap(array $known): void
+    {
+        Http::fake(function (HttpRequest $r) use ($known) {
+            $command = $r['Command'] ?? '';
+            $name = $r['DomainName'] ?? (($r['SLD'] ?? '').'.'.($r['TLD'] ?? ''));
+            if (! in_array($name, $known, true)) {
+                return Http::response('<?xml version="1.0"?><ApiResponse Status="ERROR"><Errors><Error Number="2019166">Domain not found</Error></Errors></ApiResponse>');
+            }
+            $body = match ($command) {
+                'namecheap.domains.getInfo' => '<DomainGetInfoResult Status="Ok"><DomainDetails><ExpiredDate>03/15/2028</ExpiredDate></DomainDetails><DnsDetails><Nameserver>dns1.registrar-servers.com</Nameserver><Nameserver>dns2.registrar-servers.com</Nameserver></DnsDetails></DomainGetInfoResult>',
+                'namecheap.domains.getRegistrarLock' => '<DomainGetRegistrarLockResult RegistrarLockStatus="true"/>',
+                default => '',
+            };
+
+            return Http::response('<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse>'.$body.'</CommandResponse></ApiResponse>');
+        });
+    }
+
+    private function domain(User $owner, string $name, array $attrs = []): Domain
+    {
+        return Domain::create($attrs + [
+            'user_id' => $owner->id, 'name' => $name, 'tld' => substr($name, strpos($name, '.') + 1), 'status' => 'active',
+            'currency' => 'INR', 'recurring_amount' => 899, 'auto_renew' => true, 'expires_at' => now()->addMonths(5),
+            'nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in'],
+        ]);
+    }
+
+    public function test_staff_map_a_domain_to_its_client_and_registrar_then_nameservers_go_through_the_api_also_for_the_client(): void
+    {
+        config(['admin.require_two_factor' => false, 'registrars.clients_can_change_nameservers' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $old = User::factory()->billedIn()->create(['email' => 'old@client.in']);
+        $owner = User::factory()->billedIn()->create(['email' => 'owner@client.in', 'client_number' => 7788]);
+        $registrar = $this->namecheap();
+        $domain = $this->domain($old, 'brandnew.com');
+        $other = $this->domain($old, 'notmine.com');
+        $this->fakeNamecheap(['brandnew.com']);
+
+        $this->actingAs($admin)->get(route('admin.domains.mapping'))->assertOk()
+            ->assertSee('brandnew.com')->assertSee('Not mapped')->assertSee('Add and map a domain');
+        $this->get(route('admin.domains.mapping.show', [$domain, 'find' => 'owner@client']))->assertOk()->assertSee('owner@client.in');
+        $this->get(route('admin.domains.mapping.show', [$domain, 'client' => $owner->id]))->assertOk()
+            ->assertSee('Changes the owner from old@client.in');
+
+        // Not in this registrar account: not mapped.
+        $this->post(route('admin.domains.mapping.map', $other), ['user_id' => $owner->id, 'registrar_id' => $registrar->id])
+            ->assertRedirect()->assertSessionHas('error', fn ($m) => str_contains($m, 'did not confirm notmine.com'));
+        $this->assertNull($other->fresh()->mapped_at);
+
+        // In the account: mapped to the new owner, expiry and nameservers read from the registrar.
+        $this->post(route('admin.domains.mapping.map', $domain), ['user_id' => $owner->id, 'registrar_id' => $registrar->id])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'is mapped to owner@client.in'));
+        $domain->refresh();
+        $this->assertNotNull($domain->mapped_at);
+        $this->assertSame($owner->id, $domain->user_id);
+        $this->assertSame($admin->id, $domain->mapped_by);
+        $this->assertSame('2028-03-15', $domain->expires_at->toDateString());
+        $this->assertSame(['dns1.registrar-servers.com', 'dns2.registrar-servers.com'], $domain->nameservers);
+        $this->assertTrue(AuditLog::where('action', 'domain.mapped')->where('subject_id', $domain->id)->exists());
+        $this->get(route('admin.domains.mapping', ['mapped' => '1']))->assertOk()->assertSee('brandnew.com')->assertDontSee('notmine.com');
+        $this->get(route('admin.domains', ['mapped' => '1']))->assertOk()->assertSee('brandnew.com')->assertDontSee('notmine.com');
+
+        // Staff set nameservers from the mapping page: straight to Namecheap.
+        $this->put(route('admin.domains.mapping.nameservers', $domain), ['ns' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in', '', '']])
+            ->assertSessionHas('status');
+        Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.dns.setCustom' && $r['SLD'] === 'brandnew' && $r['Nameservers'] === 'ns1.ambitionhost.in,ns2.ambitionhost.in');
+        $this->assertSame(['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], $domain->fresh()->nameservers);
+        // An unmapped domain refuses.
+        $this->put(route('admin.domains.mapping.nameservers', $other), ['ns' => ['ns1.x.com', 'ns2.x.com']])->assertSessionHas('error');
+
+        // The client changes nameservers of the mapped domain themselves (the global switch is off).
+        $this->actingAs($owner)->get(route('dashboard.domains.show', $domain))->assertOk()->assertDontSee('Auto-renew')->assertSee('How renewal works');
+        $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com']])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'updated at the registry'));
+        Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.dns.setCustom' && $r['Nameservers'] === 'ns1.cloudflare.com,ns2.cloudflare.com');
+
+        // Unmapped again: the client is refused.
+        $this->actingAs($admin)->delete(route('admin.domains.mapping.unmap', $domain))->assertSessionHas('status');
+        $this->actingAs($owner)->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.other.com', 'ns2.other.com']])->assertSessionHas('error');
+    }
+
+    public function test_staff_add_a_domain_bought_at_the_registrar_and_map_it_to_a_client(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $client = User::factory()->billedIn()->create(['email' => 'shop@client.in']);
+        $registrar = $this->namecheap();
+        $this->fakeNamecheap(['outside.co.in']);
+
+        $this->actingAs($admin)->post(route('admin.domains.mapping.store'), ['name' => 'https://www.Outside.co.in/', 'email' => 'nobody@x.in', 'registrar_id' => $registrar->id])
+            ->assertSessionHasErrors('email', null, 'add');
+        $this->post(route('admin.domains.mapping.store'), ['name' => 'https://www.Outside.co.in/', 'email' => 'shop@client.in', 'registrar_id' => $registrar->id])
+            ->assertSessionHas('status');
+
+        $domain = Domain::where('name', 'outside.co.in')->firstOrFail();
+        $this->assertSame([$client->id, 'co.in', 'active'], [$domain->user_id, $domain->tld, $domain->status]);
+        $this->assertNotNull($domain->mapped_at);
+        $this->assertSame('2028-03-15', $domain->expires_at->toDateString());
+
+        // Already here: sent to its mapping page instead of a second copy.
+        $this->post(route('admin.domains.mapping.store'), ['name' => 'outside.co.in', 'email' => 'shop@client.in', 'registrar_id' => $registrar->id])
+            ->assertRedirect(route('admin.domains.mapping.show', $domain));
+        $this->assertSame(1, Domain::where('name', 'outside.co.in')->count());
+
+        // A support-only staff member can look but not map.
+        $support = User::factory()->create(['role' => 'support']);
+        $this->actingAs($support)->get(route('admin.domains.mapping'))->assertOk();
+        $this->post(route('admin.domains.mapping.map', $domain), ['user_id' => $client->id, 'registrar_id' => $registrar->id])->assertForbidden();
+    }
+}

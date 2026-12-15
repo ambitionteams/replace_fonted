@@ -192,6 +192,8 @@ return [
         'admin.domains' => 'domains.view',
         'admin.domains.show' => 'domains.view',
         'admin.domains.export' => 'domains.view',
+        'admin.domains.mapping' => 'domains.view',          // Domain mapping list (owner 2026-12-15)
+        'admin.domains.mapping.show' => 'domains.view',
         'admin.domains.epp' => 'domains.manage',            // fetch a client's EPP code from the registrar (shown once)
         'admin.domains.*' => 'domains.manage',
 

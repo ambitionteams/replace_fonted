@@ -38,6 +38,13 @@
     </x-ui.dialog.confirm>
 @endif
 
+@if ($invoice->staffLinks())
+    <x-ui.alert variant="info" icon="link" class="mb-6 print:hidden" title="Links on this invoice (staff only)">
+        <p class="mb-2">Written on a line in WHMCS (for example a payment screenshot). The client's invoice, PDF and emails never show them. All of them are listed under <a href="{{ route('admin.transactions.proofs') }}" class="font-semibold text-cobalt hover:underline">Transactions: Payment proofs</a>.</p>
+        <x-admin.staff-links :links="$invoice->staffLinks()" />
+    </x-ui.alert>
+@endif
+
 @if ($invoice->isMassPay())
     @include('invoices.mass-pay', ['linkRoute' => 'admin.invoices.show'])
 @else

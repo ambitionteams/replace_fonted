@@ -83,7 +83,7 @@ class CurrencyAndCartTest extends TestCase
         $this->postJson(route('cart.add'), ['type' => 'domain', 'domain' => 'https://www.MyBrand.co.in/', 'years' => 2])
             ->assertOk()->assertJson(['count' => 1, 'cart_url' => route('cart.index'), 'checkout_url' => route('checkout')]); // Buy now goes to checkout_url
 
-        $this->get(route('cart.index'))->assertSee('mybrand.co.in')->assertSee('₹1,248'); // 599 + 649 (live .co.in register + renew)
+        $this->get(route('cart.index'))->assertSee('mybrand.co.in')->assertSee('₹1,198'); // 2 x 599: every year at the first-year price (owner 2026-12-15)
     }
 
     public function test_domain_check_uses_rdap(): void

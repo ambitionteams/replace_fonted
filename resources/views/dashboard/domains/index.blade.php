@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'My domains'])
 
 @section('client')
-<x-ui.page-header icon="globe" tone="emerald-strong" title="My domains" description="Nameservers, DNS records, transfer codes, auto-renew and renewals.">
+<x-ui.page-header icon="globe" tone="emerald-strong" title="My domains" description="Nameservers, DNS records, transfer codes and renewals.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="arrow-right-left" :href="route('domains.transfer')">Transfer in</x-ui.button>
         <x-ui.button variant="primary" icon="search" :href="route('domains.index')">Register a domain</x-ui.button>
@@ -9,7 +9,7 @@
 </x-ui.page-header>
 
 <x-ui.table :empty="$domains->isEmpty()" label="Your domains" caption="Your domains" class="[&_caption]:sr-only">
-    <x-slot:head><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Auto-renew</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    <x-slot:head><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Renews at</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
     <x-slot:emptyState>
         <x-ui.empty-state icon="globe" title="No domains yet" description="Search for your name, or bring a domain you already own." class="border-0">
             <x-ui.button variant="primary" icon="search" :href="route('domains.index')">Find a domain</x-ui.button>
@@ -30,7 +30,7 @@
                     <x-ui.badge variant="warning" class="ml-1">Soon</x-ui.badge>
                 @endif
             </td>
-            <td>@if ($domain->auto_renew)<x-ui.badge variant="success" dot>On</x-ui.badge>@else<x-ui.badge variant="muted">Off</x-ui.badge>@endif</td>
+            <td class="whitespace-nowrap"><x-money :amount="$domain->recurring_amount" :currency="$domain->currency" />/yr</td>
             <td class="text-right">
                 <div class="flex justify-end gap-2">
                     @if ($domain->expires_at && $domain->expires_at->isBefore(now()->addDays(60)) && $domain->renewal()['open'])

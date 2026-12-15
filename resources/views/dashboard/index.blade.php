@@ -152,7 +152,6 @@
                         <p class="text-sm">
                             @if ($domain->status === 'expired')<span class="font-semibold text-danger">Expired {{ $domain->expires_at->format('j M Y') }}</span>
                             @else Expires {{ $domain->expires_at->format('j M Y') }} ({{ $domain->expires_at->diffForHumans() }})@endif
-                            · auto-renew {{ $domain->auto_renew ? 'on' : 'off' }}
                         </p>
                     </div>
                     <p class="text-sm"><x-money :amount="$domain->recurring_amount" :currency="$domain->currency" class="font-semibold text-ink" />/yr <span class="text-ink-soft">+ tax</span></p>

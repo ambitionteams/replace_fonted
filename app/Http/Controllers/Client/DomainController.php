@@ -19,7 +19,7 @@ use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 /**
- * My domains: nameservers, registrar lock, DNS records, EPP (transfer-out) code request, auto-renew and renewal.
+ * My domains: nameservers, registrar lock, DNS records, EPP (transfer-out) code request and renewal (no auto-renew toggle: renewals are invoiced and done by staff, owner 2026-12-15).
  * Changes go to the registrar through DomainOperations. With no registrar connected they are saved here and
  * applied by our team, which the page says plainly.
  * Owner rules: the EPP code is never shown from the API; after the 60-day lock the client asks and the domain team
@@ -46,7 +46,7 @@ class DomainController extends Controller
 
         return view('dashboard.domains.show', [
             'domain' => $domain,
-            'canChangeNameservers' => DomainOperations::clientsCanChangeNameservers(),
+            'canChangeNameservers' => $this->ops->clientCanChangeNameservers($domain),
             'openInvoice' => $domain->openInvoice(),
             'defaultNameservers' => $domain->expectedNameservers(),
             'records' => $domain->dnsRecords()->get(),
@@ -61,7 +61,7 @@ class DomainController extends Controller
     {
         $this->own($domain);
         abort_unless($domain->status === 'active', 404);
-        if (! DomainOperations::clientsCanChangeNameservers()) {
+        if (! $this->ops->clientCanChangeNameservers($domain)) {
             Audit::log('domain.nameservers_refused', $domain);
 
             return redirect()->to(route('dashboard.domains.show', $domain).'#h-ns')->with('error',
@@ -104,16 +104,6 @@ class DomainController extends Controller
         return back()->with('status', $locked
             ? 'Registrar lock is on. Nobody can transfer this domain away.'
             : 'Registrar lock is off. Turn it back on once your transfer is done.');
-    }
-
-    public function autoRenew(Request $request, Domain $domain): RedirectResponse
-    {
-        $this->own($domain);
-        $domain->update(['auto_renew' => $request->boolean('auto_renew')]);
-
-        return back()->with('status', $domain->auto_renew
-            ? 'Auto-renew is on. We raise a renewal invoice '.config('billing.renewal_invoice_days').' days before expiry.'
-            : 'Auto-renew is off. Renew before the expiry date to keep this domain.');
     }
 
     /**

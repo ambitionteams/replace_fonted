@@ -1,7 +1,7 @@
 @extends('layouts.admin', ['title' => 'Wallet'])
 
 @section('admin')
-<x-ui.page-header icon="wallet" tone="emerald-strong" title="Wallet" description="Every wallet movement across all clients. Add funds to any client below: a top-up always needs the payment's transaction ID, and one transaction ID can be used only once.">
+<x-ui.page-header icon="wallet" tone="emerald-strong" title="Wallet" description="Which clients have money in their wallet and how much. Add funds after the sales team has the payment: a top-up always needs the payment's transaction ID, and one transaction ID can be used only once.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.wallet.export') }}" class="inline-flex">
             @foreach (request()->only(['q', 'source']) as $k => $v)
@@ -16,11 +16,8 @@
 <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Held in wallets">
     @forelse ($totals as $row)
         @php($fromWhmcs = min((float) $row->total, max(0, (float) ($imported[$row->wallet_currency] ?? 0))))
-        <x-ui.stat :label="'Held in wallets ('.$row->wallet_currency.')'" icon="wallet" tone="emerald" :hint="$row->clients.' '.\Illuminate\Support\Str::plural('client', $row->clients)"><x-money :amount="$row->total" :currency="$row->wallet_currency" /></x-ui.stat>
-        @if ($fromWhmcs > 0)
-            <x-ui.stat :label="'Carried over from WHMCS ('.$row->wallet_currency.')'" icon="history" tone="cobalt" hint="The credit balance these clients already had in WHMCS (overpayments, refunds to credit, Add Funds there). Not added here."><x-money :amount="$fromWhmcs" :currency="$row->wallet_currency" /></x-ui.stat>
-            <x-ui.stat :label="'Added or used here ('.$row->wallet_currency.')'" icon="circle-plus" tone="violet" hint="Top-ups by your team and wallet payments in this app."><x-money :amount="(float) $row->total - $fromWhmcs" :currency="$row->wallet_currency" /></x-ui.stat>
-        @endif
+        <x-ui.stat :label="'Held in wallets ('.$row->wallet_currency.')'" icon="wallet" tone="emerald"
+            :hint="$row->clients.' '.\Illuminate\Support\Str::plural('client', $row->clients).' can pay with it'.($fromWhmcs > 0 ? ' · '.app(\App\Services\Pricing\PricingService::class)->format($fromWhmcs, $row->wallet_currency, 2).' of it is credit they already had in WHMCS' : '')"><x-money :amount="$row->total" :currency="$row->wallet_currency" /></x-ui.stat>
     @empty
         <x-ui.stat label="Held in wallets" icon="wallet" tone="emerald" value="0" hint="No client holds a wallet balance." />
     @endforelse
@@ -84,7 +81,64 @@
     </x-ui.card.content>
 </x-ui.card>
 @endcan
+<nav class="mb-4 flex flex-wrap gap-2" aria-label="Wallet views">
+    <x-ui.button :variant="$tab === 'clients' ? 'soft' : 'ghost'" icon="users" :href="route('admin.wallet')" :aria-current="$tab === 'clients' ? 'page' : null">Clients with funds ({{ number_format($holders->total()) }})</x-ui.button>
+    <x-ui.button :variant="$tab === 'history' ? 'soft' : 'ghost'" icon="history" :href="route('admin.wallet', ['tab' => 'history'])" :aria-current="$tab === 'history' ? 'page' : null">Wallet history</x-ui.button>
+</nav>
+
+@if ($tab === 'clients')
 <form method="GET" class="mb-4 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs" role="search">
+    <div class="flex flex-wrap items-end gap-3">
+        <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-md">
+            <x-ui.label for="w-who">Find a client</x-ui.label>
+            <x-ui.input id="w-who" name="who" type="search" icon="search" :value="$who" placeholder="Email, name, client # or domain" />
+        </div>
+        <div class="grid min-w-[7.5rem] gap-1.5">
+            <x-ui.label for="w-per-page-c">Rows</x-ui.label>
+            <x-ui.select id="w-per-page-c" name="per_page" :options="$perPageOptions" :selected="(string) $perPage" />
+        </div>
+        <x-ui.button variant="outline" icon="list-filter">Search</x-ui.button>
+        @if ($who !== '')<x-ui.button variant="ghost" :href="route('admin.wallet')">Reset</x-ui.button>@endif
+    </div>
+</form>
+
+<x-ui.table label="Clients with funds" :empty="$holders->isEmpty()" :empty-title="$who !== '' ? 'No client with funds matches “'.$who.'”' : 'No client has money in the wallet'" empty-icon="wallet">
+    <x-slot:head><th scope="col">Client</th><th scope="col" class="num">Balance</th><th scope="col">Where it came from</th><th scope="col">Last movement</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    @foreach ($holders as $h)
+        @php($fromWhmcs = min((float) $h->wallet_balance, max(0, (float) ($opening[$h->id] ?? 0))))
+        <tr>
+            <td class="min-w-52"><a href="{{ route('admin.clients.show', $h) }}#wallet" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $h->name }}</a><span class="block truncate text-xs" title="{{ $h->email }}">{{ $h->email }}@if ($h->client_number) · #{{ $h->client_number }}@endif</span></td>
+            <td class="num whitespace-nowrap font-semibold text-emerald-strong"><x-money :amount="$h->wallet_balance" :currency="$h->wallet_currency ?? 'INR'" /></td>
+            <td class="text-sm">
+                @if ($fromWhmcs >= (float) $h->wallet_balance - 0.005)
+                    <x-ui.badge variant="muted">WHMCS credit</x-ui.badge>
+                @elseif ($fromWhmcs > 0)
+                    <x-ui.badge variant="muted">WHMCS credit <x-money :amount="$fromWhmcs" :currency="$h->wallet_currency ?? 'INR'" /></x-ui.badge> <x-ui.badge variant="success">Added here</x-ui.badge>
+                @else
+                    <x-ui.badge variant="success">Added here</x-ui.badge>
+                @endif
+            </td>
+            <td class="whitespace-nowrap text-sm">{{ isset($lastMove[$h->id]) ? \Illuminate\Support\Carbon::parse($lastMove[$h->id])->format('j M Y') : '—' }}</td>
+            <td class="text-right">
+                <div class="flex justify-end gap-2">
+                    @can('wallet.topup')<x-ui.button size="sm" variant="soft" icon="circle-plus" :href="route('admin.wallet', ['client' => $h->id]).'#add-funds'">Add funds</x-ui.button>@endcan
+                    <x-ui.button size="sm" variant="ghost" icon="history" :href="route('admin.wallet', ['tab' => 'history', 'q' => $h->email])">History</x-ui.button>
+                </div>
+            </td>
+        </tr>
+    @endforeach
+</x-ui.table>
+
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <p class="text-sm text-ink-soft">
+        Showing <span class="font-semibold text-ink">{{ $holders->firstItem() ?? 0 }}–{{ $holders->lastItem() ?? 0 }}</span>
+        of <span class="font-semibold text-ink">{{ number_format($holders->total()) }}</span> clients with funds
+    </p>
+    <div>{{ $holders->links('admin.partials.pager') }}</div>
+</div>
+@else
+<form method="GET" class="mb-4 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs" role="search">
+    <input type="hidden" name="tab" value="history">
     <div class="flex flex-wrap items-end gap-3">
         <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-md">
             <x-ui.label for="w-q">Client or transaction ID</x-ui.label>
@@ -92,17 +146,17 @@
         </div>
         <div class="grid min-w-[9.5rem] gap-1.5">
             <x-ui.label for="w-source">Type</x-ui.label>
-            <x-ui.select id="w-source" name="source" :options="['' => 'All'] + \App\Models\WalletTransaction::SOURCES" :selected="request('source')" />
+            <x-ui.select id="w-source" name="source" :options="['' => 'All made here'] + \App\Models\WalletTransaction::SOURCES" :selected="request('source')" />
         </div>
         <div class="grid min-w-[7.5rem] gap-1.5">
             <x-ui.label for="w-per-page">Rows</x-ui.label>
             <x-ui.select id="w-per-page" name="per_page" :options="$perPageOptions" :selected="(string) $perPage" />
         </div>
         <x-ui.button variant="outline" icon="list-filter">Filter</x-ui.button>
-        @if (filled(request('q')) || filled(request('source')))<x-ui.button variant="ghost" :href="route('admin.wallet')">Reset</x-ui.button>@endif
+        @if (filled(request('q')) || filled(request('source')))<x-ui.button variant="ghost" :href="route('admin.wallet', ['tab' => 'history'])">Reset</x-ui.button>@endif
     </div>
+    <p class="mt-2 text-xs">Credit balances carried over from WHMCS are not listed here: choose the type “{{ \App\Models\WalletTransaction::SOURCES['imported'] }}” to see them.</p>
 </form>
-
 <x-ui.table label="Wallet transactions" :empty="$transactions->isEmpty()" empty-title="No wallet transactions yet" empty-icon="wallet">
     <x-slot:head><th scope="col">Date</th><th scope="col">Client</th><th scope="col">Type</th><th scope="col">Transaction ID / note</th><th scope="col">By</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance</th></x-slot:head>
     @foreach ($transactions as $t)
@@ -125,4 +179,5 @@
     </p>
     <div>{{ $transactions->links('admin.partials.pager') }}</div>
 </div>
+@endif
 @endsection

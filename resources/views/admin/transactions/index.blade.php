@@ -36,7 +36,7 @@
 </form>
 
 <x-ui.table label="Transactions" :empty="$rows->isEmpty()" :empty-title="filled(request('q')) ? 'Nothing found for “'.request('q').'”' : 'No transactions yet'" empty-icon="arrow-left-right">
-    <x-slot:head><th scope="col">Date</th><th scope="col">Client</th><th scope="col">For</th><th scope="col">Method</th><th scope="col">Transaction ID</th><th scope="col">By</th><th scope="col">Status</th><th scope="col" class="num">Amount</th></x-slot:head>
+    <x-slot:head><th scope="col">Date</th><th scope="col">Client</th><th scope="col">Invoice &amp; proof</th><th scope="col">Method</th><th scope="col">Transaction ID</th><th scope="col">By</th><th scope="col">Status</th><th scope="col" class="num">Amount</th></x-slot:head>
     @foreach ($rows as $r)
         <tr>
             <td class="whitespace-nowrap">{{ $r->created_at->format('j M Y, H:i') }}</td>
@@ -44,6 +44,7 @@
             <td class="whitespace-nowrap text-sm">
                 @if ($r->invoice)
                     <a href="{{ route('admin.invoices.show', $r->invoice) }}" class="font-medium text-cobalt hover:underline">{{ $r->invoice->displayNumber() }}</a>
+                    @if ($r->proofs)<x-admin.staff-links :links="$r->proofs" class="mt-1 max-w-[12rem] text-xs" />@endif
                 @elseif ($r->kind === 'wallet')
                     Wallet
                 @endif

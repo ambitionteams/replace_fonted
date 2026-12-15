@@ -50,7 +50,7 @@ class DomainController extends Controller
             'expiring30' => Domain::where('status', 'active')
                 ->whereBetween('expires_at', [now()->startOfDay(), now()->addDays(30)->endOfDay()])
                 ->count(),
-            'autoRenewCount' => Domain::where('status', 'active')->where('auto_renew', true)->count(),
+            'mappedCount' => Domain::where('status', 'active')->whereNotNull('mapped_at')->whereNotNull('registrar_id')->count(),
             'waiting' => Domain::whereNotNull('pending_action')->count(),
             'tasks' => Domain::whereNotNull('manual_task')->count(),
             'eppRequests' => Domain::whereNotNull('epp_requested_at')->count(),
@@ -111,7 +111,11 @@ class DomainController extends Controller
             'recurring_amount' => round((float) $data['recurring_amount'], 2),
             'auto_renew' => $request->boolean('auto_renew'),
             'registrar_lock' => $newLock,
-        ])->save();
+        ]);
+        if ($domain->isDirty('registrar_id')) {
+            $domain->mapped_at = null; // another registrar: map it again at Domain mapping
+        }
+        $domain->save();
 
         Audit::log('domain.admin_updated', $domain, [
             'status' => $domain->status,
@@ -133,7 +137,7 @@ class DomainController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in([
                 'sync', 'mark_active', 'mark_renewed', 'task_done', 'expiry', 'api_purchase',
-                'epp_sent', 'nameservers', 'toggle_auto_renew', 'toggle_lock', 'check_ns',
+                'epp_sent', 'nameservers', 'toggle_lock', 'check_ns',
             ])],
             'registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
             'expires_at' => ['required_if:action,expiry', 'required_if:action,mark_active', 'nullable', 'date'],
@@ -164,7 +168,6 @@ class DomainController extends Controller
             'expiry' => [(bool) $domain->forceFill(['expires_at' => $expires])->save(), null],
             'epp_sent' => $epp->markSent($domain, $request->user()) ? [true, null] : [false, 'There is no open EPP code request for this domain.'],
             'nameservers' => $this->setNameservers($ops, $domain, $ns),
-            'toggle_auto_renew' => [(bool) $domain->forceFill(['auto_renew' => ! $domain->auto_renew])->save(), null],
             'toggle_lock' => $this->toggleLock($ops, $domain),
             'check_ns' => [true, 'live nameservers checked. '.NameserverCheck::LABELS[app(NameserverCheck::class)->check($domain)][0].': '.(implode(', ', (array) $domain->ns_live) ?: 'public DNS gives no nameservers')],
         };
@@ -179,7 +182,6 @@ class DomainController extends Controller
             'expiry' => 'expiry date saved',
             'epp_sent' => 'EPP code request closed',
             'nameservers' => 'nameservers saved',
-            'toggle_auto_renew' => 'auto-renew turned '.($domain->fresh()->auto_renew ? 'on' : 'off'),
             'toggle_lock' => 'registrar lock turned '.($domain->fresh()->registrar_lock ? 'on' : 'off'),
             'check_ns' => (string) $message,
         ][$data['action']];
@@ -190,7 +192,7 @@ class DomainController extends Controller
     public function bulk(Request $request, DomainOperations $ops): RedirectResponse
     {
         $data = $request->validate([
-            'bulk_action' => ['required', Rule::in(['auto_renew_on', 'auto_renew_off', 'lock_on', 'lock_off', 'sync', 'check_ns'])],
+            'bulk_action' => ['required', Rule::in(['lock_on', 'lock_off', 'sync', 'check_ns'])],
             'ids' => ['required', 'array', 'min:1', 'max:250'],
             'ids.*' => ['integer', Rule::exists('domains', 'id')],
         ], ['ids.required' => 'Tick at least one domain first.']);
@@ -201,8 +203,6 @@ class DomainController extends Controller
 
         foreach ($domains as $domain) {
             $ok = match ($data['bulk_action']) {
-                'auto_renew_on' => (bool) $domain->forceFill(['auto_renew' => true])->save(),
-                'auto_renew_off' => (bool) $domain->forceFill(['auto_renew' => false])->save(),
                 'lock_on' => $this->applyLock($ops, $domain, true),
                 'lock_off' => $this->applyLock($ops, $domain, false),
                 'sync' => $ops->sync($domain)[0],
@@ -229,7 +229,7 @@ class DomainController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request)->with('dnsProvider');
-        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld'])]);
+        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'mapped', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld'])]);
 
         $from = $this->day($request, 'from');
         $to = $this->day($request, 'to');
@@ -243,7 +243,7 @@ class DomainController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, [
                 'ID', 'Domain', 'TLD', 'Client #', 'Client Name', 'Client Email', 'Client Phone', 'Registrar', 'Status',
-                'Registered Date', 'Expiry Date', 'Auto-Renew', 'Registrar Lock', 'First Payment',
+                'Registered Date', 'Expiry Date', 'Renewal Invoice', 'Registrar Lock', 'First Payment',
                 'Recurring Amount', 'Currency', 'Nameservers', 'DNS Provider', 'Pending Action', 'Live Nameservers', 'Nameserver Check', 'Checked At',
             ]);
 
@@ -332,7 +332,8 @@ class DomainController extends Controller
             ->when($request->query('registrar'), function ($query, $reg) {
                 $reg === 'none' ? $query->whereNull('registrar_id') : $query->where('registrar_id', (int) $reg);
             })
-            ->when($request->filled('auto_renew'), fn ($query) => $query->where('auto_renew', $request->query('auto_renew') === '1'))
+            ->when($request->query('mapped') === '1', fn ($query) => $query->whereNotNull('mapped_at')->whereNotNull('registrar_id'))
+            ->when($request->query('mapped') === '0', fn ($query) => $query->where(fn ($w) => $w->whereNull('mapped_at')->orWhereNull('registrar_id')))
             ->when($request->query('expiring'), function ($query, $exp) {
                 match ($exp) {
                     '7' => $query->whereBetween('expires_at', [now()->startOfDay(), now()->addDays(7)->endOfDay()]),

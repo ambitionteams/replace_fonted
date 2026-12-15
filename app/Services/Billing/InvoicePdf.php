@@ -133,8 +133,8 @@ class InvoicePdf
         $this->y += 12;
         $this->drawTableHeader();
 
-        foreach ($invoice->items as $idx => $item) {
-            $descLines = $this->wrap((string) $item->description, 72);
+        foreach ($invoice->billedItems() as $idx => $item) {
+            $descLines = $this->wrap($item->publicDescription(), 72);
             $rowHeight = max(20.0, count($descLines) * 13.0 + 8.0);
             if ($this->y + $rowHeight > 740) {
                 $this->newPage();

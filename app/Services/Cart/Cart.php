@@ -204,8 +204,8 @@ class Cart
                 if ($first === null) {
                     continue;
                 }
-                // Transfer price includes one year; extra years are charged at the renewal rate.
-                $amount = $first + max(0, $item['years'] - 1) * $renew;
+                // Owner 2026-12-15: every year of a new registration / transfer costs the first-year price (2 years = 2 x 1 year).
+                $amount = $first * max(1, (int) $item['years']);
                 $lines[] = $choice + [
                     'id' => $id,
                     'title' => $item['domain'],

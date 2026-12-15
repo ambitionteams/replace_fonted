@@ -23,7 +23,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class TransactionController extends Controller
 {
-    public const KINDS = ['' => 'All', 'invoice' => 'Invoice payments', 'wallet' => 'Wallet top-ups & adjustments'];
+    // WHMCS credit balances carried over at import are not payments: listed only when asked for ("opening"), totalled on /admin/wallet.
+    public const KINDS = ['' => 'All payments', 'invoice' => 'Invoice payments', 'wallet' => 'Wallet top-ups & adjustments', 'opening' => 'WHMCS opening balances (not payments)'];
 
     public const STATUSES = ['' => 'Paid & failed', 'captured' => 'Paid', 'failed' => 'Failed', 'created' => 'Started, not paid'];
 
@@ -35,6 +36,31 @@ class TransactionController extends Controller
 
         return view('admin.transactions.index', [
             'rows' => $rows,
+            'page' => $page,
+            'perPage' => $perPage,
+            'perPageOptions' => AdminTable::perPageOptions(),
+        ]);
+    }
+
+    /**
+     * Payment proofs (owner 2026-12-15): every invoice with a web address written on a line (WHMCS staff pasted payment
+     * screenshot links there), next to its number, client, amount and payment. Clients never see these links.
+     */
+    public function proofs(Request $request): View
+    {
+        $q = trim((string) $request->query('q'));
+        $perPage = AdminTable::perPage($request);
+        $page = Invoice::query()
+            ->whereHas('items', fn ($w) => $w->withLink())
+            ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('number', 'like', '%'.addcslashes($q, '%_\\').'%')
+                ->orWhereIn('user_id', User::query()->search($q)->select('id'))
+                ->orWhereHas('items', fn ($i) => $i->where('description', 'like', '%'.addcslashes($q, '%_\\').'%'))
+                ->when(preg_match('/^\d+$/', $q), fn ($x) => $x->orWhere('id', (int) $q)->orWhere('legacy_whmcs_invoice_id', (int) $q))))
+            ->with(['user', 'items', 'payments' => fn ($p) => $p->where('status', 'captured')])
+            ->orderByDesc('id')
+            ->paginate($perPage)->withQueryString();
+
+        return view('admin.transactions.proofs', [
             'page' => $page,
             'perPage' => $perPage,
             'perPageOptions' => AdminTable::perPageOptions(),
@@ -85,13 +111,14 @@ class TransactionController extends Controller
         $wallet = DB::table('wallet_transactions')
             ->selectRaw("'wallet' as kind, id as row_id, created_at, user_id, invoice_id, method, reference, amount, currency, 'captured' as status, CASE WHEN type = 'credit' THEN 'in' ELSE 'out' END as direction, staff_id, note, source")
             ->where('source', '!=', 'invoice')
+            ->when($kind === 'opening', fn ($w) => $w->where('source', 'imported'), fn ($w) => $w->where('source', '!=', 'imported'))
             ->when($status !== '' && $status !== 'captured', fn ($w) => $w->whereRaw('1 = 0'))
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('reference', 'like', $like)->orWhere('note', 'like', $like)
                 ->orWhereIn('user_id', $users)->orWhereIn('invoice_id', $invoices)));
 
         $union = match ($kind) {
             'invoice' => $payments,
-            'wallet' => $wallet,
+            'wallet', 'opening' => $wallet,
             default => $payments->unionAll($wallet),
         };
 
@@ -131,8 +158,13 @@ class TransactionController extends Controller
         $lineIds = DB::table('invoice_items')->whereIn('invoice_id', $rows->where('kind', 'invoice')->where('method', 'whmcs')->pluck('invoice_id')->filter()->unique())
             ->where(fn ($w) => $w->where('description', 'like', 'pay\\_%')->orWhere('description', 'like', 'txn\\_%'))->pluck('description', 'invoice_id');
 
-        return $rows->map(function ($r) use ($users, $invoices, $payload, $lineIds) {
+        // Links WHMCS staff wrote on the invoice (payment screenshots): shown beside the payment, staff only.
+        $proofs = \App\Models\InvoiceItem::query()->withLink()->whereIn('invoice_id', $invoices->keys())->get(['invoice_id', 'description', 'amount'])
+            ->groupBy('invoice_id')->map(fn ($items) => $items->flatMap->links()->unique()->values()->all());
+
+        return $rows->map(function ($r) use ($users, $invoices, $payload, $lineIds, $proofs) {
             $r->by_label = null;
+            $r->proofs = $r->invoice_id ? ($proofs[$r->invoice_id] ?? []) : [];
             $r->user = $users[$r->user_id] ?? null;
             $r->staff = $r->staff_id ? ($users[$r->staff_id] ?? null) : null;
             $r->invoice = $r->invoice_id ? ($invoices[$r->invoice_id] ?? null) : null;

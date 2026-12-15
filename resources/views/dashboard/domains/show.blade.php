@@ -11,7 +11,6 @@
     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$domain->status" />
         @if ($domain->expires_at)<span>Expires {{ $domain->expires_at->format('j M Y') }}</span>@endif
-        <span aria-hidden="true">·</span><span>Auto-renew {{ $domain->auto_renew ? 'on' : 'off' }}</span>
     </p>
     <x-slot:actions>
         <x-ui.button variant="outline" icon="life-buoy" :href="route('dashboard.tickets.create')">Get help</x-ui.button>
@@ -46,13 +45,10 @@
                 <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt class="text-sm">Renewal price</dt><dd class="mt-0.5 font-semibold text-ink"><x-money :amount="$domain->recurring_amount" :currency="$domain->currency" />/yr <span class="font-normal text-ink-soft">+ tax</span></dd></div>
             </dl>
 
-            <form method="POST" action="{{ route('dashboard.domains.auto-renew', $domain) }}" class="rounded-lg border border-line-sky px-4 py-3">
-                @csrf @method('PUT')
-                <input type="hidden" name="auto_renew" value="0">
-                <x-ui.switch id="auto-renew" name="auto_renew" value="1" data-autosubmit :checked="$domain->auto_renew" label="Auto-renew"
-                             :description="'We raise a renewal invoice '.config('billing.renewal_invoice_days').' days before expiry.'" />
-                <noscript><x-ui.button size="sm" variant="secondary" class="mt-3">Save</x-ui.button></noscript>
-            </form>
+            <div class="rounded-lg border border-line-sky px-4 py-3 text-sm">
+                <p class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="calendar-clock" class="size-4 text-cobalt" />How renewal works</p>
+                <p class="mt-1">We send you a renewal invoice {{ config('billing.renewal_invoice_days') }} days before expiry. Pay it, or renew early for more years below, and our domain team renews it at the registry. Nothing is charged without you.</p>
+            </div>
 
             @php $renewal = $domain->renewal(); @endphp
             @if ($openInvoice)

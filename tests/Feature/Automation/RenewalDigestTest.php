@@ -51,7 +51,7 @@ class RenewalDigestTest extends BillingTestCase
         $this->assertStringContainsString('asha@shop.test', $text);
         $this->assertStringContainsString('ashashop.in', $text);
         $this->assertStringContainsString('ravi-blog.com', $text);
-        $this->assertStringContainsString('auto-renew off', $text);
+        $this->assertStringContainsString('no renewal invoice', $text);
         $this->assertStringContainsString('ravi-shop.in', $text);
         $this->assertStringContainsString('Next 7 days: 0 invoices due, 1 domains expire.', $text);
         $this->assertStringNotContainsString('PAID-1', $text);

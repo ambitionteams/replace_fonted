@@ -9,6 +9,7 @@
 <x-ui.page-header :title="$domain->name" icon="globe" :breadcrumb="[['Domains', route('admin.domains')], [$domain->name]]"
                   :description="'Owned by '.$domain->user->name.' ('.$domain->user->email.')'.($domain->user->client_number ? ' · Client #'.$domain->user->client_number : '')">
     <x-slot:actions>
+        <x-ui.button variant="outline" icon="link-2" :href="route('admin.domains.mapping.show', $domain)">{{ $domain->mapped_at ? 'Mapped: nameservers' : 'Map to registrar' }}</x-ui.button>
         @if (auth()->user()->hasPermission('dns.view'))
             <x-ui.button variant="outline" icon="network" :href="route('admin.dns.show', $domain)">DNS Zone Editor</x-ui.button>
         @endif
@@ -104,7 +105,7 @@
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
     <div class="grid gap-6">
         {{-- WHMCS-style registration, registrar & billing editor --}}
-        <x-ui.card title="Registration, registrar & billing" description="Update the assigned registrar, dates, renewal pricing, auto-renew and registrar lock.">
+        <x-ui.card title="Registration, registrar & billing" description="Update the assigned registrar, dates, renewal pricing, renewal invoice and registrar lock.">
             <form method="POST" action="{{ route('admin.domains.update', $domain) }}" class="grid gap-5" novalidate>
                 @csrf @method('PUT')
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -125,7 +126,7 @@
                     <x-ui.field name="recurring_amount" :label="'Recurring / yr ('.$domain->currency.')'" type="number" step="0.01" min="0" required :value="$domain->recurring_amount" />
                 </div>
                 <div class="grid gap-4 border-t border-line-sky pt-4 sm:grid-cols-2">
-                    <x-ui.switch id="d-autorenew" name="auto_renew" value="1" label="Auto-renew" description="Raises renewal invoice automatically before expiry." :checked="old('auto_renew', $domain->auto_renew)" />
+                    <x-ui.switch id="d-autorenew" name="auto_renew" value="1" label="Send renewal invoice" description="The client gets a renewal invoice before expiry. Renewing at the registrar is always done by your team after payment." :checked="old('auto_renew', $domain->auto_renew)" />
                     <x-ui.switch id="d-lock" name="registrar_lock" value="1" label="Registrar lock" description="Prevents unauthorized transfers; syncs with API registrar." :checked="old('registrar_lock', $domain->registrar_lock)" />
                 </div>
                 <div>

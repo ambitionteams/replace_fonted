@@ -30,7 +30,24 @@ class WalletController extends Controller
         $find = trim((string) $request->query('find'));
         $client = $request->filled('client') ? User::where('role', 'client')->find((int) $request->query('client')) : null;
 
+        // Two views (owner 2026-12-15): "Clients with funds" (who holds how much, the point of the wallet) and the
+        // movement history. WHMCS opening balances are not movements made here: listed only with source=imported.
+        $tab = $request->query('tab') === 'history' || $request->filled('q') || $request->filled('source') ? 'history' : 'clients';
+        $who = trim((string) $request->query('who'));
+        $holders = User::where('wallet_balance', '>', 0)
+            ->when($who !== '', fn ($w) => $w->search($who))
+            ->orderByDesc('wallet_balance')->orderBy('name')
+            ->paginate($perPage, ['*'], 'clients_page')->withQueryString();
+        $opening = WalletTransaction::where('source', 'imported')->whereIn('user_id', $holders->pluck('id'))->groupBy('user_id')
+            ->select('user_id', DB::raw("SUM(CASE WHEN type = 'credit' THEN amount ELSE -amount END) as total"))->pluck('total', 'user_id');
+        $lastMove = WalletTransaction::whereIn('user_id', $holders->pluck('id'))->groupBy('user_id')->select('user_id', DB::raw('MAX(created_at) as at'))->pluck('at', 'user_id');
+
         return view('admin.wallet.index', [
+            'tab' => $tab,
+            'who' => $who,
+            'holders' => $holders,
+            'opening' => $opening,
+            'lastMove' => $lastMove,
             'find' => $find,
             'matches' => $find !== '' && ! $client ? User::where('role', 'client')->search($find)->orderBy('name')->limit(20)->get() : collect(),
             'fundClient' => $client,
@@ -117,7 +134,7 @@ class WalletController extends Controller
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
                 ->where('reference', 'like', "%{$q}%")
                 ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))))
-            ->when($request->query('source'), fn ($query, $source) => $query->where('source', $source))
+            ->when($request->query('source'), fn ($query, $source) => $query->where('source', $source), fn ($query) => $query->where('source', '!=', 'imported'))
             ->latest('id');
     }
 }

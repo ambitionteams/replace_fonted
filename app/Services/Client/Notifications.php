@@ -36,10 +36,10 @@ class Notifications
             $items->push(['tone' => 'bad', 'icon' => 'server-off', 'text' => $service->name().' is suspended'.($service->suspension_reason ? ': '.$service->suspension_reason : '').'.', 'url' => route('dashboard.services.show', $service)]);
         }
 
-        $domains = $user->domains()->where('status', 'active')->where('auto_renew', false)
+        $domains = $user->domains()->where('status', 'active')
             ->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDays(30))->orderBy('expires_at')->get();
         foreach ($domains as $domain) {
-            $items->push(['tone' => 'warn', 'icon' => 'globe', 'text' => $domain->name.' expires '.$domain->expires_at->diffForHumans().' and auto-renew is off.', 'url' => route('dashboard.domains.show', $domain)]);
+            $items->push(['tone' => 'warn', 'icon' => 'globe', 'text' => $domain->name.' expires '.$domain->expires_at->diffForHumans().'. Renew it before then to keep it.', 'url' => route('dashboard.domains.show', $domain)]);
         }
 
         foreach ($user->tickets()->where('status', 'answered')->latest('last_reply_at')->take(5)->get() as $ticket) {

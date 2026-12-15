@@ -210,7 +210,7 @@ class OrdersTest extends BillingTestCase
         $client = User::factory()->billedIn('29')->create(); // Karnataka: IGST
         $admin = $this->admin();
         $quote = $this->pricing()->quote('shared-plus', 'annually', 'INR');
-        $domainPrice = $this->pricing()->tldPrice('co.in', 'register', 'INR') + $this->pricing()->tldPrice('co.in', 'renew', 'INR');
+        $domainPrice = 2 * $this->pricing()->tldPrice('co.in', 'register', 'INR'); // 2 years at the first-year price
 
         $this->actingAs($admin)->get(route('admin.orders.create', ['find' => $client->email]))->assertOk()->assertSee($client->name);
         $this->get(route('admin.orders.create', ['client' => $client->id]))->assertOk()->assertSee('Place order');
