@@ -45,6 +45,25 @@ final class WhmcsSync
         return ImportRun::where('dry_run', false)->where('options->sync', true)->latest('id')->first();
     }
 
+    /**
+     * Where an incremental sync starts: the oldest of the latest finished (non-dry) runs that covered each step, one day
+     * back (WHMCS stores local time and a run takes a while). Null = some step was never brought over: read everything.
+     */
+    public static function since(): ?\Illuminate\Support\Carbon
+    {
+        $runs = ImportRun::where('dry_run', false)->where('status', 'completed')->latest('id')->limit(200)->get(['id', 'options', 'started_at']);
+        $oldest = null;
+        foreach (\App\Services\Whmcs\WhmcsImporter::STEPS as $step) {
+            $run = $runs->first(fn (ImportRun $r) => in_array($step, (array) ($r->options['steps'] ?? []), true));
+            if (! $run || ! $run->started_at) {
+                return null;
+            }
+            $oldest = $oldest && $oldest->lt($run->started_at) ? $oldest : $run->started_at;
+        }
+
+        return $oldest?->copy()->subDay();
+    }
+
     /** An import or sync started in the last hour that has not finished. */
     public static function busy(): bool
     {

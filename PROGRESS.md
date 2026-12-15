@@ -296,6 +296,11 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Live sync reads only changes (owner, 2026-12-15)
+- Owner verify after the full import: clients -1 (no email), services -199 (unmapped), domains OK, refunded OK, invoices -19 / payments -3 / tickets -2 = made in WHMCS after the import (what live sync brings).
+- `WhmcsSync::since()` = oldest of the latest completed run per step, minus 1 day; `WhmcsImporter::run(..., since:)` + `changed()` filters each step: new WHMCS ids, `updated_at` (when the table has it), `datepaid`, every unpaid invoice (there or here), payments by `date`, tickets by `date` / `lastreply`; services without `updated_at` are read whole (~10k). `whmcs:sync --full` reads everything. Run options keep `since`. Test `test_live_sync_reads_only_what_changed_since_the_last_full_pass`.
+- **Owner next:** git pull + optimize:clear, then Live sync On, Every hour; Special Plan (63) + VPS mapping still open; then Razorpay keys.
+
 ### Invoices without SAC, readable WHMCS transactions, whmcs:verify (owner, 2026-12-15)
 - SAC column removed from the invoice page, the PDF (`InvoicePdf`, description wider) and quote pages (owner: "SAC इनवॉइस में नहीं").
 - `/admin/transactions`: imported payments show the WHMCS gateway (`TransactionController::whmcsGateway()`: Razorpay, Bank transfer, …), the real transaction id (payload `transaction_id`, else a `pay_…`/`txn_…` invoice line), By = "Paid in WHMCS"; searchable by that id. The WHMCS credit line is "Opening balance (WHMCS credit)", By "Carried over from WHMCS" (no internal WHMCS-CREDIT key), so it no longer looks like funds we added.

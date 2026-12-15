@@ -7,7 +7,7 @@ use App\Support\WhmcsSync as Sync;
 use Illuminate\Console\Command;
 
 /**
- * php artisan whmcs:sync [--force]
+ * php artisan whmcs:sync [--force] [--full]
  *
  * Scheduled every minute; does work only when "Sync now" was pressed at /{admin}/migrate-whmcs, or the live sync is on
  * there and its interval has passed (--force: now, even when off). Runs the same idempotent import as whmcs:import, at low CPU priority with a short
@@ -15,7 +15,7 @@ use Illuminate\Console\Command;
  */
 class WhmcsSync extends Command
 {
-    protected $signature = 'whmcs:sync {--force : Sync now, even when the live sync is off or not due}';
+    protected $signature = 'whmcs:sync {--force : Sync now, even when the live sync is off or not due} {--full : Read every row, not only what changed}';
 
     protected $description = 'Bring changes made in WHMCS (clients, services, domains, invoices, payments, tickets) into this app';
 
@@ -47,7 +47,10 @@ class WhmcsSync extends Command
             @proc_nice(10); // the website's PHP and web server go first
         }
         $pause = max(0, (int) config('whmcs.sync_pause_ms', 200)) * 1000;
-        $run = $importer->run(WhmcsImporter::STEPS, (int) config('whmcs.chunk'), false, fn () => $pause && usleep($pause), null, sync: true);
+        // Only what changed in WHMCS since the last full pass of each step (a minute or two), unless --full.
+        $since = $this->option('full') ? null : Sync::since();
+        $this->line($since ? 'Reading WHMCS changes since '.$since->toDateTimeString().'.' : 'Reading every WHMCS row (full sync).');
+        $run = $importer->run(WhmcsImporter::STEPS, (int) config('whmcs.chunk'), false, fn () => $pause && usleep($pause), null, sync: true, since: $since);
 
         $t = $run->totals();
         $this->info("Sync #{$run->id} {$run->status}: {$t['created']} created, {$t['updated']} checked/updated, {$t['skipped']} skipped, {$t['errors']} errors.");

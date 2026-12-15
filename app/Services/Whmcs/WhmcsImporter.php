@@ -64,6 +64,9 @@ class WhmcsImporter
 
     private array $counts = [];
 
+    /** Live sync: read only rows changed since this time (null = every row). */
+    private ?Carbon $since = null;
+
     private array $log = [];
 
     /** @var array<int, string> WHMCS currency id => our code */
@@ -129,8 +132,9 @@ class WhmcsImporter
     /**
      * @param  list<string>  $steps
      */
-    public function run(array $steps = self::STEPS, int $chunk = 500, bool $dryRun = false, ?callable $progress = null, ?int $userId = null, bool $sync = false): ImportRun
+    public function run(array $steps = self::STEPS, int $chunk = 500, bool $dryRun = false, ?callable $progress = null, ?int $userId = null, bool $sync = false, ?\DateTimeInterface $since = null): ImportRun
     {
+        $this->since = $since ? Carbon::instance($since) : null;
         $steps = array_values(array_intersect(self::STEPS, $steps));
         if (! in_array('currencies', $steps, true)) {
             array_unshift($steps, 'currencies'); // every later step needs the currency map
@@ -141,7 +145,7 @@ class WhmcsImporter
 
         $run = ImportRun::create([
             'user_id' => $userId, 'status' => 'running', 'dry_run' => $dryRun,
-            'options' => ['steps' => $steps, 'chunk' => $chunk] + ($sync ? ['sync' => true] : []), 'started_at' => now(),
+            'options' => ['steps' => $steps, 'chunk' => $chunk] + ($sync ? ['sync' => true] : []) + ($this->since ? ['since' => $this->since->toDateTimeString()] : []), 'started_at' => now(),
         ]);
 
         if ($dryRun) {
@@ -191,13 +195,13 @@ class WhmcsImporter
         $hasUsers = $schema->hasTable('tblusers_clients') && $schema->hasTable('tblusers');
         $hasTaxId = $schema->hasColumn('tblclients', 'tax_id');
         $hasCredit = $schema->hasColumn('tblclients', 'credit');
-        $total = $src->table('tblclients')->count();
+        $total = $this->changed($src->table('tblclients'), 'tblclients')->count();
         // Accounts made here before the import that hold a WHMCS id as their client number move above every WHMCS id.
         $floor = max((int) $src->table('tblclients')->max('id'), (int) User::max('client_number'));
         $wallet = app(WalletService::class);
         $done = 0;
 
-        $src->table('tblclients')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $hasUsers, $hasTaxId, $hasCredit, $wallet, $total, &$floor, &$done) {
+        $this->changed($src->table('tblclients'), 'tblclients')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $hasUsers, $hasTaxId, $hasCredit, $wallet, $total, &$floor, &$done) {
             // WHMCS 8 keeps logins in tblusers (the owner of each client account); older versions in tblclients.password.
             $ownerPasswords = $hasUsers
                 ? $src->table('tblusers_clients as uc')->join('tblusers as u', 'u.id', '=', 'uc.auth_user_id')
@@ -371,12 +375,12 @@ class WhmcsImporter
         $hasPassword = $schema->hasColumn('tblhosting', 'password');
         $hasIp = $schema->hasColumn('tblhosting', 'dedicatedip');
         $crypt = filled(config('whmcs.cc_encryption_hash')) ? new WhmcsCrypt((string) config('whmcs.cc_encryption_hash')) : null;
-        $total = $src->table('tblhosting')->count();
+        $total = $this->changed($src->table('tblhosting'), 'tblhosting')->count();
         $done = 0;
         $unmapped = [];
         $passwords = ['copied' => 0, 'unreadable' => 0, 'no_key' => 0];
 
-        $src->table('tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, $total, &$done, &$unmapped, &$passwords) {
+        $this->changed($src->table('tblhosting'), 'tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, $total, &$done, &$unmapped, &$passwords) {
             DB::transaction(function () use ($rows, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, &$unmapped, &$passwords) {
                 $users = $this->usersFor($rows->pluck('userid'));
                 $existing = Service::whereIn('legacy_whmcs_service_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_service_id');
@@ -472,11 +476,11 @@ class WhmcsImporter
         $registrars = Registrar::pluck('id', 'module')->all();
         $moduleMap = config('whmcs.registrars', []);
         $hasFirst = $src->getSchemaBuilder()->hasColumn('tbldomains', 'firstpaymentamount');
-        $total = $src->table('tbldomains')->count();
+        $total = $this->changed($src->table('tbldomains'), 'tbldomains')->count();
         $done = 0;
         $unknown = [];
 
-        $src->table('tbldomains')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($registrars, $moduleMap, $hasFirst, $total, &$done, &$unknown) {
+        $this->changed($src->table('tbldomains'), 'tbldomains')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($registrars, $moduleMap, $hasFirst, $total, &$done, &$unknown) {
             DB::transaction(function () use ($rows, $registrars, $moduleMap, $hasFirst, &$unknown) {
                 $users = $this->usersFor($rows->pluck('userid'));
                 $existing = Domain::whereIn('legacy_whmcs_domain_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_domain_id');
@@ -534,10 +538,10 @@ class WhmcsImporter
     private function invoices(int $chunk): void
     {
         $src = $this->source();
-        $total = $src->table('tblinvoices')->count();
+        $total = $this->changed($src->table('tblinvoices'), 'tblinvoices')->count();
         $done = 0;
 
-        $src->table('tblinvoices')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $total, &$done) {
+        $this->changed($src->table('tblinvoices'), 'tblinvoices')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $total, &$done) {
             $items = $src->table('tblinvoiceitems')->whereIn('invoiceid', $rows->pluck('id'))->orderBy('id')->get()->groupBy('invoiceid');
 
             DB::transaction(function () use ($rows, $items) {
@@ -609,7 +613,7 @@ class WhmcsImporter
     private function payments(int $chunk): void
     {
         $src = $this->source();
-        $query = $src->table('tblaccounts')->where('invoiceid', '>', 0)->where('amountin', '>', 0);
+        $query = $this->changed($src->table('tblaccounts')->where('invoiceid', '>', 0)->where('amountin', '>', 0), 'tblaccounts');
         $total = (clone $query)->count();
         $done = 0;
 
@@ -648,7 +652,7 @@ class WhmcsImporter
         $departments = $src->getSchemaBuilder()->hasTable('tblticketdepartments')
             ? $src->table('tblticketdepartments')->pluck('name', 'id')->map(fn ($name) => $this->department((string) $name))->all()
             : [];
-        $query = $src->table('tbltickets');
+        $query = $this->changed($src->table('tbltickets'), 'tbltickets');
         if ($src->getSchemaBuilder()->hasColumn('tbltickets', 'merged_ticket_id')) {
             $query->where('merged_ticket_id', 0);
         }
@@ -771,6 +775,42 @@ class WhmcsImporter
     }
 
     /** @return Collection<int, User> keyed by WHMCS client id */
+    /**
+     * Live sync reads only what changed in WHMCS since $this->since (already a safe margin back): new rows (WHMCS id above
+     * the highest one here), rows with a newer updated_at, newly paid invoices, every unpaid invoice (here or there), new
+     * payments and ticket replies. Tables without updated_at fall back to new rows (services: all, only ~10k rows).
+     */
+    private function changed(\Illuminate\Database\Query\Builder $query, string $table): \Illuminate\Database\Query\Builder
+    {
+        if (! $this->since) {
+            return $query;
+        }
+        $since = $this->since->format('Y-m-d H:i:s');
+        $schema = $this->source()->getSchemaBuilder();
+        $has = fn (string $column) => $schema->hasColumn($table, $column);
+        $max = fn (string $model, string $column) => (int) $model::max($column);
+
+        return match ($table) {
+            'tblclients' => $query->where(fn ($w) => $w->where('id', '>', $max(User::class, 'legacy_whmcs_client_id'))
+                ->when($has('updated_at'), fn ($x) => $x->orWhere('updated_at', '>=', $since))),
+            'tblhosting' => $has('updated_at')
+                ? $query->where(fn ($w) => $w->where('id', '>', $max(Service::class, 'legacy_whmcs_service_id'))->orWhere('updated_at', '>=', $since))
+                : $query,
+            'tbldomains' => $query->where(fn ($w) => $w->where('id', '>', $max(Domain::class, 'legacy_whmcs_domain_id'))
+                ->when($has('updated_at'), fn ($x) => $x->orWhere('updated_at', '>=', $since))),
+            'tblinvoices' => $query->where(fn ($w) => $w->where('id', '>', $max(Invoice::class, 'legacy_whmcs_invoice_id'))
+                ->when($has('updated_at'), fn ($x) => $x->orWhere('updated_at', '>=', $since))
+                ->when($has('datepaid'), fn ($x) => $x->orWhere('datepaid', '>=', $since))
+                ->orWhereRaw('LOWER(status) = ?', ['unpaid'])
+                ->orWhereIn('id', Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', 'unpaid')->pluck('legacy_whmcs_invoice_id')->all() ?: [0])),
+            'tblaccounts' => $query->where('date', '>=', $since),
+            'tbltickets' => $query->where(fn ($w) => $w->where('id', '>', $max(Ticket::class, 'legacy_whmcs_ticket_id'))
+                ->when($has('date'), fn ($x) => $x->orWhere('date', '>=', $since))
+                ->when($has('lastreply'), fn ($x) => $x->orWhere('lastreply', '>=', $since))),
+            default => $query,
+        };
+    }
+
     private function usersFor(Collection $legacyIds): Collection
     {
         $ids = $legacyIds->filter()->unique();

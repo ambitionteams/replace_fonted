@@ -314,6 +314,36 @@ class WhmcsImportTest extends BillingTestCase
         $this->artisan('whmcs:verify', ['--client' => 'nobody@example.in'])->assertFailed();
     }
 
+    public function test_live_sync_reads_only_what_changed_since_the_last_full_pass(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-14 22:00'));
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-15 10:00'));
+
+        $db = DB::connection('whmcs');
+        $db->table('tblinvoices')->insert([
+            ['id' => 35, 'userid' => 1, 'invoicenum' => '', 'status' => 'Unpaid', 'date' => '2026-12-15', 'duedate' => '2026-12-22',
+                'datepaid' => '0000-00-00 00:00:00', 'subtotal' => 100, 'tax' => 9, 'tax2' => 9, 'total' => 118, 'taxrate' => 9, 'taxrate2' => 9],
+        ]);
+        $db->table('tblinvoiceitems')->insert([['id' => 350, 'invoiceid' => 35, 'userid' => 1, 'type' => 'Hosting', 'relid' => 10, 'description' => 'Business - priya.in', 'amount' => 100]]);
+        $db->table('tblinvoices')->where('id', 31)->update(['status' => 'Paid', 'datepaid' => '2026-12-15 09:00:00']);
+        $db->table('tblaccounts')->insert([['id' => 73, 'userid' => 2, 'invoiceid' => 31, 'gateway' => 'stripe', 'transid' => 'ch_NEW', 'date' => '2026-12-15 09:00:00', 'amountin' => 9]]);
+
+        $this->assertSame('2026-12-13 22:00:00', WhmcsSync::since()?->toDateTimeString()); // last full pass, one day back
+        $this->artisan('whmcs:sync', ['--force' => true])->expectsOutputToContain('Reading WHMCS changes since')->assertSuccessful();
+
+        $run = ImportRun::latest('id')->first();
+        $this->assertSame('2026-12-13 22:00:00', $run->options['since']);
+        $this->assertSame(1, $run->counts['invoices']['created']);
+        $this->assertLessThanOrEqual(1, $run->counts['invoices']['updated'] ?? 0);   // only the unpaid one, not every invoice
+        $this->assertSame('unpaid', Invoice::where('legacy_whmcs_invoice_id', 35)->value('status'));
+        $this->assertSame('paid', Invoice::where('legacy_whmcs_invoice_id', 31)->value('status'));
+        $this->assertTrue(Payment::where('gateway_payment_id', 'whmcs-73')->exists());
+        $this->assertSame(0, $run->counts['clients']['updated'] ?? 0);              // no client changed, none re-read
+
+        $this->artisan('whmcs:sync', ['--force' => true, '--full' => true])->expectsOutputToContain('full sync')->assertSuccessful();
+    }
+
     public function test_only_option_and_existing_accounts_are_linked(): void
     {
         $existing = User::factory()->create(['email' => 'priya@example.in']);
