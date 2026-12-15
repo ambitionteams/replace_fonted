@@ -24,10 +24,16 @@ class Order extends Model
 
     protected $fillable = [
         'user_id', 'number', 'currency', 'promo_code_id', 'status', 'total',
-        'ip_address', 'placed_by_id', 'accepted_at', 'accepted_by_id',
+        'ip_address', 'placed_by_id', 'accepted_at', 'accepted_by_id', 'risk_score', 'risk_reasons', 'ip_country',
     ];
 
-    protected $casts = ['total' => 'decimal:2', 'accepted_at' => 'datetime'];
+    protected $casts = ['total' => 'decimal:2', 'accepted_at' => 'datetime', 'risk_score' => 'integer', 'risk_reasons' => 'array'];
+
+    /** Fraud check level: none (not checked, e.g. placed by staff) | low | medium | high. */
+    public function riskLevel(): string
+    {
+        return \App\Services\Orders\FraudCheck::level($this->risk_score);
+    }
 
     public function user(): BelongsTo
     {

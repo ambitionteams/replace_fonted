@@ -40,6 +40,14 @@ class Promotions
         if ($promo->currency && $promo->currency !== $currency) {
             return $fail("This code works on orders billed in {$promo->currency}.");
         }
+        if ($promo->audience === 'no_active_service') {
+            if (! $user) {
+                return $fail('Log in to use this offer.');
+            }
+            if ($user->services()->where('status', 'active')->exists() || $user->domains()->where('status', 'active')->exists()) {
+                return $fail('This welcome-back offer is for returning clients.');
+            }
+        }
         if ($user && $promo->once_per_client && Order::where('user_id', $user->id)->where('promo_code_id', $promo->id)->where('status', '!=', 'cancelled')->exists()) {
             return $fail('You have already used this code.');
         }

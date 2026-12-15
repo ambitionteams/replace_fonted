@@ -133,7 +133,9 @@ class CheckoutController extends Controller
             }
         }
 
-        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo, ['ip' => $request->ip(), 'email_setup' => $emailSetup]);
+        // Fraud check: a risk score for staff (never blocks the order).
+        $risk = app(\App\Services\Orders\FraudCheck::class)->assess($user, $request->ip(), app(\App\Services\Geo\CountryResolver::class)->resolve($request));
+        $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo, ['ip' => $request->ip(), 'email_setup' => $emailSetup, 'risk' => $risk]);
         $this->cart->clear();
 
         if ($data['gateway'] === 'wallet') {

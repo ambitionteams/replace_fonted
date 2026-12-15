@@ -64,6 +64,46 @@
     @endif
 </div>
 
+@if (request('usage') === 'none')
+    {{-- Win-back offer (owner 2026-12-15): one coupon for these clients + the list with the code for the sales team. --}}
+    <x-ui.card as="section" id="win-back" class="mb-4 scroll-mt-24" aria-labelledby="h-win-back" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-win-back">Win-back offer</x-ui.card.title>
+            <x-ui.card.description>Make one discount code that only clients with nothing active can use (once each), then download this list with the code and a ready message for WhatsApp or email.</x-ui.card.description>
+        </x-ui.card.header>
+        <div class="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+            @can('coupons.manage')
+                <form method="POST" action="{{ route('admin.clients.win-back') }}" class="flex flex-wrap items-end gap-3">
+                    @csrf
+                    <x-ui.field name="percent" label="Discount %" type="number" min="5" max="90" :value="old('percent', 20)" required class="w-32" />
+                    <x-ui.field name="days" label="Valid for (days)" type="number" min="1" max="90" :value="old('days', 30)" required class="w-36" />
+                    <x-ui.button variant="primary" icon="gift">Create offer</x-ui.button>
+                </form>
+            @else
+                <p class="text-sm">Creating an offer needs the "Create, edit and delete coupons" permission.</p>
+            @endcan
+            <div class="grid content-start gap-2">
+                <h3 class="text-sm font-semibold text-ink">Offers</h3>
+                @forelse ($offers as $offer)
+                    <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-sky px-3 py-2 text-sm">
+                        <span><span class="font-mono font-semibold text-ink">{{ $offer->code }}</span> · {{ $offer->label() }} · used {{ $offer->used_count }}
+                            · @if ($offer->expires_at?->isPast())<x-ui.badge variant="muted">Expired</x-ui.badge>@else valid till {{ $offer->expires_at?->format('j M Y') }}@endif</span>
+                        <form method="GET" action="{{ route('admin.clients.export') }}">
+                            @foreach (request()->only(['q', 'role', 'status']) as $k => $v)
+                                @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
+                            @endforeach
+                            <input type="hidden" name="usage" value="none"><input type="hidden" name="offer" value="{{ $offer->id }}">
+                            <x-ui.button size="sm" variant="outline" icon="download">Download list</x-ui.button>
+                        </form>
+                    </div>
+                @empty
+                    <p class="text-sm">No win-back offer yet.</p>
+                @endforelse
+            </div>
+        </div>
+    </x-ui.card>
+@endif
+
 @if ($canEdit)
     @include('admin.partials.bulk-bar', [
         'formId' => 'clients-bulk-form',

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Mail\MassMailMessage;
 use App\Models\AuditLog;
 use App\Models\EmailLog;
+use App\Models\PromoCode;
 use App\Models\User;
 use App\Support\AdminTable;
 use App\Support\Audit;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -33,25 +35,72 @@ class ClientController extends Controller
             'perPage' => $perPage,
             'perPageOptions' => AdminTable::perPageOptions(),
             'clients' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
+            'offers' => $request->query('usage') === 'none'
+                ? PromoCode::where('audience', 'no_active_service')->latest('id')->limit(5)->get() : collect(),
         ]);
+    }
+
+    /**
+     * Win-back offer: one coupon only clients with nothing active can use (PromoCode audience no_active_service, once per
+     * client, expires), then the list of those clients with the code and a ready message, for the sales team.
+     */
+    public function winBack(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'percent' => ['required', 'integer', 'min:5', 'max:90'],
+            'days' => ['required', 'integer', 'min:1', 'max:90'],
+        ]);
+        do {
+            $code = 'COMEBACK'.Str::upper(Str::random(5));
+        } while (PromoCode::where('code', $code)->exists());
+
+        $promo = PromoCode::create([
+            'code' => $code, 'description' => 'Welcome back offer', 'type' => 'percent', 'value' => $data['percent'],
+            'currency' => null, 'applies_to' => null, 'once_per_client' => true, 'is_active' => true,
+            'starts_at' => now(), 'expires_at' => now()->addDays((int) $data['days'])->endOfDay(), 'audience' => 'no_active_service',
+        ]);
+        $count = $this->winBackClients()->count();
+        Audit::log('coupon.win_back', $promo, ['percent' => (int) $data['percent'], 'days' => (int) $data['days'], 'clients' => $count]);
+
+        try {
+            app(\App\Services\Notify\Telegram::class)->toTeam('<b>Win-back offer '.e($code).'</b>: '.(int) $data['percent'].'% off till '
+                .$promo->expires_at->format('j M Y').' for '.number_format($count).' clients with no active service. Download the list in the admin: Clients, Using us "No active service or domain", Export CSV.');
+        } catch (\Throwable) {
+            // Telegram not set up: the list is still in the admin
+        }
+
+        return redirect()->route('admin.clients', ['usage' => 'none', 'offer' => $promo->id])
+            ->with('status', "Offer {$code} created ({$data['percent']}% off, valid {$data['days']} days) for ".number_format($count).' clients. Export CSV now includes the code and a ready message.');
+    }
+
+    /** Active client accounts with no active service and no active domain (the win-back list). */
+    private function winBackClients(): Builder
+    {
+        return User::where('role', 'client')->where('status', 'active')
+            ->whereDoesntHave('services', fn ($s) => $s->where('status', 'active'))
+            ->whereDoesntHave('domains', fn ($d) => $d->where('status', 'active'));
     }
 
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request);
-        Audit::log('client.exported', null, ['filters' => $request->only(['q', 'role', 'status', 'usage'])]);
+        Audit::log('client.exported', null, ['filters' => $request->only(['q', 'role', 'status', 'usage', 'offer'])]);
+        // Win-back: with ?offer= the list carries the code and a message the team can send (WhatsApp / email, no links).
+        $offer = $request->query('usage') === 'none' && $request->filled('offer')
+            ? PromoCode::where('audience', 'no_active_service')->find((int) $request->query('offer')) : null;
+        $brand = (string) config('ambition.name');
 
         // Never export passwords, 2FA secrets, or support PINs in CSV spreadsheets.
         return AdminTable::streamCsv(
             ($request->query('usage') === 'none' ? 'clients-no-active-service-' : 'clients-').now()->format('Y-m-d').'.csv',
-            [
+            array_merge([
                 'Client #', 'Name', 'Email', 'Company', 'Phone', 'Account Type', 'GSTIN',
                 'Location', 'Role', 'Status', 'Active Services', 'Active Domains',
                 'Wallet Balance', 'Wallet Currency', 'Joined',
-            ],
-            function () use ($query) {
+            ], $offer ? ['Offer Code', 'Discount', 'Valid Till', 'Message'] : []),
+            function () use ($query, $offer, $brand) {
                 foreach ($query->cursor() as $client) {
-                    yield [
+                    yield array_merge([
                         $client->client_number ? '#'.$client->client_number : '',
                         $client->name,
                         $client->email,
@@ -67,7 +116,12 @@ class ClientController extends Controller
                         number_format((float) ($client->wallet_balance ?? 0), 2, '.', ''),
                         $client->wallet_currency ?? '',
                         $client->created_at?->toDateString() ?? '',
-                    ];
+                    ], $offer ? [
+                        $offer->code, $offer->label(), $offer->expires_at?->format('j M Y') ?? '',
+                        'Hi '.Str::of((string) $client->name)->before(' ')->trim().', we miss you at '.$brand.'! Come back with '.$offer->label()
+                            .' on any hosting, VPS or domain: use code '.$offer->code.' at checkout on our website. Valid till '
+                            .($offer->expires_at?->format('j M Y') ?? 'soon').'.',
+                    ] : []);
                 }
             }
         );

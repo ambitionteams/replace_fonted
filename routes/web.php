@@ -245,6 +245,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/clients/{user}/emails/{emailLog}/resend', [Admin\ClientController::class, 'resendEmail'])->whereNumber(['user', 'emailLog'])->middleware('throttle:20,1,admin.clients.emails.resend')->name('clients.emails.resend');
         Route::post('/clients/verify-pin', [Admin\ClientController::class, 'pin'])->middleware('throttle:20,1,admin.clients.pin')->name('clients.pin');
     });
+    // Win-back offer (owner 2026-12-15): one coupon for clients with nothing active + their list for the team.
+    Route::post('/clients/win-back', [Admin\ClientController::class, 'winBack'])->middleware('throttle:10,1,admin.clients.win-back')->name('clients.win-back');
     Route::post('/clients/bulk', [Admin\ClientController::class, 'bulk'])->middleware(['staff:admin', 'throttle:30,1,admin.clients.bulk'])->name('clients.bulk');
     Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->whereNumber('user')->name('clients.update');
     // Only staff change a client's login email or switch their two-step sign-in (owner rule 2026-12-12; audited).

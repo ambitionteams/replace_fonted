@@ -18,6 +18,9 @@ Placed by staff: {{ $summary['placed_by'] }}
 @endif
 
 Total: {{ $summary['total'] }}
+@if (! empty($summary['risk']))
+Fraud check: {{ ucfirst($summary['risk']['level']) }} risk ({{ $summary['risk']['score'] }}/100){{ $summary['risk']['reasons'] ? ': '.implode('; ', $summary['risk']['reasons']) : '' }}
+@endif
 @if ($summary['domains'])
 
 Domains for the domain team:

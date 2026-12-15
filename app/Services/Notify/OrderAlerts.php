@@ -173,6 +173,8 @@ class OrderAlerts
             'pending_services' => $pendingServices,
             'pending_domains' => $pendingDomains,
             'placed_at' => $order->created_at,
+            // Fraud check: null when not checked (staff orders, older orders).
+            'risk' => $order->risk_score === null ? null : ['score' => (int) $order->risk_score, 'level' => $order->riskLevel(), 'reasons' => (array) ($order->risk_reasons ?? [])],
             'link' => $this->link($order, $invoice),
         ];
     }
@@ -243,6 +245,11 @@ class OrderAlerts
         }
         $lines[] = '';
         $lines[] = 'Total: <b>'.$e($s['total']).'</b>';
+        if (! empty($s['risk'])) {
+            $risk = $s['risk'];
+            $lines[] = ($risk['level'] === 'high' ? '⚠️ ' : '').'Fraud check: <b>'.ucfirst($risk['level']).' risk ('.$risk['score'].'/100)</b>'
+                .($risk['reasons'] ? ': '.$e(implode('; ', $risk['reasons'])) : '');
+        }
         if ($s['domains'] !== []) {
             $lines[] = 'Domain team: '.collect($s['domains'])->map(fn ($d) => $e($d['name']).' ('.$e($d['action']).', '.$d['years'].' '.Str::plural('yr', $d['years']).')')->implode(', ');
         }

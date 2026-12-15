@@ -48,13 +48,13 @@ class OrderController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request);
-        Audit::log('order.exported', null, ['filters' => $request->only(['q', 'status'])]);
+        Audit::log('order.exported', null, ['filters' => $request->only(['q', 'status', 'risk'])]);
 
         return AdminTable::streamCsv(
             'orders-'.now()->format('Y-m-d').'.csv',
             [
                 'ID', 'Order #', 'Date', 'Client #', 'Client Name', 'Client Email',
-                'Items', 'Total', 'Currency', 'Payment Status', 'Order Status', 'IP Address',
+                'Items', 'Total', 'Currency', 'Payment Status', 'Order Status', 'IP Address', 'IP Country', 'Risk Score', 'Risk Reasons',
             ],
             function () use ($query) {
                 foreach ($query->cursor() as $order) {
@@ -76,6 +76,9 @@ class OrderController extends Controller
                         $order->paymentStatus(),
                         $order->orderStatus(),
                         $order->ip_address ?? '',
+                        $order->ip_country ?? '',
+                        $order->risk_score ?? '',
+                        implode('; ', (array) ($order->risk_reasons ?? [])),
                     ];
                 }
             }
@@ -128,6 +131,8 @@ class OrderController extends Controller
 
         return Order::with(['user', 'invoices' => fn ($i) => $i->billable()->with('items')])
             ->when(isset(Order::FILTERS[$status]), fn (Builder $query) => $query->whereIn('status', Order::FILTERS[$status]))
+            ->when(in_array($request->query('risk'), ['high', 'medium'], true), fn (Builder $query) => $query
+                ->where('risk_score', '>=', (int) config('fraud.'.$request->query('risk'))))
             ->when($q !== '', fn (Builder $query) => $query->where(fn (Builder $w) => $w
                 ->where('number', 'like', "%{$q}%")
                 ->orWhere('id', ctype_digit($q) ? (int) $q : -1)

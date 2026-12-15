@@ -13,9 +13,12 @@ class PromoCode extends Model
 {
     public const TYPES = ['percent' => 'Percent off', 'fixed' => 'Fixed amount off'];
 
+    /** Who may use the code (null = everyone). no_active_service = win-back offer for clients with nothing active. */
+    public const AUDIENCES = ['no_active_service' => 'Clients with no active service or domain (win-back)'];
+
     protected $fillable = [
         'code', 'description', 'type', 'value', 'currency', 'applies_to', 'min_subtotal',
-        'max_uses', 'once_per_client', 'starts_at', 'expires_at', 'is_active',
+        'max_uses', 'once_per_client', 'starts_at', 'expires_at', 'is_active', 'audience',
     ];
 
     protected function casts(): array

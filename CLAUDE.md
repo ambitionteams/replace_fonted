@@ -166,6 +166,13 @@ nullable `legacy_whmcs_*` column used by that importer.
   or on downgrade. Invoice loop 10 / 5 / 3 days, suspend on the due date (`config/billing.php`); unpaid invoices are proformas.
 - **Clients:** `client_number` ("Client #N", WHMCS id kept) and a unique 6-digit `support_pin` (hidden, redacted in Audit); search
   clients only through `User::search()`.
+- **Fraud check (owner 2026-12-15):** every cart checkout runs `App\Services\Orders\FraudCheck::assess()` before `placeOrder()` (IP country vs
+  billing country, temporary email, shared phone, shared IP in 30 days, earlier fraud, brand-new account; points in `config/fraud.php`)
+  and stores `orders.risk_score` / `risk_reasons` / `ip_country`. It never blocks: staff see `<x-risk-badge>` in Orders (filter, export),
+  a Fraud check card on the order and a line in the Telegram / mail alert. Staff-placed orders are not scored.
+- **Win-back offers (owner 2026-12-15):** `/{admin}/clients?usage=none` > Win-back offer makes a `COMEBACK…` percent coupon with
+  `promo_codes.audience = no_active_service` (`Promotions::evaluate()` lets only logged-in clients with nothing active use it, once each);
+  Export CSV with `offer=` adds the code, validity and a ready message (no links). Needs `coupons.manage`.
 - **Order alerts:** every order → Telegram (team chat) + mail to sales (+ domain team when it has a domain) via `OrderAlerts`;
   `orders:remind-pending` repeats on Telegram every N minutes (default 30) while a paid order is not active. Settings in `/admin/settings`.
 - **Crons** (`routes/console.php`, record a heartbeat in `cron_runs`): `billing:generate-renewals`, `billing:process-overdue`,

@@ -296,6 +296,12 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Win-back offers + fraud check on orders (owner, 2026-12-15)
+- Migration `2026_12_21_000006`: `orders.risk_score`, `risk_reasons`, `ip_country`; `promo_codes.audience`.
+- Fraud: `app/Services/Orders/FraudCheck.php`, `config/fraud.php` (points, thresholds 30 / 60, disposable domains + env `FRAUD_DISPOSABLE_DOMAINS`), checkout stores it through `placeOrder(options.risk)`; `components/risk-badge`, Orders Risk column + "Fraud check" filter + CSV columns, order page Fraud check card, Telegram / mail alert line.
+- Win-back: `ClientController::winBack()` (route `admin.clients.win-back`, permission `coupons.manage`), card on the clients page when Using us = No active service (create offer, recent offers, Download list), CSV with Offer Code / Discount / Valid Till / Message, Telegram note to the team; `Promotions::evaluate()` audience check.
+- Tests: `tests/Feature/Admin/WinBackAndFraudTest.php`.
+
 ### Live sync reads only changes (owner, 2026-12-15)
 - Owner verify after the full import: clients -1 (no email), services -199 (unmapped), domains OK, refunded OK, invoices -19 / payments -3 / tickets -2 = made in WHMCS after the import (what live sync brings).
 - `WhmcsSync::since()` = oldest of the latest completed run per step, minus 1 day; `WhmcsImporter::run(..., since:)` + `changed()` filters each step: new WHMCS ids, `updated_at` (when the table has it), `datepaid`, every unpaid invoice (there or here), payments by `date`, tickets by `date` / `lastreply`; services without `updated_at` are read whole (~10k). `whmcs:sync --full` reads everything. Run options keep `since`. Test `test_live_sync_reads_only_what_changed_since_the_last_full_pass`.

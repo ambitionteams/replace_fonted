@@ -150,6 +150,7 @@ return [
         'admin.clients.show' => 'clients.view',
         'admin.clients.pin' => 'clients.view',
         'admin.clients.bulk' => 'clients.edit',
+        'admin.clients.win-back' => 'coupons.manage',
         'admin.clients.update' => 'clients.edit',
         'admin.clients.email' => 'clients.edit',
         'admin.clients.two-factor' => 'clients.edit',

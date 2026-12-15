@@ -84,6 +84,10 @@ class BillingService
                 'total' => 0,
                 'ip_address' => $options['ip'] ?? null,
                 'placed_by_id' => $options['placed_by'] ?? null,
+                // Fraud check (App\Services\Orders\FraudCheck), worked out by the checkout before this call.
+                'risk_score' => isset($options['risk']) ? (int) $options['risk']['score'] : null,
+                'risk_reasons' => isset($options['risk']) ? ($options['risk']['reasons'] ?: []) : null,
+                'ip_country' => $options['risk']['ip_country'] ?? null,
             ]);
             $shares = $this->discountShares($lines, $promo, (float) ($discount ?? 0));
 

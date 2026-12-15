@@ -6,7 +6,7 @@
 <x-ui.page-header icon="shopping-cart" tone="cobalt" title="Orders" description="Every order from the cart and from staff, with its payment and activation status.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.orders.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'status']) as $k => $v)
+            @foreach (request()->only(['q', 'status', 'risk']) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
@@ -22,6 +22,7 @@
     'selected' => ['per_page' => (string) $perPage],
     'filters' => [
         'status' => ['Status', ['' => 'All', 'pending' => 'Pending', 'active' => 'Active', 'fraud' => 'Fraud', 'cancelled' => 'Cancelled']],
+        'risk' => ['Fraud check', ['' => 'Any', 'high' => 'High risk', 'medium' => 'Medium or high']],
         'per_page' => ['Rows', $perPageOptions],
     ],
 ])
@@ -54,6 +55,7 @@
         <th scope="col" class="num">Total</th>
         <th scope="col">Payment</th>
         <th scope="col">Status</th>
+        <th scope="col">Risk</th>
     </x-slot:head>
     @foreach ($orders as $order)
         @php
@@ -74,6 +76,7 @@
             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$invoice?->total ?? $order->total" :currency="$order->currency" /></td>
             <td><x-status :status="$order->paymentStatus()" /></td>
             <td><x-status :status="$order->orderStatus()" /></td>
+            <td><x-risk-badge :order="$order" /></td>
         </tr>
     @endforeach
 </x-ui.table>

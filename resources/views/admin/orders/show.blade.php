@@ -140,6 +140,26 @@
     </div>
 
     <div class="grid min-w-0 content-start gap-6">
+        @if ($order->risk_score !== null)
+            <x-ui.card as="section" aria-labelledby="h-risk" :padding="false">
+                <x-ui.card.header border>
+                    <x-ui.card.title id="h-risk">Fraud check</x-ui.card.title>
+                    <x-ui.card.action><x-risk-badge :order="$order" /></x-ui.card.action>
+                </x-ui.card.header>
+                <div class="px-6 py-4 text-sm">
+                    @if ($order->risk_reasons)
+                        <ul class="grid gap-1.5">
+                            @foreach ($order->risk_reasons as $reason)
+                                <li class="flex gap-2"><x-lucide name="triangle-alert" class="mt-0.5 size-4 shrink-0 text-amber-strong" />{{ $reason }}</li>
+                            @endforeach
+                        </ul>
+                    @else
+                        <p class="flex gap-2"><x-lucide name="shield-check" class="size-4 shrink-0 text-emerald-strong" />No warning signs.</p>
+                    @endif
+                    <p class="mt-3 text-xs">IP country: {{ $order->ip_country ? (config('countries.'.$order->ip_country) ?? $order->ip_country) : 'unknown' }}. The order is not blocked: check the client and press Accept or Mark as fraud.</p>
+                </div>
+            </x-ui.card>
+        @endif
         <x-ui.card as="section" aria-labelledby="h-client" :padding="false">
             <x-ui.card.header border><x-ui.card.title id="h-client">Client</x-ui.card.title></x-ui.card.header>
             <div class="flex items-center gap-3 px-6 pt-5">
