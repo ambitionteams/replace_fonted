@@ -6,7 +6,7 @@
 <x-ui.page-header icon="users" tone="cobalt" title="Clients" description="Every account: clients and staff. Search by name, email, company, domain, client number or support PIN.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.clients.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'role', 'usage']) as $k => $v)
+            @foreach (request()->only(['q', 'role', 'status', 'usage']) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
@@ -29,6 +29,10 @@
                 <x-ui.label for="f-role">Role</x-ui.label>
                 <x-ui.select id="f-role" name="role" :options="['' => 'Everyone'] + \App\Models\User::ROLES" :selected="request('role', '')" />
             </div>
+            <div class="grid min-w-[9.5rem] gap-1.5">
+                <x-ui.label for="f-status">Status</x-ui.label>
+                <x-ui.select id="f-status" name="status" :options="\App\Http\Controllers\Admin\ClientController::STATUSES" :selected="request('status', '')" />
+            </div>
             <div class="grid min-w-[13rem] gap-1.5">
                 <x-ui.label for="f-usage">Using us</x-ui.label>
                 <x-ui.select id="f-usage" name="usage" :options="\App\Http\Controllers\Admin\ClientController::USAGE" :selected="request('usage', '')" />
@@ -38,7 +42,7 @@
                 <x-ui.select id="f-per-page" name="per_page" :options="$perPageOptions" :selected="(string) $perPage" />
             </div>
             <x-ui.button variant="outline" icon="list-filter">Filter</x-ui.button>
-            @if (filled(request('q')) || filled(request('role')) || filled(request('usage')))
+            @if (filled(request('q')) || filled(request('role')) || filled(request('status')) || filled(request('usage')))
                 <x-ui.button variant="ghost" :href="url()->current()">Reset</x-ui.button>
             @endif
         </form>
@@ -56,7 +60,7 @@
         </div>
     </div>
     @if (request('usage') === 'none')
-        <p class="mt-3 text-sm">Active client accounts with no active hosting or service and no active domain: people to follow up or send an offer. Export CSV downloads this list (opens in Excel).</p>
+        <p class="mt-3 text-sm">Client accounts with no active hosting or service and no active domain (Active accounts unless you pick another Status): people to follow up or send an offer. Export CSV downloads this list (opens in Excel).</p>
     @endif
 </div>
 

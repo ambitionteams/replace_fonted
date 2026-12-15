@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\Domain;
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Models\Service;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\Whmcs\WhmcsImporter;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * php artisan whmcs:verify [--client=email or WHMCS client id]
+ *
+ * Read-only check after an import: what WHMCS has (with the same filters the import uses) next to what is here.
+ * With --client it compares one client's services, domains, invoices and tickets. Changes nothing.
+ */
+class WhmcsVerify extends Command
+{
+    protected $signature = 'whmcs:verify {--client= : One client: email or WHMCS client id}';
+
+    protected $description = 'Compare the WHMCS database with what was imported (read-only)';
+
+    private const INVOICE_STATUSES = ['paid', 'unpaid', 'refunded'];
+
+    public function handle(WhmcsImporter $importer): int
+    {
+        $check = $importer->check();
+        if (! $check['ok']) {
+            $this->error('Cannot read the WHMCS database: '.$check['error']);
+
+            return self::FAILURE;
+        }
+        $src = $importer->source();
+
+        if ($client = $this->option('client')) {
+            return $this->client($src, trim((string) $client));
+        }
+
+        $in = fn (string $col, array $values) => 'LOWER('.$col.') IN (\''.implode("','", $values).'\')';
+        $mapped = array_keys($importer->productMap());
+        $whmcsLiveServices = $src->table('tblhosting')->whereRaw($in('domainstatus', WhmcsImporter::SERVICE_STATUSES));
+        $tickets = $src->table('tbltickets')->where('userid', '>', 0);
+        if ($src->getSchemaBuilder()->hasColumn('tbltickets', 'merged_ticket_id')) {
+            $tickets->where('merged_ticket_id', 0);
+        }
+        $merged = DB::table('whmcs_client_aliases')->count();
+
+        $rows = [
+            ['Clients', $src->table('tblclients')->count(), User::whereNotNull('legacy_whmcs_client_id')->count() + $merged,
+                "here = accounts + {$merged} merged (same email); a client with no email is not imported"],
+            ['Services (active / suspended)', (clone $whmcsLiveServices)->count(), Service::whereNotNull('legacy_whmcs_service_id')->whereIn('status', ['active', 'suspended'])->count(),
+                'of which WHMCS products not mapped to a plan: '.(clone $whmcsLiveServices)->whereNotIn('packageid', $mapped ?: [0])->count()],
+            ['Domains (live)', $src->table('tbldomains')->whereRaw($in('status', WhmcsImporter::DOMAIN_STATUSES))->count(), Domain::whereNotNull('legacy_whmcs_domain_id')->count(),
+                'active, pending transfer, grace, redemption'],
+            ['Invoices (paid / unpaid / refunded)', $src->table('tblinvoices')->whereRaw($in('status', self::INVOICE_STATUSES))->count(), Invoice::whereNotNull('legacy_whmcs_invoice_id')->count(),
+                'cancelled and draft are left out'],
+        ];
+        foreach (self::INVOICE_STATUSES as $status) {
+            $rows[] = ['  '.ucfirst($status).' invoices', $src->table('tblinvoices')->whereRaw('LOWER(status) = ?', [$status])->count(),
+                Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', $status)->count(), ''];
+        }
+        $rows[] = ['  Paid invoices: total amount', number_format((float) $src->table('tblinvoices')->whereRaw('LOWER(status) = ?', ['paid'])->sum('total'), 2),
+            number_format((float) Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', 'paid')->sum('total'), 2), 'all currencies added together'];
+        $rows[] = ['Payments', $src->table('tblaccounts as a')->join('tblinvoices as i', 'i.id', '=', 'a.invoiceid')->where('a.amountin', '>', 0)
+            ->whereRaw($in('i.status', self::INVOICE_STATUSES))->count(), Payment::where('gateway', 'whmcs')->count(), 'payments of imported invoices'];
+        $rows[] = ['Tickets (from clients)', $tickets->count(), Ticket::whereNotNull('legacy_whmcs_ticket_id')->count(), 'guest tickets have no client and are not imported'];
+
+        $this->table(['What', 'WHMCS', 'Here', 'Difference', 'Note'], collect($rows)->map(function ($r) {
+            $diff = is_int($r[1]) && is_int($r[2]) ? $r[2] - $r[1] : '';
+
+            return [$r[0], is_int($r[1]) ? number_format($r[1]) : $r[1], is_int($r[2]) ? number_format($r[2]) : $r[2], $diff === 0 ? 'OK' : ($diff === '' ? '' : sprintf('%+d', $diff)), $r[3]];
+        })->all());
+        $this->line('Check one client in detail: php artisan whmcs:verify --client=their@email.com');
+
+        return self::SUCCESS;
+    }
+
+    private function client($src, string $key): int
+    {
+        $row = ctype_digit($key)
+            ? $src->table('tblclients')->where('id', (int) $key)->first()
+            : $src->table('tblclients')->whereRaw('LOWER(TRIM(email)) = ?', [strtolower($key)])->first();
+        if (! $row) {
+            $this->error("No WHMCS client {$key}.");
+
+            return self::FAILURE;
+        }
+        $aliasUser = DB::table('whmcs_client_aliases')->where('legacy_whmcs_client_id', $row->id)->value('user_id');
+        $user = User::where('legacy_whmcs_client_id', $row->id)->first() ?? ($aliasUser ? User::find($aliasUser) : null);
+        $this->line("WHMCS client {$row->id}: {$row->firstname} {$row->lastname} <{$row->email}>, status {$row->status}");
+        $this->line($user ? "Here: Client #{$user->client_number}, {$user->name} <{$user->email}>, status {$user->status}".($aliasUser ? ' (merged: same email)' : '') : 'Here: NOT imported');
+        if (! $user) {
+            return self::SUCCESS;
+        }
+        $in = fn (string $col, array $values) => 'LOWER('.$col.') IN (\''.implode("','", $values).'\')';
+
+        $this->table(['What', 'WHMCS', 'Here'], [
+            ['Services (active / suspended)', $src->table('tblhosting')->where('userid', $row->id)->whereRaw($in('domainstatus', WhmcsImporter::SERVICE_STATUSES))->count(),
+                $user->services()->whereIn('status', ['active', 'suspended'])->count()],
+            ['Domains (live)', $src->table('tbldomains')->where('userid', $row->id)->whereRaw($in('status', WhmcsImporter::DOMAIN_STATUSES))->count(),
+                $user->domains()->whereNotIn('status', ['cancelled', 'expired'])->count()],
+            ['Invoices (paid / unpaid / refunded)', $src->table('tblinvoices')->where('userid', $row->id)->whereRaw($in('status', self::INVOICE_STATUSES))->count(),
+                Invoice::where('user_id', $user->id)->whereNotNull('legacy_whmcs_invoice_id')->count()],
+            ['Tickets', $src->table('tbltickets')->where('userid', $row->id)->count(), Ticket::where('user_id', $user->id)->whereNotNull('legacy_whmcs_ticket_id')->count()],
+            ['Credit / wallet', number_format((float) ($row->credit ?? 0), 2), number_format((float) $user->wallet_balance, 2)],
+        ]);
+        $this->line('A merged client (same email) adds its own records to this account, so "Here" can be higher.');
+
+        return self::SUCCESS;
+    }
+}

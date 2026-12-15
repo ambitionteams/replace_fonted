@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 /**
  * Pure-PHP A4 PDF 1.4 generator for Indian GST Tax Invoices & Proforma Invoices (zero external dependencies).
- * Produces crisp Helvetica A4 sheets with seller/client GSTIN, Place of Supply, SAC, CGST/SGST/IGST breakdown,
+ * Produces crisp Helvetica A4 sheets with seller/client GSTIN, Place of Supply, CGST/SGST/IGST breakdown (no SAC column: owner 2026-12-15),
  * LUT export note, and captured payment references.
  */
 class InvoicePdf
@@ -134,7 +134,7 @@ class InvoicePdf
         $this->drawTableHeader();
 
         foreach ($invoice->items as $idx => $item) {
-            $descLines = $this->wrap((string) $item->description, 56);
+            $descLines = $this->wrap((string) $item->description, 72);
             $rowHeight = max(20.0, count($descLines) * 13.0 + 8.0);
             if ($this->y + $rowHeight > 740) {
                 $this->newPage();
@@ -147,7 +147,6 @@ class InvoicePdf
                 $this->text(self::MARGIN_L + 32, $dy, $dLine, 9.5, false, [0.06, 0.09, 0.16]);
                 $dy += 13;
             }
-            $this->text(435, $this->y + 13, (string) ($item->sac ?: '998315'), 9.5);
             $this->text(self::MARGIN_R - 6, $this->y + 13, $this->money($item->amount, $invoice->currency), 9.5, false, [0.06, 0.09, 0.16], 'right');
 
             $this->y += $rowHeight;
@@ -229,7 +228,6 @@ class InvoicePdf
         $this->rect(self::MARGIN_L, $this->y, self::MARGIN_R - self::MARGIN_L, 22, [0.95, 0.97, 1.0]);
         $this->text(self::MARGIN_L + 6, $this->y + 15, '#', 9, true, [0.06, 0.09, 0.16]);
         $this->text(self::MARGIN_L + 32, $this->y + 15, 'Description', 9, true, [0.06, 0.09, 0.16]);
-        $this->text(435, $this->y + 15, 'SAC', 9, true, [0.06, 0.09, 0.16]);
         $this->text(self::MARGIN_R - 6, $this->y + 15, 'Taxable value', 9, true, [0.06, 0.09, 0.16], 'right');
         $this->y += 22;
         $this->rule(self::MARGIN_L, $this->y, self::MARGIN_R);

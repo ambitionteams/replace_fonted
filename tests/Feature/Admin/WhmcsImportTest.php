@@ -286,6 +286,34 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertSame(1, DB::table('whmcs_client_aliases')->count());
     }
 
+    public function test_transactions_show_the_whmcs_gateway_and_transaction_id_and_credit_as_opening_balance(): void
+    {
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $this->get(route('admin.transactions'))->assertOk()
+            ->assertSee('Razorpay')->assertSee('pay_X')->assertSee('Paid in WHMCS')
+            ->assertSee('Opening balance (WHMCS credit)')->assertSee('Carried over from WHMCS')
+            ->assertDontSee('whmcs-70')->assertDontSee('WHMCS-CREDIT-1')->assertDontSee('Imported from WHMCS');
+        $this->get(route('admin.transactions', ['q' => 'pay_X']))->assertOk()->assertSee('pay_X');
+        $csv = $this->get(route('admin.transactions.export'))->assertOk()->streamedContent();
+        $this->assertStringContainsString('pay_X', $csv);
+        $this->assertStringContainsString('Paid in WHMCS', $csv);
+    }
+
+    public function test_verify_compares_whmcs_with_what_was_imported(): void
+    {
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+
+        $this->artisan('whmcs:verify')
+            ->expectsOutputToContain('Clients')->expectsOutputToContain('Invoices (paid / unpaid / refunded)')
+            ->expectsOutputToContain('OK')->assertSuccessful();
+        $this->artisan('whmcs:verify', ['--client' => 'PRIYA@example.in'])
+            ->expectsOutputToContain('WHMCS client 1')->expectsOutputToContain('Here: Client #1')->assertSuccessful();
+        $this->artisan('whmcs:verify', ['--client' => 'nobody@example.in'])->assertFailed();
+    }
+
     public function test_only_option_and_existing_accounts_are_linked(): void
     {
         $existing = User::factory()->create(['email' => 'priya@example.in']);

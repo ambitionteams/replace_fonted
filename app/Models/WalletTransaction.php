@@ -23,7 +23,7 @@ class WalletTransaction extends Model
         'invoice' => 'Invoice payment',
         'adjustment' => 'Adjustment',
         'refund' => 'Refund to wallet',
-        'imported' => 'Imported from WHMCS',
+        'imported' => 'Opening balance (WHMCS credit)',
     ];
 
     protected $guarded = ['id'];

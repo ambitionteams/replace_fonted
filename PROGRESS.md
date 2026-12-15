@@ -296,11 +296,24 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Invoices without SAC, readable WHMCS transactions, whmcs:verify (owner, 2026-12-15)
+- SAC column removed from the invoice page, the PDF (`InvoicePdf`, description wider) and quote pages (owner: "SAC इनवॉइस में नहीं").
+- `/admin/transactions`: imported payments show the WHMCS gateway (`TransactionController::whmcsGateway()`: Razorpay, Bank transfer, …), the real transaction id (payload `transaction_id`, else a `pay_…`/`txn_…` invoice line), By = "Paid in WHMCS"; searchable by that id. The WHMCS credit line is "Opening balance (WHMCS credit)", By "Carried over from WHMCS" (no internal WHMCS-CREDIT key), so it no longer looks like funds we added.
+- `php artisan whmcs:verify` (read-only): WHMCS vs here for clients (+ merged), active services (+ unmapped), live domains, invoices by status + paid total, payments, tickets; `--client=email|id` compares one client.
+- Clients list: Status filter (active / inactive / closed), also with Using us + Export. Client status is copied from WHMCS (WHMCS marks a client Inactive when nothing is active).
+
+### ▶ Resume here: WHMCS migration on the live server (paused 2026-12-14, owner: "कल करेंगे")
+- Done on portal.ambitionhost.com (run #3, 0 errors): currencies, clients (22,130 + 16 merged same-email), wallet 61, servers 54, services 4,358 (199 skipped = unmapped), domains 10,312 (37,861 expired/cancelled left out). WHMCS DB entered in admin (Source database), product mapping saved with `--map`.
+- Still unmapped (active services skipped): pid 63 Special Plan (185), 81 Titan Managed VPS (1), 87 Mega VPS (1), 91 Exa VPS (1), 123 Customized VPS (2), 122 Business Email (9, owner: no separate service, invoices keep the line). Ask the owner which plan for 63 and the VPS ones; then `whmcs:import --map=...` + `--only=services`.
+- Next commands (one at a time, at night): `nohup nice /usr/local/bin/ea-php84 artisan whmcs:import --only=invoices,payments > ~/whmcs-2.log 2>&1 &`, then `--only=tickets > ~/whmcs-3.log`.
+- Then: servers need API tokens at /admin/servers (54 imported inactive); Live sync stays OFF until it is made incremental (today it re-reads all 127k invoices); "WHMCS is closed" only on switch-over day.
+- Owner must `git pull` + `optimize:clear` for the clients Status filter (pushed after run #3).
+
 ### Domains: renewal list by dates (owner, 2026-12-14)
 - `/admin/domains` filters **Expires from / to** (date range, e.g. all of December) and Expiry window **Next 2 / 3 months**; Export CSV keeps them (`domain-renewals-FROM-to-TO.csv`) and now has a Client Phone column for the follow-up team. Test in `AdminDomainsTest`.
 
 ### Clients: "Using us" filter + follow-up export (owner, 2026-12-14)
-- `/admin/clients` filter **Using us**: `none` = active client accounts with no active service and no active domain ("dead" clients to follow up / send an offer), `using` = has one. Export CSV keeps the filter (file `clients-no-active-service-YYYY-MM-DD.csv`, opens in Excel, phone included, no secrets). `ClientController::USAGE`, test in `HighScaleAdminOpsTest`.
+- `/admin/clients` filters **Status** (any / active / inactive / closed) and **Using us**: `none` = active client accounts with no active service and no active domain ("dead" clients to follow up / send an offer), `using` = has one. Export CSV keeps the filter (file `clients-no-active-service-YYYY-MM-DD.csv`, opens in Excel, phone included, no secrets). `ClientController::USAGE`, test in `HighScaleAdminOpsTest`.
 
 ### WHMCS database + product mapping entered in the admin, not .env (owner, 2026-12-14)
 - `app/Services/Whmcs/WhmcsSource.php`: host / port / database / read-only username + encrypted write-only password and

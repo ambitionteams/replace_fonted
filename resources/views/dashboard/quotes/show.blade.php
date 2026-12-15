@@ -18,12 +18,11 @@
 
 <x-ui.card as="section" :padding="false">
     <x-ui.table flush label="Quote line items">
-        <x-slot:head><th scope="col">#</th><th scope="col">Description</th><th scope="col">SAC</th><th scope="col" class="num">Taxable value</th></x-slot:head>
+        <x-slot:head><th scope="col">#</th><th scope="col">Description</th><th scope="col" class="num">Taxable value</th></x-slot:head>
         @foreach ($quote->items as $item)
             <tr>
                 <td>{{ $loop->iteration }}</td>
                 <td class="text-ink">{{ $item['description'] ?? '' }}</td>
-                <td class="font-mono text-xs">{{ $item['sac'] ?? '998315' }}</td>
                 <td class="num price font-semibold text-ink"><x-money :amount="$item['amount'] ?? 0" :currency="$quote->currency" /></td>
             </tr>
         @endforeach

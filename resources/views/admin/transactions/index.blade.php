@@ -50,7 +50,7 @@
             </td>
             <td class="text-sm">{{ $r->method_label }}</td>
             <td class="max-w-[16rem] text-sm"><span class="block truncate font-mono text-ink" title="{{ $r->display_reference }}">{{ $r->display_reference ?: '—' }}</span>@if ($r->note)<span class="block truncate text-xs" title="{{ $r->note }}">{{ $r->note }}</span>@endif</td>
-            <td class="whitespace-nowrap text-sm">{{ $r->staff?->name ?? ($r->kind === 'invoice' && $r->method !== 'manual' ? 'Client (online)' : 'Client') }}</td>
+            <td class="whitespace-nowrap text-sm">{{ $r->staff?->name ?? $r->by_label ?? ($r->kind === 'invoice' && $r->method !== 'manual' ? 'Client (online)' : 'Client') }}</td>
             <td><x-ui.badge :variant="match ($r->status) { 'captured' => 'success', 'failed' => 'danger', default => 'muted' }">{{ $r->status_label }}</x-ui.badge></td>
             <td @class(['num whitespace-nowrap font-semibold', 'text-emerald-strong' => $r->direction === 'in' && $r->status === 'captured', 'text-ink' => $r->direction !== 'in' || $r->status !== 'captured'])>{{ $r->direction === 'in' ? '+' : '−' }}<x-money :amount="$r->amount" :currency="$r->currency" /></td>
         </tr>

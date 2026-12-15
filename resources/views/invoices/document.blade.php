@@ -66,14 +66,13 @@
         <table class="mt-6 w-full min-w-[30rem] overflow-hidden rounded-lg text-left text-sm">
             <caption class="sr-only">Invoice items</caption>
             <thead class="border-b border-line-sky bg-ice text-xs text-ink-strong print:bg-paper">
-                <tr><th scope="col" class="py-2.5 pl-3 pr-3 font-semibold">#</th><th scope="col" class="py-2.5 pr-3 font-semibold">Description</th><th scope="col" class="py-2.5 pr-3 font-semibold">SAC</th><th scope="col" class="py-2.5 pr-3 text-right font-semibold">Taxable value</th></tr>
+                <tr><th scope="col" class="py-2.5 pl-3 pr-3 font-semibold">#</th><th scope="col" class="py-2.5 pr-3 font-semibold">Description</th><th scope="col" class="py-2.5 pr-3 text-right font-semibold">Taxable value</th></tr>
             </thead>
             <tbody>
                 @foreach ($invoice->items as $item)
                     <tr class="border-b border-line-sky align-top">
                         <td class="py-3 pl-3 pr-3">{{ $loop->iteration }}</td>
                         <td class="py-3 pr-3 text-ink">{{ $item->description }}</td>
-                        <td class="py-3 pr-3">{{ $item->sac }}</td>
                         <td class="price py-3 pr-3 text-right text-ink"><x-money :amount="$item->amount" :currency="$invoice->currency" /></td>
                     </tr>
                 @endforeach

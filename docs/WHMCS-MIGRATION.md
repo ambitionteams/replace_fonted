@@ -103,6 +103,8 @@ Compare with WHMCS: clients, active services, active domains, unpaid invoices an
 `/admin/services`, `/admin/domains`, `/admin/invoices`, `/admin/tickets`. Open three clients and check their client number,
 services (first payment / recurring / next due), domains, invoices and wallet balance against WHMCS.
 
+Then run `php artisan whmcs:verify`: it puts the WHMCS counts (with the same filters) next to what is here, and `--client=email` checks one client.
+
 ### 8. Test three client logins
 
 Sign in at `/login` as three real clients with their **old WHMCS passwords** (ask them, or use test accounts). Each should land

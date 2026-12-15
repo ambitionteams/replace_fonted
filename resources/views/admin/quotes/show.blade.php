@@ -32,12 +32,11 @@
         <x-ui.card.description>Created {{ $quote->created_at?->format('j M Y') }}@if ($quote->createdBy) by {{ $quote->createdBy->name }}@endif</x-ui.card.description>
     </x-ui.card.header>
     <x-ui.table flush label="Quote items">
-        <x-slot:head><th scope="col">#</th><th scope="col">Description</th><th scope="col">SAC</th><th scope="col" class="num">Amount</th></x-slot:head>
+        <x-slot:head><th scope="col">#</th><th scope="col">Description</th><th scope="col" class="num">Amount</th></x-slot:head>
         @foreach ($quote->items as $item)
             <tr>
                 <td>{{ $loop->iteration }}</td>
                 <td class="text-ink">{{ $item['description'] ?? '' }}</td>
-                <td class="font-mono text-xs">{{ $item['sac'] ?? '998315' }}</td>
                 <td class="num price font-semibold text-ink"><x-money :amount="$item['amount'] ?? 0" :currency="$quote->currency" /></td>
             </tr>
         @endforeach

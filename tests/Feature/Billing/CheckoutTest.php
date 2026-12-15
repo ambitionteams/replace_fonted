@@ -95,7 +95,7 @@ class CheckoutTest extends BillingTestCase
 
         $this->get(route('dashboard.invoices.show', $invoice))->assertOk()
             ->assertSee('Tax invoice')->assertSee($invoice->number)->assertSee(self::SELLER_GSTIN)
-            ->assertSee('27 - Maharashtra')->assertSee('CGST 9%')->assertSee('998315')
+            ->assertSee('27 - Maharashtra')->assertSee('CGST 9%')->assertDontSee('998315')->assertDontSee('>SAC<', false)
             ->assertSee('Print / save as PDF');
     }
 

@@ -162,6 +162,8 @@ class HighScaleAdminOpsTest extends BillingTestCase
         $this->assertStringNotContainsString('hosting@example.com', $csv);
         $this->assertStringNotContainsString('domain@example.com', $csv);
 
+        $this->get(route('admin.clients', ['status' => 'closed']))->assertOk()->assertSee('closed@example.com')->assertDontSee('idle@example.com');
+        $this->get(route('admin.clients', ['status' => 'closed', 'usage' => 'none']))->assertOk()->assertSee('closed@example.com');
         $this->get(route('admin.clients', ['usage' => 'using']))->assertOk()->assertSee('hosting@example.com')->assertSee('domain@example.com')->assertDontSee('idle@example.com');
     }
 

@@ -55,7 +55,7 @@ class TransactionController extends Controller
                         $r->created_at, $r->kind === 'invoice' ? 'Invoice payment' : 'Wallet', $r->user?->client_number ? '#'.$r->user->client_number : '',
                         $r->user?->name ?? '', $r->user?->email ?? '', $r->invoice?->displayNumber() ?? '', $r->method_label, $r->display_reference,
                         $r->direction === 'in' ? 'In' : 'Out', number_format((float) $r->amount, 2, '.', ''), $r->currency, $r->status_label,
-                        $r->staff?->name ?? '', $r->note ?? '',
+                        $r->staff?->name ?? $r->by_label ?? '', $r->note ?? '',
                     ];
                     }
                 }
@@ -78,6 +78,7 @@ class TransactionController extends Controller
             ->when($status !== '', fn ($w) => $w->where('payments.status', $status), fn ($w) => $w->whereIn('payments.status', ['captured', 'failed']))
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('payments.gateway_payment_id', 'like', $like)
                 ->orWhere('payments.gateway_order_id', 'like', $like)
+                ->orWhere(fn ($w) => $w->where('payments.gateway', 'whmcs')->where('payments.payload', 'like', $like)) // WHMCS transaction id
                 ->orWhereIn('invoices.user_id', $users)->orWhereIn('payments.invoice_id', $invoices)));
 
         // Wallet-paid invoices are already listed as the invoice payment (gateway "wallet"), so their debit is left out here.
@@ -97,6 +98,27 @@ class TransactionController extends Controller
         return DB::query()->fromSub($union, 't')->orderByDesc('created_at')->orderByDesc('row_id');
     }
 
+    /** WHMCS payment gateway module name (tblaccounts.gateway) -> readable method. */
+    public static function whmcsGateway(string $module): string
+    {
+        $module = strtolower(trim($module));
+
+        return match (true) {
+            $module === '' => 'Paid in WHMCS',
+            str_contains($module, 'razorpay') => 'Razorpay',
+            str_contains($module, 'stripe') => 'Stripe',
+            str_contains($module, 'paypal') => 'PayPal',
+            str_contains($module, 'cashfree') => 'Cashfree',
+            str_contains($module, 'payu') => 'PayU',
+            str_contains($module, 'phonepe') => 'PhonePe',
+            str_contains($module, 'upi') => 'UPI',
+            str_contains($module, 'bank') => 'Bank transfer',
+            in_array($module, ['credit', 'creditbalance'], true) => 'Credit balance',
+            $module === 'mailin' => 'Mail-in payment',
+            default => ucwords(str_replace(['_', '-'], ' ', $module)),
+        };
+    }
+
     /** Adds the client, invoice and staff models and readable labels to raw union rows. */
     private function hydrate(Collection $rows): Collection
     {
@@ -105,8 +127,12 @@ class TransactionController extends Controller
         $ids = $rows->pluck('user_id')->merge($rows->pluck('staff_id'))->merge($payload->pluck('recorded_by'))->filter()->unique();
         $users = User::whereIn('id', $ids)->get()->keyBy('id');
         $invoices = Invoice::whereIn('id', $rows->pluck('invoice_id')->filter()->unique())->get()->keyBy('id');
+        // Imported WHMCS payments with no transaction id: WHMCS often kept it as an invoice line (e.g. a Razorpay pay_… id).
+        $lineIds = DB::table('invoice_items')->whereIn('invoice_id', $rows->where('kind', 'invoice')->where('method', 'whmcs')->pluck('invoice_id')->filter()->unique())
+            ->where(fn ($w) => $w->where('description', 'like', 'pay\\_%')->orWhere('description', 'like', 'txn\\_%'))->pluck('description', 'invoice_id');
 
-        return $rows->map(function ($r) use ($users, $invoices, $payload) {
+        return $rows->map(function ($r) use ($users, $invoices, $payload, $lineIds) {
+            $r->by_label = null;
             $r->user = $users[$r->user_id] ?? null;
             $r->staff = $r->staff_id ? ($users[$r->staff_id] ?? null) : null;
             $r->invoice = $r->invoice_id ? ($invoices[$r->invoice_id] ?? null) : null;
@@ -117,9 +143,18 @@ class TransactionController extends Controller
                 $r->method_label = match ($r->method) {
                     'manual' => 'Manual: '.(WalletTransaction::METHODS[$method] ?? ucfirst($method)),
                     'wallet' => 'Wallet',
+                    'whmcs' => self::whmcsGateway((string) ($data['whmcs_gateway'] ?? '')),
                     default => ucfirst((string) $r->method),
                 };
-                $r->display_reference = $r->method === 'manual' ? (string) ($data['reference'] ?? $r->reference) : (string) $r->reference;
+                $r->display_reference = match ($r->method) {
+                    'manual' => (string) ($data['reference'] ?? $r->reference),
+                    // Imported: the gateway's own transaction id from WHMCS, never our internal whmcs-{row} key.
+                    'whmcs' => trim((string) ($data['transaction_id'] ?? '')) ?: (string) ($lineIds[$r->invoice_id] ?? ''),
+                    default => (string) $r->reference,
+                };
+                if ($r->method === 'whmcs') {
+                    $r->by_label = 'Paid in WHMCS';
+                }
                 $r->staff = isset($data['recorded_by']) ? ($users[$data['recorded_by']] ?? null) : null;
                 $r->status_label = ['captured' => 'Paid', 'failed' => 'Failed', 'created' => 'Not paid'][$r->status] ?? ucfirst((string) $r->status);
             } else {
@@ -127,6 +162,12 @@ class TransactionController extends Controller
                     .($r->method ? ': '.(WalletTransaction::METHODS[$r->method] ?? $r->method) : '');
                 $r->display_reference = (string) $r->reference;
                 $r->status_label = 'Done';
+                if ($r->source === 'imported') {
+                    // A WHMCS credit balance carried over once at import: not money added by staff.
+                    $r->method_label = WalletTransaction::SOURCES['imported'];
+                    $r->display_reference = '';
+                    $r->by_label = 'Carried over from WHMCS';
+                }
             }
 
             return $r;
