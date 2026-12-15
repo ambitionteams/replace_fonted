@@ -19,14 +19,23 @@ class TicketController extends Controller
 {
     public function index(Request $request): View
     {
-        $status = $request->query('status', 'waiting');
+        // Search: ticket number (any age, "#" optional, WHMCS ones too), client email or name, or words of the subject.
+        $q = trim(ltrim(trim((string) $request->query('q')), '#'));
+        $status = $request->query('status', $q !== '' ? 'all' : 'waiting'); // a search looks in every ticket unless a view is picked
 
         return view('admin.tickets.index', [
             'status' => $status,
+            'q' => $q,
             'tickets' => Ticket::with('user')
+                ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
+                    ->where('number', $q)->orWhere('number', 'like', "%{$q}%")
+                    ->when(ctype_digit($q), fn ($x) => $x->orWhere('legacy_whmcs_ticket_id', (int) $q))
+                    ->orWhere('subject', 'like', "%{$q}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))))
                 ->when($status === 'waiting', fn ($q) => $q->whereIn('status', ['open', 'customer_reply']))
                 ->when($status !== 'waiting' && $status !== 'all', fn ($q) => $q->where('status', $status))
                 ->when($request->query('department'), fn ($q, $d) => $q->where('department', $d))
+                ->when($q !== '', fn ($query) => $query->orderByRaw('case when number = ? then 0 else 1 end', [$q])->latest('last_reply_at'))
                 ->orderByRaw("case when status in ('open','customer_reply') then 0 else 1 end")
                 ->orderBy('last_reply_at')->paginate(50)->withQueryString(),
         ]);

@@ -29,6 +29,24 @@ class AdminOpenTicketTest extends BillingTestCase
         return User::factory()->create(['role' => $role->legacyRole(), 'staff_role_id' => $role->id]);
     }
 
+    public function test_staff_search_tickets_by_number_email_or_subject_in_every_status(): void
+    {
+        $asha = User::factory()->create(['name' => 'Asha Rao', 'email' => 'asha@shop.test']);
+        $ravi = User::factory()->create(['name' => 'Ravi Kumar', 'email' => 'ravi@else.test']);
+        Ticket::create(['user_id' => $asha->id, 'number' => '041938', 'department' => 'support', 'subject' => 'Old closed question', 'status' => 'closed']);
+        Ticket::create(['user_id' => $asha->id, 'number' => '278403', 'department' => 'support', 'subject' => 'Unlock domain', 'status' => 'open']);
+        Ticket::create(['user_id' => $ravi->id, 'number' => '411828', 'department' => 'billing', 'subject' => 'Refund please', 'status' => 'answered']);
+        $this->actingAs($this->member('support'));
+
+        // A closed, old ticket is found by its number (with or without "#").
+        $this->get(route('admin.tickets', ['q' => '#041938']))->assertOk()->assertSee('Old closed question')->assertDontSee('Unlock domain')->assertDontSee('Refund please');
+        // Every ticket of a client by email, whatever the status.
+        $this->get(route('admin.tickets', ['q' => 'asha@shop.test']))->assertOk()->assertSee('Old closed question')->assertSee('Unlock domain')->assertDontSee('Refund please');
+        $this->get(route('admin.tickets', ['q' => 'refund']))->assertOk()->assertSee('Refund please')->assertDontSee('Unlock domain');
+        $this->get(route('admin.tickets', ['q' => '999999']))->assertOk()->assertSee('No ticket matches');
+        // Without a search the queue still shows only what waits for us.
+        $this->get(route('admin.tickets'))->assertOk()->assertSee('Unlock domain')->assertDontSee('Old closed question');
+    }
     public function test_staff_find_a_client_by_email_client_id_domain_or_pin(): void
     {
         $client = User::factory()->create(['name' => 'Asha Rao', 'email' => 'asha@shop.test']);

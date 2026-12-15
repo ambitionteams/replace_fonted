@@ -9,12 +9,12 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-@include('admin.partials.search', ['filters' => [
+@include('admin.partials.search', ['placeholder' => 'Ticket number, client email or name, subject', 'q' => $q, 'selected' => ['status' => $status], 'filters' => [
     'status' => ['Show', ['waiting' => 'Waiting for us', 'all' => 'All', 'answered' => 'Answered', 'closed' => 'Closed']],
     'department' => ['Department', ['' => 'All'] + \App\Services\Support\TicketService::departments()],
 ]])
 
-<x-ui.table label="Tickets" :empty="$tickets->isEmpty()" empty-title="No tickets here" empty-text="Nothing is waiting in this view." empty-icon="life-buoy">
+<x-ui.table label="Tickets" :empty="$tickets->isEmpty()" :empty-title="$q !== '' ? 'No ticket matches' : 'No tickets here'" :empty-text="$q !== '' ? 'Nothing found for “'.$q.'”. Try the number without letters, or the client\'s email.' : 'Nothing is waiting in this view.'" empty-icon="life-buoy">
     <x-slot:head><th scope="col">Ticket</th><th scope="col">Client</th><th scope="col">Department</th><th scope="col">Priority</th><th scope="col">Last reply</th><th scope="col">Status</th></x-slot:head>
     @foreach ($tickets as $ticket)
         <tr>

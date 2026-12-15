@@ -313,6 +313,16 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - `php artisan whmcs:verify` (read-only): WHMCS vs here for clients (+ merged), active services (+ unmapped), live domains, invoices by status + paid total, payments, tickets; `--client=email|id` compares one client.
 - Clients list: Status filter (active / inactive / closed), also with Using us + Export. Client status is copied from WHMCS (WHMCS marks a client Inactive when nothing is active).
 
+### Telegram: new WHMCS clients / orders / tickets, daily renewals summary; ticket search (owner, 2026-12-15)
+- `App\Services\Notify\WhmcsSyncAlerts`: during live sync (`whmcs:sync`, never a manual import or dry run) every row that is new
+  in WHMCS and dated in the last 2 days (client sign-up, order, ticket, client reply) is collected by `WhmcsImporter::fresh()` and
+  sent to the team chat after the pass, one message per kind (max 25 listed, admin links). So alerts arrive at the sync interval.
+- `billing:renewals-digest` (daily 09:30 IST, `App\Services\Notify\RenewalDigest`, monitored cron): today's unpaid invoices (number,
+  client, email, amount, domains/services on it), domains expiring and services due today with no unpaid invoice, client count,
+  next-7-days count; split into messages under 4096 chars. WHMCS rows included.
+- `/admin/tickets` search box: ticket number (any age, `#` optional, WHMCS id too), client email / name, subject; a search looks in
+  every status unless a view is picked. Tests: `WhmcsImportTest`, `RenewalDigestTest`, `AdminOpenTicketTest`.
+
 ### WHMCS orders, wallet credit explained, servers refresh on open (owner, 2026-12-15)
 - **Orders:** new import step `orders` (after invoices) reads `tblorders` (every status: Pending → pending / paid by its invoice,
   Active, Fraud, Cancelled), number = WHMCS order number, date + IP kept, matched on `orders.legacy_whmcs_order_id` (migration

@@ -78,6 +78,11 @@ class WhmcsImporter
 
     private ?string $unusablePassword = null;
 
+    /** Live sync only: what is new in WHMCS this pass (clients, orders, tickets, client replies), for the team Telegram alert. */
+    private array $fresh = [];
+
+    private bool $alerting = false;
+
     public function __construct(private readonly PricingService $pricing, private readonly TaxCalculator $tax) {}
 
     public function source(): ConnectionInterface
@@ -141,7 +146,8 @@ class WhmcsImporter
             array_unshift($steps, 'currencies'); // every later step needs the currency map
         }
         $this->progress = $progress;
-        $this->counts = $this->log = [];
+        $this->counts = $this->log = $this->fresh = [];
+        $this->alerting = $sync && ! $dryRun;
         $chunk = max(10, min(5000, $chunk));
 
         $run = ImportRun::create([
@@ -168,6 +174,9 @@ class WhmcsImporter
         }
 
         $run->update(['status' => $status, 'counts' => $this->counts, 'log' => implode("\n", $this->log), 'finished_at' => now()]);
+        if ($this->alerting && $this->fresh !== []) {
+            app(\App\Services\Notify\WhmcsSyncAlerts::class)->send($this->fresh);
+        }
         Audit::log('whmcs.import', $run, ['status' => $status, 'dry_run' => $dryRun, 'counts' => $this->counts], $userId);
 
         return $run;
@@ -289,6 +298,10 @@ class WhmcsImporter
                         }
                         $user->save();
                         $this->count('clients', $isNew ? 'created' : 'updated');
+                        if ($isNew) {
+                            $this->fresh('clients', $row->datecreated, ['name' => $user->name, 'email' => $user->email, 'number' => $user->client_number,
+                                'company' => $user->company, 'country' => $user->country, 'user_id' => $user->id]);
+                        }
 
                         if ($hasCredit) {
                             $this->walletCredit($wallet, $user, (float) $row->credit, (int) $row->id);
@@ -690,6 +703,11 @@ class WhmcsImporter
                             Domain::whereIn('legacy_whmcs_domain_id', $domainIds)->whereNull('order_id')->update(['order_id' => $order->id]);
                         }
                         $this->count('orders', $isNew ? 'created' : 'updated');
+                        if ($isNew) {
+                            $this->fresh('orders', $row->date, ['number' => $order->number, 'name' => $user->name, 'email' => $user->email,
+                                'total' => (float) $order->total, 'currency' => $order->currency, 'status' => $status, 'paid' => $invoice?->status === 'paid',
+                                'items' => $invoice ? $invoice->items()->orderBy('id')->limit(4)->pluck('description')->all() : [], 'order_id' => $order->id]);
+                        }
                     });
                 }
             });
@@ -802,6 +820,8 @@ class WhmcsImporter
 
         if ($isNew) {
             $this->message($ticket, $user, false, $user->name, (string) $row->message, $row->date, null);
+            $this->fresh('tickets', $row->date, ['number' => $ticket->number, 'subject' => $ticket->subject, 'name' => $user->name, 'email' => $user->email,
+                'department' => $ticket->departmentName(), 'priority' => $ticket->priority, 'ticket_id' => $ticket->id]);
         }
         foreach ($replies[$row->id] ?? [] as $reply) {
             if (isset($knownReplies[$reply->id])) {
@@ -809,11 +829,23 @@ class WhmcsImporter
             }
             $staff = trim((string) $reply->admin) !== '';
             $this->message($ticket, $staff ? null : $user, $staff, $staff ? $reply->admin : ($reply->name ?: $user->name), (string) $reply->message, $reply->date, $reply->id);
+            if (! $staff && ! $isNew) {
+                $this->fresh('replies', $reply->date, ['number' => $ticket->number, 'subject' => $ticket->subject, 'name' => $user->name, 'email' => $user->email, 'ticket_id' => $ticket->id]);
+            }
         }
         $this->count('tickets', $isNew ? 'created' : 'updated');
     }
 
     // ---------------------------------------------------------------- helpers
+
+    /** Remembers a row that is new in WHMCS for the sync alert; only during live sync and only if it is from the last 2 days (a first catch-up pass stays quiet). */
+    private function fresh(string $kind, mixed $date, array $data): void
+    {
+        $at = $this->date($date);
+        if ($this->alerting && $at && $at->gte(now()->subDays(2))) {
+            $this->fresh[$kind][] = $data + ['at' => $at?->toDateTimeString()];
+        }
+    }
 
     private function invoiceAttributes(object $row, User $user, string $status, Invoice $invoice): array
     {

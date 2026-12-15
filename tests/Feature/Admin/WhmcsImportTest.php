@@ -596,6 +596,44 @@ class WhmcsImportTest extends BillingTestCase
             ->expectsOutputToContain('Overpayment on Invoice #30')->expectsOutputToContain('Credit Balance')->assertSuccessful();
     }
 
+    public function test_live_sync_tells_the_team_on_telegram_about_new_whmcs_clients_orders_tickets_and_replies(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-14 22:00'));
+        config(['notify.telegram.token' => '123:ABC', 'notify.telegram.chat_ids' => '-100200']);
+        \Illuminate\Support\Facades\Http::fake(['api.telegram.org/*' => \Illuminate\Support\Facades\Http::response(['ok' => true])]);
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+        \Illuminate\Support\Facades\Http::assertNothingSent(); // a manual import never alerts
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-15 10:00'));
+        $db = DB::connection('whmcs');
+        $db->table('tblclients')->insert(['id' => 3, 'firstname' => 'Neha', 'lastname' => 'Verma', 'email' => 'neha@shop.test', 'country' => 'IN', 'status' => 'Active', 'datecreated' => '2026-12-15']);
+        $db->table('tblorders')->insert([
+            ['id' => 93, 'ordernum' => '5550001', 'userid' => 3, 'date' => '2026-12-15 09:30:00', 'amount' => 499, 'invoiceid' => 0, 'status' => 'Pending', 'ipaddress' => ''],
+            ['id' => 94, 'ordernum' => '5550002', 'userid' => 1, 'date' => '2021-01-01 09:30:00', 'amount' => 10, 'invoiceid' => 0, 'status' => 'Cancelled', 'ipaddress' => ''],
+        ]);
+        $db->table('tbltickets')->insert(['id' => 42, 'tid' => 'NEW-777777', 'did' => 1, 'userid' => 3, 'title' => 'Site down', 'message' => 'Help', 'status' => 'Open',
+            'urgency' => 'High', 'service' => '', 'date' => '2026-12-15 09:40:00', 'lastreply' => '2026-12-15 09:40:00']);
+        $db->table('tblticketreplies')->insert(['id' => 52, 'tid' => 40, 'userid' => 1, 'name' => '', 'admin' => '', 'message' => 'Any update?', 'date' => '2026-12-15 09:50:00']);
+        $db->table('tbltickets')->where('id', 40)->update(['lastreply' => '2026-12-15 09:50:00']);
+
+        $this->artisan('whmcs:sync', ['--force' => true])->assertSuccessful();
+
+        $sent = collect(\Illuminate\Support\Facades\Http::recorded())->map(fn ($pair) => (string) $pair[0]['text'])->implode("\n---\n");
+        $this->assertStringContainsString('1 new order on the old site (WHMCS)', $sent);
+        $this->assertStringContainsString('Order 5550001', $sent);
+        $this->assertStringNotContainsString('5550002', $sent);                 // an old order found late stays quiet
+        $this->assertStringContainsString('1 new client signed up', $sent);
+        $this->assertStringContainsString('neha@shop.test', $sent);
+        $this->assertStringContainsString('#NEW-777777 Site down', $sent);
+        $this->assertStringContainsString('1 new client reply on tickets', $sent);
+        $this->assertStringContainsString('#ABC-123456', $sent);
+        $this->assertStringNotContainsString('123:ABC', $sent);
+
+        // Nothing new: no message.
+        $before = count(\Illuminate\Support\Facades\Http::recorded());
+        $this->artisan('whmcs:sync', ['--force' => true])->assertSuccessful();
+        $this->assertCount($before, \Illuminate\Support\Facades\Http::recorded());
+    }
     private function buildWhmcs(): void
     {
         $schema = Schema::connection('whmcs');

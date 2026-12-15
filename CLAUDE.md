@@ -211,6 +211,8 @@ nullable `legacy_whmcs_*` column used by that importer.
   WHMCS orders (every status) come too (`orders.legacy_whmcs_order_id`, linked to their invoice / services / domains, never alerted or
   reminded while WHMCS is open). The WHMCS credit balance is the wallet opening balance (`/admin/wallet` shows it apart, `whmcs:verify --credit`
   explains each from tblcredit). `/admin/servers` refreshes each active panel's counts + nameservers on open (`admin.servers.live`).
+  Live sync posts what is new in WHMCS (clients, orders, tickets, client replies; last 2 days only) to the team Telegram (`WhmcsSyncAlerts`);
+  `billing:renewals-digest` (09:30 IST) sends today's renewals (invoices, domains, services, client emails) to the team chat.
   The source database (read-only MySQL user), the `$cc_encryption_hash` and the product mapping are entered at `/{admin}/migrate-whmcs`
   (`WhmcsSource`, site_settings, password + hash encrypted and write-only, applied at boot), not in `.env` (owner 2026-12-14).
 
