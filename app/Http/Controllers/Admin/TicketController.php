@@ -31,7 +31,10 @@ class TicketController extends Controller
                     ->where('number', $q)->orWhere('number', 'like', "%{$q}%")
                     ->when(ctype_digit($q), fn ($x) => $x->orWhere('legacy_whmcs_ticket_id', (int) $q))
                     ->orWhere('subject', 'like', "%{$q}%")
-                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))))
+                    ->orWhere('guest_email', 'like', "%{$q}%")->orWhere('guest_name', 'like', "%{$q}%")
+                    ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))
+                    // Words inside the messages too (like WHMCS), from 4 characters so short terms stay fast.
+                    ->when(mb_strlen($q) >= 4, fn ($x) => $x->orWhereHas('messages', fn ($m) => $m->where('body', 'like', "%{$q}%")))))
                 ->when($status === 'waiting', fn ($q) => $q->whereIn('status', ['open', 'customer_reply']))
                 ->when($status !== 'waiting' && $status !== 'all', fn ($q) => $q->where('status', $status))
                 ->when($request->query('department'), fn ($q, $d) => $q->where('department', $d))

@@ -10,7 +10,7 @@
             <x-ui.button variant="outline" icon="network" :href="route('admin.dns')">DNS Manager</x-ui.button>
         @endif
         <form method="GET" action="{{ route('admin.domains.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending']) as $k => $v)
+            @foreach (request()->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld']) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="primary" icon="download">Export CSV</x-ui.button>
@@ -61,7 +61,7 @@
 
 {{-- Clear labeled filter bar --}}
 <form method="GET" action="{{ route('admin.domains') }}" class="mb-4 rounded-xl border border-line-sky bg-paper p-4 shadow-xs" role="search">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(0,1.5fr)_repeat(9,minmax(0,1fr))]">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(0,1.5fr)_repeat(6,minmax(0,1fr))]">
         <div class="grid gap-1.5">
             <x-ui.label for="f-q">Search domain or client</x-ui.label>
             <x-ui.input id="f-q" name="q" type="search" icon="search" :value="$q" placeholder="Domain, email, name or #" />
@@ -97,6 +97,18 @@
             <x-ui.input id="f-to" name="to" type="date" :value="request('to')" />
         </div>
         <div class="grid gap-1.5">
+            <x-ui.label for="f-reg-from">Registered from</x-ui.label>
+            <x-ui.input id="f-reg-from" name="registered_from" type="date" :value="request('registered_from')" />
+        </div>
+        <div class="grid gap-1.5">
+            <x-ui.label for="f-reg-to">Registered to</x-ui.label>
+            <x-ui.input id="f-reg-to" name="registered_to" type="date" :value="request('registered_to')" />
+        </div>
+        <div class="grid gap-1.5">
+            <x-ui.label for="f-tld">Extension</x-ui.label>
+            <x-ui.input id="f-tld" name="tld" :value="request('tld')" placeholder=".com, .in, .co.in" />
+        </div>
+        <div class="grid gap-1.5">
             <x-ui.label for="f-tasks">Staff queue</x-ui.label>
             <x-ui.select id="f-tasks" name="tasks" :selected="request('tasks', '')" :options="['' => 'All domains', '1' => 'Waiting for staff']" />
         </div>
@@ -112,7 +124,7 @@
     <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-sky pt-3">
         <div class="flex flex-wrap items-center gap-2">
             <x-ui.button type="submit" variant="primary" size="sm" icon="list-filter">Apply filters</x-ui.button>
-            @if (collect(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending'])->contains(fn ($k) => filled(request($k))))
+            @if (collect(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld'])->contains(fn ($k) => filled(request($k))))
                 <x-ui.button variant="ghost" size="sm" :href="route('admin.domains')">Reset</x-ui.button>
             @endif
         </div>

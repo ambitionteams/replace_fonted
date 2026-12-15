@@ -229,7 +229,7 @@ class DomainController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request)->with('dnsProvider');
-        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending'])]);
+        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending', 'registered_from', 'registered_to', 'tld'])]);
 
         $from = $this->day($request, 'from');
         $to = $this->day($request, 'to');
@@ -346,6 +346,8 @@ class DomainController extends Controller
             // Renewal list (owner 2026-12-14): domains expiring between two dates, e.g. all of December, for Export CSV.
             ->when($this->day($request, 'from'), fn ($query, $from) => $query->where('expires_at', '>=', $from->startOfDay()))
             ->when($this->day($request, 'to'), fn ($query, $to) => $query->where('expires_at', '<=', $to->endOfDay()))
+            ->tap(fn ($query) => \App\Support\AdminTable::dateRange($query, $request, 'registered_at', 'registered'))
+            ->when($request->query('tld'), fn ($query, $tld) => $query->where('tld', strtolower(ltrim(trim((string) $tld), '.'))))
             ->when($request->boolean('errors'), fn ($query) => $query->whereNotNull('sync_error'))
             ->when($request->boolean('tasks'), fn ($query) => $query->where($work))
             ->when($request->boolean('epp'), fn ($query) => $query->whereNotNull('epp_requested_at'))

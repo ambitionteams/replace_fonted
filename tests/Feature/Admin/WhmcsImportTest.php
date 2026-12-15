@@ -80,7 +80,17 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertSame(['ABC-123456', 'billing', 'answered', $service->id], [$ticket->number, $ticket->department, $ticket->status, $ticket->service_id]);
         $this->assertSame([false, true], $ticket->messages()->orderBy('id')->pluck('is_staff')->all());
         $this->assertSame("Hello\nPlease check", $ticket->messages()->orderBy('id')->first()->body);
-        $this->assertSame(0, Ticket::where('legacy_whmcs_ticket_id', 41)->count()); // guest ticket
+        // Guest tickets come over too: kept with the sender's name and email, or given to the client with that email.
+        $guest = Ticket::where('legacy_whmcs_ticket_id', 41)->firstOrFail();
+        $this->assertSame([null, 'Ravi Guest', 'ravi@guest.in', 'closed'], [$guest->user_id, $guest->guest_name, $guest->guest_email, $guest->status]);
+        $this->assertSame($priya->id, Ticket::where('legacy_whmcs_ticket_id', 43)->value('user_id'));
+        $admin = User::factory()->create(['role' => 'admin']);
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs($admin)->get(route('admin.tickets', ['q' => 'ravi@guest']))->assertOk()->assertSee('GST-000001')->assertSee('Guest');
+        $this->get(route('admin.tickets.show', $guest))->assertOk()->assertSee('Ravi Guest')->assertSee('Guest (no account, from WHMCS)');
+        $this->get(route('admin.tickets', ['q' => 'Please check']))->assertOk()->assertSee('ABC-123456'); // words inside a message
+        $this->post(route('admin.tickets.reply', $guest), ['body' => 'Answered by phone', 'status' => 'closed'])->assertRedirect();
+        auth()->logout();
 
         // The WHMCS password signs the client in and is replaced by a bcrypt hash.
         $this->post(route('login.store'), ['email' => 'priya@example.in', 'password' => 'old-whmcs-pass'])->assertRedirect(route('dashboard'));
@@ -708,7 +718,7 @@ class WhmcsImportTest extends BillingTestCase
         $schema->create('tbltickets', function (Blueprint $t) {
             $t->id(); $t->string('tid'); $t->integer('did'); $t->integer('userid'); $t->string('title'); $t->text('message');
             $t->string('status'); $t->string('urgency'); $t->string('service')->default(''); $t->string('date'); $t->string('lastreply');
-            $t->integer('merged_ticket_id')->default(0);
+            $t->integer('merged_ticket_id')->default(0); $t->string('name')->default(''); $t->string('email')->default('');
         });
         $schema->create('tblticketreplies', function (Blueprint $t) {
             $t->id(); $t->integer('tid'); $t->integer('userid'); $t->string('name'); $t->string('admin'); $t->text('message'); $t->string('date');
@@ -759,9 +769,11 @@ class WhmcsImportTest extends BillingTestCase
         $db->table('tblticketdepartments')->insert([['id' => 1, 'name' => 'Technical Support'], ['id' => 2, 'name' => 'Billing & Accounts']]);
         $db->table('tbltickets')->insert([
             ['id' => 40, 'tid' => 'ABC-123456', 'did' => 2, 'userid' => 1, 'title' => 'Invoice question', 'message' => '<p>Hello</p><p>Please check</p>',
-                'status' => 'Answered', 'urgency' => 'High', 'service' => 'S10', 'date' => '2024-06-01 09:00:00', 'lastreply' => '2024-06-02 09:00:00'],
-            ['id' => 41, 'tid' => 'GST-000001', 'did' => 1, 'userid' => 0, 'title' => 'Pre-sales', 'message' => 'Hi', 'status' => 'Open', 'urgency' => 'Low',
-                'service' => '', 'date' => '2024-06-01', 'lastreply' => '2024-06-01'],
+                'status' => 'Answered', 'urgency' => 'High', 'service' => 'S10', 'date' => '2024-06-01 09:00:00', 'lastreply' => '2024-06-02 09:00:00', 'name' => '', 'email' => ''],
+            ['id' => 41, 'tid' => 'GST-000001', 'did' => 1, 'userid' => 0, 'title' => 'Pre-sales', 'message' => 'Hi', 'status' => 'Closed', 'urgency' => 'Low',
+                'service' => '', 'date' => '2024-06-01', 'lastreply' => '2024-06-01', 'name' => 'Ravi Guest', 'email' => 'Ravi@Guest.in'],
+            ['id' => 43, 'tid' => 'GST-000002', 'did' => 1, 'userid' => 0, 'title' => 'Wrote from my account email', 'message' => 'Hi again', 'status' => 'Closed', 'urgency' => 'Low',
+                'service' => '', 'date' => '2024-06-03', 'lastreply' => '2024-06-03', 'name' => 'P', 'email' => 'PRIYA@example.in'],
         ]);
         $db->table('tblticketreplies')->insert([
             ['id' => 51, 'tid' => 40, 'userid' => 0, 'name' => '', 'admin' => 'Asha (Billing)', 'message' => 'Fixed it.', 'date' => '2024-06-02 09:00:00'],

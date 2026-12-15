@@ -5,7 +5,7 @@
     <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$ticket->status" />
         <x-ui.badge variant="outline">#{{ $ticket->number }}</x-ui.badge>
-        <span><a href="{{ route('admin.clients.show', $ticket->user) }}" class="font-semibold text-cobalt hover:underline">{{ $ticket->user->name }}</a> · {{ $ticket->user->email }}@if ($ticket->service) · {{ $ticket->service->name() }} ({{ $ticket->service->domain }})@endif</span>
+        <span>@if ($ticket->user)<a href="{{ route('admin.clients.show', $ticket->user) }}" class="font-semibold text-cobalt hover:underline">{{ $ticket->user->name }}</a> · {{ $ticket->user->email }}@else<span class="font-semibold text-ink">{{ $ticket->requesterName() }}</span> · {{ $ticket->requesterEmail() }} <span class="pill-muted">Guest (no account, from WHMCS)</span>@endif @if ($ticket->service) · {{ $ticket->service->name() }} ({{ $ticket->service->domain }})@endif</span>
     </div>
 </x-ui.page-header>
 
@@ -28,7 +28,7 @@
         </ol>
 
         <x-ui.card as="section" class="mt-6" aria-labelledby="h-reply" :padding="false">
-            <x-ui.card.header border><x-ui.card.title id="h-reply">Reply to {{ $ticket->user->name }}</x-ui.card.title></x-ui.card.header>
+            <x-ui.card.header border><x-ui.card.title id="h-reply">Reply to {{ $ticket->requesterName() }}</x-ui.card.title></x-ui.card.header>
             <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}" enctype="multipart/form-data" class="grid gap-4 p-6" novalidate>
                 @csrf
                 <x-ui.field name="body" id="f-reply" label="Message" type="textarea" rows="6" required />

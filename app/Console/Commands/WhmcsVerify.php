@@ -49,7 +49,7 @@ class WhmcsVerify extends Command
         $in = fn (string $col, array $values) => 'LOWER('.$col.') IN (\''.implode("','", $values).'\')';
         $mapped = array_keys($importer->productMap());
         $whmcsLiveServices = $src->table('tblhosting')->whereRaw($in('domainstatus', WhmcsImporter::SERVICE_STATUSES));
-        $tickets = $src->table('tbltickets')->where('userid', '>', 0);
+        $tickets = $src->table('tbltickets');
         if ($src->getSchemaBuilder()->hasColumn('tbltickets', 'merged_ticket_id')) {
             $tickets->where('merged_ticket_id', 0);
         }
@@ -76,7 +76,7 @@ class WhmcsVerify extends Command
         if ($src->getSchemaBuilder()->hasTable('tblorders')) {
             $rows[] = ['Orders', $src->table('tblorders')->count(), Order::whereNotNull('legacy_whmcs_order_id')->count(), 'every status; an order of a client not imported is skipped'];
         }
-        $rows[] = ['Tickets (from clients)', $tickets->count(), Ticket::whereNotNull('legacy_whmcs_ticket_id')->count(), 'guest tickets have no client and are not imported'];
+        $rows[] = ['Tickets', $tickets->count(), Ticket::whereNotNull('legacy_whmcs_ticket_id')->count(), 'clients and guests (merged tickets are part of the one they merged into)'];
 
         $this->table(['What', 'WHMCS', 'Here', 'Difference', 'Note'], collect($rows)->map(function ($r) {
             $diff = is_int($r[1]) && is_int($r[2]) ? $r[2] - $r[1] : '';

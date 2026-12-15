@@ -108,6 +108,10 @@ Ticket $ticket, User $user, string $body, array $files = []): TicketMessage
         $message = DB::transaction(fn () => $this->message($ticket, $staff, $body, staff: true, files: $files));
         $ticket->update(['status' => $status, 'last_reply_at' => now()]);
 
+        if (! $ticket->user) {
+            return $message; // a WHMCS guest ticket: no account here to email (answer it in WHMCS while it is open)
+        }
+
         try {
             Mail::to($ticket->user->email)->send(new TicketReplied($ticket->fresh(['user']), $message));
         } catch (Throwable $e) {

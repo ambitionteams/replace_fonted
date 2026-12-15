@@ -2,7 +2,9 @@
 
 namespace App\Support;
 
+use Illuminate\Contracts\Database\Query\Builder as QueryBuilder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -26,6 +28,54 @@ class AdminTable
         return collect(self::PER_PAGE)
             ->mapWithKeys(fn (int $n) => [(string) $n => $n.' rows'])
             ->all();
+    }
+
+    /** A Y-m-d date from the query string, or null when empty or not a date. */
+    public static function day(Request $request, string $key): ?Carbon
+    {
+        $value = trim((string) $request->query($key));
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+        try {
+            return Carbon::createFromFormat('!Y-m-d', $value);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** Advanced search: $column between the "{$key}_from" and "{$key}_to" dates (inclusive, either may be empty). */
+    public static function dateRange(QueryBuilder $query, Request $request, string $column, string $key): void
+    {
+        if ($from = self::day($request, $key.'_from')) {
+            $query->where($column, '>=', $from->copy()->startOfDay());
+        }
+        if ($to = self::day($request, $key.'_to')) {
+            $query->where($column, '<=', $to->copy()->endOfDay());
+        }
+    }
+
+    /** Advanced search: $column between the "{$key}_min" and "{$key}_max" amounts. */
+    public static function amountRange(QueryBuilder $query, Request $request, string $column, string $key): void
+    {
+        foreach (['min' => '>=', 'max' => '<='] as $end => $op) {
+            $value = $request->query($key.'_'.$end);
+            if (is_numeric($value)) {
+                $query->where($column, $op, (float) $value);
+            }
+        }
+    }
+
+    /** Advanced search: a client by name, email or "#client number". */
+    public static function client(QueryBuilder $query, ?string $client, string $relation = 'user'): void
+    {
+        $client = trim((string) $client);
+        if ($client === '') {
+            return;
+        }
+        $number = ctype_digit(ltrim($client, '#')) ? (int) ltrim($client, '#') : null;
+        $query->whereHas($relation, fn ($u) => $u->where(fn ($w) => $w->where('email', 'like', "%{$client}%")->orWhere('name', 'like', "%{$client}%")
+            ->when($number !== null, fn ($x) => $x->orWhere('client_number', $number))));
     }
 
     public static function csvSafe(mixed $value): string

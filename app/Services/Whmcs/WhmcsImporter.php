@@ -777,27 +777,29 @@ class WhmcsImporter
 
             DB::transaction(function () use ($rows, $replies, $departments) {
                 $users = $this->usersFor($rows->pluck('userid'));
+                // Guest tickets (no WHMCS client): a client here with the same email gets it, else it stays a guest ticket.
+                $guestEmails = $rows->filter(fn ($r) => ! isset($users[$r->userid]))->map(fn ($r) => strtolower(trim((string) ($r->email ?? ''))))->filter()->unique()->values();
+                $byEmail = $guestEmails->isEmpty() ? collect() : User::whereIn(DB::raw('lower(email)'), $guestEmails->all())->get()->keyBy(fn (User $u) => strtolower($u->email));
                 $existing = Ticket::whereIn('legacy_whmcs_ticket_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_ticket_id');
                 $serviceRefs = $rows->pluck('service')->filter(fn ($s) => preg_match('/^S\d+$/', (string) $s))->map(fn ($s) => (int) substr($s, 1));
                 $services = Service::whereIn('legacy_whmcs_service_id', $serviceRefs)->pluck('id', 'legacy_whmcs_service_id');
                 $knownReplies = TicketMessage::whereIn('legacy_whmcs_reply_id', $replies->flatten(1)->pluck('id'))->pluck('legacy_whmcs_reply_id')->flip();
 
                 foreach ($rows as $row) {
-                    $this->attempt('tickets', "Ticket {$row->tid}", fn () => $this->ticket($row, $users, $existing, $services, $replies, $knownReplies, $departments));
+                    $this->attempt('tickets', "Ticket {$row->tid}", fn () => $this->ticket($row, $users, $existing, $services, $replies, $knownReplies, $departments, $byEmail));
                 }
             });
             $this->tick('tickets', $done += $rows->count(), $total);
         });
     }
 
-    private function ticket(object $row, Collection $users, Collection $existing, Collection $services, Collection $replies, Collection $knownReplies, array $departments): void
+    private function ticket(object $row, Collection $users, Collection $existing, Collection $services, Collection $replies, Collection $knownReplies, array $departments, Collection $byEmail): void
     {
-        $user = $users[$row->userid] ?? null;
-        if (! $user) {
-            $this->skip('tickets', "Ticket {$row->tid}: from a guest or a client that was not imported.");
-
-            return;
-        }
+        $guestEmail = strtolower(trim((string) ($row->email ?? '')));
+        $user = $users[$row->userid] ?? ($guestEmail !== '' ? ($byEmail[$guestEmail] ?? null) : null);
+        $guestName = trim((string) ($row->name ?? '')) ?: ($guestEmail ?: 'Guest');
+        $senderName = $user?->name ?? $guestName;
+        $senderEmail = $user?->email ?? $guestEmail;
         $ticket = $existing[$row->id] ?? new Ticket;
         $isNew = ! $ticket->exists;
         $number = Str::limit(preg_replace('/[^A-Za-z0-9-]/', '', (string) $row->tid), 16, '') ?: "W{$row->id}";
@@ -805,7 +807,9 @@ class WhmcsImporter
             $number = Str::limit("W{$row->id}", 16, '');
         }
         $ticket->forceFill([
-            'user_id' => $user->id,
+            'user_id' => $user?->id,
+            'guest_name' => $user ? null : Str::limit($guestName, 120, ''),
+            'guest_email' => $user ? null : (Str::limit($guestEmail, 190, '') ?: null),
             'service_id' => preg_match('/^S(\d+)$/', (string) $row->service, $m) ? ($services[(int) $m[1]] ?? null) : null,
             'department' => $departments[$row->did] ?? 'support',
             'subject' => Str::limit(html_entity_decode((string) $row->title), 160, '') ?: 'Support request',
@@ -819,8 +823,8 @@ class WhmcsImporter
         $ticket->save();
 
         if ($isNew) {
-            $this->message($ticket, $user, false, $user->name, (string) $row->message, $row->date, null);
-            $this->fresh('tickets', $row->date, ['number' => $ticket->number, 'subject' => $ticket->subject, 'name' => $user->name, 'email' => $user->email,
+            $this->message($ticket, $user, false, $senderName, (string) $row->message, $row->date, null);
+            $this->fresh('tickets', $row->date, ['number' => $ticket->number, 'subject' => $ticket->subject, 'name' => $senderName, 'email' => $senderEmail,
                 'department' => $ticket->departmentName(), 'priority' => $ticket->priority, 'ticket_id' => $ticket->id]);
         }
         foreach ($replies[$row->id] ?? [] as $reply) {
@@ -828,9 +832,9 @@ class WhmcsImporter
                 continue;
             }
             $staff = trim((string) $reply->admin) !== '';
-            $this->message($ticket, $staff ? null : $user, $staff, $staff ? $reply->admin : ($reply->name ?: $user->name), (string) $reply->message, $reply->date, $reply->id);
+            $this->message($ticket, $staff ? null : $user, $staff, $staff ? $reply->admin : ($reply->name ?: $senderName), (string) $reply->message, $reply->date, $reply->id);
             if (! $staff && ! $isNew) {
-                $this->fresh('replies', $reply->date, ['number' => $ticket->number, 'subject' => $ticket->subject, 'name' => $user->name, 'email' => $user->email, 'ticket_id' => $ticket->id]);
+                $this->fresh('replies', $reply->date, ['number' => $ticket->number, 'subject' => $ticket->subject, 'name' => $senderName, 'email' => $senderEmail, 'ticket_id' => $ticket->id]);
             }
         }
         $this->count('tickets', $isNew ? 'created' : 'updated');

@@ -178,8 +178,8 @@
             @forelse ($waitingTickets as $ticket)
                 <a href="{{ route('admin.tickets.show', $ticket) }}" class="flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-ice">
                     <span class="flex min-w-0 items-center gap-3">
-                        <x-ui.avatar :name="$ticket->user->name" size="sm" variant="soft" />
-                        <span class="min-w-0"><span class="block truncate text-sm font-semibold text-ink">#{{ $ticket->number }} {{ $ticket->subject }}</span><span class="block truncate text-xs">{{ $ticket->user->name }} · {{ $ticket->last_reply_at?->diffForHumans() }}</span></span>
+                        <x-ui.avatar :name="$ticket->requesterName()" size="sm" variant="soft" />
+                        <span class="min-w-0"><span class="block truncate text-sm font-semibold text-ink">#{{ $ticket->number }} {{ $ticket->subject }}</span><span class="block truncate text-xs">{{ $ticket->requesterName() }} · {{ $ticket->last_reply_at?->diffForHumans() }}</span></span>
                     </span>
                     <x-status :status="$ticket->status" />
                 </a>

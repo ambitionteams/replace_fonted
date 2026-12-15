@@ -6,7 +6,7 @@
 <x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="Every GST invoice, paid or due. Open one to record an offline payment or cancel it.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.invoices.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'status']) as $k => $v)
+            @foreach (request()->only(\App\Http\Controllers\Admin\InvoiceController::FILTERS) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
@@ -15,13 +15,37 @@
 </x-ui.page-header>
 
 @include('admin.partials.search', [
-    'placeholder' => 'Invoice number, ID or client email',
+    'placeholder' => 'Invoice number, client, or a domain / item on the invoice',
     'selected' => ['per_page' => (string) $perPage],
     'filters' => [
         'status' => ['Status', ['' => 'All', 'unpaid' => 'Unpaid', 'overdue' => 'Overdue', 'paid' => 'Paid', 'partially_refunded' => 'Partially refunded', 'refunded' => 'Refunded', 'cancelled' => 'Cancelled', 'refund_due' => 'Refund due']],
         'per_page' => ['Rows', $perPageOptions],
     ],
+    'advanced' => [
+        'item' => ['Line item description', 'text', 'Domain or plan, e.g. example.com'],
+        'client' => ['Client', 'text', 'Name, email or #client number'],
+        'gateway' => ['Payment method', 'select', $gateways],
+        'total_min' => ['Total from', 'number', '0.00'],
+        'total_max' => ['Total to', 'number', ''],
+        'date_from' => ['Invoice date from', 'date'],
+        'date_to' => ['Invoice date to', 'date'],
+        'due_from' => ['Due date from', 'date'],
+        'due_to' => ['Due date to', 'date'],
+        'paid_from' => ['Date paid from', 'date'],
+        'paid_to' => ['Date paid to', 'date'],
+    ],
 ])
+
+{{-- What the filters found: count, per status, amounts per currency --}}
+<section aria-label="Search summary" class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-line-sky bg-cloud px-4 py-2.5 text-sm">
+    <span class="font-semibold text-ink"><span class="price">{{ number_format($summary['count']) }}</span> {{ str('invoice')->plural($summary['count']) }} found</span>
+    @foreach ($summary['byStatus'] as $st => $n)
+        <span class="inline-flex items-center gap-1.5"><x-status :status="$st" /> <span class="price text-ink-soft">{{ number_format($n) }}</span></span>
+    @endforeach
+    @foreach ($summary['byCurrency'] as $cur => $amounts)
+        <span class="text-ink-soft">{{ $cur }}: total <x-money :amount="$amounts['total']" :currency="$cur" class="font-semibold text-ink" /> · paid <x-money :amount="$amounts['paid']" :currency="$cur" class="font-semibold text-emerald-strong" /> · unpaid <x-money :amount="$amounts['unpaid']" :currency="$cur" class="font-semibold text-amber-strong" /></span>
+    @endforeach
+</section>
 
 @if ($canManage)
     @include('admin.partials.bulk-bar', [

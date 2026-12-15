@@ -32,13 +32,15 @@ class InvoiceController extends Controller
             'perPage' => $perPage,
             'perPageOptions' => AdminTable::perPageOptions(),
             'invoices' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
+            'summary' => $this->summary($request),
+            'gateways' => self::GATEWAYS,
         ]);
     }
 
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request);
-        Audit::log('invoice.exported', null, ['filters' => $request->only(['q', 'status'])]);
+        Audit::log('invoice.exported', null, ['filters' => $request->only(self::FILTERS)]);
 
         return AdminTable::streamCsv(
             'invoices-'.now()->format('Y-m-d').'.csv',
@@ -203,16 +205,54 @@ class InvoiceController extends Controller
         return back()->with('status', 'Invoice cancelled.');
     }
 
+    /** Every list filter (kept by Export CSV and the pager). */
+    public const FILTERS = ['q', 'status', 'item', 'client', 'gateway', 'date_from', 'date_to', 'due_from', 'due_to', 'paid_from', 'paid_to', 'total_min', 'total_max'];
+
+    /** Payment method filter: our gateways and the WHMCS module names they carry (Advanced search). */
+    public const GATEWAYS = ['' => 'Any', 'razorpay' => 'Razorpay', 'stripe' => 'Stripe', 'paypal' => 'PayPal', 'upi' => 'UPI',
+        'bank' => 'Bank transfer', 'wallet' => 'Wallet / credit', 'cashfree' => 'Cashfree', 'payu' => 'PayU', 'phonepe' => 'PhonePe', 'dodo' => 'Dodo'];
+
     private function filteredQuery(Request $request): Builder
     {
         $status = $request->query('status');
-        $q = trim((string) $request->query('q'));
+        $q = trim(ltrim(trim((string) $request->query('q')), '#'));
+        $item = trim((string) $request->query('item'));
+        $gateway = array_key_exists((string) $request->query('gateway'), self::GATEWAYS) ? (string) $request->query('gateway') : '';
 
         return Invoice::with('user')
             ->when($status === 'overdue', fn ($query) => $query->where('status', 'unpaid')->whereDate('due_at', '<', today()))
             ->when($status && $status !== 'overdue', fn ($query) => $query->where('status', $status))
+            // Search box: invoice number or ID, client email or name, or a line item (domain name, plan) like WHMCS.
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('id', ctype_digit($q) ? (int) $q : -1)
-                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%"))))
+                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))
+                ->orWhereHas('items', fn ($i) => $i->where('description', 'like', "%{$q}%"))))
+            ->when($item !== '', fn ($query) => $query->whereHas('items', fn ($i) => $i->where('description', 'like', "%{$item}%")))
+            ->tap(fn ($query) => AdminTable::client($query, $request->query('client')))
+            ->when($gateway !== '', fn ($query) => $query->whereHas('payments', fn ($p) => $p->where(fn ($w) => $w
+                ->where('gateway', 'like', "%{$gateway}%")
+                ->orWhere('payload', 'like', '%"whmcs_gateway":"%'.$gateway.'%')
+                ->when($gateway === 'wallet', fn ($x) => $x->orWhere('payload', 'like', '%"whmcs_gateway":"credit%')))))
+            ->tap(fn ($query) => AdminTable::dateRange($query, $request, 'created_at', 'date'))
+            ->tap(fn ($query) => AdminTable::dateRange($query, $request, 'due_at', 'due'))
+            ->tap(fn ($query) => AdminTable::dateRange($query, $request, 'paid_at', 'paid'))
+            ->tap(fn ($query) => AdminTable::amountRange($query, $request, 'total', 'total'))
             ->latest('id');
+    }
+
+    /** Totals of the filtered list: how many invoices, and the amount per currency, paid and unpaid. */
+    private function summary(Request $request): array
+    {
+        $rows = $this->filteredQuery($request)->reorder()->setEagerLoads([])
+            ->selectRaw('currency, status, count(*) as n, sum(total) as amount')->groupBy('currency', 'status')->get();
+
+        return [
+            'count' => (int) $rows->sum('n'),
+            'byStatus' => $rows->groupBy('status')->map(fn ($r) => (int) $r->sum('n'))->sortDesc()->all(),
+            'byCurrency' => $rows->groupBy('currency')->map(fn ($r) => [
+                'total' => round((float) $r->sum('amount'), 2),
+                'paid' => round((float) $r->where('status', 'paid')->sum('amount'), 2),
+                'unpaid' => round((float) $r->where('status', 'unpaid')->sum('amount'), 2),
+            ])->all(),
+        ];
     }
 }

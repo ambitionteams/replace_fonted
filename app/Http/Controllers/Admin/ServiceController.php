@@ -36,13 +36,17 @@ class ServiceController extends Controller
             'perPage' => $perPage,
             'perPageOptions' => AdminTable::perPageOptions(),
             'services' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
+            'found' => $this->filteredQuery($request)->reorder()->setEagerLoads([])->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->all(),
+            'groups' => ['' => 'Any'] + collect(app(\App\Services\Pricing\PricingService::class)->groups())->map(fn ($g) => $g['name'] ?? '')->filter()->all(),
+            'cycles' => ['' => 'Any'] + collect(\App\Enums\BillingCycle::cases())->mapWithKeys(fn ($c) => [$c->value => $c->label()])->all(),
+            'servers' => ['' => 'Any'] + \App\Models\Server::orderBy('name')->pluck('name', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => $n])->all(),
         ]);
     }
 
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request);
-        Audit::log('service.exported', null, ['filters' => $request->only(['q', 'status', 'renewing', 'errors'])]);
+        Audit::log('service.exported', null, ['filters' => $request->only(self::FILTERS)]);
 
         return AdminTable::streamCsv(
             'services-'.now()->format('Y-m-d').'.csv',
@@ -306,6 +310,9 @@ class ServiceController extends Controller
         return back()->with('status', $activate ? 'Saved. The service is active and the client was emailed.' : 'Email details saved.');
     }
 
+    /** Every list filter (kept by Export CSV and the pager). */
+    public const FILTERS = ['q', 'status', 'renewing', 'errors', 'client', 'group', 'cycle', 'server', 'due_from', 'due_to', 'created_from', 'created_to', 'amount_min', 'amount_max'];
+
     private function filteredQuery(Request $request): Builder
     {
         $q = trim((string) $request->query('q'));
@@ -317,7 +324,16 @@ class ServiceController extends Controller
             ->when($request->boolean('errors'), fn ($query) => $query->whereNotNull('provisioning_error'))
             ->when($renewing, fn ($query) => $query->where('status', 'active')->whereBetween('next_due_at', [now(), now()->addDays($renewing)])->orderBy('next_due_at'))
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('domain', 'like', "%{$q}%")->orWhere('username', 'like', "%{$q}%")
-                ->orWhere('ip_address', 'like', "%{$q}%")->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%"))))
+                ->orWhere('ip_address', 'like', "%{$q}%")->orWhere('plan_slug', 'like', "%{$q}%")->orWhere('id', ctype_digit(ltrim($q, '#')) ? (int) ltrim($q, '#') : -1)
+                ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))))
+            // Advanced search
+            ->tap(fn ($query) => AdminTable::client($query, $request->query('client')))
+            ->when($request->query('group'), fn ($query, $group) => $query->where('group', (string) $group))
+            ->when($request->query('cycle'), fn ($query, $cycle) => $query->where('cycle', (string) $cycle))
+            ->when($request->query('server'), fn ($query, $server) => $query->where('server_id', (int) $server))
+            ->tap(fn ($query) => AdminTable::dateRange($query, $request, 'next_due_at', 'due'))
+            ->tap(fn ($query) => AdminTable::dateRange($query, $request, 'created_at', 'created'))
+            ->tap(fn ($query) => AdminTable::amountRange($query, $request, 'recurring_amount', 'amount'))
             ->latest('id');
     }
 }

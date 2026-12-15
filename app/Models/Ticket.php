@@ -27,6 +27,17 @@ class Ticket extends Model
         return $this->hasMany(TicketMessage::class)->oldest();
     }
 
+    /** Who wrote in: the client, or the sender of a WHMCS guest ticket (no account). */
+    public function requesterName(): string
+    {
+        return $this->user?->name ?? ($this->guest_name ?: 'Guest');
+    }
+
+    public function requesterEmail(): string
+    {
+        return $this->user?->email ?? (string) $this->guest_email;
+    }
+
     public function departmentName(): string
     {
         return config('ambition.contact.departments')[$this->department] ?? ucfirst($this->department);

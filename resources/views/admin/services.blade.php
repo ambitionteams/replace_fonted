@@ -6,7 +6,7 @@
 <x-ui.page-header icon="server" tone="cobalt" title="Services" description="Hosting, VPS and email services. Actions run the same automation as billing: the panel account or VM changes first, then the status here.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.services.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'status', 'renewing', 'errors']) as $k => $v)
+            @foreach (request()->only(\App\Http\Controllers\Admin\ServiceController::FILTERS) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
@@ -15,7 +15,7 @@
 </x-ui.page-header>
 
 @include('admin.partials.search', [
-    'placeholder' => 'Domain, username, IP or client email',
+    'placeholder' => 'Domain, username, IP, plan, service ID or client',
     'selected' => ['per_page' => (string) $perPage],
     'filters' => [
         'status' => ['Status', ['' => 'All', 'active' => 'Active', 'pending' => 'Pending', 'suspended' => 'Suspended', 'terminated' => 'Terminated', 'cancelled' => 'Cancelled']],
@@ -23,7 +23,26 @@
         'errors' => ['Problems', ['' => 'Any', '1' => 'Provisioning errors']],
         'per_page' => ['Rows', $perPageOptions],
     ],
+    'advanced' => [
+        'client' => ['Client', 'text', 'Name, email or #client number'],
+        'group' => ['Product group', 'select', $groups],
+        'cycle' => ['Billing cycle', 'select', $cycles],
+        'server' => ['Server', 'select', $servers],
+        'due_from' => ['Next due from', 'date'],
+        'due_to' => ['Next due to', 'date'],
+        'created_from' => ['Ordered from', 'date'],
+        'created_to' => ['Ordered to', 'date'],
+        'amount_min' => ['Recurring amount from', 'number', '0.00'],
+        'amount_max' => ['Recurring amount to', 'number', ''],
+    ],
 ])
+
+<p class="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm" aria-label="Search summary">
+    <span class="font-semibold text-ink"><span class="price">{{ number_format(array_sum($found)) }}</span> {{ str('service')->plural(array_sum($found)) }} found</span>
+    @foreach ($found as $st => $n)
+        <span class="inline-flex items-center gap-1.5"><x-status :status="$st" /> <span class="price text-ink-soft">{{ number_format($n) }}</span></span>
+    @endforeach
+</p>
 
 @if ($canManage)
     @include('admin.partials.bulk-bar', [
