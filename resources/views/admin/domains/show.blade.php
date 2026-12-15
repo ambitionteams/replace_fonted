@@ -136,6 +136,16 @@
 
         {{-- NS1–NS4 Nameservers manager --}}
         <x-ui.card title="Nameservers" :description="'Default site nameservers: '.implode(', ', $defaultNameservers).'. Saving pushes to the registrar API (or queues a staff task for manual registrars).'">
+            <div class="mb-4 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-line-sky bg-ice px-3 py-2.5">
+                <div class="min-w-0">
+                    <span class="block text-xs font-medium text-ink-soft">Live on public DNS{{ $domain->ns_checked_at ? ' · checked '.$domain->ns_checked_at->diffForHumans() : '' }}</span>
+                    <div class="mt-1"><x-domains.ns-status :domain="$domain" /></div>
+                </div>
+                <form method="POST" action="{{ route('admin.domains.action', $domain) }}">
+                    @csrf
+                    <x-ui.button variant="outline" size="sm" name="action" value="check_ns" icon="refresh-cw">Check now</x-ui.button>
+                </form>
+            </div>
             <form method="POST" action="{{ route('admin.domains.action', $domain) }}" class="grid gap-4" novalidate>
                 @csrf
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">

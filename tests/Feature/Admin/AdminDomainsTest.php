@@ -174,4 +174,60 @@ class AdminDomainsTest extends BillingTestCase
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), '/domains/manage-me.in/nameservers')
             && $r['nameservers'] === ['ns1.customdns.in', 'ns2.customdns.in']);
     }
+    public function test_live_nameserver_check_labels_every_domain_and_staff_filter_by_it(): void
+    {
+        config(['billing.nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in']]);
+        \App\Models\Server::create(['name' => 'WHM 1', 'module' => 'cpanel', 'hostname' => 'whm1.example.in', 'username' => 'root', 'credentials' => 'x', 'nameservers' => ['ns1.whm1.example.in', 'ns2.whm1.example.in']]);
+        $answers = [
+            'ours-shop.in' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in'],
+            'server-ns.in' => ['ns1.whm1.example.in', 'ns2.whm1.example.in'],
+            'elsewhere.in' => ['dana.ns.cloudflare.com', 'ivan.ns.cloudflare.com'],
+            'moving.in' => ['ns1.oldhost.net', 'ns2.oldhost.net'],
+            'lapsed.in' => [],
+        ];
+        $this->app->instance(\App\Services\Dns\NsLookup::class, new class($answers) extends \App\Services\Dns\NsLookup
+        {
+            public function __construct(private array $answers) {}
+
+            public function nameservers(string $domain): array
+            {
+                return $this->answers[$domain] ?? [];
+            }
+
+            public function forget(string $domain): void {}
+        });
+
+        $client = User::factory()->billedIn()->create();
+        foreach (array_keys($answers) as $name) {
+            $this->makeDomain($client, ['name' => $name] + ($name === 'moving.in' ? ['nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in']] : []));
+        }
+        $this->makeDomain($client, ['name' => 'gone.in', 'status' => 'cancelled']);
+
+        $this->artisan('domains:check-ns')->assertSuccessful();
+
+        $status = Domain::pluck('ns_status', 'name')->all();
+        $this->assertSame(['ours-shop.in' => 'ours', 'server-ns.in' => 'ours', 'elsewhere.in' => 'other', 'moving.in' => 'waiting', 'lapsed.in' => 'none', 'gone.in' => null], $status);
+        $this->assertSame(['dana.ns.cloudflare.com', 'ivan.ns.cloudflare.com'], Domain::where('name', 'elsewhere.in')->first()->ns_live);
+        $this->assertDatabaseHas('cron_runs', ['command' => 'domains:check-ns', 'status' => 'ok']);
+
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.domains'))->assertOk()
+            ->assertSee('Live nameservers')->assertSeeText('Our nameservers: 2')->assertSeeText('Saved, not live yet: 1')->assertSee('dana.ns.cloudflare.com');
+        $this->get(route('admin.domains', ['ns' => 'other']))->assertOk()->assertSee('elsewhere.in')->assertDontSee('ours-shop.in');
+        $this->get(route('admin.domains', ['ns' => 'unchecked']))->assertOk()->assertSee('gone.in')->assertDontSee('elsewhere.in');
+
+        // Check one now from its page; a client nameserver change queues it for the next run.
+        $elsewhere = Domain::where('name', 'elsewhere.in')->first();
+        $this->post(route('admin.domains.action', $elsewhere), ['action' => 'check_ns'])->assertSessionHas('status');
+        $this->get(route('admin.domains.show', $elsewhere))->assertOk()->assertSee('Live on public DNS')->assertSee('Other nameservers');
+
+        $this->makeDomain($client, ['name' => 'whmcs-waiting.in', 'status' => 'pending', 'legacy_whmcs_domain_id' => 77]);
+        $this->get(route('admin.domains'))->assertSeeText('Pending in WHMCS: 1');
+        $this->get(route('admin.domains', ['whmcs_pending' => 1]))->assertOk()->assertSee('whmcs-waiting.in')->assertDontSee('ours-shop.in');
+
+        $csv = $this->get(route('admin.domains.export', ['ns' => 'ours']))->streamedContent();
+        $this->assertStringContainsString('Nameserver Check', $csv);
+        $this->assertStringContainsString('ours-shop.in', $csv);
+        $this->assertStringNotContainsString('elsewhere.in', $csv);
+    }
 }

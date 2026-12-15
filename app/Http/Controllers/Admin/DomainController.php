@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Domain;
 use App\Models\Registrar;
+use App\Services\Domains\NameserverCheck;
 use App\Services\Registrars\DomainOperations;
 use App\Services\Registrars\EppRequests;
 use App\Support\Audit;
@@ -53,6 +54,8 @@ class DomainController extends Controller
             'waiting' => Domain::whereNotNull('pending_action')->count(),
             'tasks' => Domain::whereNotNull('manual_task')->count(),
             'eppRequests' => Domain::whereNotNull('epp_requested_at')->count(),
+            'nsCounts' => Domain::whereNotNull('ns_status')->selectRaw('ns_status, count(*) as n')->groupBy('ns_status')->pluck('n', 'ns_status')->all(),
+            'whmcsPending' => Domain::whereNotNull('legacy_whmcs_domain_id')->whereIn('status', ['pending', 'pending_transfer'])->count(),
             'registrars' => Registrar::orderBy('name')->get(),
             'shownEpp' => $shownEpp,
         ]);
@@ -130,7 +133,7 @@ class DomainController extends Controller
         $data = $request->validate([
             'action' => ['required', Rule::in([
                 'sync', 'mark_active', 'mark_renewed', 'task_done', 'expiry', 'api_purchase',
-                'epp_sent', 'nameservers', 'toggle_auto_renew', 'toggle_lock',
+                'epp_sent', 'nameservers', 'toggle_auto_renew', 'toggle_lock', 'check_ns',
             ])],
             'registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
             'expires_at' => ['required_if:action,expiry', 'required_if:action,mark_active', 'nullable', 'date'],
@@ -163,6 +166,7 @@ class DomainController extends Controller
             'nameservers' => $this->setNameservers($ops, $domain, $ns),
             'toggle_auto_renew' => [(bool) $domain->forceFill(['auto_renew' => ! $domain->auto_renew])->save(), null],
             'toggle_lock' => $this->toggleLock($ops, $domain),
+            'check_ns' => [true, 'live nameservers checked. '.NameserverCheck::LABELS[app(NameserverCheck::class)->check($domain)][0].': '.(implode(', ', (array) $domain->ns_live) ?: 'public DNS gives no nameservers')],
         };
         Audit::log('domain.admin_'.$data['action'], $domain, ['ok' => $ok]);
 
@@ -177,6 +181,7 @@ class DomainController extends Controller
             'nameservers' => 'nameservers saved',
             'toggle_auto_renew' => 'auto-renew turned '.($domain->fresh()->auto_renew ? 'on' : 'off'),
             'toggle_lock' => 'registrar lock turned '.($domain->fresh()->registrar_lock ? 'on' : 'off'),
+            'check_ns' => (string) $message,
         ][$data['action']];
 
         return back()->with($ok ? 'status' : 'error', $ok ? "{$domain->name}: ".rtrim($done, '.').'.' : "{$domain->name}: ".($message ?? $domain->fresh()->sync_error));
@@ -185,7 +190,7 @@ class DomainController extends Controller
     public function bulk(Request $request, DomainOperations $ops): RedirectResponse
     {
         $data = $request->validate([
-            'bulk_action' => ['required', Rule::in(['auto_renew_on', 'auto_renew_off', 'lock_on', 'lock_off', 'sync'])],
+            'bulk_action' => ['required', Rule::in(['auto_renew_on', 'auto_renew_off', 'lock_on', 'lock_off', 'sync', 'check_ns'])],
             'ids' => ['required', 'array', 'min:1', 'max:250'],
             'ids.*' => ['integer', Rule::exists('domains', 'id')],
         ], ['ids.required' => 'Tick at least one domain first.']);
@@ -201,6 +206,7 @@ class DomainController extends Controller
                 'lock_on' => $this->applyLock($ops, $domain, true),
                 'lock_off' => $this->applyLock($ops, $domain, false),
                 'sync' => $ops->sync($domain)[0],
+                'check_ns' => (bool) app(NameserverCheck::class)->check($domain),
             };
             $ok ? $okCount++ : $failCount++;
         }
@@ -223,7 +229,7 @@ class DomainController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $query = $this->filteredQuery($request)->with('dnsProvider');
-        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors'])]);
+        Audit::log('domain.exported', null, ['filters' => $request->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending'])]);
 
         $from = $this->day($request, 'from');
         $to = $this->day($request, 'to');
@@ -238,7 +244,7 @@ class DomainController extends Controller
             fputcsv($out, [
                 'ID', 'Domain', 'TLD', 'Client #', 'Client Name', 'Client Email', 'Client Phone', 'Registrar', 'Status',
                 'Registered Date', 'Expiry Date', 'Auto-Renew', 'Registrar Lock', 'First Payment',
-                'Recurring Amount', 'Currency', 'Nameservers', 'DNS Provider', 'Pending Action',
+                'Recurring Amount', 'Currency', 'Nameservers', 'DNS Provider', 'Pending Action', 'Live Nameservers', 'Nameserver Check', 'Checked At',
             ]);
 
             foreach ($query->cursor() as $domain) {
@@ -262,6 +268,9 @@ class DomainController extends Controller
                     implode(', ', (array) ($domain->nameservers ?: $domain->expectedNameservers())),
                     $domain->dnsProvider?->name ?? '',
                     $domain->pending_action ?? '',
+                    implode(', ', (array) $domain->ns_live),
+                    $domain->ns_status ? NameserverCheck::LABELS[$domain->ns_status][0] : 'Not checked yet',
+                    $domain->ns_checked_at?->toDateTimeString() ?? '',
                 ]));
             }
             fclose($out);
@@ -340,6 +349,10 @@ class DomainController extends Controller
             ->when($request->boolean('errors'), fn ($query) => $query->whereNotNull('sync_error'))
             ->when($request->boolean('tasks'), fn ($query) => $query->where($work))
             ->when($request->boolean('epp'), fn ($query) => $query->whereNotNull('epp_requested_at'))
+            ->when($request->query('ns'), function ($query, $ns) {
+                $ns === 'unchecked' ? $query->whereNull('ns_status') : $query->where('ns_status', $ns);
+            })
+            ->when($request->boolean('whmcs_pending'), fn ($query) => $query->whereNotNull('legacy_whmcs_domain_id')->whereIn('status', ['pending', 'pending_transfer']))
             ->when($qLower !== '', function ($query) use ($qLower, $clientNo) {
                 $query->where(function ($sub) use ($qLower, $clientNo) {
                     $sub->whereRaw('lower(name) like ?', ["%{$qLower}%"])
@@ -359,7 +372,7 @@ class DomainController extends Controller
     {
         [$ok, $message] = $ops->setNameservers($domain, $ns);
         if ($ok) {
-            $domain->update(['nameservers' => $ns]);
+            $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save();
             Audit::log('domain.nameservers_set_by_staff', $domain, ['nameservers' => $ns]);
         }
 

@@ -30,6 +30,8 @@ class Domain extends Model
         'registered_at' => 'datetime',
         'expires_at' => 'datetime',
         'dns_nameservers' => 'array',
+        'ns_live' => 'array',
+        'ns_checked_at' => 'datetime',
         'dns_synced_at' => 'datetime',
         'pending_years' => 'integer',
         'pending_since' => 'datetime',

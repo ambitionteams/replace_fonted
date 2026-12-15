@@ -58,7 +58,7 @@ class WhmcsImporter
     /** WHMCS statuses brought over (owner, 2026-12-14). A row already here is always updated, so a later cancel follows. */
     public const SERVICE_STATUSES = ['active', 'suspended'];
 
-    public const DOMAIN_STATUSES = ['active', 'pending transfer', 'grace', 'redemption'];
+    public const DOMAIN_STATUSES = ['active', 'pending', 'pending registration', 'pending transfer', 'grace', 'redemption'];
 
     /** Count keys shown in every report, in this order. */
     public const COUNT_KEYS = ['created', 'updated', 'skipped', 'errors'];

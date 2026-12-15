@@ -10,7 +10,7 @@
             <x-ui.button variant="outline" icon="network" :href="route('admin.dns')">DNS Manager</x-ui.button>
         @endif
         <form method="GET" action="{{ route('admin.domains.export') }}" class="inline-flex">
-            @foreach (request()->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors']) as $k => $v)
+            @foreach (request()->only(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending']) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif
             @endforeach
             <x-ui.button type="submit" variant="primary" icon="download">Export CSV</x-ui.button>
@@ -42,9 +42,26 @@
     </a>
 </section>
 
+{{-- Live nameserver check (domains:check-ns, every 30 minutes) + domains still pending in WHMCS --}}
+@php
+    $nsLabels = \App\Services\Domains\NameserverCheck::LABELS;
+    $nsUnchecked = max(0, $totalCount - array_sum($nsCounts));
+@endphp
+<section aria-label="Nameserver check" class="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-line-sky bg-paper px-4 py-3 shadow-xs">
+    <span class="mr-1 inline-flex items-center gap-1.5 text-sm font-semibold text-ink"><x-lucide name="server-cog" class="size-4 text-cobalt" />Live nameservers</span>
+    @foreach ($nsLabels as $key => [$label, $pill])
+        <a href="{{ route('admin.domains', ['ns' => $key]) }}" @class([$pill, 'hover:underline', 'ring-2 ring-cobalt/40' => request('ns') === $key])><span class="pill-dot" aria-hidden="true"></span>{{ $label }}: <span class="price">{{ number_format($nsCounts[$key] ?? 0) }}</span></a>
+    @endforeach
+    <a href="{{ route('admin.domains', ['ns' => 'unchecked']) }}" @class(['pill-muted', 'hover:underline', 'ring-2 ring-cobalt/40' => request('ns') === 'unchecked'])><span class="pill-dot" aria-hidden="true"></span>Not checked yet: <span class="price">{{ number_format($nsUnchecked) }}</span></a>
+    @if ($whmcsPending)
+        <a href="{{ route('admin.domains', ['whmcs_pending' => 1]) }}" @class(['pill-warn', 'hover:underline', 'ring-2 ring-cobalt/40' => request()->boolean('whmcs_pending')])><span class="pill-dot" aria-hidden="true"></span>Pending in WHMCS: <span class="price">{{ number_format($whmcsPending) }}</span></a>
+    @endif
+    <span class="w-full text-xs text-ink-soft">Read from public DNS every 30 minutes, a few hundred domains at a time. Tick domains and pick "Check live nameservers" to check them now.</span>
+</section>
+
 {{-- Clear labeled filter bar --}}
 <form method="GET" action="{{ route('admin.domains') }}" class="mb-4 rounded-xl border border-line-sky bg-paper p-4 shadow-xs" role="search">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(0,1.5fr)_repeat(8,minmax(0,1fr))]">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(0,1.5fr)_repeat(9,minmax(0,1fr))]">
         <div class="grid gap-1.5">
             <x-ui.label for="f-q">Search domain or client</x-ui.label>
             <x-ui.input id="f-q" name="q" type="search" icon="search" :value="$q" placeholder="Domain, email, name or #" />
@@ -84,6 +101,10 @@
             <x-ui.select id="f-tasks" name="tasks" :selected="request('tasks', '')" :options="['' => 'All domains', '1' => 'Waiting for staff']" />
         </div>
         <div class="grid gap-1.5">
+            <x-ui.label for="f-ns">Nameservers</x-ui.label>
+            <x-ui.select id="f-ns" name="ns" :selected="request('ns', '')" :options="['' => 'Any', 'ours' => 'Our nameservers', 'waiting' => 'Saved, not live yet', 'other' => 'Other nameservers', 'none' => 'No nameservers', 'unchecked' => 'Not checked yet']" />
+        </div>
+        <div class="grid gap-1.5">
             <x-ui.label for="f-per-page">Rows per page</x-ui.label>
             <x-ui.select id="f-per-page" name="per_page" :selected="(string) $perPage" :options="collect($perPageOptions)->mapWithKeys(fn ($n) => [(string) $n => $n.' rows'])->all()" />
         </div>
@@ -91,7 +112,7 @@
     <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-sky pt-3">
         <div class="flex flex-wrap items-center gap-2">
             <x-ui.button type="submit" variant="primary" size="sm" icon="list-filter">Apply filters</x-ui.button>
-            @if (collect(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors'])->contains(fn ($k) => filled(request($k))))
+            @if (collect(['q', 'status', 'registrar', 'auto_renew', 'expiring', 'from', 'to', 'tasks', 'epp', 'errors', 'ns', 'whmcs_pending'])->contains(fn ($k) => filled(request($k))))
                 <x-ui.button variant="ghost" size="sm" :href="route('admin.domains')">Reset</x-ui.button>
             @endif
         </div>
@@ -220,6 +241,7 @@
             'lock_on' => 'Lock domains',
             'lock_off' => 'Unlock domains',
             'sync' => 'Sync with registrar',
+            'check_ns' => 'Check live nameservers',
         ]" />
         <x-ui.button type="submit" variant="outline" size="sm" icon="check">Apply</x-ui.button>
     </form>
@@ -231,6 +253,7 @@
         <th scope="col" class="w-10"><input type="checkbox" id="domains-select-all" aria-label="Select all domains on this page" class="size-4 rounded border-line-strong text-cobalt focus:ring-cobalt"></th>
         <th scope="col">Domain & client</th>
         <th scope="col">Registrar</th>
+        <th scope="col">Live nameservers</th>
         <th scope="col">Expiry</th>
         <th scope="col" class="num">Recurring</th>
         <th scope="col">Auto-renew · Lock</th>
@@ -256,6 +279,7 @@
                 </span>
             </td>
             <td class="whitespace-nowrap text-sm">{{ $domain->registrar?->label() ?? 'Manual (none)' }}</td>
+            <td class="max-w-[14rem]"><x-domains.ns-status :domain="$domain" /></td>
             <td class="whitespace-nowrap">
                 <span @class(['font-semibold', 'text-danger' => $expiredDate, 'text-amber-strong' => $expiringSoon, 'text-ink' => ! $expiredDate && ! $expiringSoon])>
                     {{ $domain->expires_at?->format('j M Y') ?? '—' }}

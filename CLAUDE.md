@@ -156,7 +156,8 @@ nullable `legacy_whmcs_*` column used by that importer.
   Per extension an admin can switch buying to Automatic and pick its registrar at `/{admin}/registrars#buying` (`domain_tlds.auto_purchase`
   + `registrar_id`); transfers always stay manual. Client renewals go through `dashboard.domains.renew.form` and `Domain::renewal()`
   (grace `registrars.renewal_grace_days`, cap `registrars.max_years`).
-  Nameservers, DNS, lock, EPP and sync are **automatic** through the registrar API. **BigRock** (`'manual' => true`) is the only
+  Nameservers, DNS, lock, EPP and sync are **automatic** through the registrar API. Live NS of every domain: `domains:check-ns` (every 30 min) +
+  `NameserverCheck` (ours / waiting / other / none, `domains.ns_status`), shown and filtered at `/{admin}/domains`. **BigRock** (`'manual' => true`) is the only
   registrar where NS/DNS are also done by hand (a `manual_task` is raised). Registrar modules are listed in `config/registrars.php`
   (`class`, `fields`, `docs`, `manual`, `experimental`); a new registrar = one driver class + one config entry + an `Http::fake` test.
 - **EPP codes (blueprint):** never shown to a client from the API. Locked for `registrars.epp_lock_days` (60) after purchase; then a

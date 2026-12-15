@@ -82,7 +82,7 @@ class DomainController extends Controller
         if (! $ok) {
             return back()->withInput()->with('error', $message);
         }
-        $domain->update(['nameservers' => $ns]);
+        $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save(); // re-checked first by domains:check-ns
 
         return back()->with('status', $this->ops->hasApi($domain)
             ? 'Nameservers updated at the registry. DNS can take up to 24 hours to update worldwide.'

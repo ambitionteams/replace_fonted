@@ -210,6 +210,8 @@ class WhmcsImportTest extends BillingTestCase
                 'registrationdate' => '2020-03-01', 'expirydate' => '2021-03-01', 'nextduedate' => '2021-03-01', 'firstpaymentamount' => 799, 'recurringamount' => 799, 'registrationperiod' => 1],
             ['id' => 22, 'userid' => 1, 'domain' => 'gone.in', 'registrar' => 'namecheap', 'status' => 'Cancelled', 'donotrenew' => 0,
                 'registrationdate' => '2020-03-01', 'expirydate' => '2021-03-01', 'nextduedate' => '2021-03-01', 'firstpaymentamount' => 799, 'recurringamount' => 799, 'registrationperiod' => 1],
+            ['id' => 23, 'userid' => 1, 'domain' => 'waiting.in', 'registrar' => 'namecheap', 'status' => 'Pending Registration', 'donotrenew' => 0,
+                'registrationdate' => '2026-12-14', 'expirydate' => '0000-00-00', 'nextduedate' => '2026-12-14', 'firstpaymentamount' => 799, 'recurringamount' => 799, 'registrationperiod' => 1],
         ]);
         $db->table('tblinvoices')->insert([
             ['id' => 33, 'userid' => 1, 'invoicenum' => '', 'status' => 'Cancelled', 'date' => '2024-08-01', 'duedate' => '2024-08-08',
@@ -222,7 +224,8 @@ class WhmcsImportTest extends BillingTestCase
         $this->artisan('whmcs:import')->assertSuccessful();
 
         $this->assertSame([10, 12, 15], Service::whereNotNull('legacy_whmcs_service_id')->orderBy('legacy_whmcs_service_id')->pluck('legacy_whmcs_service_id')->all());
-        $this->assertSame([20], Domain::pluck('legacy_whmcs_domain_id')->all());
+        $this->assertSame([20, 23], Domain::orderBy('legacy_whmcs_domain_id')->pluck('legacy_whmcs_domain_id')->all()); // pending in WHMCS comes too
+        $this->assertSame('pending', Domain::where('legacy_whmcs_domain_id', 23)->value('status'));
         $this->assertSame([30, 31, 34], Invoice::orderBy('legacy_whmcs_invoice_id')->pluck('legacy_whmcs_invoice_id')->all());
         $refunded = Invoice::where('legacy_whmcs_invoice_id', 34)->firstOrFail();
         $this->assertSame(['refunded', 'R-1'], [$refunded->status, $refunded->number]); // shown to the client, with its payment
