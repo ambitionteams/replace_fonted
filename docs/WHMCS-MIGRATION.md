@@ -104,6 +104,8 @@ Compare with WHMCS: clients, active services, active domains, unpaid invoices an
 services (first payment / recurring / next due), domains, invoices and wallet balance against WHMCS.
 
 Then run `php artisan whmcs:verify`: it puts the WHMCS counts (with the same filters) next to what is here, and `--client=email` checks one client.
+`--credit` lists every WHMCS credit balance (the wallet opening balances) with the WHMCS credit log that made it.
+Orders: `php artisan whmcs:import --only=orders` once (after invoices); live sync keeps them up to date.
 
 ### 8. Test three client logins
 

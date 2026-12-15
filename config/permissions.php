@@ -216,6 +216,7 @@ return [
         'admin.pricing.*' => 'pricing.manage',
 
         'admin.servers' => 'servers.view',
+        'admin.servers.live' => 'servers.view', // page-open refresh of counts + nameservers (before the wildcard)
         'admin.servers.*' => 'servers.manage',
         'admin.vps-nodes' => 'vps_nodes.view',
         'admin.vps-nodes.*' => 'vps_nodes.manage',

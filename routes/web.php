@@ -425,6 +425,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/servers/{server}/packages', [Admin\ServerController::class, 'packages'])->middleware('throttle:10,1,admin.servers.packages')->name('servers.packages');
         Route::post('/servers/{server}/accounts', [Admin\ServerController::class, 'accounts'])->middleware('throttle:10,1,admin.servers.accounts')->name('servers.accounts');
         Route::post('/servers/{server}/nameservers', [Admin\ServerController::class, 'nameservers'])->middleware('throttle:10,1,admin.servers.nameservers')->name('servers.nameservers');
+        Route::post('/servers/{server}/live', [Admin\ServerController::class, 'live'])->middleware('throttle:60,1,admin.servers.live')->name('servers.live');
         Route::post('/servers/{server}/login', [Admin\ServerController::class, 'login'])->middleware('throttle:10,1,admin.servers.login')->name('servers.login');
 
         Route::get('/registrars', [Admin\RegistrarController::class, 'index'])->name('registrars');

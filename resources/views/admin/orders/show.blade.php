@@ -40,6 +40,10 @@
     @endif
 </x-ui.page-header>
 
+@if ($order->legacy_whmcs_order_id && ! \App\Support\WhmcsSync::closed())
+    <x-ui.alert variant="info" class="mb-6">Imported from WHMCS (order ID {{ $order->legacy_whmcs_order_id }}). While WHMCS is still open, accept or cancel it in WHMCS: the live sync brings the change here.</x-ui.alert>
+@endif
+
 @if ($manage)
     @if ($status === 'pending')
         <x-ui.alert variant="info" class="mb-6">Accept runs the automation for paid items: hosting accounts and VPS are created, domains go to the domain team (or are bought at once when the TLD has auto-purchase on).</x-ui.alert>

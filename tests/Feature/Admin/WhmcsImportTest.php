@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\Domain;
 use App\Models\ImportRun;
 use App\Models\Invoice;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Registrar;
 use App\Models\Server;
@@ -540,6 +541,61 @@ class WhmcsImportTest extends BillingTestCase
             ->assertOk()->assertSee('Product mapping')->assertSee('Legacy Gold')->assertSee('Not mapped')->assertSee('Active / suspended');
     }
 
+    public function test_whmcs_orders_come_over_linked_to_their_invoice_services_and_domains_without_alerts(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-14 22:00'));
+        $db = DB::connection('whmcs');
+        $db->table('tblorders')->insert([
+            ['id' => 90, 'ordernum' => '4455667788', 'userid' => 1, 'date' => '2024-03-01 10:00:00', 'amount' => 1180, 'invoiceid' => 30, 'status' => 'Active', 'ipaddress' => '203.0.113.9'],
+            ['id' => 91, 'ordernum' => '9988776655', 'userid' => 2, 'date' => '2026-12-14 09:00:00', 'amount' => 9, 'invoiceid' => 31, 'status' => 'Pending', 'ipaddress' => ''],
+            ['id' => 92, 'ordernum' => '1112223334', 'userid' => 1, 'date' => '2023-01-01 09:00:00', 'amount' => 50, 'invoiceid' => 0, 'status' => 'Fraud', 'ipaddress' => ''],
+        ]);
+        $db->table('tblhosting')->where('id', 10)->update(['orderid' => 90]);
+        $db->table('tbldomains')->where('id', 20)->update(['orderid' => 90]);
+
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+
+        $order = Order::where('legacy_whmcs_order_id', 90)->firstOrFail();
+        $this->assertSame(['4455667788', 'active', '1180.00', '203.0.113.9', 'INR'], [$order->number, $order->status, (string) $order->total, $order->ip_address, $order->currency]);
+        $this->assertSame('2024-03-01', $order->created_at->toDateString());
+        $this->assertSame($order->id, Invoice::where('legacy_whmcs_invoice_id', 30)->value('order_id'));
+        $this->assertSame($order->id, Service::where('legacy_whmcs_service_id', 10)->value('order_id'));
+        $this->assertSame($order->id, Domain::where('legacy_whmcs_domain_id', 20)->value('order_id'));
+        $this->assertSame('pending', Order::where('legacy_whmcs_order_id', 91)->value('status'));
+        $this->assertSame('fraud', Order::where('legacy_whmcs_order_id', 92)->value('status'));
+        $this->assertNotNull(Order::where('legacy_whmcs_order_id', 91)->value('alerted_at')); // never announced as a new order
+
+        // Admin: listed, with the WHMCS note; not counted as waiting here while WHMCS is open.
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->get(route('admin.orders'))->assertOk()->assertSee('4455667788')->assertSee('9988776655');
+        $this->get(route('admin.orders.show', $order))->assertOk()->assertSee('Imported from WHMCS');
+        $this->assertSame(0, app(\App\Services\Admin\StaffNotifications::class)->badges($this->app['auth']->user())['orders']);
+
+        // Live sync: WHMCS accepts the pending order, re-run is idempotent.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-15 10:00'));
+        $db->table('tblorders')->where('id', 91)->update(['status' => 'Active']);
+        $this->artisan('whmcs:sync', ['--force' => true])->assertSuccessful();
+        $this->assertSame('active', Order::where('legacy_whmcs_order_id', 91)->value('status'));
+        $this->assertSame(3, Order::whereNotNull('legacy_whmcs_order_id')->count());
+        $this->artisan('whmcs:verify')->expectsOutputToContain('Orders')->assertSuccessful();
+    }
+
+    public function test_wallet_shows_the_whmcs_credit_as_carried_over_and_verify_explains_it(): void
+    {
+        DB::connection('whmcs')->table('tblcredit')->insert([
+            ['id' => 1, 'clientid' => 1, 'date' => '2024-03-05', 'description' => 'Overpayment on Invoice #30', 'amount' => 250.50],
+        ]);
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+
+        $this->get(route('admin.wallet'))->assertOk()
+            ->assertSee('Carried over from WHMCS (INR)')->assertSee('250.50')->assertSee('Added or used here (INR)');
+        $this->artisan('whmcs:verify', ['--credit' => true])
+            ->expectsOutputToContain('Overpayment on Invoice #30')->expectsOutputToContain('Credit Balance')->assertSuccessful();
+    }
+
     private function buildWhmcs(): void
     {
         $schema = Schema::connection('whmcs');
@@ -571,6 +627,7 @@ class WhmcsImportTest extends BillingTestCase
             }
             $t->decimal('firstpaymentamount', 10, 2)->default(0);
             $t->decimal('amount', 10, 2)->default(0);
+            $t->integer('orderid')->default(0);
         });
         $schema->create('tbldomains', function (Blueprint $t) {
             $t->id();
@@ -580,6 +637,14 @@ class WhmcsImportTest extends BillingTestCase
             }
             $t->decimal('firstpaymentamount', 10, 2)->default(0);
             $t->decimal('recurringamount', 10, 2)->default(0);
+            $t->integer('orderid')->default(0);
+        });
+        $schema->create('tblorders', function (Blueprint $t) {
+            $t->id(); $t->string('ordernum'); $t->integer('userid'); $t->string('date'); $t->decimal('amount', 10, 2)->default(0);
+            $t->integer('invoiceid')->default(0); $t->string('status'); $t->string('ipaddress')->default('');
+        });
+        $schema->create('tblcredit', function (Blueprint $t) {
+            $t->id(); $t->integer('clientid'); $t->string('date'); $t->string('description'); $t->decimal('amount', 10, 2);
         });
         $schema->create('tblinvoices', function (Blueprint $t) {
             $t->id();

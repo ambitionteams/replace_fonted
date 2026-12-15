@@ -9,6 +9,7 @@ use App\Models\HostingPlan;
 use App\Models\ImportRun;
 use App\Models\Invoice;
 use App\Models\InvoiceItem;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Registrar;
 use App\Models\Server;
@@ -46,7 +47,7 @@ use Throwable;
  */
 class WhmcsImporter
 {
-    public const STEPS = ['currencies', 'clients', 'servers', 'services', 'domains', 'invoices', 'payments', 'tickets'];
+    public const STEPS = ['currencies', 'clients', 'servers', 'services', 'domains', 'invoices', 'orders', 'payments', 'tickets'];
 
     private const CYCLES = [
         'monthly' => 'monthly', 'quarterly' => 'quarterly', 'semi-annually' => 'semiannually', 'semiannually' => 'semiannually',
@@ -374,19 +375,21 @@ class WhmcsImporter
         $hasFirst = $schema->hasColumn('tblhosting', 'firstpaymentamount');
         $hasPassword = $schema->hasColumn('tblhosting', 'password');
         $hasIp = $schema->hasColumn('tblhosting', 'dedicatedip');
+        $hasOrder = $schema->hasColumn('tblhosting', 'orderid');
         $crypt = filled(config('whmcs.cc_encryption_hash')) ? new WhmcsCrypt((string) config('whmcs.cc_encryption_hash')) : null;
         $total = $this->changed($src->table('tblhosting'), 'tblhosting')->count();
         $done = 0;
         $unmapped = [];
         $passwords = ['copied' => 0, 'unreadable' => 0, 'no_key' => 0];
 
-        $this->changed($src->table('tblhosting'), 'tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, $total, &$done, &$unmapped, &$passwords) {
-            DB::transaction(function () use ($rows, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, &$unmapped, &$passwords) {
+        $this->changed($src->table('tblhosting'), 'tblhosting')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $hasOrder, $crypt, $total, &$done, &$unmapped, &$passwords) {
+            DB::transaction(function () use ($rows, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $hasOrder, $crypt, &$unmapped, &$passwords) {
                 $users = $this->usersFor($rows->pluck('userid'));
+                $orders = $hasOrder ? $this->ordersFor($rows->pluck('orderid')) : [];
                 $existing = Service::whereIn('legacy_whmcs_service_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_service_id');
 
                 foreach ($rows as $row) {
-                    $this->attempt('services', "Service {$row->id}", function () use ($row, $users, $existing, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, &$unmapped, &$passwords) {
+                    $this->attempt('services', "Service {$row->id}", function () use ($row, $users, $orders, $existing, $products, $planByPid, $servers, $hasFirst, $hasPassword, $hasIp, $crypt, &$unmapped, &$passwords) {
                         $whmcsStatus = strtolower(trim((string) $row->domainstatus));
                         if (! isset($existing[$row->id]) && ! in_array($whmcsStatus, self::SERVICE_STATUSES, true)) {
                             return $this->count('services', 'left_out'); // owner: only active and suspended services come over
@@ -434,6 +437,7 @@ class WhmcsImporter
                             'ip_address' => $hasIp && filter_var(trim((string) $row->dedicatedip), FILTER_VALIDATE_IP)
                                 ? trim((string) $row->dedicatedip) : ($service->ip_address ?? null),
                             'suspension_reason' => Str::limit((string) ($row->suspendreason ?? ''), 160, '') ?: null,
+                            'order_id' => $orders[$row->orderid ?? 0] ?? $service->order_id,
                             'legacy_whmcs_service_id' => $row->id,
                         ]);
                         if ($hasPassword && filled($row->password)) {
@@ -476,17 +480,19 @@ class WhmcsImporter
         $registrars = Registrar::pluck('id', 'module')->all();
         $moduleMap = config('whmcs.registrars', []);
         $hasFirst = $src->getSchemaBuilder()->hasColumn('tbldomains', 'firstpaymentamount');
+        $hasOrder = $src->getSchemaBuilder()->hasColumn('tbldomains', 'orderid');
         $total = $this->changed($src->table('tbldomains'), 'tbldomains')->count();
         $done = 0;
         $unknown = [];
 
-        $this->changed($src->table('tbldomains'), 'tbldomains')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($registrars, $moduleMap, $hasFirst, $total, &$done, &$unknown) {
-            DB::transaction(function () use ($rows, $registrars, $moduleMap, $hasFirst, &$unknown) {
+        $this->changed($src->table('tbldomains'), 'tbldomains')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($registrars, $moduleMap, $hasFirst, $hasOrder, $total, &$done, &$unknown) {
+            DB::transaction(function () use ($rows, $registrars, $moduleMap, $hasFirst, $hasOrder, &$unknown) {
                 $users = $this->usersFor($rows->pluck('userid'));
+                $orders = $hasOrder ? $this->ordersFor($rows->pluck('orderid')) : [];
                 $existing = Domain::whereIn('legacy_whmcs_domain_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_domain_id');
 
                 foreach ($rows as $row) {
-                    $this->attempt('domains', "Domain {$row->id}", function () use ($row, $users, $existing, $registrars, $moduleMap, $hasFirst, &$unknown) {
+                    $this->attempt('domains', "Domain {$row->id}", function () use ($row, $users, $orders, $existing, $registrars, $moduleMap, $hasFirst, &$unknown) {
                         if (! isset($existing[$row->id]) && ! in_array(strtolower(trim((string) $row->status)), self::DOMAIN_STATUSES, true)) {
                             return $this->count('domains', 'left_out'); // cancelled, expired, transferred away, fraud, unpaid
                         }
@@ -520,6 +526,7 @@ class WhmcsImporter
                             'registered_at' => $this->date($row->registrationdate),
                             'expires_at' => $this->date($row->expirydate) ?? $this->date($row->nextduedate),
                             'registrar_id' => $registrarId,
+                            'order_id' => $orders[$row->orderid ?? 0] ?? $domain->order_id,
                             'legacy_whmcs_domain_id' => $row->id,
                         ]);
                         $domain->save();
@@ -608,6 +615,94 @@ class WhmcsImporter
             });
             $this->tick('invoices', $done += $rows->count(), $total);
         });
+    }
+
+    /**
+     * WHMCS orders (tblorders), every status, so the Orders page shows the full history. The order's invoice, services and
+     * domains are linked to it. Imported orders never send a new-order alert or a "not active yet" reminder.
+     */
+    private function orders(int $chunk): void
+    {
+        $src = $this->source();
+        $schema = $src->getSchemaBuilder();
+        if (! $schema->hasTable('tblorders')) {
+            $this->note('info', 'WHMCS has no tblorders table: no orders imported.');
+
+            return;
+        }
+        $hostingOrder = $schema->hasColumn('tblhosting', 'orderid');
+        $domainOrder = $schema->hasColumn('tbldomains', 'orderid');
+        $total = $this->changed($src->table('tblorders'), 'tblorders')->count();
+        $done = 0;
+
+        $this->changed($src->table('tblorders'), 'tblorders')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $hostingOrder, $domainOrder, $total, &$done) {
+            $ids = $rows->pluck('id');
+            $hosting = $hostingOrder ? $src->table('tblhosting')->whereIn('orderid', $ids)->get(['id', 'orderid'])->groupBy('orderid') : collect();
+            $domainRows = $domainOrder ? $src->table('tbldomains')->whereIn('orderid', $ids)->get(['id', 'orderid'])->groupBy('orderid') : collect();
+
+            DB::transaction(function () use ($rows, $ids, $hosting, $domainRows) {
+                $users = $this->usersFor($rows->pluck('userid'));
+                $existing = Order::whereIn('legacy_whmcs_order_id', $ids)->get()->keyBy('legacy_whmcs_order_id');
+                $invoices = Invoice::whereIn('legacy_whmcs_invoice_id', $rows->pluck('invoiceid')->filter())->get()->keyBy('legacy_whmcs_invoice_id');
+
+                foreach ($rows as $row) {
+                    $this->attempt('orders', "Order {$row->id}", function () use ($row, $users, $existing, $invoices, $hosting, $domainRows) {
+                        $user = $users[$row->userid] ?? null;
+                        if (! $user) {
+                            return $this->skip('orders', "Order {$row->id}: client {$row->userid} was not imported.");
+                        }
+                        $invoice = $invoices[$row->invoiceid] ?? null;
+                        $status = match (strtolower(trim((string) $row->status))) {
+                            'active' => 'active', 'fraud' => 'fraud', 'cancelled' => 'cancelled',
+                            default => $invoice?->status === 'paid' ? 'paid' : 'pending', // Pending (+ custom statuses)
+                        };
+                        $order = $existing[$row->id] ?? new Order;
+                        $isNew = ! $order->exists;
+                        $number = $order->number ?? (trim((string) ($row->ordernum ?? '')) ?: (string) $row->id);
+                        if ($isNew && Order::where('number', $number)->exists()) {
+                            $number = "WHMCS-{$number}";
+                        }
+                        $ip = trim((string) ($row->ipaddress ?? ''));
+                        $order->forceFill([
+                            'user_id' => $user->id,
+                            'number' => $number,
+                            'currency' => $invoice?->currency ?? $user->currency ?? $this->tax->currencyFor($user->country ?: 'IN'),
+                            'status' => $status,
+                            'total' => round((float) $row->amount, 2),
+                            'ip_address' => filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null,
+                            // Handled in WHMCS: never announced or reminded here.
+                            'alerted_at' => $order->alerted_at ?? now(),
+                            'paid_alerted_at' => $order->paid_alerted_at ?? now(),
+                            'legacy_whmcs_order_id' => $row->id,
+                        ]);
+                        if ($isNew) {
+                            $order->created_at = $this->date($row->date) ?? now();
+                        }
+                        $order->save();
+
+                        if ($invoice && ! $invoice->order_id) {
+                            Invoice::whereKey($invoice->id)->update(['order_id' => $order->id]);
+                        }
+                        if ($serviceIds = ($hosting[$row->id] ?? collect())->pluck('id')->all()) {
+                            Service::whereIn('legacy_whmcs_service_id', $serviceIds)->whereNull('order_id')->update(['order_id' => $order->id]);
+                        }
+                        if ($domainIds = ($domainRows[$row->id] ?? collect())->pluck('id')->all()) {
+                            Domain::whereIn('legacy_whmcs_domain_id', $domainIds)->whereNull('order_id')->update(['order_id' => $order->id]);
+                        }
+                        $this->count('orders', $isNew ? 'created' : 'updated');
+                    });
+                }
+            });
+            $this->tick('orders', $done += $rows->count(), $total);
+        });
+    }
+
+    /** WHMCS order id => order id here, for linking services and domains. */
+    private function ordersFor(Collection $legacyIds): array
+    {
+        $ids = $legacyIds->filter()->unique()->values();
+
+        return $ids->isEmpty() ? [] : Order::whereIn('legacy_whmcs_order_id', $ids)->pluck('id', 'legacy_whmcs_order_id')->all();
     }
 
     private function payments(int $chunk): void
@@ -804,6 +899,11 @@ class WhmcsImporter
                 ->orWhereRaw('LOWER(status) = ?', ['unpaid'])
                 ->orWhereIn('id', Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', 'unpaid')->pluck('legacy_whmcs_invoice_id')->all() ?: [0])),
             'tblaccounts' => $query->where('date', '>=', $since),
+            // New orders, orders placed since, and recent orders still pending here (WHMCS may have accepted or cancelled them).
+            'tblorders' => $query->where(fn ($w) => $w->where('id', '>', $max(Order::class, 'legacy_whmcs_order_id'))
+                ->orWhere('date', '>=', $since)
+                ->orWhereIn('id', Order::whereNotNull('legacy_whmcs_order_id')->whereIn('status', Order::FILTERS['pending'])
+                    ->where('created_at', '>=', now()->subDays(90))->pluck('legacy_whmcs_order_id')->all() ?: [0])),
             'tbltickets' => $query->where(fn ($w) => $w->where('id', '>', $max(Ticket::class, 'legacy_whmcs_ticket_id'))
                 ->when($has('date'), fn ($x) => $x->orWhere('date', '>=', $since))
                 ->when($has('lastreply'), fn ($x) => $x->orWhere('lastreply', '>=', $since))),

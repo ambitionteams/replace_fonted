@@ -510,7 +510,58 @@ function initPlanSetup() {
     });
 }
 
+/**
+ * Admin servers list: when the page opens, each active server's row asks its panel for fresh account counts and
+ * nameservers (all rows at once, in the background). The page shows the saved figures straight away and swaps in the
+ * new ones as each server answers; a slow or failing server never holds up the others.
+ */
+function initServerLive() {
+    const rows = document.querySelectorAll('tr[data-server-live]');
+    if (!rows.length) return;
+    const token = document.querySelector('meta[name="csrf-token"]')?.content ?? '';
+
+    rows.forEach((row) => {
+        const accounts = row.querySelector('[data-live-cell="accounts"]');
+        const host = row.querySelector('[data-live-cell="host"]');
+        if (!accounts) return;
+        const note = document.createElement('span');
+        note.className = 'mt-1 flex items-center gap-1.5 text-xs text-ink-soft';
+        note.innerHTML = '<span class="size-3 animate-spin rounded-full border-2 border-line-strong border-t-cobalt motion-reduce:animate-none" aria-hidden="true"></span>Refreshing from the panel…';
+        accounts.appendChild(note);
+        row.setAttribute('aria-busy', 'true');
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 75000);
+        fetch(row.dataset.serverLive, {
+            method: 'POST',
+            headers: { Accept: 'application/json', 'X-CSRF-TOKEN': token, 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            signal: controller.signal,
+        })
+            .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status === 429 ? 'Too many refreshes, try again in a minute.' : 'Could not refresh.'))))
+            .then((d) => {
+                accounts.innerHTML = d.accounts;
+                if (host && d.host) host.innerHTML = d.host;
+                if (d.error) {
+                    const err = document.createElement('span');
+                    err.className = 'mt-1 block text-xs font-medium text-amber-strong';
+                    err.textContent = `Could not refresh: ${d.error}`;
+                    accounts.appendChild(err);
+                }
+            })
+            .catch((e) => {
+                note.className = 'mt-1 block text-xs font-medium text-amber-strong';
+                note.textContent = e.name === 'AbortError' ? 'The panel did not answer in time: showing the last saved figures.' : e.message;
+            })
+            .finally(() => {
+                clearTimeout(timer);
+                row.removeAttribute('aria-busy');
+            });
+    });
+}
+
 export function initUi() {
+    initServerLive();
     initTransferLookup();
     initAnchorSettle();
     initCarousels();

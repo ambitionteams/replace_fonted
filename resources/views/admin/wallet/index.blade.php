@@ -15,7 +15,12 @@
 
 <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Held in wallets">
     @forelse ($totals as $row)
+        @php($fromWhmcs = min((float) $row->total, max(0, (float) ($imported[$row->wallet_currency] ?? 0))))
         <x-ui.stat :label="'Held in wallets ('.$row->wallet_currency.')'" icon="wallet" tone="emerald" :hint="$row->clients.' '.\Illuminate\Support\Str::plural('client', $row->clients)"><x-money :amount="$row->total" :currency="$row->wallet_currency" /></x-ui.stat>
+        @if ($fromWhmcs > 0)
+            <x-ui.stat :label="'Carried over from WHMCS ('.$row->wallet_currency.')'" icon="history" tone="cobalt" hint="The credit balance these clients already had in WHMCS (overpayments, refunds to credit, Add Funds there). Not added here."><x-money :amount="$fromWhmcs" :currency="$row->wallet_currency" /></x-ui.stat>
+            <x-ui.stat :label="'Added or used here ('.$row->wallet_currency.')'" icon="circle-plus" tone="violet" hint="Top-ups by your team and wallet payments in this app."><x-money :amount="(float) $row->total - $fromWhmcs" :currency="$row->wallet_currency" /></x-ui.stat>
+        @endif
     @empty
         <x-ui.stat label="Held in wallets" icon="wallet" tone="emerald" value="0" hint="No client holds a wallet balance." />
     @endforelse

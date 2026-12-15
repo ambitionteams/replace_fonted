@@ -17,7 +17,7 @@ class WhmcsImport extends Command
     protected $signature = 'whmcs:import
         {--chunk= : Rows per batch (default config whmcs.chunk, 500)}
         {--dry-run : Run everything inside a transaction that is rolled back}
-        {--only= : Comma-separated steps: '.'currencies,clients,servers,services,domains,invoices,payments,tickets}
+        {--only= : Comma-separated steps: '.'currencies,clients,servers,services,domains,invoices,orders,payments,tickets}
         {--products : List the WHMCS products, their service count and the plan each maps to, then stop}
         {--map= : Save product mappings "pid:plan-slug,pid:plan-slug" (same as Product mapping in the admin; "pid:" clears one), then list them}';
 

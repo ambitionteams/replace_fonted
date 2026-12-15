@@ -2,7 +2,7 @@
 
 @php
     $labels = ['currencies' => 'Currencies', 'clients' => 'Clients (with their WHMCS passwords)', 'servers' => 'Servers', 'services' => 'Hosting services',
-        'domains' => 'Domains', 'invoices' => 'Invoices and items', 'payments' => 'Payments', 'tickets' => 'Tickets and replies'];
+        'domains' => 'Domains', 'invoices' => 'Invoices and items', 'orders' => 'Orders', 'payments' => 'Payments', 'tickets' => 'Tickets and replies'];
 @endphp
 
 @section('admin')

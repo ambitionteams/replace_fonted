@@ -23,43 +23,11 @@
 <x-ui.table label="Servers" :empty="$servers->isEmpty()" empty-title="No servers yet" empty-text="Until you add one, hosting orders are set up by hand." empty-icon="hard-drive">
     <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host &amp; nameservers</th><th scope="col">Accounts</th><th scope="col">Packages</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
     @foreach ($servers as $server)
-        <tr>
+        <tr @if ($server->is_active) data-server-live="{{ route('admin.servers.live', $server) }}" @endif>
             <td class="min-w-40 font-semibold text-ink">{{ $server->name }}</td>
             <td><x-ui.badge variant="outline">{{ $server->moduleLabel() }}</x-ui.badge></td>
-            <td class="max-w-[14rem]">
-                <span class="block truncate font-mono text-xs" title="{{ $server->hostname }}">{{ $server->hostname }}</span>
-                @if ($server->nameservers)
-                    <ul class="mt-1 grid gap-0.5" aria-label="Nameservers of {{ $server->name }}">
-                        @foreach ($server->nameservers as $ns)
-                            <li class="flex min-w-0 items-center gap-1 font-mono text-xs text-ink-strong"><x-lucide name="globe" class="size-3 shrink-0 text-cobalt" /><span class="truncate" title="{{ $ns }}">{{ $ns }}</span></li>
-                        @endforeach
-                    </ul>
-                    <span class="mt-0.5 block text-xs">{{ $server->nameservers_checked_at ? 'From the panel '.$server->nameservers_checked_at->diffForHumans() : 'Typed in by staff' }}</span>
-                @else
-                    <span class="mt-1 block text-xs">Nameservers not checked yet</span>
-                @endif
-            </td>
-            <td class="min-w-48">
-                @php($stats = $server->account_stats)
-                @if (is_array($stats))
-                    {{-- What the panel itself holds (WHM listaccts), refreshed by Test connection or Refresh account count. --}}
-                    @if ($server->max_accounts)
-                        <x-ui.progress :value="$stats['total']" :max="$server->max_accounts" label="Accounts on the server" :show-value="$stats['total'].' / '.$server->max_accounts.' total'" />
-                    @else
-                        <span class="font-semibold text-ink">{{ $stats['total'] }} total</span>
-                    @endif
-                    @if (($stats['suspended'] ?? null) !== null)
-                        <span class="mt-1 flex flex-wrap gap-1">
-                            <x-ui.badge variant="success">{{ $stats['active'] }} active</x-ui.badge>
-                            <x-ui.badge :variant="$stats['suspended'] ? 'warning' : 'outline'">{{ $stats['suspended'] }} suspended</x-ui.badge>
-                        </span>
-                    @endif
-                    <span class="mt-1 block text-xs">{{ $server->services_count }} linked to clients here · checked {{ $server->accounts_checked_at?->diffForHumans() }}</span>
-                @else
-                    <span class="block">{{ $server->services_count }} linked to clients here</span>
-                    <span class="block text-xs">Server count not read yet: use Refresh account count in the menu (…).</span>
-                @endif
-            </td>
+            <td class="max-w-[14rem]" data-live-cell="host" aria-live="polite">@include('admin.servers.partials.host')</td>
+            <td class="min-w-48" data-live-cell="accounts" aria-live="polite">@include('admin.servers.partials.accounts')</td>
             <td>{{ $server->packages ? count($server->packages) : 'Not loaded' }}@if ($server->usesPassword())<span class="mt-0.5 block"><x-ui.badge variant="warning" icon="triangle-alert">Root password sign-in</x-ui.badge></span>@endif</td>
             <td><x-status :status="$server->is_active ? 'active' : 'inactive'" /></td>
             <td>

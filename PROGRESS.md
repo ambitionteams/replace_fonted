@@ -313,6 +313,22 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - `php artisan whmcs:verify` (read-only): WHMCS vs here for clients (+ merged), active services (+ unmapped), live domains, invoices by status + paid total, payments, tickets; `--client=email|id` compares one client.
 - Clients list: Status filter (active / inactive / closed), also with Using us + Export. Client status is copied from WHMCS (WHMCS marks a client Inactive when nothing is active).
 
+### WHMCS orders, wallet credit explained, servers refresh on open (owner, 2026-12-15)
+- **Orders:** new import step `orders` (after invoices) reads `tblorders` (every status: Pending → pending / paid by its invoice,
+  Active, Fraud, Cancelled), number = WHMCS order number, date + IP kept, matched on `orders.legacy_whmcs_order_id` (migration
+  `2026_12_21_000007`). Its invoice, services (`tblhosting.orderid`) and domains (`tbldomains.orderid`) get `order_id`; the services
+  and domains steps also link later activations. Imported orders get `alerted_at` / `paid_alerted_at` (never announced), and while
+  WHMCS is open they are left out of the sidebar pending count and the "not active yet" Telegram reminders; the order page says
+  "Imported from WHMCS". Live sync reads new orders, orders since, and recent (90 days) orders still pending here.
+  `whmcs:verify` has an Orders row. Owner runs once: `whmcs:import --only=orders`.
+- **Wallet:** the ₹12,948.69 "held in wallets" is the WHMCS Credit Balance of 61 clients (tblclients.credit), not added here.
+  `/admin/wallet` now splits it: "Carried over from WHMCS" vs "Added or used here". `whmcs:verify --credit` lists every WHMCS
+  credit with the WHMCS credit log (tblcredit: overpayment, refund to credit, Add Funds, admin) so it can be checked client by client.
+- **Servers:** opening `/admin/servers` refreshes every active server's account count and nameservers in the background
+  (`admin.servers.live`, permission servers.view, one POST per row in parallel, `initServerLive` in `resources/js/ui.js`; fresh
+  within 1 minute = no panel call; cache lock per server; failures shown on the row, not audited per visit). Cells are partials
+  `admin/servers/partials/{host,accounts}`. Tests: `WhmcsImportTest` (2 new), `ServerAuthTest` (1 new).
+
 ### ▶ Resume here: WHMCS migration on the live server (paused 2026-12-14, owner: "कल करेंगे")
 - Done on portal.ambitionhost.com (run #3, 0 errors): currencies, clients (22,130 + 16 merged same-email), wallet 61, servers 54, services 4,358 (199 skipped = unmapped), domains 10,312 (37,861 expired/cancelled left out). WHMCS DB entered in admin (Source database), product mapping saved with `--map`.
 - Still unmapped (active services skipped): pid 63 Special Plan (185), 81 Titan Managed VPS (1), 87 Mega VPS (1), 91 Exa VPS (1), 123 Customized VPS (2), 122 Business Email (9, owner: no separate service, invoices keep the line). Ask the owner which plan for 63 and the VPS ones; then `whmcs:import --map=...` + `--only=services`.

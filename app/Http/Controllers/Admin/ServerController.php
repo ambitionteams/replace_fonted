@@ -8,8 +8,10 @@ use App\Services\Provisioning\Drivers\CpanelDriver;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Provisioning\ProvisioningException;
 use App\Support\Audit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -20,10 +22,42 @@ use Illuminate\View\View;
  */
 class ServerController extends Controller
 {
+    /** Counts read within this many minutes are fresh: reopening the page does not ask the panel again. */
+    private const LIVE_FRESH_MINUTES = 1;
+
     public function index(): View
     {
         return view('admin.servers.index', [
             'servers' => Server::withCount(['services' => fn ($q) => $q->whereIn('status', ['active', 'suspended'])])->orderBy('name')->get(),
+        ]);
+    }
+
+    /**
+     * Opening the servers page asks each active panel for its account count and nameservers in the background (one
+     * request per server, side by side), and returns the two refreshed cells. One refresh per server at a time (lock);
+     * failures are shown on the row but not written to the audit log on every visit.
+     */
+    public function live(Server $server, Provisioner $provisioner): JsonResponse
+    {
+        $error = null;
+        $fresh = fn ($at) => $at && $at->gt(now()->subMinutes(self::LIVE_FRESH_MINUTES));
+        if ($server->is_active && ! ($fresh($server->accounts_checked_at) && $fresh($server->nameservers_checked_at))) {
+            $lock = Cache::lock('server-live-'.$server->id, 90);
+            if ($lock->get()) {
+                try {
+                    $error = $this->loadStats($server, $provisioner, audit: false);
+                    $error ??= $this->loadNameservers($server, $provisioner, audit: false);
+                } finally {
+                    $lock->release();
+                }
+            }
+        }
+        $server->refresh()->loadCount(['services' => fn ($q) => $q->whereIn('status', ['active', 'suspended'])]);
+
+        return response()->json([
+            'host' => view('admin.servers.partials.host', ['server' => $server])->render(),
+            'accounts' => view('admin.servers.partials.accounts', ['server' => $server])->render(),
+            'error' => $error,
         ]);
     }
 
@@ -111,12 +145,12 @@ class ServerController extends Controller
     }
 
     /** @return string|null the error, or null when they were saved (an empty answer keeps what was typed in the form) */
-    private function loadNameservers(Server $server, Provisioner $provisioner): ?string
+    private function loadNameservers(Server $server, Provisioner $provisioner, bool $audit = true): ?string
     {
         try {
             $ns = $provisioner->driver($server)->nameservers();
         } catch (ProvisioningException $e) {
-            Audit::log('server.nameservers_failed', $server, ['error' => $e->getMessage()]);
+            $audit && Audit::log('server.nameservers_failed', $server, ['error' => $e->getMessage()]);
 
             return $e->getMessage();
         }
@@ -126,12 +160,12 @@ class ServerController extends Controller
     }
 
     /** @return string|null the error, or null when the count was saved */
-    private function loadStats(Server $server, Provisioner $provisioner): ?string
+    private function loadStats(Server $server, Provisioner $provisioner, bool $audit = true): ?string
     {
         try {
             $stats = $provisioner->driver($server)->accountStats();
         } catch (ProvisioningException $e) {
-            Audit::log('server.accounts_failed', $server, ['error' => $e->getMessage()]);
+            $audit && Audit::log('server.accounts_failed', $server, ['error' => $e->getMessage()]);
 
             return $e->getMessage();
         }

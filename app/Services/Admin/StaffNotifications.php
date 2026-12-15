@@ -138,6 +138,7 @@ class StaffNotifications
 
         $ord = DB::table('orders')
             ->whereIn('status', Order::FILTERS['pending'])
+            ->when(! \App\Support\WhmcsSync::closed(), fn ($q) => $q->whereNull('legacy_whmcs_order_id')) // WHMCS orders are handled in WHMCS
             ->selectRaw("COUNT(*) as pending_review, SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) as paid_pending")
             ->first();
 

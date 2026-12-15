@@ -39,6 +39,9 @@ class WalletController extends Controller
             'transactions' => $this->filteredQuery($request)->paginate($perPage)->withQueryString(),
             'totals' => User::where('wallet_balance', '>', 0)->groupBy('wallet_currency')
                 ->select('wallet_currency', DB::raw('SUM(wallet_balance) as total'), DB::raw('COUNT(*) as clients'))->get(),
+            // Of that: the WHMCS credit balance carried over by the import (not funds added here). currency => amount
+            'imported' => WalletTransaction::where('source', 'imported')->groupBy('currency')
+                ->select('currency', DB::raw("SUM(CASE WHEN type = 'credit' THEN amount ELSE -amount END) as total"))->pluck('total', 'currency')->all(),
         ]);
     }
 

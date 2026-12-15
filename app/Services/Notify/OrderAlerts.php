@@ -114,6 +114,7 @@ class OrderAlerts
         return Order::query()
             ->where('status', 'paid')
             ->where('created_at', '>=', now()->subDays((int) config('notify.reminder_max_days', 30)))
+            ->when(! \App\Support\WhmcsSync::closed(), fn (Builder $q) => $q->whereNull('legacy_whmcs_order_id')) // WHMCS handles its own orders
             ->where(fn (Builder $q) => $q
                 ->whereExists(fn (QueryBuilder $s) => $this->pendingServices($s->selectRaw('1')->from('services')->whereColumn('services.order_id', 'orders.id')))
                 ->orWhereExists(fn (QueryBuilder $s) => $s->selectRaw('1')->from('domains')->whereColumn('domains.order_id', 'orders.id')

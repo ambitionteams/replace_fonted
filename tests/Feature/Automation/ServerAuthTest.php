@@ -98,6 +98,47 @@ class ServerAuthTest extends BillingTestCase
         $this->assertSame(['ns1.ambition.example', 'ns2.ambition.example'], $server->fresh()->nameservers);
     }
 
+    public function test_opening_the_servers_page_refreshes_counts_and_nameservers_in_the_background(): void
+    {
+        $server = $this->whm(['nameservers' => ['old1.example.net']]);
+        $off = $this->whm(['name' => 'Old box', 'hostname' => 'old.example.net', 'is_active' => false]);
+        $down = false;
+        Http::fake([
+            '*' => function () use (&$down) { return $down ? Http::response('down', 500) : null; },
+            '*json-api/listaccts*' => Http::response(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => ['acct' => [
+                ['user' => 'a', 'suspended' => 0], ['user' => 'b', 'suspended' => 1], ['user' => 'c', 'suspended' => 0],
+            ]]]),
+            '*json-api/get_nameserver_config*' => Http::response(['metadata' => ['result' => 1], 'data' => ['nameservers' => ['ns1.ambition.example', 'ns2.ambition.example']]]),
+        ]);
+
+        // The page itself never waits for a panel: each active row carries its refresh URL.
+        $this->actingAs($this->admin)->get(route('admin.servers'))->assertOk()
+            ->assertSee(route('admin.servers.live', $server), false)->assertDontSee(route('admin.servers.live', $off), false);
+        Http::assertNothingSent();
+
+        $json = $this->postJson(route('admin.servers.live', $server))->assertOk()->assertJson(['error' => null])->json();
+        $this->assertStringContainsString('3 total', $json['accounts']);
+        $this->assertStringContainsString('1 suspended', $json['accounts']);
+        $this->assertStringContainsString('ns2.ambition.example', $json['host']);
+        $this->assertSame(['ns1.ambition.example', 'ns2.ambition.example'], $server->fresh()->nameservers);
+        Http::assertSentCount(2);
+
+        // Opened again within a minute: no second call to the panel.
+        $this->postJson(route('admin.servers.live', $server))->assertOk();
+        Http::assertSentCount(2);
+
+        // A panel that fails shows the error on the row, keeps the saved figures and writes no audit line per visit.
+        $this->travel(5)->minutes();
+        $down = true;
+        $json = $this->postJson(route('admin.servers.live', $server))->assertOk()->json();
+        $this->assertNotNull($json['error']);
+        $this->assertStringContainsString('3 total', $json['accounts']);
+        $this->assertFalse(AuditLog::where('action', 'server.accounts_failed')->exists());
+
+        // Support staff without servers.view cannot use it.
+        $support = User::factory()->create(['role' => 'support', 'staff_role_id' => StaffRole::where('slug', 'support')->value('id')]);
+        $this->actingAs($support)->postJson(route('admin.servers.live', $server))->assertForbidden();
+    }
     public function test_log_in_to_whm_opens_a_one_time_session_without_the_root_login(): void
     {
         $server = $this->whm();

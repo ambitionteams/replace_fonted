@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Domain;
 use App\Models\Invoice;
+use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Service;
 use App\Models\Ticket;
@@ -13,14 +14,16 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * php artisan whmcs:verify [--client=email or WHMCS client id]
+ * php artisan whmcs:verify [--client=email or WHMCS client id] [--credit]
  *
  * Read-only check after an import: what WHMCS has (with the same filters the import uses) next to what is here.
- * With --client it compares one client's services, domains, invoices and tickets. Changes nothing.
+ * With --client it compares one client's services, domains, invoices and tickets; with --credit it lists every WHMCS
+ * credit balance (the wallet opening balances) with the WHMCS credit log that made it. Changes nothing.
  */
 class WhmcsVerify extends Command
 {
-    protected $signature = 'whmcs:verify {--client= : One client: email or WHMCS client id}';
+    protected $signature = 'whmcs:verify {--client= : One client: email or WHMCS client id}
+        {--credit : List WHMCS credit balances and where each came from}';
 
     protected $description = 'Compare the WHMCS database with what was imported (read-only)';
 
@@ -36,6 +39,9 @@ class WhmcsVerify extends Command
         }
         $src = $importer->source();
 
+        if ($this->option('credit')) {
+            return $this->credit($src);
+        }
         if ($client = $this->option('client')) {
             return $this->client($src, trim((string) $client));
         }
@@ -67,6 +73,9 @@ class WhmcsVerify extends Command
             number_format((float) Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', 'paid')->sum('total'), 2), 'all currencies added together'];
         $rows[] = ['Payments', $src->table('tblaccounts as a')->join('tblinvoices as i', 'i.id', '=', 'a.invoiceid')->where('a.amountin', '>', 0)
             ->whereRaw($in('i.status', self::INVOICE_STATUSES))->count(), Payment::where('gateway', 'whmcs')->count(), 'payments of imported invoices'];
+        if ($src->getSchemaBuilder()->hasTable('tblorders')) {
+            $rows[] = ['Orders', $src->table('tblorders')->count(), Order::whereNotNull('legacy_whmcs_order_id')->count(), 'every status; an order of a client not imported is skipped'];
+        }
         $rows[] = ['Tickets (from clients)', $tickets->count(), Ticket::whereNotNull('legacy_whmcs_ticket_id')->count(), 'guest tickets have no client and are not imported'];
 
         $this->table(['What', 'WHMCS', 'Here', 'Difference', 'Note'], collect($rows)->map(function ($r) {
@@ -109,6 +118,39 @@ class WhmcsVerify extends Command
             ['Credit / wallet', number_format((float) ($row->credit ?? 0), 2), number_format((float) $user->wallet_balance, 2)],
         ]);
         $this->line('A merged client (same email) adds its own records to this account, so "Here" can be higher.');
+
+        return self::SUCCESS;
+    }
+    /**
+     * Every WHMCS client with a credit balance: that balance is the wallet opening balance here. The WHMCS credit log
+     * (tblcredit) shows how it was made: overpayment, refund to credit, "Add Funds" invoice, or added by an admin there.
+     */
+    private function credit(\Illuminate\Database\ConnectionInterface $src): int
+    {
+        $clients = $src->table('tblclients')->where('credit', '>', 0)->orderByDesc('credit')->get(['id', 'firstname', 'lastname', 'email', 'credit']);
+        if ($clients->isEmpty()) {
+            $this->info('No WHMCS client has a credit balance.');
+
+            return self::SUCCESS;
+        }
+        $hasLog = $src->getSchemaBuilder()->hasTable('tblcredit');
+        $log = $hasLog ? $src->table('tblcredit')->whereIn('clientid', $clients->pluck('id'))->orderByDesc('id')->get()->groupBy('clientid') : collect();
+        $here = User::whereIn('legacy_whmcs_client_id', $clients->pluck('id'))->get(['id', 'legacy_whmcs_client_id', 'client_number', 'wallet_balance', 'wallet_currency'])->keyBy('legacy_whmcs_client_id');
+
+        $this->table(['WHMCS ID', 'Client', 'WHMCS credit', 'Wallet here', 'How WHMCS made it (latest first, from its credit log)'],
+            $clients->map(function ($c) use ($log, $here) {
+                $lines = ($log[$c->id] ?? collect())->take(3)->map(fn ($l) => substr((string) $l->date, 0, 10).' '
+                    .number_format((float) $l->amount, 2).' '.\Illuminate\Support\Str::limit(trim(strip_tags((string) $l->description)), 60))->implode(' | ');
+                $user = $here[$c->id] ?? null;
+
+                return [$c->id, trim("{$c->firstname} {$c->lastname}")." <{$c->email}>", number_format((float) $c->credit, 2),
+                    $user ? number_format((float) $user->wallet_balance, 2).' '.$user->wallet_currency : 'not imported', $lines ?: 'no credit log in WHMCS'];
+            })->all());
+        $this->line($clients->count().' clients, total WHMCS credit '.number_format((float) $clients->sum('credit'), 2).' (all currencies added together).');
+        $this->line('This is the "Credit Balance" WHMCS shows on each client\'s Summary page. It was not added by this app; the wallet only carries it over.');
+        if (! $hasLog) {
+            $this->warn('WHMCS has no tblcredit table, so the reason for each balance cannot be shown.');
+        }
 
         return self::SUCCESS;
     }
