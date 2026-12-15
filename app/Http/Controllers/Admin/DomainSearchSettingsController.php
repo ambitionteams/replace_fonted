@@ -97,7 +97,7 @@ class DomainSearchSettingsController extends Controller
      */
     private function saveRegistrar(string $module, array $fields, array $input, bool $sandbox): Registrar|string
     {
-        $registrar = Registrar::firstOrNew(['module' => $module], ['name' => Registrar::modules()[$module]['label']]);
+        $registrar = Registrar::primaryFor($module) ?? new Registrar(['module' => $module, 'name' => Registrar::modules()[$module]['label']]);
         $credentials = $registrar->credentials ?? [];
         foreach ($fields as $key => [$label, $secret]) {
             $value = trim((string) ($input[$key] ?? ''));

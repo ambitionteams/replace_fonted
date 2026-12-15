@@ -79,6 +79,9 @@ class DomainMappingController extends Controller
             'find' => $find,
             'matches' => $find !== '' ? User::where('role', 'client')->search($find)->orderBy('name')->limit(20)->get() : collect(),
             'apiRegistrars' => $this->apiRegistrars(),
+            'preselect' => $request->query('registrar'),
+            'apiModules' => $this->apiModules(),
+            'newModule' => array_key_exists((string) $request->query('new_account'), $this->apiModules()) ? (string) $request->query('new_account') : null,
             'mapped' => $this->ops->isMapped($domain),
             'defaultNameservers' => $domain->expectedNameservers(),
         ]);
@@ -149,11 +152,63 @@ class DomainMappingController extends Controller
 
         [$ok] = $this->ops->setNameservers($domain, $ns);
         if (! $ok) {
-            return back()->withInput()->with('error', "{$domain->registrar?->label()} did not accept the nameservers: ".($domain->fresh()->sync_error ?: 'no reason given'));
+            return back()->withInput()->with('error', "{$domain->registrar?->accountLabel()} did not accept the nameservers: ".($domain->fresh()->sync_error ?: 'no reason given'));
         }
         $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save();
 
-        return back()->with('status', "Nameservers of {$domain->name} updated at {$domain->registrar?->label()}: ".implode(', ', $ns).'. DNS can take up to 24 hours to update worldwide.');
+        return back()->with('status', "Nameservers of {$domain->name} updated at {$domain->registrar?->accountLabel()}: ".implode(', ', $ns).'. DNS can take up to 24 hours to update worldwide.');
+    }
+
+    /**
+     * Adds another registrar account right from the map page (owner 2026-12-15: domains sit in many accounts).
+     * The API is tested before it is saved; "save anyway" keeps it when the test cannot pass yet (IP not allowed…).
+     * Keys are encrypted, never echoed back, and redacted in the audit log.
+     */
+    public function account(Request $request, Domain $domain): RedirectResponse
+    {
+        $modules = $this->apiModules();
+        $module = (string) $request->input('module');
+        $rules = ['module' => ['required', Rule::in(array_keys($modules))], 'account_name' => ['required', 'string', 'max:60']];
+        foreach (($modules[$module]['fields'] ?? []) as $key => [$label, $secret]) {
+            $rules["credentials.{$key}"] = [$secret ? 'required' : 'nullable', 'string', 'max:500'];
+        }
+        $back = fn () => redirect()->to(route('admin.domains.mapping.show', [$domain, 'new_account' => $module]).'#add-account')
+            ->withInput($request->only('module', 'account_name'));
+        $validator = validator($request->all(), $rules, [], ['account_name' => 'account name']);
+        if ($validator->fails()) {
+            return $back()->withErrors($validator, 'account');
+        }
+        $name = trim((string) $request->input('account_name'));
+        if (Registrar::where('module', $module)->where('name', $name)->exists()) {
+            return $back()->withErrors(['account_name' => "A {$modules[$module]['label']} account named “{$name}” is already saved: choose it in the list."], 'account');
+        }
+
+        $credentials = [];
+        foreach (array_keys($modules[$module]['fields'] ?? []) as $key) {
+            $credentials[$key] = trim((string) $request->input("credentials.{$key}", ''));
+        }
+        $registrar = new Registrar(['module' => $module, 'name' => $name, 'credentials' => $credentials,
+            'sandbox' => $request->boolean('sandbox'), 'is_active' => true, 'is_default' => false]);
+        $test = $this->ops->driver($registrar)->testConnection();
+        if (! $test['ok'] && ! $request->boolean('save_anyway')) {
+            return $back()->withErrors(['module' => "The API did not connect, so the account was not saved: {$test['message']} Fix the details, or tick “Save anyway”."], 'account');
+        }
+        $registrar->save();
+        Audit::log('registrar.account_added', $registrar, ['module' => $module, 'name' => $name, 'from' => 'domain_mapping', 'tested' => $test['ok']]);
+
+        return redirect()->route('admin.domains.mapping.show', [$domain, 'registrar' => $registrar->id])->with($test['ok'] ? 'status' : 'error',
+            "{$registrar->accountLabel()} saved".($test['ok'] ? ": {$test['message']}" : " without a working connection: {$test['message']}").' It is chosen below: press Map domain.');
+    }
+
+    /** Reads the domain's nameservers from public DNS now (before or after mapping). */
+    public function check(Domain $domain, \App\Services\Domains\NameserverCheck $check): RedirectResponse
+    {
+        $status = $check->check($domain);
+        $live = (array) $domain->fresh()->ns_live;
+
+        return back()->with('status', $live
+            ? "Live nameservers of {$domain->name}: ".implode(', ', $live).' ('.(\App\Services\Domains\NameserverCheck::LABELS[$status][0] ?? $status).').'
+            : "{$domain->name} has no nameservers on public DNS right now.");
     }
 
     public function unmap(Domain $domain): RedirectResponse
@@ -170,7 +225,7 @@ class DomainMappingController extends Controller
         $domain->refresh();
         [$ok] = $this->ops->sync($domain);
         $domain->refresh();
-        $registrar = $domain->registrar?->label() ?? 'The registrar';
+        $registrar = $domain->registrar?->accountLabel() ?? 'The registrar';
         if (! $ok) {
             $domain->forceFill(['mapped_at' => null, 'mapped_by' => null])->save();
             Audit::log('domain.map_failed', $domain, $before + ['registrar_id_new' => $domain->registrar_id, 'error' => $domain->sync_error]);
@@ -192,7 +247,13 @@ class DomainMappingController extends Controller
     /** Registrar accounts that can map a domain: switched on, with an API (not a manual module). */
     private function apiRegistrars(): Collection
     {
-        return Registrar::where('is_active', true)->orderBy('name')->get()->reject(fn (Registrar $r) => $r->isManual())->values();
+        return Registrar::where('is_active', true)->orderBy('module')->orderBy('id')->get()->reject(fn (Registrar $r) => $r->isManual())->values();
+    }
+
+    /** Registrar modules with an API driver (accounts of these can map domains). */
+    private function apiModules(): array
+    {
+        return array_filter(Registrar::modules(), fn ($m) => empty($m['manual']) && ! empty($m['class']));
     }
 
     /** The longest extension we know (co.in before in), else everything after the first dot. */

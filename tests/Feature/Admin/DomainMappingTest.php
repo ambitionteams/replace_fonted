@@ -26,6 +26,12 @@ class DomainMappingTest extends BillingTestCase
     {
         Http::fake(function (HttpRequest $r) use ($known) {
             $command = $r['Command'] ?? '';
+            if (($r['ApiKey'] ?? '') === 'BADKEY999') {
+                return Http::response('<?xml version="1.0"?><ApiResponse Status="ERROR"><Errors><Error Number="1011102">API Key is invalid or API access has not been enabled</Error></Errors></ApiResponse>');
+            }
+            if ($command === 'namecheap.users.getBalances') {
+                return Http::response('<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse><UserGetBalancesResult AvailableBalance="12.50"/></CommandResponse></ApiResponse>');
+            }
             $name = $r['DomainName'] ?? (($r['SLD'] ?? '').'.'.($r['TLD'] ?? ''));
             if (! in_array($name, $known, true)) {
                 return Http::response('<?xml version="1.0"?><ApiResponse Status="ERROR"><Errors><Error Number="2019166">Domain not found</Error></Errors></ApiResponse>');
@@ -130,5 +136,52 @@ class DomainMappingTest extends BillingTestCase
         $support = User::factory()->create(['role' => 'support']);
         $this->actingAs($support)->get(route('admin.domains.mapping'))->assertOk();
         $this->post(route('admin.domains.mapping.map', $domain), ['user_id' => $client->id, 'registrar_id' => $registrar->id])->assertForbidden();
+    }
+    public function test_staff_add_more_accounts_of_one_registrar_from_the_map_page_and_check_live_nameservers(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $client = User::factory()->billedIn()->create(['email' => 'many@client.in']);
+        $first = $this->namecheap();
+        $domain = $this->domain($client, 'second-acct.com');
+
+        // Wrong key: Namecheap refuses, nothing is saved and the key is never echoed back.
+        $this->fakeNamecheap(['second-acct.com']);
+        $this->actingAs($admin)->get(route('admin.domains.mapping.show', [$domain, 'new_account' => 'namecheap']))->assertOk()
+            ->assertSee('Add a registrar account')->assertSee('Account name (your label)')->assertSee('Whitelisted server IP');
+        $this->post(route('admin.domains.mapping.account', $domain), ['module' => 'namecheap', 'account_name' => 'Reseller 2',
+            'credentials' => ['api_user' => 'second', 'api_key' => 'BADKEY999', 'username' => 'second', 'client_ip' => '203.0.113.5']])
+            ->assertSessionHasErrors('module', null, 'account');
+        $this->assertSame(1, Registrar::where('module', 'namecheap')->count());
+        $this->followingRedirects()->get(route('admin.domains.mapping.show', [$domain, 'new_account' => 'namecheap']))->assertDontSee('BADKEY999');
+
+        // Right key: a second Namecheap account is saved, tested, chosen, and the domain maps to it.
+        $res = $this->post(route('admin.domains.mapping.account', $domain), ['module' => 'namecheap', 'account_name' => 'Reseller 2',
+            'credentials' => ['api_user' => 'second', 'api_key' => 'GOODKEY', 'username' => 'second', 'client_ip' => '203.0.113.5']]);
+        $second = Registrar::where('module', 'namecheap')->where('name', 'Reseller 2')->firstOrFail();
+        $res->assertRedirect(route('admin.domains.mapping.show', [$domain, 'registrar' => $second->id]))->assertSessionHas('status', fn ($m) => str_contains($m, 'Namecheap · Reseller 2 saved'));
+        $this->assertSame('GOODKEY', $second->credential('api_key'));
+        $this->assertTrue($second->is_active);
+        $this->assertFalse(AuditLog::where('action', 'registrar.account_added')->get()->contains(fn ($l) => str_contains(json_encode($l->meta), 'GOODKEY')));
+        $this->get(route('admin.domains.mapping.show', [$domain, 'registrar' => $second->id]))->assertOk()
+            ->assertSee('Namecheap · Reseller 2')->assertSee('<option value="'.$second->id.'" selected', false)->assertDontSee('GOODKEY');
+        $this->post(route('admin.domains.mapping.map', $domain), ['user_id' => $client->id, 'registrar_id' => $second->id])->assertSessionHas('status');
+        $this->assertSame($second->id, $domain->fresh()->registrar_id);
+        $this->assertNotNull($domain->fresh()->mapped_at);
+        // The same name twice is refused; the Registrars page lists the extra account and still edits the first one.
+        $this->post(route('admin.domains.mapping.account', $domain), ['module' => 'namecheap', 'account_name' => 'Reseller 2',
+            'credentials' => ['api_key' => 'X']])->assertSessionHasErrors('account_name', null, 'account');
+        $this->get(route('admin.registrars'))->assertOk()->assertSee('More registrar accounts')->assertSee('Namecheap · Reseller 2');
+        $this->assertSame($first->id, Registrar::primaryFor('namecheap')->id);
+
+        // Check live nameservers (public DNS) from the map page.
+        app(\App\Services\Dns\NsLookup::class)->answer = ['dns1.registrar-servers.com', 'dns2.registrar-servers.com'];
+        $this->post(route('admin.domains.mapping.check', $domain))
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'Live nameservers of second-acct.com: dns1.registrar-servers.com, dns2.registrar-servers.com'));
+        $this->assertNotNull($domain->fresh()->ns_checked_at);
+
+        // Adding API accounts needs registrars.manage: a support member may look and check, not add.
+        $support = User::factory()->create(['role' => 'support']);
+        $this->actingAs($support)->post(route('admin.domains.mapping.account', $domain), ['module' => 'namecheap', 'account_name' => 'x'])->assertForbidden();
     }
 }

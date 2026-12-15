@@ -158,7 +158,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   Per extension an admin can switch buying to Automatic and pick its registrar at `/{admin}/registrars#buying` (`domain_tlds.auto_purchase`
   + `registrar_id`); transfers always stay manual. Client renewals go through `dashboard.domains.renew.form` and `Domain::renewal()`
   (grace `registrars.renewal_grace_days`, cap `registrars.max_years`).
-  **Domain mapping** (owner 2026-12-15, `/{admin}/domains/mapping`): staff link a domain to its client + registrar API account; mapped only after the registrar confirms it (`domains.mapped_at`); a mapped active domain takes NS changes from the client. No auto-renew toggle anywhere (renewal invoices still go out; staff renew by hand).
+  **Domain mapping** (owner 2026-12-15, `/{admin}/domains/mapping`): staff link a domain to its client + registrar API account (many accounts per registrar: `registrars.module` is not unique, `Registrar::accountLabel()`, `primaryFor()` = the one the Registrars page edits; accounts can be added on the map page, API tested first); mapped only after the registrar confirms it (`domains.mapped_at`); a mapped active domain takes NS changes from the client. No auto-renew toggle anywhere (renewal invoices still go out; staff renew by hand).
   Nameservers, DNS, lock, EPP and sync are **automatic** through the registrar API. Live NS of every domain: `domains:check-ns` (every 30 min) +
   `NameserverCheck` (ours / waiting / other / none, `domains.ns_status`), shown and filtered at `/{admin}/domains`. **BigRock** (`'manual' => true`) is the only
   registrar where NS/DNS are also done by hand (a `manual_task` is raised). Registrar modules are listed in `config/registrars.php`

@@ -11,7 +11,7 @@
 
 @if ($apiRegistrars->isEmpty())
     <x-ui.alert variant="warning" icon="key-round" class="mb-6" title="No registrar API saved yet">
-        Save the API details (user name, API key…) of Namecheap or your other registrar under <a href="{{ route('admin.registrars') }}" class="font-semibold text-cobalt hover:underline">Registrars</a> and switch it on. Then map domains here.
+        Open any domain with Map and use “Add a registrar account” (user name + API key), or save it under <a href="{{ route('admin.registrars') }}" class="font-semibold text-cobalt hover:underline">Registrars</a>. You can add as many accounts of one registrar as you have.
     </x-ui.alert>
 @endif
 
@@ -22,7 +22,7 @@
         @csrf
         <x-form.field name="name" id="am-name" label="Domain" placeholder="example.com" bag="add" required />
         <x-form.field name="email" id="am-email" label="Client's login email" type="email" placeholder="client@mail.com" bag="add" required />
-        <x-ui.field name="registrar_id" id="am-registrar" label="Registrar account" type="select" bag="add" :options="['' => 'Choose'] + $apiRegistrars->mapWithKeys(fn ($r) => [$r->id => $r->label().($r->name && $r->name !== $r->label() ? ' ('.$r->name.')' : '')])->all()" required />
+        <x-ui.field name="registrar_id" id="am-registrar" label="Registrar account" type="select" bag="add" :options="['' => 'Choose'] + $apiRegistrars->mapWithKeys(fn ($r) => [$r->id => $r->accountLabel()])->all()" required />
         <x-ui.button variant="primary" icon="link-2">Add and map</x-ui.button>
         <p class="text-sm md:col-span-4">For a domain bought straight at the registrar. It is added to the client's account as active; the registrar must confirm it is in that account, then its expiry and nameservers are read from there.</p>
     </form>
@@ -41,7 +41,7 @@
         </div>
         <div class="grid min-w-[10rem] gap-1.5">
             <x-ui.label for="m-registrar">Registrar</x-ui.label>
-            <x-ui.select id="m-registrar" name="registrar" :options="['' => 'Any', 'none' => 'None set'] + $registrars->mapWithKeys(fn ($r) => [$r->id => $r->label()])->all()" :selected="request('registrar', '')" />
+            <x-ui.select id="m-registrar" name="registrar" :options="['' => 'Any', 'none' => 'None set'] + $registrars->mapWithKeys(fn ($r) => [$r->id => $r->accountLabel()])->all()" :selected="request('registrar', '')" />
         </div>
         <div class="grid min-w-[7.5rem] gap-1.5">
             <x-ui.label for="m-per-page">Rows</x-ui.label>
@@ -61,7 +61,7 @@
                 <a href="{{ route('admin.domains.show', $domain) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $domain->name }}</a>
                 <span class="block truncate text-xs" title="{{ $domain->user?->email }}">{{ $domain->user?->email ?? 'No client' }}@if ($domain->user?->client_number) · #{{ $domain->user->client_number }}@endif</span>
             </td>
-            <td class="whitespace-nowrap text-sm">{{ $domain->registrar?->label() ?? 'Not set' }}</td>
+            <td class="whitespace-nowrap text-sm">{{ $domain->registrar?->accountLabel() ?? 'Not set' }}</td>
             <td>
                 @if ($isMapped)
                     <x-ui.badge variant="success" dot>Mapped</x-ui.badge><span class="mt-0.5 block text-xs">{{ $domain->mapped_at->format('j M Y') }}</span>

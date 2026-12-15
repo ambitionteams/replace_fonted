@@ -22,7 +22,7 @@ class RegistrarController extends Controller
 {
     public function index(): View
     {
-        $existing = Registrar::withCount('domains')->get()->keyBy('module');
+        $existing = Registrar::withCount('domains')->orderByDesc('id')->get()->keyBy('module'); // first account of each module
         $registrars = collect(Registrar::modules())->map(fn ($info, $module) => $existing[$module] ?? new Registrar([
             'module' => $module, 'name' => $info['label'], 'sandbox' => true, 'is_active' => false,
         ]));
@@ -31,6 +31,8 @@ class RegistrarController extends Controller
             'registrars' => $registrars,
             'tlds' => DomainTld::orderByDesc('is_active')->orderBy('sort_order')->orderBy('tld')->get(),
             'active' => Registrar::where('is_active', true)->orderBy('name')->get(),
+            // More accounts of a registrar, added from Domain mapping.
+            'extraAccounts' => Registrar::withCount('domains')->whereNotIn('id', $existing->pluck('id')->filter())->orderBy('module')->orderBy('name')->get(),
             'default' => Registrar::where('is_active', true)->where('is_default', true)->first(),
         ]);
     }
@@ -70,7 +72,7 @@ class RegistrarController extends Controller
         }
         $data = $request->validate($rules);
 
-        $registrar = Registrar::firstOrNew(['module' => $module], ['name' => Registrar::modules()[$module]['label']]);
+        $registrar = Registrar::primaryFor($module) ?? new Registrar(['module' => $module, 'name' => Registrar::modules()[$module]['label']]);
         $credentials = $registrar->credentials ?? [];
         foreach ($fields as $key => [$label, $secret]) {
             $value = trim((string) ($data['credentials'][$key] ?? ''));
@@ -81,7 +83,7 @@ class RegistrarController extends Controller
 
         DB::transaction(function () use ($registrar, $credentials, $request, $data) {
             if ($request->boolean('is_default')) {
-                Registrar::where('module', '!=', $registrar->module)->update(['is_default' => false]);
+                Registrar::when($registrar->exists, fn ($q) => $q->whereKeyNot($registrar->id))->update(['is_default' => false]);
             }
             $registrar->fill([
                 'credentials' => $credentials,
@@ -98,7 +100,7 @@ class RegistrarController extends Controller
 
     public function test(string $module, DomainOperations $ops): RedirectResponse
     {
-        $registrar = Registrar::where('module', $module)->firstOrFail();
+        $registrar = Registrar::primaryFor($module) ?? abort(404);
         if ($registrar->isManual()) {
             return redirect()->to(route('admin.registrars').'#reg-'.$module)->with('error', $registrar->label().' has no API: there is no connection to test.');
         }

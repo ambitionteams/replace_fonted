@@ -43,6 +43,21 @@ class Registrar extends Model
         return filled($value) ? (string) $value : null;
     }
 
+    /** The module plus this account's own name when it has one ("Namecheap · Reseller 2"): many accounts per registrar. */
+    public function accountLabel(): string
+    {
+        $label = $this->label();
+        $name = trim((string) $this->name);
+
+        return $name !== '' && strcasecmp($name, $label) !== 0 ? $label.' · '.$name : $label;
+    }
+
+    /** The first account of each module is the one the Registrars page edits. */
+    public static function primaryFor(string $module): ?self
+    {
+        return self::where('module', $module)->orderBy('id')->first();
+    }
+
     public function label(): string
     {
         return self::modules()[$this->module]['label'] ?? $this->module;

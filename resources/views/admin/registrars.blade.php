@@ -57,7 +57,7 @@
                                 <td>
                                     <x-ui.select name="tlds[{{ $tld->id }}][registrar_id]" aria-label=".{{ $tld->tld }} registrar" :disabled="! $canManage" class="w-52">
                                         <option value="">Default{{ $default ? ' ('.$default->label().')' : '' }}</option>
-                                        @foreach ($active as $registrar)<option value="{{ $registrar->id }}" @selected($tld->registrar_id === $registrar->id)>{{ $registrar->label() }}</option>@endforeach
+                                        @foreach ($active as $registrar)<option value="{{ $registrar->id }}" @selected($tld->registrar_id === $registrar->id)>{{ $registrar->accountLabel() }}</option>@endforeach
                                     </x-ui.select>
                                 </td>
                                 <td class="text-sm">
@@ -87,6 +87,25 @@
     Nameservers, DNS, lock and EPP codes always go through the registrar's API. A registrar without an API raises a task for your team instead.
     An inactive registrar is skipped: turn it on and press Test connection first.
 </x-ui.alert>
+
+@if ($extraAccounts->isNotEmpty())
+<x-ui.card as="section" class="mb-6" :padding="false" aria-labelledby="h-extra-accounts">
+    <x-ui.card.header border>
+        <x-ui.card.title id="h-extra-accounts">More registrar accounts</x-ui.card.title>
+        <x-ui.card.description>Added from <a href="{{ route('admin.domains.mapping') }}" class="font-semibold text-cobalt hover:underline">Domain mapping</a> (one per account that holds client domains). The cards below edit the first account of each registrar.</x-ui.card.description>
+    </x-ui.card.header>
+    <x-ui.table label="More registrar accounts">
+        <x-slot:head><th scope="col">Account</th><th scope="col">Status</th><th scope="col" class="num">Domains</th></x-slot:head>
+        @foreach ($extraAccounts as $account)
+            <tr>
+                <td class="font-semibold text-ink">{{ $account->accountLabel() }}@if ($account->sandbox) <x-ui.badge variant="muted">Sandbox</x-ui.badge>@endif</td>
+                <td>@if ($account->is_active)<x-ui.badge variant="success" dot>On</x-ui.badge>@else<x-ui.badge variant="muted">Off</x-ui.badge>@endif</td>
+                <td class="num">{{ number_format($account->domains_count) }}</td>
+            </tr>
+        @endforeach
+    </x-ui.table>
+</x-ui.card>
+@endif
 
 <nav aria-label="Registrars" class="mb-6 flex flex-wrap gap-2">
     @foreach ($registrars as $module => $registrar)

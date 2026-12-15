@@ -271,6 +271,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/domains/mapping/{domain}', [Admin\DomainMappingController::class, 'show'])->whereNumber('domain')->name('domains.mapping.show');
         Route::post('/domains/mapping/{domain}', [Admin\DomainMappingController::class, 'map'])->whereNumber('domain')->middleware('throttle:30,1,admin.domains.mapping.map')->name('domains.mapping.map');
         Route::put('/domains/mapping/{domain}/nameservers', [Admin\DomainMappingController::class, 'nameservers'])->whereNumber('domain')->middleware('throttle:30,1,admin.domains.mapping.ns')->name('domains.mapping.nameservers');
+        Route::post('/domains/mapping/{domain}/account', [Admin\DomainMappingController::class, 'account'])->whereNumber('domain')->middleware('throttle:20,1,admin.domains.mapping.account')->name('domains.mapping.account');
+        Route::post('/domains/mapping/{domain}/check', [Admin\DomainMappingController::class, 'check'])->whereNumber('domain')->middleware('throttle:30,1,admin.domains.mapping.check')->name('domains.mapping.check');
         Route::delete('/domains/mapping/{domain}', [Admin\DomainMappingController::class, 'unmap'])->whereNumber('domain')->name('domains.mapping.unmap');
         Route::post('/domains/bulk', [Admin\DomainController::class, 'bulk'])->middleware('throttle:30,1,admin.domains.bulk')->name('domains.bulk');
         Route::get('/domains/{domain}', [Admin\DomainController::class, 'show'])->whereNumber('domain')->name('domains.show');
