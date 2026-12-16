@@ -11,6 +11,18 @@ use Tests\Feature\Billing\BillingTestCase;
 /** Owner 2026-12-16: staff set their password / two-step inside the admin, and staff can add a client by hand. */
 class AdminSecurityAndNewClientTest extends BillingTestCase
 {
+    public function test_dashboard_greets_in_india_time(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin', 'name' => 'Deepak Pandey']);
+        // 12:00 UTC = 17:30 IST: evening in India, although it is midday on the server clock.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-16 12:00:00', 'UTC'));
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()->assertSee('Good evening, Deepak')->assertDontSee('Good afternoon');
+        // 19:00 UTC = 00:30 IST the next day.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-16 19:00:00', 'UTC'));
+        $this->get(route('admin.dashboard'))->assertSee('Good morning, Deepak')->assertSee('Thursday, 17 December 2026');
+    }
+
     public function test_staff_security_stays_in_the_admin(): void
     {
         config(['admin.require_two_factor' => true]);

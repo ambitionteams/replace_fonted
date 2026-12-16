@@ -314,7 +314,8 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   orders.manage), `Admin\StoreClientRequest` (BillingDetailsRequest + email, account type, optional password; blank = random, client
   uses Forgot password), optional welcome email, "Create and add an order" goes to `admin.orders.create?client=`. Buttons on Clients
   and on Add new order ("New client", and in the no-match line). Audit `client.created`.
-- Tests: `tests/Feature/Admin/AdminSecurityAndNewClientTest.php`. Full suite 419 passed.
+- Admin dashboard greeting + date use IST (`now('Asia/Kolkata')`; the app clock stays UTC).
+- Tests: `tests/Feature/Admin/AdminSecurityAndNewClientTest.php`. Full suite 420 passed.
 - **Next step:** owner pulls on the server (`git pull && ea-php84 artisan optimize:clear`, no migration).
 
 ### SaluteHost reports for Administrators (owner, 2026-12-16)

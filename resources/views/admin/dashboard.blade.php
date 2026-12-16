@@ -2,7 +2,8 @@
 
 @php
     $staff = auth()->user();
-    $hour = (int) now()->format('G');
+    $ist = now('Asia/Kolkata'); // greeting + date in IST (the app clock is UTC)
+    $hour = (int) $ist->format('G');
     $greeting = $hour < 12 ? 'Good morning' : ($hour < 17 ? 'Good afternoon' : 'Good evening');
     $firstName = \Illuminate\Support\Str::before(trim($staff->name), ' ') ?: $staff->name;
     $reports = $staff->hasPermission('reports.view');
@@ -30,7 +31,7 @@
 
 @section('admin')
 <x-ui.page-header :title="$greeting.', '.$firstName" description="Here is how the business is doing and what needs you today.">
-    <p class="mt-2 text-sm font-semibold text-cobalt">{{ now()->format('l, j F Y') }}</p>
+    <p class="mt-2 text-sm font-semibold text-cobalt">{{ $ist->format('l, j F Y') }}</p>
     <x-slot:actions>
         @if ($staff->hasPermission('tickets.view'))<x-ui.button variant="outline" icon="life-buoy" :href="route('admin.tickets')">Open tickets</x-ui.button>@endif
         @if ($staff->hasPermission('invoices.view'))<x-ui.button variant="outline" icon="receipt-indian-rupee" :href="route('admin.invoices')">Invoices</x-ui.button>@endif
