@@ -141,6 +141,7 @@ return [
         'admin.dashboard' => [],
         'admin.ui' => [],                                  // UI kit style guide (read-only)
         'admin.profile*' => [],                            // own name + login email: every staff member
+        'admin.security*' => [],                           // own password + two-step: every staff member
         'admin.reports*' => 'reports.view',
         'admin.salutehost*' => 'staff.manage', // SaluteHost reports: the controller lets only Administrators in (owner 2026-12-16)
         'admin.staff*' => 'staff.manage',
@@ -149,6 +150,8 @@ return [
         'admin.clients.export' => 'clients.view',
         'admin.clients.emails.resend' => ['clients.edit', 'tickets.reply'],
         'admin.clients.show' => 'clients.view',
+        'admin.clients.create' => ['clients.edit', 'orders.manage'],
+        'admin.clients.store' => ['clients.edit', 'orders.manage'],
         'admin.clients.pin' => 'clients.view',
         'admin.clients.bulk' => 'clients.edit',
         'admin.clients.win-back' => 'coupons.manage',

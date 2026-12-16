@@ -14,6 +14,7 @@ use Illuminate\View\View;
 /**
  * Two-step sign-in. Clients: a 6-digit code emailed at every login, switched on/off with the password (owner, 2026-12-12).
  * Staff (and clients who set it up before): an authenticator app with recovery codes.
+ * The same actions serve the admin (admin.security*, owner 2026-12-16): staff never leave the admin to set them up.
  */
 class SecurityController extends Controller
 {
@@ -31,7 +32,7 @@ class SecurityController extends Controller
             $setup = ['secret' => trim(chunk_split($secret, 4, ' ')), 'qr' => $this->totp->qrSvg($uri)];
         }
 
-        return view('dashboard.security', [
+        return view($request->routeIs('admin.*') ? 'admin.security' : 'dashboard.security', [
             'user' => $user,
             'setup' => $setup,
             'recoveryCodes' => session('recovery_codes'),
@@ -50,7 +51,7 @@ class SecurityController extends Controller
         $request->user()->forceFill(['email_two_factor_at' => $on ? now() : null])->save();
         Audit::log($on ? 'two_factor.email_enabled' : 'two_factor.email_disabled', $request->user());
 
-        return redirect()->route('dashboard.security')->with('status', $on
+        return redirect()->route($this->home($request))->with('status', $on
             ? 'Two-step sign-in is on. From your next login we will email you a 6-digit code.'
             : 'Two-step sign-in is off. Your account now needs only your password.');
     }
@@ -61,7 +62,7 @@ class SecurityController extends Controller
         abort_unless($request->user()->isStaff(), 404);
         $request->session()->put(self::PENDING, Crypt::encryptString($this->totp->generateSecret()));
 
-        return redirect()->route('dashboard.security');
+        return redirect()->route($this->home($request));
     }
 
     public function confirm(Request $request): RedirectResponse
@@ -69,7 +70,7 @@ class SecurityController extends Controller
         $data = $request->validate(['code' => ['required', 'string', 'max:10']]);
         $secret = $this->pendingSecret($request);
         if (! $secret) {
-            return redirect()->route('dashboard.security')->with('error', 'Set-up expired. Start again.');
+            return redirect()->route($this->home($request))->with('error', 'Set-up expired. Start again.');
         }
 
         $codes = $this->twoFactor->enable($request->user(), $secret, $data['code']);
@@ -79,7 +80,7 @@ class SecurityController extends Controller
         $request->session()->forget(self::PENDING);
         Audit::log('two_factor.enabled', $request->user());
 
-        return redirect()->route('dashboard.security')->with('status', 'Two-factor sign-in is on.')->with('recovery_codes', $codes);
+        return redirect()->route($this->home($request))->with('status', 'Two-factor sign-in is on.')->with('recovery_codes', $codes);
     }
 
     public function recovery(Request $request): RedirectResponse
@@ -88,7 +89,7 @@ class SecurityController extends Controller
         $codes = $this->twoFactor->regenerateRecoveryCodes($request->user());
         Audit::log('two_factor.recovery_regenerated', $request->user());
 
-        return redirect()->route('dashboard.security')->with('status', 'New recovery codes created. The old ones no longer work.')->with('recovery_codes', $codes);
+        return redirect()->route($this->home($request))->with('status', 'New recovery codes created. The old ones no longer work.')->with('recovery_codes', $codes);
     }
 
     public function disable(Request $request): RedirectResponse
@@ -97,7 +98,26 @@ class SecurityController extends Controller
         $this->twoFactor->disable($request->user());
         Audit::log('two_factor.disabled', $request->user());
 
-        return redirect()->route('dashboard.security')->with('status', 'Two-factor sign-in is off.');
+        return redirect()->route($this->home($request))->with('status', 'Two-factor sign-in is off.');
+    }
+
+    /** Staff password change inside the admin (clients change theirs at dashboard.account.password). */
+    public function password(Request $request): RedirectResponse
+    {
+        $data = $request->validateWithBag('password', [
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::min(10)->letters()->numbers()],
+        ]);
+        $request->user()->update(['password' => $data['password']]);
+        Audit::log('account.password_changed', $request->user());
+
+        return redirect()->route($this->home($request))->with('status', 'Password changed.');
+    }
+
+    /** Where to come back to: the admin page when the request came from the admin. */
+    private function home(Request $request): string
+    {
+        return $request->routeIs('admin.*') ? 'admin.security' : 'dashboard.security';
     }
 
     private function pendingSecret(Request $request): ?string

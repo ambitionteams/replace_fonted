@@ -28,8 +28,9 @@ class EnsureStaff
             : (! $needs || $user->hasAnyPermission(...$needs));
         abort_unless($allowed, 403, 'Your role cannot open this page.');
 
-        if (config('admin.require_two_factor') && ! $user->hasTwoFactor()) {
-            return redirect()->route('dashboard.security')
+        // Two-factor is set up on the admin's own Security page (owner 2026-12-16), so that page stays open.
+        if (config('admin.require_two_factor') && ! $user->hasTwoFactor() && ! $request->routeIs('admin.security*')) {
+            return redirect()->route('admin.security')
                 ->with('error', 'Turn on two-factor sign-in to use the admin area.');
         }
 

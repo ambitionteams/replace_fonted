@@ -56,7 +56,7 @@
             <x-ui.card.title>Password and two-step sign-in</x-ui.card.title>
             <x-ui.card.description>Change your password, switch on the emailed sign-in code, or set up an authenticator app.</x-ui.card.description>
         </x-ui.card.header>
-        <x-ui.card.footer><x-ui.button :href="route('dashboard.security')" variant="outline" icon="shield-check">Open password & two-step</x-ui.button></x-ui.card.footer>
+        <x-ui.card.footer><x-ui.button :href="route('admin.security')" variant="outline" icon="shield-check">Open password & two-step</x-ui.button></x-ui.card.footer>
     </x-ui.card>
 </div>
 @endsection

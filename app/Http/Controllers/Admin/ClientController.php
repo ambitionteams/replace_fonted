@@ -44,6 +44,37 @@ class ClientController extends Controller
      * Win-back offer: one coupon only clients with nothing active can use (PromoCode audience no_active_service, once per
      * client, expires), then the list of those clients with the code and a ready message, for the sales team.
      */
+    /** "Add new client" (owner 2026-12-16): sales / billing staff open an account for a client who has none. */
+    public function create(): View
+    {
+        return view('admin.clients.create');
+    }
+
+    public function store(\App\Http\Requests\Admin\StoreClientRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $client = new User;
+        $client->forceFill($request->billingDetails() + [
+            'account_type' => $data['account_type'],
+            'email' => $data['email'],
+            'role' => 'client',
+            // No password typed: a random one nobody knows; the client sets their own with "Forgot password".
+            'password' => filled($data['password'] ?? null) ? $data['password'] : Str::password(40),
+        ])->save();
+        Audit::log('client.created', $client, ['client_number' => $client->client_number, 'by_staff' => true]);
+
+        $welcome = (bool) ($data['welcome'] ?? false) && app(\App\Services\Mail\WelcomeEmail::class)->send($client);
+        $message = 'Client #'.($client->client_number ?? $client->id).' created.'
+            .(filled($data['password'] ?? null) ? '' : ' They can set their password with "Forgot password" on the login page.')
+            .($welcome ? ' Welcome email sent.' : '');
+
+        if (($data['then'] ?? null) === 'order' && $request->user()->hasPermission('orders.manage')) {
+            return redirect()->route('admin.orders.create', ['client' => $client->id])->with('status', $message);
+        }
+
+        return redirect()->route('admin.clients.show', $client)->with('status', $message);
+    }
+
     public function winBack(Request $request): RedirectResponse
     {
         $data = $request->validate([

@@ -109,6 +109,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   complete it at `/admin/transfers/{id}` (`approve()` / `reject()`).
   `service_transfers` rows are a permanent log: never delete them. Staff view: `/admin/transfers` + the client page Transfers tab.
 - An unpaid WHMCS invoice displays its WHMCS id (`displayNumber()`), ours "Proforma P-…". Other admin panels (SaluteHost…) = `App\Support\OtherDashboards`, only at Settings > Other dashboards (Open = new tab, no login stored; not in the top bar).
+- **Staff security lives in the admin** (`/{admin}/security`, owner 2026-12-16): staff never get sent to the client area for password / two-step. **Add new client** = `admin.clients.create`.
 - **SaluteHost reports** (`/{admin}/salutehost`, Administrators only): read-only `salutehost` connection (`SaluteHostSource`, login on the page, write-only password, sessions forced READ ONLY) + `SaluteHostReport` (SELECT only). Never write to SaluteHost from this app.
 - Invoice lines are printed with `$invoice->billedItems()` + `$item->publicDescription()` (web addresses are staff-only: Payment proofs page); payments with `$payment->methodLabel()` / `reference()`.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.

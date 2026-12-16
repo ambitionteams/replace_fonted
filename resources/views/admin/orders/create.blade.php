@@ -27,6 +27,7 @@
                 <x-ui.input id="find" name="find" type="search" icon="search" :value="$find" :placeholder="'Name, email, client ID'.($hasPin ? ' or support PIN' : '')" autofocus />
             </div>
             <x-ui.button variant="outline" icon="search">Search</x-ui.button>
+            <x-ui.button variant="secondary" icon="user-plus" :href="route('admin.clients.create')">New client</x-ui.button>
         </form>
         @if ($find !== '')
             <ul class="mt-4 divide-y divide-line-sky rounded-lg border border-line-sky" aria-label="Matching clients">
@@ -36,7 +37,7 @@
                         <a href="{{ route('admin.orders.create', ['client' => $m->id]) }}" class="btn-soft px-3 py-1.5 text-sm">Order for this client</a>
                     </li>
                 @empty
-                    <li class="px-4 py-3">No client matches "{{ $find }}".</li>
+                    <li class="px-4 py-3">No client matches "{{ $find }}". <a href="{{ route('admin.clients.create') }}" class="font-semibold text-cobalt hover:underline">Add them as a new client</a>.</li>
                 @endforelse
             </ul>
         @endif

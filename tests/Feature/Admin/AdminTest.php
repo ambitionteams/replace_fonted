@@ -47,7 +47,7 @@ class AdminTest extends BillingTestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         config(['admin.require_two_factor' => true]);
-        $this->actingAs($admin)->get(route('admin.dashboard'))->assertRedirect(route('dashboard.security'));
+        $this->actingAs($admin)->get(route('admin.dashboard'))->assertRedirect(route('admin.security'));
     }
 
     public function test_staff_login_lands_on_admin(): void

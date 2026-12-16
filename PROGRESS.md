@@ -304,6 +304,19 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Staff security inside the admin + Add new client (owner, 2026-12-16)
+- **Password & two-step in the admin:** `/{admin}/security` (`admin.security*`, every staff member, `config/permissions.php`) reuses
+  `Client\SecurityController` (redirects follow the route prefix via `home()`), view `admin/security` = password card + shared
+  `partials/security` (also used by `dashboard/security`). New `password()` action (10+ chars, audited `account.password_changed`).
+  `EnsureStaff` now sends staff without 2FA to `admin.security` (and lets those routes through). Account menu + My profile link there.
+  The client area is reached only via "Client area" / Login as client.
+- **Add new client:** `GET /{admin}/clients/create` + `POST /{admin}/clients` (`admin.clients.create|store`, permission clients.edit or
+  orders.manage), `Admin\StoreClientRequest` (BillingDetailsRequest + email, account type, optional password; blank = random, client
+  uses Forgot password), optional welcome email, "Create and add an order" goes to `admin.orders.create?client=`. Buttons on Clients
+  and on Add new order ("New client", and in the no-match line). Audit `client.created`.
+- Tests: `tests/Feature/Admin/AdminSecurityAndNewClientTest.php`. Full suite 419 passed.
+- **Next step:** owner pulls on the server (`git pull && ea-php84 artisan optimize:clear`, no migration).
+
 ### SaluteHost reports for Administrators (owner, 2026-12-16)
 - SaluteHost (`C:\laravel\jixpay-jixweb-final`, github pandeydeepak2000/jixtech, Laravel 11) runs on the same VPS in another cPanel
   account. `/{admin}/salutehost` (`Admin\SaluteHostController`, Administrators only: route map `staff.manage` + `isAdministrator()` check)

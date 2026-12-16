@@ -233,6 +233,14 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     Route::post('/profile/email', [Admin\ProfileController::class, 'requestEmail'])->middleware('throttle:5,10,admin.profile.email')->name('profile.email');
     Route::post('/profile/email/confirm', [Admin\ProfileController::class, 'confirmEmail'])->middleware('throttle:10,10,admin.profile.email.confirm')->name('profile.email.confirm');
     Route::delete('/profile/email', [Admin\ProfileController::class, 'cancelEmail'])->name('profile.email.cancel');
+    // Own password + two-step sign-in, inside the admin (owner 2026-12-16; same actions as the client area's Security page).
+    Route::get('/security', [Client\SecurityController::class, 'show'])->name('security');
+    Route::put('/security/password', [Client\SecurityController::class, 'password'])->middleware('throttle:10,1,admin.security.password')->name('security.password');
+    Route::put('/security/email-code', [Client\SecurityController::class, 'emailCode'])->middleware('throttle:10,1,admin.security.email')->name('security.email');
+    Route::post('/security/two-factor', [Client\SecurityController::class, 'start'])->name('security.start');
+    Route::post('/security/two-factor/confirm', [Client\SecurityController::class, 'confirm'])->middleware('throttle:10,1,admin.security.confirm')->name('security.confirm');
+    Route::post('/security/two-factor/recovery-codes', [Client\SecurityController::class, 'recovery'])->middleware('throttle:5,1,admin.security.recovery')->name('security.recovery');
+    Route::delete('/security/two-factor', [Client\SecurityController::class, 'disable'])->middleware('throttle:5,1,admin.security.disable')->name('security.disable');
     // Plan-wise sales + status report and its CSV (config/permissions.php: reports.view).
     Route::get('/reports/sales', [Admin\ReportController::class, 'sales'])->name('reports.sales');
     Route::get('/reports/sales.csv', [Admin\ReportController::class, 'export'])->middleware('throttle:20,1,admin.reports.sales.export')->name('reports.sales.export');
@@ -249,6 +257,9 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/clients/verify-pin', [Admin\ClientController::class, 'pin'])->middleware('throttle:20,1,admin.clients.pin')->name('clients.pin');
     });
     // Win-back offer (owner 2026-12-15): one coupon for clients with nothing active + their list for the team.
+    // Add a client by hand (owner 2026-12-16): sales / billing staff, then straight on to Add new order if they like.
+    Route::get('/clients/create', [Admin\ClientController::class, 'create'])->name('clients.create');
+    Route::post('/clients', [Admin\ClientController::class, 'store'])->middleware('throttle:20,1,admin.clients.store')->name('clients.store');
     Route::post('/clients/win-back', [Admin\ClientController::class, 'winBack'])->middleware('throttle:10,1,admin.clients.win-back')->name('clients.win-back');
     Route::post('/clients/bulk', [Admin\ClientController::class, 'bulk'])->middleware(['staff:admin', 'throttle:30,1,admin.clients.bulk'])->name('clients.bulk');
     Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->whereNumber('user')->name('clients.update');
