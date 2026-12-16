@@ -304,6 +304,16 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### WHMCS unpaid invoice numbers, ticket order, Switch to other dashboards (owner, 2026-12-16)
+- `Invoice::displayNumber()`: an unpaid invoice from WHMCS (no number yet) shows its WHMCS invoice id (e.g. `133990`), not
+  "Proforma P-{our id}"; our own unpaid invoices stay "Proforma P-…". Admin invoice search also matches `legacy_whmcs_invoice_id`.
+- Admin tickets: list sorted by last reply, **latest first** by default (`?sort=oldest` flips; "Order" filter + clickable
+  "Last reply" header). Ticket page: conversation latest first with the reply box on top; "Show oldest first" flips it
+  (`?order=`, remembered in the staff session, reply box then below). Partial `admin/tickets/partials/reply`.
+- Settings > **Other dashboards** (`#other-dashboards`, `settings.brand`, route `admin.settings.other-dashboards`): name + admin
+  address list (`App\Support\OtherDashboards`, site_settings `other_dashboards`, default SaluteHost `https://salutehost.com/admin`);
+  top bar **Switch** menu opens them in a new tab, staff sign in there themselves (no login stored). Test `TicketOrderAndSwitchTest`.
+- Next step: owner tests on the live server, then the switch-over checklist (WHMCS maintenance, last sync, "WHMCS is closed", WHMCS cron off).
 ### Win-back offers + fraud check on orders (owner, 2026-12-15)
 - Migration `2026_12_21_000006`: `orders.risk_score`, `risk_reasons`, `ip_country`; `promo_codes.audience`.
 - Fraud: `app/Services/Orders/FraudCheck.php`, `config/fraud.php` (points, thresholds 30 / 60, disposable domains + env `FRAUD_DISPOSABLE_DOMAINS`), checkout stores it through `placeOrder(options.risk)`; `components/risk-badge`, Orders Risk column + "Fraud check" filter + CSV columns, order page Fraud check card, Telegram / mail alert line.

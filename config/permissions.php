@@ -235,6 +235,7 @@ return [
         'admin.settings.admin-path' => 'settings.admin_path',
         'admin.settings.alerts*' => 'settings.notifications',
         'admin.settings.email-code' => 'settings.notifications',
+        'admin.settings.other-dashboards' => 'settings.brand', // top bar Switch menu (other admin dashboards, e.g. SaluteHost)
         'admin.settings.smtp*' => 'settings.notifications', // outgoing email account (Settings > Outgoing email)
         'admin.settings.domain-search*' => 'registrars.manage', // domain search source (Settings > Domain search)
         'admin.settings.email-provider*' => 'servers.manage', // ResellerClub account for Titan / Google Workspace (Settings > Email provider)

@@ -414,6 +414,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
         Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
         Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
+        Route::put('/settings/other-dashboards', [Admin\SettingsController::class, 'otherDashboards'])->name('settings.other-dashboards');
         Route::put('/settings/smtp', [Admin\MailSettingsController::class, 'update'])->name('settings.smtp');
         Route::post('/settings/smtp/test', [Admin\MailSettingsController::class, 'test'])->middleware('throttle:5,1,admin.settings.smtp.test')->name('settings.smtp.test');
         Route::put('/settings/domain-search', [Admin\DomainSearchSettingsController::class, 'update'])->name('settings.domain-search');

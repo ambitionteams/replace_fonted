@@ -32,6 +32,32 @@ class SettingsController extends Controller
         ]);
     }
 
+    /**
+     * Other dashboards (e.g. the SaluteHost admin) for the top bar "Switch" menu. Each row is a name + an https address;
+     * a row left empty is removed, the blank row at the end adds one. Only the address is stored: staff log in there themselves.
+     */
+    public function otherDashboards(Request $request): RedirectResponse
+    {
+        $rows = collect($request->input('dashboards', []))
+            ->filter(fn ($row) => is_array($row) && (filled($row['name'] ?? null) || filled($row['url'] ?? null)))
+            ->values()->all();
+        $data = validator(['dashboards' => $rows], [
+            'dashboards' => ['array', 'max:'.\App\Support\OtherDashboards::MAX],
+            'dashboards.*.name' => ['required', 'string', 'max:40'],
+            'dashboards.*.url' => ['required', 'string', 'max:255', 'url:https,http'],
+        ], [
+            'dashboards.*.name.required' => 'Give each dashboard a name.',
+            'dashboards.*.url.required' => 'Give each dashboard its address.',
+            'dashboards.*.url.url' => 'Enter the full address, like https://salutehost.com/admin.',
+        ])->validateWithBag('dashboards');
+
+        $list = collect($data['dashboards'] ?? [])->map(fn ($d) => ['name' => trim($d['name']), 'url' => trim($d['url'])])->values()->all();
+        \App\Support\OtherDashboards::save($list);
+        Audit::log('settings.other_dashboards', null, ['dashboards' => collect($list)->map(fn ($d) => $d['name'].' '.$d['url'])->all()]);
+
+        return redirect()->to(route('admin.settings').'#other-dashboards')->with('status', $list === [] ? 'Other dashboards removed.' : 'Other dashboards saved. Open them from Switch in the top bar.');
+    }
+
     /** Sign-up email code on/off (keep it off until SMTP is set up). */
     public function emailVerification(Request $request): RedirectResponse
     {

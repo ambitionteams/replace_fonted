@@ -224,6 +224,7 @@ class InvoiceController extends Controller
             ->when($status && $status !== 'overdue', fn ($query) => $query->where('status', $status))
             // Search box: invoice number or ID, client email or name, or a line item (domain name, plan) like WHMCS.
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('id', ctype_digit($q) ? (int) $q : -1)
+                ->orWhere('legacy_whmcs_invoice_id', ctype_digit($q) ? (int) $q : -1)
                 ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))
                 ->orWhereHas('items', fn ($i) => $i->where('description', 'like', "%{$q}%"))))
             ->when($item !== '', fn ($query) => $query->whereHas('items', fn ($i) => $i->where('description', 'like', "%{$item}%")))

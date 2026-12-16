@@ -11,8 +11,15 @@
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
     <div class="min-w-0">
+        @if ($order === 'newest')
+            @include('admin.tickets.partials.reply', ['class' => 'mb-6'])
+        @endif
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-ink">Conversation <span class="font-normal text-ink-soft">({{ $messages->count() }} {{ \Illuminate\Support\Str::plural('message', $messages->count()) }}, {{ $order === 'newest' ? 'latest first' : 'oldest first' }})</span></h2>
+            <x-ui.button variant="outline" size="sm" :icon="$order === 'newest' ? 'arrow-up-narrow-wide' : 'arrow-down-wide-narrow'" :href="route('admin.tickets.show', [$ticket, 'order' => $order === 'newest' ? 'oldest' : 'newest'])">{{ $order === 'newest' ? 'Show oldest first' : 'Show latest first' }}</x-ui.button>
+        </div>
         <ol class="grid gap-4" aria-label="Conversation">
-            @foreach ($ticket->messages as $message)
+            @foreach ($messages as $message)
                 <li @class(['flex gap-3', 'flex-row-reverse' => $message->is_staff])>
                     <x-ui.avatar :name="$message->author_name" :variant="$message->is_staff ? 'gradient' : 'soft'" class="mt-1 max-sm:hidden" />
                     <div @class(['min-w-0 flex-1 rounded-xl border p-5 shadow-xs', 'border-cobalt/20 bg-cobalt-tint' => $message->is_staff, 'border-line-sky bg-paper' => ! $message->is_staff])>
@@ -26,19 +33,9 @@
                 </li>
             @endforeach
         </ol>
-
-        <x-ui.card as="section" class="mt-6" aria-labelledby="h-reply" :padding="false">
-            <x-ui.card.header border><x-ui.card.title id="h-reply">Reply to {{ $ticket->requesterName() }}</x-ui.card.title></x-ui.card.header>
-            <form method="POST" action="{{ route('admin.tickets.reply', $ticket) }}" enctype="multipart/form-data" class="grid gap-4 p-6" novalidate>
-                @csrf
-                <x-ui.field name="body" id="f-reply" label="Message" type="textarea" rows="6" required />
-                <x-ticket.attachments-input />
-                <div class="flex flex-wrap items-end gap-3 border-t border-line-sky pt-4">
-                    <x-ui.field name="status" id="f-after" label="Then set status" type="select" :options="['answered' => 'Answered', 'open' => 'Open', 'closed' => 'Closed']" />
-                    <x-ui.button variant="primary" icon="send">Send reply</x-ui.button>
-                </div>
-            </form>
-        </x-ui.card>
+        @if ($order !== 'newest')
+            @include('admin.tickets.partials.reply', ['class' => 'mt-6'])
+        @endif
     </div>
 
     <aside class="min-w-0">

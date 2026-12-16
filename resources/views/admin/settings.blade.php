@@ -9,6 +9,7 @@
         'order-alerts' => isset($alerts) && $staff->can('settings.notifications') ? ['Order alerts', 'bell'] : null,
         'domain-search' => isset($domainSearch) && $staff->can('registrars.manage') ? ['Domain search', 'search'] : null,
         'email-provider' => isset($emailProvider) && $staff->can('servers.manage') ? ['Email provider', 'mail'] : null,
+        'other-dashboards' => $staff->can('settings.brand') ? ['Other dashboards', 'arrow-left-right'] : null,
     ]);
 @endphp
 
@@ -114,6 +115,10 @@
         @if (isset($emailProvider) && auth()->user()->can('servers.manage'))
             @include('admin.partials.email-provider')
         @endif
+
+        @can('settings.brand')
+            @include('admin.partials.other-dashboards', ['otherDashboards' => \App\Support\OtherDashboards::all()])
+        @endcan
     </div>
 </div>
 @endsection

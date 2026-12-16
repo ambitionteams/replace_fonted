@@ -133,6 +133,12 @@
             @endif
 
             <div @class(['flex shrink-0 items-center gap-1.5', 'ml-auto' => ! $canSearch, 'max-sm:ml-auto'])>
+                @php $otherDashboards = \App\Support\OtherDashboards::all(); @endphp
+                @if ($otherDashboards)
+                    <button type="button" popovertarget="admin-switch" class="icon-btn h-9 gap-1.5 border-transparent px-2.5 text-sm font-semibold text-ink-strong hover:border-line-sky" aria-label="Switch to another dashboard" title="Switch to another dashboard">
+                        <x-lucide name="arrow-left-right" class="size-4.5" /><span class="max-md:hidden">Switch</span>
+                    </button>
+                @endif
                 <button type="button" popovertarget="admin-notifications" class="icon-btn size-9 border-transparent hover:border-line-sky" aria-label="Notifications, {{ $alerts->count() }}">
                     <x-lucide name="bell" class="size-4.5" />
                     @if ($alerts->isNotEmpty())<span class="count-badge animate-[badge-pop_.4s_ease-out]" aria-hidden="true">{{ $alerts->count() }}</span>@endif
@@ -147,6 +153,24 @@
                 </button>
             </div>
         </header>
+
+        @if ($otherDashboards)
+            <div id="admin-switch" popover class="dropdown w-[min(20rem,calc(100vw-2rem))]" aria-label="Switch dashboard">
+                <p class="px-2.5 pb-1 pt-1.5 font-display text-base font-semibold text-ink">Switch dashboard</p>
+                <p class="px-2.5 pb-2 text-xs">Opens in a new tab. Sign in there with your own login.</p>
+                <div class="ui-menu-sep"></div>
+                <ul>
+                    <li><span class="menu-item font-semibold text-ink"><x-lucide name="check" />{{ config('ambition.name') }}<span class="ml-auto text-xs font-normal">This one</span></span></li>
+                    @foreach ($otherDashboards as $dashboard)
+                        <li><a href="{{ $dashboard['url'] }}" target="_blank" rel="noopener noreferrer" class="menu-item"><x-lucide name="external-link" /><span class="min-w-0"><span class="block truncate">{{ $dashboard['name'] }}</span><span class="block truncate text-xs text-ink-soft">{{ preg_replace('#^https?://#', '', $dashboard['url']) }}</span></span></a></li>
+                    @endforeach
+                </ul>
+                @can('settings.brand')
+                    <div class="ui-menu-sep"></div>
+                    <a href="{{ route('admin.settings') }}#other-dashboards" class="menu-item"><x-lucide name="settings" />Add or change dashboards</a>
+                @endcan
+            </div>
+        @endif
 
         <div id="admin-notifications" popover class="dropdown" aria-label="Notifications">
             <div class="flex items-center justify-between px-2.5 pb-2 pt-1.5">

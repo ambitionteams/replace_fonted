@@ -106,11 +106,17 @@ class Invoice extends Model
         return $this->status === 'paid';
     }
 
-    /** "AH/2026-27/00001" once paid, "Proforma P-000042" before, "Combined payment C-000042" for a mass payment. */
+    /**
+     * "AH/2026-27/00001" once paid, "Proforma P-000042" before, "Combined payment C-000042" for a mass payment.
+     * An unpaid invoice brought from WHMCS keeps its WHMCS invoice number (as WHMCS and the client see it).
+     */
     public function displayNumber(): string
     {
         if ($this->isMassPay()) {
             return 'Combined payment C-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+        }
+        if ($this->number === null && $this->legacy_whmcs_invoice_id) {
+            return (string) $this->legacy_whmcs_invoice_id;
         }
 
         return $this->number ?? 'Proforma P-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);

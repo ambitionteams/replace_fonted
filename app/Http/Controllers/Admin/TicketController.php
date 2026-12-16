@@ -22,10 +22,12 @@ class TicketController extends Controller
         // Search: ticket number (any age, "#" optional, WHMCS ones too), client email or name, or words of the subject.
         $q = trim(ltrim(trim((string) $request->query('q')), '#'));
         $status = $request->query('status', $q !== '' ? 'all' : 'waiting'); // a search looks in every ticket unless a view is picked
+        $sort = $request->query('sort') === 'oldest' ? 'oldest' : 'newest'; // latest reply on top unless staff flip it
 
         return view('admin.tickets.index', [
             'status' => $status,
             'q' => $q,
+            'sort' => $sort,
             'tickets' => Ticket::with('user')
                 ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
                     ->where('number', $q)->orWhere('number', 'like', "%{$q}%")
@@ -38,9 +40,10 @@ class TicketController extends Controller
                 ->when($status === 'waiting', fn ($q) => $q->whereIn('status', ['open', 'customer_reply']))
                 ->when($status !== 'waiting' && $status !== 'all', fn ($q) => $q->where('status', $status))
                 ->when($request->query('department'), fn ($q, $d) => $q->where('department', $d))
-                ->when($q !== '', fn ($query) => $query->orderByRaw('case when number = ? then 0 else 1 end', [$q])->latest('last_reply_at'))
-                ->orderByRaw("case when status in ('open','customer_reply') then 0 else 1 end")
-                ->orderBy('last_reply_at')->paginate(50)->withQueryString(),
+                ->when($q !== '', fn ($query) => $query->orderByRaw('case when number = ? then 0 else 1 end', [$q]))
+                ->when($q === '', fn ($query) => $query->orderByRaw("case when status in ('open','customer_reply') then 0 else 1 end"))
+                ->orderBy('last_reply_at', $sort === 'oldest' ? 'asc' : 'desc')->orderByDesc('id')
+                ->paginate(50)->withQueryString(),
         ]);
     }
 
@@ -84,7 +87,18 @@ class TicketController extends Controller
     public function show(
 Ticket $ticket): View
     {
-        return view('admin.tickets.show', ['ticket' => $ticket->load('messages.attachments', 'user', 'service')]);
+        // Conversation order: newest message on top by default; "Oldest first" is remembered for this staff session.
+        if (in_array(request()->query('order'), ['newest', 'oldest'], true)) {
+            session(['admin.ticket_order' => request()->query('order')]);
+        }
+        $order = session('admin.ticket_order', 'newest');
+        $ticket->load('messages.attachments', 'user', 'service');
+
+        return view('admin.tickets.show', [
+            'ticket' => $ticket,
+            'order' => $order,
+            'messages' => $order === 'newest' ? $ticket->messages->sortByDesc(fn ($m) => [$m->created_at, $m->id])->values() : $ticket->messages,
+        ]);
     }
 
     public function reply(Request $request, Ticket $ticket, TicketService $tickets): RedirectResponse
