@@ -111,7 +111,6 @@ class SettingsController extends Controller
             'gstin' => ['nullable', 'string', new Gstin],
             'support_email' => ['nullable', 'email', 'max:120'],
             'sales_email' => ['nullable', 'email', 'max:120'],
-            'billing_email' => ['nullable', 'email', 'max:120'],
             'phone' => ['nullable', 'string', 'max:30'],
             'whatsapp' => ['nullable', 'string', 'regex:/^\+?\d{8,15}$/'],
             'sales_whatsapp' => ['nullable', 'string', 'regex:/^\+?\d{8,15}$/'],

@@ -101,7 +101,7 @@
                             <p class="mt-3 flex items-center gap-2 text-sm text-amber-strong"><x-lucide name="flask-conical" class="size-4" />Test mode is on: the simulated gateway moves no money.</p>
                         @endif
                     @else
-                        <p class="mt-3 text-sm">Online payment for {{ $currency }} isn't set up yet. Place the order and email <a href="mailto:{{ config('ambition.contact.billing_email') }}" class="font-semibold text-cobalt hover:underline">{{ config('ambition.contact.billing_email') }}</a> for bank transfer details.</p>
+                        <p class="mt-3 text-sm">Online payment for {{ $currency }} isn't set up yet. Place the order and email <a href="mailto:{{ config('ambition.contact.support_email') }}" class="font-semibold text-cobalt hover:underline">{{ config('ambition.contact.support_email') }}</a> for bank transfer details.</p>
                     @endif
                     <x-payment-badges class="mt-5" />
                 </section>

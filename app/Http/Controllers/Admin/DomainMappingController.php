@@ -200,6 +200,59 @@ class DomainMappingController extends Controller
             "{$registrar->accountLabel()} saved".($test['ok'] ? ": {$test['message']}" : " without a working connection: {$test['message']}").' It is chosen below: press Map domain.');
     }
 
+    /**
+     * Edits the chosen account's API details right on the map page (owner 2026-12-16): pick the account, its user
+     * name / IP show filled in, secrets stay blank (blank = keep). "Test" checks the typed details without saving;
+     * "Save" saves them and tests at once. Keys are never echoed back and are redacted in the audit log.
+     */
+    public function updateAccount(Request $request, Domain $domain, Registrar $registrar): RedirectResponse
+    {
+        abort_if($registrar->isManual() || ! isset($this->apiModules()[$registrar->module]), 404);
+        $fields = $this->apiModules()[$registrar->module]['fields'] ?? [];
+        $rules = ['account_name' => ['nullable', 'string', 'max:60'], 'intent' => ['required', Rule::in(['test', 'save'])]];
+        foreach ($fields as $key => $field) {
+            $rules["credentials.{$key}"] = ['nullable', 'string', 'max:500'];
+        }
+        $back = fn () => redirect()->to(route('admin.domains.mapping.show', array_filter([$domain, 'registrar' => $registrar->id, 'client' => $request->input('client')])).'#reg-details');
+        $validator = validator($request->all(), $rules);
+        if ($validator->fails()) {
+            return $back()->withErrors($validator, 'regedit')->withInput($request->except('credentials'));
+        }
+
+        $credentials = $registrar->credentials ?? [];
+        foreach ($fields as $key => [$label, $secret]) {
+            $value = trim((string) $request->input("credentials.{$key}", ''));
+            if ($value !== '' || ! $secret) {
+                $credentials[$key] = $value; // secrets: blank keeps the stored value
+            }
+        }
+        foreach ($fields as $key => [$label, $secret]) {
+            if ($secret && blank($credentials[$key] ?? null)) {
+                return $back()->withErrors(["credentials.{$key}" => "Enter the {$label}."], 'regedit')->withInput($request->except('credentials'));
+            }
+        }
+
+        $candidate = (clone $registrar)->forceFill(['credentials' => $credentials, 'sandbox' => $request->boolean('sandbox')]);
+        $test = $this->ops->driver($candidate)->testConnection();
+
+        if ($request->input('intent') === 'test') {
+            Audit::log('registrar.tested', $registrar, ['ok' => $test['ok'], 'from' => 'domain_mapping']);
+            $typedSecret = collect($fields)->contains(fn ($f, $key) => $f[1] && filled($request->input("credentials.{$key}")));
+
+            return $back()->withInput($request->except('credentials') + ['credentials' => collect($request->input('credentials', []))->only(collect($fields)->reject(fn ($f) => $f[1])->keys())->all()])
+                ->with($test['ok'] ? 'status' : 'error', $registrar->accountLabel().': '.$test['message'].($test['ok'] ? ($typedSecret ? ' Not saved yet: type the key again and press Save details.' : ' Not saved yet: press Save details to keep these details.') : ''));
+        }
+
+        $name = trim((string) $request->input('account_name'));
+        if ($name !== '' && $name !== $registrar->name && Registrar::where('module', $registrar->module)->where('name', $name)->whereKeyNot($registrar->id)->exists()) {
+            return $back()->withErrors(['account_name' => "Another {$registrar->label()} account is already named “{$name}”."], 'regedit')->withInput($request->except('credentials'));
+        }
+        $registrar->fill(['credentials' => $credentials, 'sandbox' => $request->boolean('sandbox')] + ($name !== '' ? ['name' => $name] : []))->save();
+        Audit::log('registrar.updated', $registrar, ['module' => $registrar->module, 'from' => 'domain_mapping', 'tested' => $test['ok']]);
+
+        return $back()->with($test['ok'] ? 'status' : 'error', $registrar->accountLabel().' saved. '.($test['ok'] ? 'Connection works: '.$test['message'].' Now press Map domain.' : 'But the API did not connect: '.$test['message']));
+    }
+
     /** Reads the domain's nameservers from public DNS now (before or after mapping). */
     public function check(Domain $domain, \App\Services\Domains\NameserverCheck $check): RedirectResponse
     {

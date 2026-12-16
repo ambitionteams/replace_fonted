@@ -43,7 +43,7 @@ class BillingBlueprintTest extends BillingTestCase
             'notify.telegram.chat_ids' => '-1001234567890',
             'notify.telegram.domain_chat_ids' => '',
             'notify.sales_emails' => 'sales@example.test',
-            'ambition.contact.billing_email' => 'billing@example.test',
+            'ambition.contact.support_email' => 'support@example.test',
         ]);
         Http::fake(['api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]])]);
         Mail::fake();
@@ -218,7 +218,7 @@ class BillingBlueprintTest extends BillingTestCase
         $this->assertStringContainsString('Suspended:', $text);
         $this->assertStringContainsString('Domain renewal unpaid: myshop.in', $text);
         Mail::assertQueued(OverdueRenewalsAlert::class, 1);
-        Mail::assertQueued(OverdueRenewalsAlert::class, fn ($m) => $m->hasTo('sales@example.test') && $m->hasTo('billing@example.test') && count($m->rows) === 2);
+        Mail::assertQueued(OverdueRenewalsAlert::class, fn ($m) => $m->hasTo('sales@example.test') && $m->hasTo('support@example.test') && count($m->rows) === 2);
         $this->assertSame(2, AuditLog::where('action', 'invoice.overdue_alerted')->count());
 
         $bell = app(StaffNotifications::class)->for($this->billingStaff())->pluck('text')->implode(' | ');

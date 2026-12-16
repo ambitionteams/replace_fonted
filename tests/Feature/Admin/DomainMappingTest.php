@@ -184,4 +184,39 @@ class DomainMappingTest extends BillingTestCase
         $support = User::factory()->create(['role' => 'support']);
         $this->actingAs($support)->post(route('admin.domains.mapping.account', $domain), ['module' => 'namecheap', 'account_name' => 'x'])->assertForbidden();
     }
+
+    public function test_the_chosen_account_shows_its_api_details_on_the_map_page_with_test_and_save(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $client = User::factory()->billedIn()->create();
+        $nc = $this->namecheap();
+        $domain = $this->domain($client, 'panel-edit.com', ['registrar_id' => $nc->id]);
+        $this->fakeNamecheap(['panel-edit.com']);
+
+        // The panel of the chosen account: user name and IP filled in, the key never printed.
+        $this->actingAs($admin)->get(route('admin.domains.mapping.show', $domain))->assertOk()
+            ->assertSee('API details: Namecheap')->assertSee('data-reg-panel="'.$nc->id.'"', false)
+            ->assertSee('value="203.0.113.5"', false)->assertSee('Saved: leave blank to keep')
+            ->assertSee('Test connection')->assertSee('Save details')->assertDontSee('NCKEY');
+        $url = route('admin.domains.mapping.account-update', [$domain, $nc]);
+
+        // Test: a wrong key fails and nothing is saved; a blank key tests the saved one.
+        $this->put($url, ['intent' => 'test', 'credentials' => ['api_user' => 'ahuser', 'api_key' => 'BADKEY999', 'username' => 'ahuser', 'client_ip' => '203.0.113.9']])
+            ->assertSessionHas('error');
+        $this->assertSame('NCKEY', $nc->fresh()->credential('api_key'));
+        $this->assertSame('203.0.113.5', $nc->fresh()->credential('client_ip'));
+        $this->put($url, ['intent' => 'test', 'credentials' => ['api_user' => 'ahuser', 'api_key' => '', 'username' => 'ahuser', 'client_ip' => '203.0.113.5']])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'Not saved yet'));
+
+        // Save: new IP and key are stored (encrypted), audited without the key.
+        $this->put($url, ['intent' => 'save', 'account_name' => 'Main', 'credentials' => ['api_user' => 'ahuser', 'api_key' => 'NEWKEY', 'username' => 'ahuser', 'client_ip' => '203.0.113.7']])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'Connection works'));
+        $nc->refresh();
+        $this->assertSame(['NEWKEY', '203.0.113.7', 'Main'], [$nc->credential('api_key'), $nc->credential('client_ip'), $nc->name]);
+        $this->assertFalse(AuditLog::where('action', 'registrar.updated')->get()->contains(fn ($l) => str_contains(json_encode($l->meta), 'NEWKEY')));
+
+        // Support may map, but not edit API details.
+        $this->actingAs(User::factory()->create(['role' => 'support']))->put($url, ['intent' => 'save'])->assertForbidden();
+    }
 }

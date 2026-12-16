@@ -11,6 +11,7 @@
  *  [data-sidebar]                admin/client shell: mobile off-canvas ([data-sidebar-open|close], overlay, Esc) and the
  *                                desktop icon rail ([data-sidebar-toggle], saved in localStorage 'ah_sidebar')
  *  [data-command-search]         "/" or Ctrl/Cmd+K focuses the shell search
+ *  [data-staff-alerts]           admin bell: dismiss one alert or all (localStorage), badge + sidebar count follow
  *  [data-auto-from="id"]          admin pricing: an empty USD / EUR box shows the default-currency box (#id) times
  *                                data-rate as its placeholder, live while typing (empty = converted on the site too);
  *                                [data-auto-clear] empties every such box in its form (all prices back to automatic)
@@ -228,7 +229,61 @@ function initAddRow() {
     });
 }
 
+/**
+ * Admin bell (layouts/admin [data-staff-alerts]): each alert can be dismissed, or all at once. Dismissed keys live in
+ * localStorage "ah_dismissed_alerts"; the key is a hash of the alert text, so an alert returns when its count changes.
+ * The bell badge and the sidebar "N items need attention" line follow what is still showing.
+ */
+function initStaffAlerts() {
+    const box = document.querySelector("[data-staff-alerts]");
+    if (!box) return;
+    const STORE = "ah_dismissed_alerts";
+    const read = () => { try { return JSON.parse(localStorage.getItem(STORE) || "[]"); } catch { return []; } };
+    const rows = [...box.querySelectorAll("[data-alert-key]")];
+    const write = (keys) => {
+        // Keep only keys of alerts that still exist, so the list never grows.
+        const live = new Set(rows.map((r) => r.dataset.alertKey));
+        try { localStorage.setItem(STORE, JSON.stringify([...new Set(keys)].filter((k) => live.has(k)))); } catch { /* private mode */ }
+    };
+    const render = () => {
+        const hidden = new Set(read());
+        let shown = 0;
+        rows.forEach((r) => { const off = hidden.has(r.dataset.alertKey); r.hidden = off; if (!off) shown++; });
+        const gone = rows.length - shown;
+        box.querySelector("[data-alerts-empty]")?.classList.toggle("hidden", shown > 0);
+        box.querySelector("[data-alerts-restore-row]")?.classList.toggle("hidden", gone === 0);
+        box.querySelectorAll("[data-alerts-hidden-count]").forEach((el) => { el.textContent = gone; });
+        const pill = box.querySelector("[data-alerts-pill]");
+        if (pill) { pill.textContent = shown + " new"; pill.hidden = shown === 0; }
+        const all = box.querySelector("[data-alerts-dismiss-all]");
+        if (all) all.hidden = shown === 0;
+        document.querySelectorAll("[data-alerts-badge]").forEach((el) => { el.textContent = shown; el.hidden = shown === 0; });
+        document.querySelectorAll("[data-alerts-count]").forEach((el) => { el.textContent = shown; });
+        document.querySelectorAll("[data-alerts-noun]").forEach((el) => { el.textContent = shown === 1 ? "item needs" : "items need"; });
+        document.querySelectorAll("[data-alerts-attention]").forEach((el) => el.classList.toggle("hidden", shown === 0));
+        document.querySelectorAll("[data-alerts-clear]").forEach((el) => el.classList.toggle("hidden", shown > 0));
+    };
+    box.addEventListener("click", (e) => {
+        const one = e.target.closest("[data-staff-alert-dismiss]");
+        if (one) { e.preventDefault(); write([...read(), one.closest("[data-alert-key]").dataset.alertKey]); render(); return; }
+        if (e.target.closest("[data-alerts-dismiss-all]")) { write(rows.map((r) => r.dataset.alertKey)); render(); return; }
+        if (e.target.closest("[data-alerts-restore]")) { write([]); render(); }
+    });
+    render();
+}
+
+/** Domain mapping: choosing a registrar account in [data-reg-select] shows that account's API form ([data-reg-panel="id"]). */
+function initRegistrarPanels() {
+    document.querySelectorAll("[data-reg-select]").forEach((select) => {
+        const show = () => document.querySelectorAll("[data-reg-panel]").forEach((p) => { p.hidden = p.dataset.regPanel !== select.value; });
+        select.addEventListener("change", show);
+        show();
+    });
+}
+
 export function initUiKit() {
+    initRegistrarPanels();
+    initStaffAlerts();
     initAddRow();
     initAutoConvert();
     initDialogs();

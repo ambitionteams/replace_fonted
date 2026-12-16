@@ -304,6 +304,28 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Domain mapping: API details of the chosen account + dismissible notifications (owner, 2026-12-16)
+- `/{admin}/domains/mapping/{domain}`: choosing a registrar account in "Registrar account (API)" opens its API details right below
+  (`[data-reg-panel]`, `initRegistrarPanels` in `ui-kit.js`): API user / username / IP filled in, keys blank (= keep, never echoed).
+  **Test connection** checks the typed details without saving; **Save details** saves (encrypted) and tests. Route
+  `admin.domains.mapping.account-update` (PUT, `registrars.manage`), `DomainMappingController::updateAccount()`, audited without secrets.
+- Admin bell (`layouts/admin`, `[data-staff-alerts]`, `initStaffAlerts`): close (X) button, Dismiss per alert, Dismiss all, Show dismissed.
+  Dismissed keys = hash of the alert text in localStorage `ah_dismissed_alerts`, so an alert comes back when its count changes; bell
+  badge and the sidebar "N items need attention" line follow what is still showing.
+
+### Servers list + one support email (owner, 2026-12-16)
+- `/{admin}/servers`: active servers in the table, inactive ones (old WHMCS servers) folded under "Inactive servers (N)" with
+  **Delete unused inactive servers** (`admin.servers.destroy-inactive`, owner 2026-12-16 later the same day: "inactive ko delete hi kar do"):
+  deletes every inactive server with no active/suspended account and no product pinned to it (old services keep their record, server link
+  cleared). `WhmcsImporter::servers()` now brings only WHMCS servers that hold an Active/Suspended account, so they do not come back.
+  Row partial `admin/servers/partials/row`. Tests: `InactiveServersTest`.
+  Each server shows its IP under the hostname (`Server::resolveIp()`: hostname if it is an IP, else DNS A record on the live refresh).
+- Emails: only `support_email` (support@ambitionhost.com) and `sales_email` (sales@ambitionhost.com). `billing_email` and
+  `abuse_email` are gone (config, Brand settings, .env.example); invoices, invoice PDF, checkout, client invoice, AUP and overdue
+  alerts use the support address; contact page lists Sales + "Support, billing and abuse". Saved site_settings / .env values still
+  win: set them at Admin > Settings > Brand.
+- Tests: `tests/Feature/Admin/ServerListTest.php`.
+
 ### Service product details like WHMCS (owner, 2026-12-16)
 - Service page (`/{admin}/services/{id}#details`, services.manage): **Product details** form = plan (any catalogue plan), server, account
   username, domain, dedicated IP, status, panel password (write-only, blank = keep). Save changes only the record (audited

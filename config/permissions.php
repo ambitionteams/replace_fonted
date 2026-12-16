@@ -201,6 +201,7 @@ return [
         'admin.domains.mapping.show' => 'domains.view',
         'admin.domains.mapping.check' => 'domains.view',     // read live NS from public DNS
         'admin.domains.mapping.account' => 'registrars.manage', // add a registrar account (API keys) from the map page
+        'admin.domains.mapping.account-update' => 'registrars.manage', // edit + test the chosen account's API details on the map page
         'admin.domains.epp' => 'domains.manage',            // fetch a client's EPP code from the registrar (shown once)
         'admin.domains.*' => 'domains.manage',
 

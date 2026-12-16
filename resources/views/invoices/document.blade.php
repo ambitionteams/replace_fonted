@@ -28,7 +28,7 @@
             <p class="max-w-xs text-sm">{{ config('ambition.address') }}</p>
             @if ($sellerGstin)<p class="mt-1 text-sm">GSTIN <span class="font-semibold text-ink">{{ $sellerGstin }}</span></p>@endif
             @if ($sellerState && isset($states[$sellerState]))<p class="text-sm">State {{ $states[$sellerState] }} ({{ $sellerState }})</p>@endif
-            <p class="text-sm">{{ config('ambition.contact.billing_email') }}</p>
+            <p class="text-sm">{{ config('ambition.contact.support_email') }}</p>
         </div>
         <div class="text-left sm:text-right">
             <h1 id="h-invoice" class="font-display text-2xl font-bold text-ink">{{ $title }}</h1>
@@ -108,5 +108,5 @@
         </section>
     @endif
 
-    <p class="mt-8 border-t border-line-sky pt-6 text-xs">This is a computer-generated invoice and needs no signature. Questions? {{ config('ambition.contact.billing_email') }}</p>
+    <p class="mt-8 border-t border-line-sky pt-6 text-xs">This is a computer-generated invoice and needs no signature. Questions? {{ config('ambition.contact.support_email') }}</p>
 </article>

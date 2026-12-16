@@ -19,5 +19,5 @@
 <p>We may suspend services that breach this policy, with notice where possible, and immediately where there is a risk to our network or the law requires it.</p>
 
 <h2>Report abuse</h2>
-<p>Email <a href="mailto:{{ config('ambition.contact.abuse_email') }}">{{ config('ambition.contact.abuse_email') }}</a> with the URL or IP address and evidence. We review every report.</p>
+<p>Email <a href="mailto:{{ config('ambition.contact.support_email') }}">{{ config('ambition.contact.support_email') }}</a> with the URL or IP address and evidence. We review every report.</p>
 @endsection

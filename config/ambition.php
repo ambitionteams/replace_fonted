@@ -153,10 +153,10 @@ return [
     ],
 
     'contact' => [
-        'sales_email' => env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.in'),
-        'support_email' => env('AMBITION_SUPPORT_EMAIL', 'support@ambitionhost.in'),
-        'billing_email' => env('AMBITION_BILLING_EMAIL', 'billing@ambitionhost.in'),
-        'abuse_email' => env('AMBITION_ABUSE_EMAIL', 'abuse@ambitionhost.in'),
+        // Owner 2026-12-16: two addresses only, both on .com: sales for sales, support for everything else
+        // (invoices, billing questions, abuse). There is no separate billing email any more.
+        'sales_email' => env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.com'),
+        'support_email' => env('AMBITION_SUPPORT_EMAIL', 'support@ambitionhost.com'),
         'phone' => env('AMBITION_PHONE', ''),
         // Support and sales WhatsApp (international format, digits only), as on the live site; editable at /admin/settings.
         'whatsapp' => env('AMBITION_WHATSAPP') ?: '918696518872',
@@ -166,7 +166,7 @@ return [
         'hours' => 'Support tickets 24/7. WhatsApp support 9:00 am to 11:59 pm IST; sales Monday to Saturday, 9 am to 6 pm IST.',
         'reply_time' => 'We reply to sales enquiries within 4 working hours.',
         // Where new contact-form enquiries are emailed (they are always stored in the `inquiries` table).
-        'inquiry_recipient' => env('AMBITION_INQUIRY_EMAIL', env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.in')),
+        'inquiry_recipient' => env('AMBITION_INQUIRY_EMAIL', env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.com')),
         'languages' => 'Hindi and English',
         'departments' => ['sales' => 'Sales & plan advice', 'support' => 'Technical support', 'billing' => 'Billing & invoices', 'partnership' => 'Reseller & partnerships'],
     ],

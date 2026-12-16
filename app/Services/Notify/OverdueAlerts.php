@@ -42,12 +42,12 @@ class OverdueAlerts
         }
     }
 
-    /** @return list<string> sales emails (admin settings) plus the billing address */
+    /** @return list<string> sales emails (admin settings) plus the support address */
     public function recipients(): array
     {
         return array_values(array_unique(array_filter(array_merge(
             $this->settings->salesEmails(),
-            [config('ambition.contact.billing_email')],
+            [config('ambition.contact.support_email')],
         ))));
     }
 

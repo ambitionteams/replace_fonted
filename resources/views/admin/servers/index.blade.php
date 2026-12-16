@@ -20,40 +20,39 @@
     </x-ui.card.content>
 </x-ui.card>
 
-<x-ui.table label="Servers" :empty="$servers->isEmpty()" empty-title="No servers yet" empty-text="Until you add one, hosting orders are set up by hand." empty-icon="hard-drive">
-    <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host &amp; nameservers</th><th scope="col">Accounts</th><th scope="col">Packages</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
-    @foreach ($servers as $server)
-        <tr @if ($server->is_active) data-server-live="{{ route('admin.servers.live', $server) }}" @endif>
-            <td class="min-w-40 font-semibold text-ink">{{ $server->name }}</td>
-            <td><x-ui.badge variant="outline">{{ $server->moduleLabel() }}</x-ui.badge></td>
-            <td class="max-w-[14rem]" data-live-cell="host" aria-live="polite">@include('admin.servers.partials.host')</td>
-            <td class="min-w-48" data-live-cell="accounts" aria-live="polite">@include('admin.servers.partials.accounts')</td>
-            <td>{{ $server->packages ? count($server->packages) : 'Not loaded' }}@if ($server->usesPassword())<span class="mt-0.5 block"><x-ui.badge variant="warning" icon="triangle-alert">Root password sign-in</x-ui.badge></span>@endif</td>
-            <td><x-status :status="$server->is_active ? 'active' : 'inactive'" /></td>
-            <td>
-                <div class="flex items-center justify-end gap-1">
-                    <form id="server-test-{{ $server->id }}" method="POST" action="{{ route('admin.servers.test', $server) }}" class="hidden">@csrf</form>
-                    <form id="server-pkgs-{{ $server->id }}" method="POST" action="{{ route('admin.servers.packages', $server) }}" class="hidden">@csrf</form>
-                    <form id="server-ns-{{ $server->id }}" method="POST" action="{{ route('admin.servers.nameservers', $server) }}" class="hidden">@csrf</form>
-                    <form id="server-accts-{{ $server->id }}" method="POST" action="{{ route('admin.servers.accounts', $server) }}" class="hidden">@csrf</form>
-                    @if ($server->module === 'cpanel')
-                        {{-- One-time WHM session from the saved token: no root login typed (opens in a new tab). --}}
-                        <form method="POST" action="{{ route('admin.servers.login', $server) }}" target="_blank">
-                            @csrf
-                            <x-ui.button variant="secondary" size="sm" icon="log-in">Log in to WHM<span class="sr-only"> {{ $server->name }}</span></x-ui.button>
-                        </form>
-                    @endif
-                    <x-ui.button variant="outline" size="sm" icon="pencil" :href="route('admin.servers.edit', $server)">Edit<span class="sr-only"> {{ $server->name }}</span></x-ui.button>
-                    <x-ui.dropdown id="server-menu-{{ $server->id }}" :label="'More actions for '.$server->name">
-                        <x-slot:trigger><x-lucide name="ellipsis" class="size-4" /></x-slot:trigger>
-                        <x-ui.dropdown.item type="submit" :form="'server-test-'.$server->id" icon="plug-zap">Test connection<span class="sr-only"> {{ $server->name }}</span></x-ui.dropdown.item>
-                        <x-ui.dropdown.item type="submit" :form="'server-pkgs-'.$server->id" icon="refresh-cw" aria-label="Load packages from {{ $server->name }}">Load packages</x-ui.dropdown.item>
-                        <x-ui.dropdown.item type="submit" :form="'server-accts-'.$server->id" icon="users" aria-label="Refresh account count of {{ $server->name }}">Refresh account count</x-ui.dropdown.item>
-                        <x-ui.dropdown.item type="submit" :form="'server-ns-'.$server->id" icon="globe" aria-label="Check nameservers of {{ $server->name }}">Check nameservers</x-ui.dropdown.item>
-                    </x-ui.dropdown>
-                </div>
-            </td>
-        </tr>
+@php [$active, $inactive] = $servers->partition(fn ($s) => $s->is_active); @endphp
+<x-ui.table label="Active servers" :empty="$active->isEmpty()" empty-title="No active servers" empty-text="Until one is active, hosting orders are set up by hand." empty-icon="hard-drive">
+    <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host, IP &amp; nameservers</th><th scope="col">Accounts</th><th scope="col">Packages</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+    @foreach ($active as $server)
+        @include('admin.servers.partials.row')
     @endforeach
 </x-ui.table>
+
+{{-- Owner 2026-12-16: inactive servers (mostly old WHMCS ones) are folded away here; "Delete unused inactive servers" removes
+     every one with no live account and no product pinned to it (the WHMCS import only brings servers with live accounts). --}}
+@if ($inactive->isNotEmpty())
+    <details class="group mt-6 rounded-xl border border-line-sky bg-paper shadow-xs" id="inactive-servers">
+        <summary class="flex cursor-pointer list-none items-center gap-2 px-5 py-4 font-semibold text-ink">
+            <x-lucide name="chevron-right" class="size-4 transition-transform group-open:rotate-90" />
+            Inactive servers ({{ $inactive->count() }})
+            <span class="font-normal text-sm text-ink-soft">Not used for new accounts. {{ $inactive->sum('services_count') }} old services still point at them.</span>
+        </summary>
+        <div class="border-t border-line-sky p-3">
+            @can('servers.manage')
+            <form method="POST" action="{{ route('admin.servers.destroy-inactive') }}" class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-tint/60 px-4 py-3"
+                  data-confirm="Delete every inactive server with no active or suspended account? Old cancelled services keep their record.">
+                @csrf @method('DELETE')
+                <p class="text-sm text-ink-strong">Old servers from WHMCS that you do not use: delete them all at once. A server that still holds live accounts or a product is kept.</p>
+                <x-ui.button variant="destructive" size="sm" icon="trash-2">Delete unused inactive servers</x-ui.button>
+            </form>
+            @endcan
+            <x-ui.table label="Inactive servers" flush>
+                <x-slot:head><th scope="col">Name</th><th scope="col">Panel</th><th scope="col">Host, IP &amp; nameservers</th><th scope="col">Accounts</th><th scope="col">Packages</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
+                @foreach ($inactive as $server)
+                    @include('admin.servers.partials.row')
+                @endforeach
+            </x-ui.table>
+        </div>
+    </details>
+@endif
 @endsection

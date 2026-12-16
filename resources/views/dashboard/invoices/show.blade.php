@@ -48,7 +48,7 @@
             </form>
         @else
             <x-ui.card.content class="pt-5">
-                <x-ui.alert variant="info">Online payment isn't available for {{ $invoice->currency }} right now. Email <a href="mailto:{{ config('ambition.contact.billing_email') }}">{{ config('ambition.contact.billing_email') }}</a> and we'll send bank transfer details.</x-ui.alert>
+                <x-ui.alert variant="info">Online payment isn't available for {{ $invoice->currency }} right now. Email <a href="mailto:{{ config('ambition.contact.support_email') }}">{{ config('ambition.contact.support_email') }}</a> and we'll send bank transfer details.</x-ui.alert>
             </x-ui.card.content>
         @endif
     </x-ui.card>

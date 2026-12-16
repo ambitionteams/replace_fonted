@@ -60,17 +60,52 @@
             </details>
 
             @if ($client)
+                @php $selectedReg = (string) old('registrar_id', $preselect ?: ($apiRegistrars->contains('id', $domain->registrar_id) ? $domain->registrar_id : '')); @endphp
                 <form method="POST" action="{{ route('admin.domains.mapping.map', $domain) }}" class="grid gap-4" novalidate>
                     @csrf
                     <input type="hidden" name="user_id" value="{{ $client->id }}">
-                    <x-ui.field name="registrar_id" id="mp-registrar" label="Registrar account (API)" type="select" required
+                    <x-ui.field name="registrar_id" id="mp-registrar" label="Registrar account (API)" type="select" required data-reg-select
                         :options="['' => 'Choose'] + $apiRegistrars->mapWithKeys(fn ($r) => [$r->id => $r->accountLabel().($r->sandbox ? ' (sandbox)' : '')])->all()"
-                        :value="old('registrar_id', $preselect ?: ($apiRegistrars->contains('id', $domain->registrar_id) ? $domain->registrar_id : ''))"
-                        hint="The account that holds this domain. Not in the list? Add it just below." />
+                        :value="$selectedReg"
+                        hint="The account that holds this domain. Its API details open just below: check them, Test, then Map domain." />
                     <div class="flex flex-wrap gap-2">
                         <x-ui.button variant="primary" icon="link-2" :disabled="$apiRegistrars->isEmpty()">{{ $mapped ? 'Map again (check with registrar)' : 'Map domain' }}</x-ui.button>
                     </div>
                 </form>
+
+                @can('registrars.manage')
+                <div id="reg-details" class="scroll-mt-24">
+                    @foreach ($apiRegistrars as $r)
+                        @php $isOpen = $selectedReg === (string) $r->id; $oldMine = $isOpen && old('intent'); @endphp
+                        <form method="POST" action="{{ route('admin.domains.mapping.account-update', [$domain, $r]) }}" data-reg-panel="{{ $r->id }}" @if (! $isOpen) hidden @endif
+                              class="grid gap-3 rounded-xl border border-line-sky bg-cloud/50 p-4 sm:grid-cols-2" novalidate autocomplete="off">
+                            @csrf @method('PUT')
+                            @if (request('client'))<input type="hidden" name="client" value="{{ request('client') }}">@endif
+                            <div class="flex items-center gap-2 sm:col-span-2">
+                                <x-lucide name="key-round" class="size-4 text-cobalt" />
+                                <p class="font-semibold text-ink">API details: {{ $r->accountLabel() }}</p>
+                            </div>
+                            <x-ui.field name="account_name" :id="'re-'.$r->id.'-name'" label="Account name (your label)" bag="regedit" :value="$oldMine ? old('account_name') : $r->name" class="sm:col-span-2" />
+                            @foreach ($apiModules[$r->module]['fields'] ?? [] as $key => [$label, $secret])
+                                @if ($secret)
+                                    <x-ui.field :name="'credentials['.$key.']'" :id="'re-'.$r->id.'-'.$key" :label="$label" type="password" bag="regedit" autocomplete="new-password"
+                                        :placeholder="$r->credential($key) ? 'Saved: leave blank to keep' : 'Not set yet'" />
+                                @else
+                                    <x-ui.field :name="'credentials['.$key.']'" :id="'re-'.$r->id.'-'.$key" :label="$label" bag="regedit" autocomplete="off"
+                                        :value="$oldMine ? old('credentials.'.$key) : $r->credential($key)" />
+                                @endif
+                            @endforeach
+                            <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="sandbox" value="1" class="ui-checkbox" @checked($oldMine ? old('sandbox') : $r->sandbox)> Sandbox / test account</label>
+                            @if ($isOpen && $errors->regedit->any())<p class="text-sm font-semibold text-danger sm:col-span-2">{{ $errors->regedit->first() }}</p>@endif
+                            <div class="flex flex-wrap gap-2 sm:col-span-2">
+                                <x-ui.button variant="outline" icon="plug-zap" name="intent" value="test">Test connection</x-ui.button>
+                                <x-ui.button variant="soft" icon="save" name="intent" value="save">Save details</x-ui.button>
+                            </div>
+                            <p class="text-xs sm:col-span-2">Test checks what is typed here without saving. Keys are stored encrypted and never shown again.</p>
+                        </form>
+                    @endforeach
+                </div>
+                @endcan
             @endif
             @can('registrars.manage')
             <details id="add-account" class="scroll-mt-24 rounded-xl border border-line-sky px-4 py-3" @if ($newModule || $apiRegistrars->isEmpty() || $errors->account->any()) open @endif>

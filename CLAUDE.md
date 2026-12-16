@@ -111,6 +111,9 @@ nullable `legacy_whmcs_*` column used by that importer.
 - An unpaid WHMCS invoice displays its WHMCS id (`displayNumber()`), ours "Proforma P-…". Other admin panels (SaluteHost…) = `App\Support\OtherDashboards`, only at Settings > Other dashboards (Open = new tab, no login stored; not in the top bar).
 - **Staff security lives in the admin** (`/{admin}/security`, owner 2026-12-16): staff never get sent to the client area for password / two-step. **Add new client** = `admin.clients.create`.
 - **Service product details** (WHMCS edit, `admin.services.details`): plan / server / username / domain / IP / status save the record only; Change package / Change password run on the server only when ticked.
+- **Servers (owner 2026-12-16):** inactive servers with no live account / product are deleted from `/{admin}/servers` (`destroyInactive`); the WHMCS import brings only servers with Active/Suspended accounts.
+- **Domain mapping:** the chosen registrar account's API details are edited + tested on the map page (`admin.domains.mapping.account-update`). Admin bell alerts can be dismissed (localStorage, back when the count changes).
+- **Emails (owner 2026-12-16):** only `ambition.contact.support_email` (support@ambitionhost.com, also on invoices) and `sales_email` (sales@ambitionhost.com). No billing / abuse address.
 - **SaluteHost reports** (`/{admin}/salutehost`, Administrators only): read-only `salutehost` connection (`SaluteHostSource`, login on the page, write-only password, sessions forced READ ONLY) + `SaluteHostReport` (SELECT only). Never write to SaluteHost from this app.
 - Invoice lines are printed with `$invoice->billedItems()` + `$item->publicDescription()` (web addresses are staff-only: Payment proofs page); payments with `$payment->methodLabel()` / `reference()`.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.

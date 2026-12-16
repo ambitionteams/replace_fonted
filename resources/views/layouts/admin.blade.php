@@ -106,7 +106,7 @@
 
         <div class="sb-foot grid shrink-0 gap-1">
             <div class="sb-hide flex items-center gap-2 px-2.5 py-1.5 text-sm">
-                @if ($alerts->isEmpty())<span class="status-dot" aria-hidden="true"></span><span class="font-semibold text-ink-strong">All clear</span>@else<span class="size-2.5 rounded-full bg-amber" aria-hidden="true"></span><button type="button" popovertarget="admin-notifications" class="font-semibold text-amber-strong hover:underline">{{ $alerts->count() }} {{ $alerts->count() === 1 ? 'item needs' : 'items need' }} attention</button>@endif
+                <span @class(['flex items-center gap-2', 'hidden' => $alerts->isNotEmpty()]) data-alerts-clear><span class="status-dot" aria-hidden="true"></span><span class="font-semibold text-ink-strong">All clear</span></span>@if ($alerts->isNotEmpty())<span class="flex items-center gap-2" data-alerts-attention><span class="size-2.5 rounded-full bg-amber" aria-hidden="true"></span><button type="button" popovertarget="admin-notifications" class="font-semibold text-amber-strong hover:underline"><span data-alerts-count>{{ $alerts->count() }}</span> <span data-alerts-noun>{{ $alerts->count() === 1 ? 'item needs' : 'items need' }}</span> attention</button></span>@endif
             </div>
             <a href="{{ route('home') }}" target="_blank" rel="noopener" class="sb-link" title="View website"><x-lucide name="external-link" /><span class="sb-text">View website</span></a>
             <button type="button" data-sidebar-toggle aria-controls="admin-sidebar" class="sb-link max-lg:hidden" title="Collapse or expand the sidebar"><x-lucide name="panel-left" /><span class="sb-text">Collapse sidebar</span></button>
@@ -143,7 +143,7 @@
                 @endif
                 <button type="button" popovertarget="admin-notifications" class="icon-btn size-9 border-transparent hover:border-line-sky" aria-label="Notifications, {{ $alerts->count() }}">
                     <x-lucide name="bell" class="size-4.5" />
-                    @if ($alerts->isNotEmpty())<span class="count-badge animate-[badge-pop_.4s_ease-out]" aria-hidden="true">{{ $alerts->count() }}</span>@endif
+                    @if ($alerts->isNotEmpty())<span class="count-badge animate-[badge-pop_.4s_ease-out]" aria-hidden="true" data-alerts-badge>{{ $alerts->count() }}</span>@endif
                 </button>
                 <button type="button" popovertarget="admin-user-menu" class="flex items-center gap-2.5 rounded-lg py-1 pl-1 pr-2 transition-colors hover:bg-cloud focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30" aria-label="Account menu">
                     <x-ui.avatar :name="$staff->name" size="sm" class="size-8" />
@@ -156,23 +156,38 @@
             </div>
         </header>
 
-        <div id="admin-notifications" popover class="dropdown" aria-label="Notifications">
-            <div class="flex items-center justify-between px-2.5 pb-2 pt-1.5">
+        <div id="admin-notifications" popover class="dropdown w-[min(24rem,calc(100vw-2rem))]" aria-label="Notifications" data-staff-alerts>
+            <div class="flex items-center justify-between gap-2 px-2.5 pb-2 pt-1.5">
                 <p class="font-display text-base font-semibold text-ink">Notifications</p>
-                @if ($alerts->isNotEmpty())<span class="pill-info">{{ $alerts->count() }} new</span>@endif
+                <div class="flex items-center gap-1">
+                    @if ($alerts->isNotEmpty())
+                        <span class="pill-info" data-alerts-pill>{{ $alerts->count() }} new</span>
+                        <button type="button" class="rounded-md px-2 py-1 text-xs font-semibold text-cobalt transition-colors hover:bg-cobalt-tint" data-alerts-dismiss-all>Dismiss all</button>
+                    @endif
+                    <button type="button" popovertarget="admin-notifications" popovertargetaction="hide" class="icon-btn size-8 border-transparent hover:border-line-sky" aria-label="Close notifications"><x-lucide name="x" class="size-4" /></button>
+                </div>
             </div>
-            @forelse ($alerts as $alert)
-                <a href="{{ $alert['url'] }}" class="flex items-start gap-3 rounded-lg px-2.5 py-2 text-sm transition-colors hover:bg-cloud">
-                    <span @class(['mt-0.5 grid size-8 shrink-0 place-items-center rounded-full',
-                        'bg-danger-tint text-danger' => $alert['tone'] === 'bad',
-                        'bg-amber-tint text-amber-strong' => $alert['tone'] === 'warn',
-                        'bg-cobalt-tint text-cobalt' => in_array($alert['tone'], ['info', 'good'], true)])><x-lucide :name="$alert['icon']" class="size-4" /></span>
-                    <span class="min-w-0 flex-1 pt-1 text-ink-strong">{{ $alert['text'] }}</span>
-                    <x-lucide name="chevron-right" class="mt-1.5 size-4 shrink-0" />
-                </a>
-            @empty
+            @foreach ($alerts as $alert)
+                {{-- Key = the alert text, so a dismissed alert comes back when its count changes (a new ticket, invoice…). --}}
+                <div class="group flex items-start gap-1 rounded-lg transition-colors hover:bg-cloud" data-alert-key="{{ substr(md5($alert['text']), 0, 12) }}">
+                    <a href="{{ $alert['url'] }}" class="flex min-w-0 flex-1 items-start gap-3 px-2.5 py-2 text-sm">
+                        <span @class(['mt-0.5 grid size-8 shrink-0 place-items-center rounded-full',
+                            'bg-danger-tint text-danger' => $alert['tone'] === 'bad',
+                            'bg-amber-tint text-amber-strong' => $alert['tone'] === 'warn',
+                            'bg-cobalt-tint text-cobalt' => in_array($alert['tone'], ['info', 'good'], true)])><x-lucide :name="$alert['icon']" class="size-4" /></span>
+                        <span class="min-w-0 flex-1 pt-1 text-ink-strong">{{ $alert['text'] }}</span>
+                    </a>
+                    <button type="button" class="mr-1.5 mt-2 grid size-7 shrink-0 place-items-center rounded-md text-ink-soft transition-colors hover:bg-paper hover:text-ink" data-staff-alert-dismiss aria-label="Dismiss: {{ $alert['text'] }}" title="Dismiss"><x-lucide name="x" class="size-4" /></button>
+                </div>
+            @endforeach
+            <div @class(['hidden' => $alerts->isNotEmpty()]) data-alerts-empty>
                 <x-ui.empty-state icon="circle-check" title="You're all caught up" description="No tickets, overdue invoices or errors need you right now." class="border-0 py-6" />
-            @endforelse
+            </div>
+            @if ($alerts->isNotEmpty())
+                <div class="hidden border-t border-line-sky px-2.5 pt-2 text-xs" data-alerts-restore-row>
+                    <button type="button" class="font-semibold text-cobalt hover:underline" data-alerts-restore>Show dismissed (<span data-alerts-hidden-count>0</span>)</button>
+                </div>
+            @endif
         </div>
 
         <div id="admin-user-menu" popover class="dropdown w-[min(18rem,calc(100vw-2rem))]" aria-label="Account menu">

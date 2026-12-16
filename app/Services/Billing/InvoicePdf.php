@@ -64,8 +64,8 @@ class InvoicePdf
             $this->text(self::MARGIN_L, $leftY, 'State: '.$states[$sellerState].' ('.$sellerState.')', 9.5);
             $leftY += 13;
         }
-        if ($billingEmail = (string) config('ambition.contact.billing_email', '')) {
-            $this->text(self::MARGIN_L, $leftY, $billingEmail, 9.5);
+        if ($supportEmail = (string) config('ambition.contact.support_email', '')) {
+            $this->text(self::MARGIN_L, $leftY, $supportEmail, 9.5);
             $leftY += 13;
         }
 

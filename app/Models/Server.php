@@ -69,9 +69,37 @@ class Server extends Model
         return $out;
     }
 
+    /**
+     * Fills ip_address when it is empty (owner 2026-12-16: the servers list shows each server's IP): the hostname itself
+     * when it is an IP, else its DNS A record. Not in tests (no network). Returns the IP or null.
+     */
+    public function resolveIp(): ?string
+    {
+        if (filled($this->ip_address)) {
+            return $this->ip_address;
+        }
+        $host = (string) $this->hostname;
+        $ip = filter_var($host, FILTER_VALIDATE_IP) ? $host : null;
+        if (! $ip && $host !== '' && ! app()->runningUnitTests()) {
+            $found = gethostbyname($host);
+            $ip = $found !== $host && filter_var($found, FILTER_VALIDATE_IP) ? $found : null;
+        }
+        if ($ip) {
+            $this->forceFill(['ip_address' => $ip])->save();
+        }
+
+        return $ip;
+    }
+
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);
+    }
+
+    /** Products pinned to this server (hosting_plans.server_id). */
+    public function plans(): HasMany
+    {
+        return $this->hasMany(HostingPlan::class);
     }
 
     public function baseUrl(): string

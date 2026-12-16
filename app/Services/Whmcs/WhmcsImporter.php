@@ -334,7 +334,15 @@ class WhmcsImporter
 
     private function servers(int $chunk): void
     {
+        // Owner 2026-12-16: only servers that still hold an Active / Suspended account (old, unused WHMCS servers stay behind).
+        $live = $this->source()->table('tblhosting')->whereIn('domainstatus', ['Active', 'Suspended'])->where('server', '>', 0)
+            ->distinct()->pluck('server')->map(fn ($id) => (int) $id)->flip();
         foreach ($this->source()->table('tblservers')->orderBy('id')->get() as $row) {
+            if (! $live->has((int) $row->id) && ! Server::where('legacy_whmcs_server_id', $row->id)->exists()) {
+                $this->skip('servers', "Server {$row->id} ({$row->name}): no active or suspended account in WHMCS, not imported.");
+
+                continue;
+            }
             $module = strtolower((string) $row->type);
             if (! isset(Server::MODULES[$module])) {
                 $this->skip('servers', "Server {$row->id} ({$row->name}): module \"{$row->type}\" is not supported here.");

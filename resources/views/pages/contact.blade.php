@@ -119,7 +119,7 @@
             <div class="tile tile-wash p-6 sm:p-7" style="--tile: var(--color-violet)"><span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
                 <h2 class="font-display text-lg font-semibold text-ink">Email a team directly</h2>
                 <dl class="mt-4 space-y-3 text-sm">
-                    @foreach (['Sales' => $c['sales_email'], 'Support' => $c['support_email'], 'Billing' => $c['billing_email'], 'Abuse reports' => $c['abuse_email']] as $team => $email)
+                    @foreach (['Sales' => $c['sales_email'], 'Support, billing and abuse' => $c['support_email']] as $team => $email)
                         <div class="flex flex-wrap justify-between gap-x-4"><dt class="text-ink-soft">{{ $team }}</dt><dd><a href="mailto:{{ $email }}" class="font-semibold text-cobalt hover:underline">{{ $email }}</a></dd></div>
                     @endforeach
                 </dl>

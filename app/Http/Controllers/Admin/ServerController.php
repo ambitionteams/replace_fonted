@@ -27,6 +27,9 @@ class ServerController extends Controller
 
     public function index(): View
     {
+        // Servers whose IP is the hostname itself get it at once; the others when the live refresh runs.
+        Server::whereNull('ip_address')->get()->each(fn (Server $s) => filter_var($s->hostname, FILTER_VALIDATE_IP) ? $s->resolveIp() : null);
+
         return view('admin.servers.index', [
             'servers' => Server::withCount(['services' => fn ($q) => $q->whereIn('status', ['active', 'suspended'])])->orderBy('name')->get(),
         ]);
@@ -52,6 +55,7 @@ class ServerController extends Controller
                 }
             }
         }
+        $server->resolveIp();
         $server->refresh()->loadCount(['services' => fn ($q) => $q->whereIn('status', ['active', 'suspended'])]);
 
         return response()->json([
@@ -201,6 +205,29 @@ class ServerController extends Controller
         Audit::log('server.deleted', null, ['name' => $server->name]);
 
         return redirect()->route('admin.servers')->with('status', 'Server removed.');
+    }
+
+    /**
+     * Owner 2026-12-16: deletes every inactive server with no active or suspended account (mostly old WHMCS servers).
+     * Old terminated / cancelled services keep their record; their server link is cleared (nullOnDelete). The WHMCS
+     * import only brings servers that still hold live accounts, so these do not come back.
+     */
+    public function destroyInactive(): RedirectResponse
+    {
+        $unused = Server::where('is_active', false)
+            ->whereDoesntHave('services', fn ($q) => $q->whereIn('status', ['active', 'suspended']))
+            ->whereDoesntHave('plans')
+            ->get();
+        $kept = Server::where('is_active', false)->count() - $unused->count();
+        foreach ($unused as $server) {
+            $server->delete();
+            Audit::log('server.deleted', null, ['name' => $server->name, 'hostname' => $server->hostname, 'legacy_whmcs_server_id' => $server->legacy_whmcs_server_id, 'bulk' => 'inactive']);
+        }
+
+        return redirect()->route('admin.servers')->with('status', $unused->isEmpty()
+            ? 'No unused inactive server to delete.'
+            : $unused->count().' inactive '.str('server')->plural($unused->count()).' deleted: '.$unused->pluck('name')->join(', ').'.'
+                .($kept ? " {$kept} inactive ".str('server')->plural($kept).' kept: '.($kept === 1 ? 'it still holds' : 'they still hold').' live accounts or a product.' : ''));
     }
 
     private function validated(Request $request, ?Server $server): array

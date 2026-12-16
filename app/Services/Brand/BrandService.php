@@ -27,7 +27,6 @@ class BrandService
         'gstin' => ['ambition.gstin', 'GSTIN', 'text'],
         'support_email' => ['ambition.contact.support_email', 'Support email', 'email'],
         'sales_email' => ['ambition.contact.sales_email', 'Sales email', 'email'],
-        'billing_email' => ['ambition.contact.billing_email', 'Billing email', 'email'],
         'phone' => ['ambition.contact.phone', 'Phone', 'text'],
         'whatsapp' => ['ambition.contact.whatsapp', 'Support WhatsApp (digits with country code)', 'text'],
         'sales_whatsapp' => ['ambition.contact.sales_whatsapp', 'Sales WhatsApp (digits with country code)', 'text'],
