@@ -108,7 +108,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   `awaiting_admin`, staff set currency + renewal price and
   complete it at `/admin/transfers/{id}` (`approve()` / `reject()`).
   `service_transfers` rows are a permanent log: never delete them. Staff view: `/admin/transfers` + the client page Transfers tab.
-- An unpaid WHMCS invoice displays its WHMCS id (`displayNumber()`), ours "Proforma P-…". Admin top bar **Switch** = `App\Support\OtherDashboards` (Settings > Other dashboards, opens in a new tab, no login stored).
+- An unpaid WHMCS invoice displays its WHMCS id (`displayNumber()`), ours "Proforma P-…". Other admin panels (SaluteHost…) = `App\Support\OtherDashboards`, only at Settings > Other dashboards (Open = new tab, no login stored; not in the top bar).
 - Invoice lines are printed with `$invoice->billedItems()` + `$item->publicDescription()` (web addresses are staff-only: Payment proofs page); payments with `$payment->methodLabel()` / `reference()`.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
 

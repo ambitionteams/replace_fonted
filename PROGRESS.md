@@ -312,7 +312,8 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   (`?order=`, remembered in the staff session, reply box then below). Partial `admin/tickets/partials/reply`.
 - Settings > **Other dashboards** (`#other-dashboards`, `settings.brand`, route `admin.settings.other-dashboards`): name + admin
   address list (`App\Support\OtherDashboards`, site_settings `other_dashboards`, default SaluteHost `https://salutehost.com/admin`);
-  top bar **Switch** menu opens them in a new tab, staff sign in there themselves (no login stored). Test `TicketOrderAndSwitchTest`.
+  each saved one has **Open** (new tab, staff sign in there themselves, no login stored), **Add dashboard** adds a row
+  (ui-kit.js `data-add-row` / `data-remove-row`), Remove drops it. Not in the top bar (owner removed the Switch menu). Test `TicketOrderAndSwitchTest`.
 - Next step: owner tests on the live server, then the switch-over checklist (WHMCS maintenance, last sync, "WHMCS is closed", WHMCS cron off).
 ### Win-back offers + fraud check on orders (owner, 2026-12-15)
 - Migration `2026_12_21_000006`: `orders.risk_score`, `risk_reasons`, `ip_country`; `promo_codes.audience`.

@@ -10,7 +10,7 @@ use Tests\Feature\Billing\BillingTestCase;
 
 /**
  * Owner 2026-12-16: WHMCS unpaid invoices keep their WHMCS number (no "Proforma P-"), tickets show the latest reply first
- * with a button to flip it, and Settings > Other dashboards feeds the top bar Switch menu (SaluteHost admin by default).
+ * with a button to flip it, and Settings > Other dashboards lists other admin panels (SaluteHost by default) with Open (new tab) and Add dashboard; nothing in the top bar.
  */
 class TicketOrderAndSwitchTest extends BillingTestCase
 {
@@ -58,7 +58,8 @@ class TicketOrderAndSwitchTest extends BillingTestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin)->get(route('admin.settings'))->assertOk()
-            ->assertSee('Other dashboards')->assertSee('https://salutehost.com/admin', false)->assertSee('Switch dashboard');
+            ->assertSee('Other dashboards')->assertSee('<a href="https://salutehost.com/admin"', false)->assertSee('target="_blank" rel="noopener noreferrer"', false)->assertSee('Add dashboard')->assertSee('data-row-template', false);
+        $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('salutehost.com', false);
 
         $this->put(route('admin.settings.other-dashboards'), ['dashboards' => [
             ['name' => 'SaluteHost', 'url' => 'https://salutehost.com/panel'],
@@ -71,10 +72,10 @@ class TicketOrderAndSwitchTest extends BillingTestCase
             ['name' => 'Third site', 'url' => 'https://third.example/admin'],
         ]])->assertRedirect();
         $this->assertSame([['name' => 'SaluteHost', 'url' => 'https://salutehost.com/panel'], ['name' => 'Third site', 'url' => 'https://third.example/admin']], \App\Support\OtherDashboards::all());
-        $this->get(route('admin.dashboard'))->assertOk()->assertSee('https://third.example/admin', false)->assertDontSee('https://salutehost.com/admin"', false);
+        $this->get(route('admin.settings'))->assertOk()->assertSee('<a href="https://third.example/admin"', false)->assertDontSee('https://salutehost.com/admin"', false);
 
         $this->put(route('admin.settings.other-dashboards'), ['dashboards' => [['name' => '', 'url' => '']]])->assertRedirect();
-        $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('Switch dashboard');
+        $this->assertSame([], \App\Support\OtherDashboards::all());
 
         $support = User::factory()->create(['role' => 'support']);
         $this->actingAs($support)->put(route('admin.settings.other-dashboards'), ['dashboards' => []])->assertForbidden();

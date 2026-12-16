@@ -202,7 +202,34 @@ function initAutoConvert() {
     });
 }
 
+/**
+ * [data-add-row="list-id"] adds a copy of <template data-row-template> found in #list-id: __N__ becomes the next index.
+ * [data-remove-row] removes its [data-row]. Used by Settings > Other dashboards. The new row's first input gets focus.
+ */
+function initAddRow() {
+    document.addEventListener('click', (event) => {
+        const remove = event.target.closest('[data-remove-row]');
+        if (remove) {
+            remove.closest('[data-row]')?.remove();
+            return;
+        }
+        const button = event.target.closest('[data-add-row]');
+        if (!button) return;
+        const list = document.getElementById(button.dataset.addRow);
+        const template = list?.querySelector('template[data-row-template]');
+        if (!template) return;
+        const index = Number(list.dataset.next || 0);
+        list.dataset.next = String(index + 1);
+        const holder = document.createElement('div');
+        holder.innerHTML = template.innerHTML.replaceAll('__N__', String(index));
+        const row = holder.firstElementChild;
+        template.before(row);
+        row.querySelector('input')?.focus();
+    });
+}
+
 export function initUiKit() {
+    initAddRow();
     initAutoConvert();
     initDialogs();
     initMenus();
