@@ -16,6 +16,7 @@
         null => [
             ['admin.dashboard', 'Overview', 'layout-dashboard', 'admin.dashboard', [], null],
             ['admin.reports.sales', 'Sales report', 'chart-column', 'admin.reports*', ['reports.view'], null],
+            ['admin.salutehost', 'SaluteHost reports', 'building-2', 'admin.salutehost*', ['admin'], null], // Administrators only
         ],
         'Clients & billing' => [
             ['admin.clients', 'Clients', 'users', 'admin.clients*', ['clients.view'], null],
@@ -133,6 +134,13 @@
             @endif
 
             <div @class(['flex shrink-0 items-center gap-1.5', 'ml-auto' => ! $canSearch, 'max-sm:ml-auto'])>
+                @if ($staff->isAdministrator())
+                    @php $onSalute = request()->routeIs('admin.salutehost*'); @endphp
+                    <nav aria-label="Switch dashboard" class="mr-1 flex items-center rounded-lg border border-line-sky bg-ice p-0.5 text-sm font-semibold max-md:hidden">
+                        <a href="{{ route('admin.dashboard') }}" @if (! $onSalute) aria-current="page" @endif @class(['rounded-md px-2.5 py-1.5 transition-colors', 'bg-paper text-cobalt shadow-xs' => ! $onSalute, 'text-ink-soft hover:text-ink' => $onSalute])>{{ config('ambition.name') }}</a>
+                        <a href="{{ route('admin.salutehost') }}" @if ($onSalute) aria-current="page" @endif title="SaluteHost reports (read-only)" @class(['rounded-md px-2.5 py-1.5 transition-colors', 'bg-paper text-cobalt shadow-xs' => $onSalute, 'text-ink-soft hover:text-ink' => ! $onSalute])>SaluteHost</a>
+                    </nav>
+                @endif
                 <button type="button" popovertarget="admin-notifications" class="icon-btn size-9 border-transparent hover:border-line-sky" aria-label="Notifications, {{ $alerts->count() }}">
                     <x-lucide name="bell" class="size-4.5" />
                     @if ($alerts->isNotEmpty())<span class="count-badge animate-[badge-pop_.4s_ease-out]" aria-hidden="true">{{ $alerts->count() }}</span>@endif

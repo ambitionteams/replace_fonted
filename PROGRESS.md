@@ -304,6 +304,18 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### SaluteHost reports for Administrators (owner, 2026-12-16)
+- SaluteHost (`C:\laravel\jixpay-jixweb-final`, github pandeydeepak2000/jixtech, Laravel 11) runs on the same VPS in another cPanel
+  account. `/{admin}/salutehost` (`Admin\SaluteHostController`, Administrators only: route map `staff.manage` + `isAdministrator()` check)
+  reads its MySQL database through the `salutehost` connection: `App\Services\SaluteHost\SaluteHostSource` (login entered on the page,
+  site_settings `salutehost_db_*`, password encrypted + write-only, every session `SET SESSION TRANSACTION READ ONLY`, applied only on
+  that page) and `SaluteHostReport` (SELECT only; each section null = "Not available" if a table/column is missing).
+- Shows: sales of paid orders for a period (this month, last month, week, 7/30 days, year, custom dates), what sold (domain
+  register / renew / transfer, hosting new / renew, VPS (Hermes) new / renew, from `orders.items` JSON: domain, bundle, hermes,
+  hosting_renewal, hermes_renewal), TLDs, payment methods, 12 months table, domains / hosting / VPS by status, expiring domains,
+  WHM servers with active / suspended / pending accounts vs max, wallets, open tickets, latest 25 paid orders.
+- Top bar: "AmbitionHost | SaluteHost" switch (Administrators only) + sidebar "SaluteHost reports". Test `SaluteHostReportTest`.
+- Next step (owner): in the SaluteHost cPanel > MySQL Databases make a user with SELECT only on its database, enter it on the page.
 ### WHMCS unpaid invoice numbers, ticket order, Switch to other dashboards (owner, 2026-12-16)
 - `Invoice::displayNumber()`: an unpaid invoice from WHMCS (no number yet) shows its WHMCS invoice id (e.g. `133990`), not
   "Proforma P-{our id}"; our own unpaid invoices stay "Proforma P-…". Admin invoice search also matches `legacy_whmcs_invoice_id`.

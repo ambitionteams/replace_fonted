@@ -236,6 +236,10 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     // Plan-wise sales + status report and its CSV (config/permissions.php: reports.view).
     Route::get('/reports/sales', [Admin\ReportController::class, 'sales'])->name('reports.sales');
     Route::get('/reports/sales.csv', [Admin\ReportController::class, 'export'])->middleware('throttle:20,1,admin.reports.sales.export')->name('reports.sales.export');
+    // SaluteHost reports (administrators only, read-only database of the owner's other site)
+    Route::get('/salutehost', [Admin\SaluteHostController::class, 'index'])->name('salutehost');
+    Route::put('/salutehost/connection', [Admin\SaluteHostController::class, 'connection'])->middleware('throttle:10,1,admin.salutehost.connection')->name('salutehost.connection');
+    Route::delete('/salutehost/connection', [Admin\SaluteHostController::class, 'forget'])->name('salutehost.forget');
 
     Route::middleware('staff:support,billing')->group(function () {
         Route::get('/clients', [Admin\ClientController::class, 'index'])->name('clients');

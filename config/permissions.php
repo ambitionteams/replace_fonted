@@ -142,6 +142,7 @@ return [
         'admin.ui' => [],                                  // UI kit style guide (read-only)
         'admin.profile*' => [],                            // own name + login email: every staff member
         'admin.reports*' => 'reports.view',
+        'admin.salutehost*' => 'staff.manage', // SaluteHost reports: the controller lets only Administrators in (owner 2026-12-16)
         'admin.staff*' => 'staff.manage',
 
         'admin.clients' => 'clients.view',
