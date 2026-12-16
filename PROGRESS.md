@@ -304,6 +304,13 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Service product details like WHMCS (owner, 2026-12-16)
+- Service page (`/{admin}/services/{id}#details`, services.manage): **Product details** form = plan (any catalogue plan), server, account
+  username, domain, dedicated IP, status, panel password (write-only, blank = keep). Save changes only the record (audited
+  `service.details_updated`, no password in the log); ticks run module commands on the server: Change package (package typed or picked
+  from the servers' loaded packages, kept in `provider_data.server_package`) and Change password. `Admin\ServiceDetailsController`,
+  route `admin.services.details`. Test `tests/Feature/Admin/ServiceDetailsTest.php`. Full suite 421 passed.
+
 ### Staff security inside the admin + Add new client (owner, 2026-12-16)
 - **Password & two-step in the admin:** `/{admin}/security` (`admin.security*`, every staff member, `config/permissions.php`) reuses
   `Client\SecurityController` (redirects follow the route prefix via `home()`), view `admin/security` = password card + shared

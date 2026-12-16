@@ -154,6 +154,77 @@
         @endif
     </x-ui.card>
 @endif
+@if ($billing && ! $isEmailProduct)
+    @php
+        $bag = $errors->getBag('details');
+        $planNow = $plans->firstWhere('slug', $service->plan_slug);
+        $pkgNow = old('server_package', $service->providerData('server_package') ?: $planNow?->server_package);
+        $statuses = \App\Http\Controllers\Admin\ServiceDetailsController::STATUSES;
+    @endphp
+    <x-ui.card as="section" id="details" class="mb-6 scroll-mt-24" aria-labelledby="h-details" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-details" class="flex items-center gap-2"><x-lucide name="settings-2" class="size-5 text-cobalt" />Product details</x-ui.card.title>
+            <x-ui.card.description>Like WHMCS: assign the server and account, change the product, domain, IP or status. Save changes only this record; tick a box below to also run it on the server.</x-ui.card.description>
+        </x-ui.card.header>
+        <form method="POST" action="{{ route('admin.services.details', $service) }}" class="grid gap-5 p-6" novalidate>
+            @csrf @method('PUT')
+            @if ($bag->any())
+                <x-ui.alert variant="destructive" icon="circle-alert" title="Not saved">{{ $bag->first() }}</x-ui.alert>
+            @endif
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div class="grid gap-1.5">
+                    <x-ui.label for="d-plan">Product / plan</x-ui.label>
+                    <x-ui.select id="d-plan" name="plan_slug">
+                        @if (! $planNow)<option value="{{ $service->plan_slug }}" selected>{{ $service->plan_slug }} (not in the catalogue)</option>@endif
+                        @foreach ($plans->groupBy('group') as $group => $list)
+                            <optgroup label="{{ $group }}">
+                                @foreach ($list as $p)
+                                    <option value="{{ $p->slug }}" @selected(old('plan_slug', $service->plan_slug) === $p->slug)>{{ $p->name }}{{ $p->is_active ? '' : ' (retired)' }}{{ $p->server_package ? ' · '.$p->server_package : '' }}</option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    </x-ui.select>
+                </div>
+                <div class="grid gap-1.5">
+                    <x-ui.label for="d-server">Server</x-ui.label>
+                    <x-ui.select id="d-server" name="server_id">
+                        <option value="">No server (not assigned)</option>
+                        @foreach ($servers as $s)
+                            <option value="{{ $s->id }}" @selected((string) old('server_id', $service->server_id) === (string) $s->id)>{{ $s->name }} · {{ $s->moduleLabel() }} · {{ $s->hostname }}{{ $s->is_active ? '' : ' (off)' }}</option>
+                        @endforeach
+                    </x-ui.select>
+                </div>
+                <div class="grid gap-1.5">
+                    <x-ui.label for="d-status">Status</x-ui.label>
+                    <x-ui.select id="d-status" name="status" :options="$statuses" :selected="old('status', $service->status)" />
+                </div>
+                <x-form.field name="domain" id="d-domain" :label="$isVps ? 'Hostname / domain' : 'Domain'" :value="old('domain', $service->domain)" bag="details" placeholder="example.com" />
+                <x-form.field name="username" id="d-username" label="Account username" :value="old('username', $service->username)" bag="details" autocomplete="off" placeholder="cPanel / DirectAdmin user" />
+                <x-form.field name="ip_address" id="d-ip" label="Dedicated IP (optional)" :value="old('ip_address', $service->ip_address)" bag="details" placeholder="103.0.0.10" />
+                <x-form.field name="password" id="d-password" label="Panel password" type="password" bag="details" autocomplete="new-password"
+                              :placeholder="filled($service->password) ? 'Saved: leave empty to keep it' : 'Not saved'" />
+                <div class="grid gap-1.5">
+                    <x-ui.label for="d-package">Package on the server</x-ui.label>
+                    <input id="d-package" name="server_package" list="d-packages" value="{{ $pkgNow }}" class="field" autocomplete="off" placeholder="WHM package name">
+                    <datalist id="d-packages">
+                        @foreach ($servers->flatMap(fn ($s) => (array) $s->packages)->unique()->sort() as $pkg)<option value="{{ $pkg }}"></option>@endforeach
+                    </datalist>
+                    <p class="text-xs">Packages come from Servers > Load packages. Used only with the tick below.</p>
+                </div>
+            </div>
+            <div class="grid gap-3 rounded-xl border border-line-sky bg-ice/60 p-4">
+                <input type="hidden" name="push_package" value="0">
+                <x-ui.checkbox name="push_package" value="1" id="d-push-package" label="Also change the package on the server (Change package)" description="Sends the package above to the server for this username." :checked="old('push_package') === '1'" />
+                <input type="hidden" name="push_password" value="0">
+                <x-ui.checkbox name="push_password" value="1" id="d-push-password" label="Also set the new password on the server (Change password)" description="Only when you typed a password above." :checked="old('push_password') === '1'" />
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <x-ui.button variant="primary" icon="save">Save changes</x-ui.button>
+                <p class="text-xs">Status here changes only the record. To suspend or terminate the account on the server too, use the buttons at the top. Every change is in the audit log.</p>
+            </div>
+        </form>
+    </x-ui.card>
+@endif
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-2">
     <x-ui.card as="section" class="min-w-0" aria-labelledby="h-service" :padding="false">
         <x-ui.card.header border><x-ui.card.title id="h-service">Service</x-ui.card.title></x-ui.card.header>

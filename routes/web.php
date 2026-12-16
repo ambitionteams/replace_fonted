@@ -343,6 +343,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     });
     // WHMCS-style billing edit of a service: first payment, recurring amount, cycle, next due date (services.manage).
     Route::put('/services/{service}/billing', [Admin\ServiceBillingController::class, 'update'])->whereNumber('service')->name('services.billing');
+    // WHMCS-style product details: plan, server + username, domain, IP, status, password; optional change package / password on the server.
+    Route::put('/services/{service}/details', [Admin\ServiceDetailsController::class, 'update'])->whereNumber('service')->middleware('throttle:30,1,admin.services.details')->name('services.details');
 
     // One service: details, lifecycle and the live VPS control panel (VpsManager audits every action). Support and
     // billing open it and run power / password / console; OS reinstall needs billing (lifecycle: services.action).

@@ -140,6 +140,9 @@ class ServiceController extends Controller
             'secret' => $secret,
             'secretLabel' => $secretLabel,
             'console' => $console,
+            // WHMCS-style product details form (services.manage): every plan and server to choose from.
+            'plans' => auth()->user()->hasPermission('services.manage') ? \App\Models\HostingPlan::orderBy('group')->orderBy('sort_order')->get(['slug', 'name', 'group', 'is_active', 'server_package']) : collect(),
+            'servers' => auth()->user()->hasPermission('services.manage') ? \App\Models\Server::orderBy('name')->get(['id', 'name', 'module', 'hostname', 'packages', 'is_active']) : collect(),
         ]);
     }
 

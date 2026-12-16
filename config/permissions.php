@@ -190,6 +190,7 @@ return [
         'admin.services.show' => 'services.view',
         'admin.services.vps.reinstall' => 'vps.reinstall',
         'admin.services.vps.*' => 'vps.control',
+        'admin.services.details' => 'services.manage',     // plan, server, username, status, password (Admin\ServiceDetailsController)
         'admin.services.billing' => 'services.manage',     // first payment, recurring amount, cycle, next due (Admin\ServiceBillingController)
         'admin.services.*' => 'services.manage',
 
