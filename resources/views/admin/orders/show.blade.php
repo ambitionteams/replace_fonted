@@ -6,6 +6,7 @@
     $status = $order->orderStatus();
     $payment = $order->paymentStatus();
     $renewals = $firstInvoice?->items->where('kind', 'renew_domain') ?? collect();
+    $bulkDomains = $staff->hasPermission('domains.manage') && $order->domains->isNotEmpty();
     $fmt = fn ($at) => $at ? \Illuminate\Support\Carbon::parse($at)->format('j M Y, H:i') : '–';
 @endphp
 
@@ -69,10 +70,17 @@
     <div class="grid min-w-0 content-start gap-6">
         <x-ui.card as="section" aria-labelledby="h-items" :padding="false">
             <x-ui.card.header border><x-ui.card.title id="h-items">Items</x-ui.card.title></x-ui.card.header>
+            @if ($bulkDomains)
+                <div class="px-4 pt-4">
+                    <p class="mb-2 text-xs text-ink-soft">Tick domains to mark them active, cancel or delete them together.</p>
+                    @include('admin.partials.domain-bulk-bar', ['formId' => 'order-domains-bulk', 'rowClass' => 'order-domain-check'])
+                </div>
+            @endif
             <x-ui.table flush label="Order items" :empty="$order->services->isEmpty() && $order->domains->isEmpty() && $renewals->isEmpty()" empty-title="No items left on this order" empty-icon="package">
-                <x-slot:head><th scope="col">Item</th><th scope="col">Billing cycle</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring</th><th scope="col">Status</th></x-slot:head>
+                <x-slot:head>@if ($bulkDomains)<th scope="col" class="w-10"><input type="checkbox" data-select-all="order-domain-check" aria-label="Select all domains on this order" class="size-4 rounded border-line-strong text-cobalt focus:ring-cobalt"></th>@endif<th scope="col">Item</th><th scope="col">Billing cycle</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring</th><th scope="col">Status</th></x-slot:head>
                 @foreach ($order->services as $service)
                     <tr>
+                        @if ($bulkDomains)<td></td>@endif
                         <td class="min-w-52"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block break-all text-xs">{{ $service->domain }}</span>@endif
                             @if ($service->provisioning_error)<span class="mt-1 block text-xs font-medium text-danger">{{ \Illuminate\Support\Str::limit($service->provisioning_error, 140) }}</span>@endif</td>
                         <td>{{ $service->cycleLabel() }}</td>
@@ -84,6 +92,7 @@
                 @foreach ($order->domains as $domain)
                     @php $meta = $lines->get('d'.$domain->id)?->meta ?? []; $years = (int) ($meta['years'] ?? 1); @endphp
                     <tr>
+                        @if ($bulkDomains)<td><input type="checkbox" name="ids[]" value="{{ $domain->id }}" form="order-domains-bulk" aria-label="Select {{ $domain->name }}" class="order-domain-check size-4 rounded border-line-strong text-cobalt focus:ring-cobalt"></td>@endif
                         <td class="min-w-52">@if (auth()->user()->hasPermission('domains.manage'))<a href="{{ route('admin.domains.show', $domain) }}" class="block break-all font-semibold text-cobalt hover:underline">{{ $domain->name }}</a><a href="{{ route('admin.domains.show', $domain) }}#f-name" class="text-xs font-medium text-cobalt hover:underline">Change name</a>@else<span class="block break-all font-semibold text-ink">{{ $domain->name }}</span>@endif<span class="block text-xs">{{ ($meta['action'] ?? 'register') === 'transfer' ? 'Transfer' : 'Registration' }}{{ $domain->pending_action ? ' · waiting for the domain team' : '' }}</span></td>
                         <td>{{ $years }} {{ \Illuminate\Support\Str::plural('year', $years) }}</td>
                         <td class="num whitespace-nowrap">@if ($domain->first_payment_amount !== null)<x-money :amount="$domain->first_payment_amount" :currency="$domain->currency" />@else – @endif</td>
@@ -93,6 +102,7 @@
                 @endforeach
                 @foreach ($renewals as $item)
                     <tr>
+                        @if ($bulkDomains)<td></td>@endif
                         <td class="min-w-52"><span class="block break-all font-semibold text-ink">{{ $item->description }}</span></td>
                         <td>{{ (int) ($item->meta['years'] ?? 1) }} {{ \Illuminate\Support\Str::plural('year', (int) ($item->meta['years'] ?? 1)) }}</td>
                         <td class="num whitespace-nowrap"><x-money :amount="$item->amount" :currency="$firstInvoice->currency" /></td>

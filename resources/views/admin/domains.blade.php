@@ -243,24 +243,11 @@
 @endif
 
 {{-- Bulk toolbar + WHMCS-style compact table --}}
-<div class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-sky bg-paper px-4 py-2.5 shadow-xs">
-    <form id="domains-bulk-form" method="POST" action="{{ route('admin.domains.bulk') }}" class="flex flex-wrap items-center gap-2">
-        @csrf
-        <span class="text-xs font-semibold text-ink-soft">With selected:</span>
-        <x-ui.select name="bulk_action" size="sm" aria-label="Bulk action for selected domains" :options="[
-            'lock_on' => 'Lock domains',
-            'lock_off' => 'Unlock domains',
-            'sync' => 'Sync with registrar',
-            'check_ns' => 'Check live nameservers',
-        ]" />
-        <x-ui.button type="submit" variant="outline" size="sm" icon="check">Apply</x-ui.button>
-    </form>
-    @error('ids')<p class="text-xs font-medium text-danger">{{ $message }}</p>@enderror
-</div>
+@include('admin.partials.domain-bulk-bar', ['formId' => 'domains-bulk-form', 'rowClass' => 'domain-row-check'])
 
 <x-ui.table label="Domains" :empty="$domains->isEmpty()" empty-title="No domains match" empty-text="Try another search or clear the filters." empty-icon="globe">
     <x-slot:head>
-        <th scope="col" class="w-10"><input type="checkbox" id="domains-select-all" aria-label="Select all domains on this page" class="size-4 rounded border-line-strong text-cobalt focus:ring-cobalt"></th>
+        <th scope="col" class="w-10"><input type="checkbox" id="domains-select-all" data-select-all="domain-row-check" aria-label="Select all domains on this page" class="size-4 rounded border-line-strong text-cobalt focus:ring-cobalt"></th>
         <th scope="col">Domain & client</th>
         <th scope="col">Registrar</th>
         <th scope="col">Live nameservers</th>
@@ -335,11 +322,4 @@
     <div>{{ $domains->links('admin.partials.pager') }}</div>
 </div>
 
-@push('scripts')
-<script>
-document.getElementById('domains-select-all')?.addEventListener('change', function (e) {
-    document.querySelectorAll('.domain-row-check').forEach(cb => { cb.checked = e.target.checked; });
-});
-</script>
-@endpush
 @endsection

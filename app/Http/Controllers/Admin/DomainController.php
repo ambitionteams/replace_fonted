@@ -253,41 +253,116 @@ class DomainController extends Controller
         return back()->with($ok ? 'status' : 'error', $ok ? "{$domain->name}: ".rtrim($done, '.').'.' : "{$domain->name}: ".($message ?? $domain->fresh()->sync_error));
     }
 
+    /** Bulk actions on ticked domains (domain list and the order page). */
+    public const BULK_ACTIONS = [
+        'mark_active' => 'Mark active (registered by hand)',
+        'cancel' => 'Cancel domains',
+        'delete' => 'Delete domains (not active)',
+        'lock_on' => 'Lock domains',
+        'lock_off' => 'Unlock domains',
+        'sync' => 'Sync with registrar',
+        'check_ns' => 'Check live nameservers',
+    ];
+
     public function bulk(Request $request, DomainOperations $ops): RedirectResponse
     {
         $data = $request->validate([
-            'bulk_action' => ['required', Rule::in(['lock_on', 'lock_off', 'sync', 'check_ns'])],
+            'bulk_action' => ['required', Rule::in(array_keys(self::BULK_ACTIONS))],
             'ids' => ['required', 'array', 'min:1', 'max:250'],
             'ids.*' => ['integer', Rule::exists('domains', 'id')],
         ], ['ids.required' => 'Tick at least one domain first.']);
 
+        $action = $data['bulk_action'];
         $domains = Domain::with('registrar')->whereIn('id', $data['ids'])->get();
         $okCount = 0;
         $failCount = 0;
+        $skipped = [];
 
         foreach ($domains as $domain) {
-            $ok = match ($data['bulk_action']) {
+            $ok = match ($action) {
                 'lock_on' => $this->applyLock($ops, $domain, true),
                 'lock_off' => $this->applyLock($ops, $domain, false),
                 'sync' => $ops->sync($domain)[0],
                 'check_ns' => (bool) app(NameserverCheck::class)->check($domain),
+                'mark_active' => $this->bulkMarkActive($ops, $domain),
+                'cancel' => $this->bulkCancel($domain),
+                'delete' => $this->bulkDelete($domain),
             };
-            $ok ? $okCount++ : $failCount++;
+            if ($ok) {
+                $okCount++;
+            } else {
+                $failCount++;
+                $skipped[] = $domain->name;
+            }
         }
 
         Audit::log('domain.bulk_action', null, [
-            'action' => $data['bulk_action'],
+            'action' => $action,
             'selected' => $domains->count(),
             'succeeded' => $okCount,
             'failed' => $failCount,
         ]);
 
-        $msg = "Updated {$okCount} ".str('domain')->plural($okCount).'.';
+        $noun = str('domain')->plural($okCount);
+        $msg = match ($action) {
+            'mark_active' => "Marked {$okCount} {$noun} active.",
+            'cancel' => "Cancelled {$okCount} {$noun}.",
+            'delete' => "Deleted {$okCount} {$noun}.",
+            default => "Updated {$okCount} {$noun}.",
+        };
         if ($failCount > 0) {
-            $msg .= " {$failCount} failed (see registrar errors).";
+            $why = match ($action) {
+                'mark_active' => 'already active or waiting for a renewal (use Mark renewed)',
+                'cancel' => 'already cancelled',
+                'delete' => 'active domains cannot be deleted: cancel them first',
+                default => 'see registrar errors',
+            };
+            $list = implode(', ', array_slice($skipped, 0, 10)).(count($skipped) > 10 ? ' and '.(count($skipped) - 10).' more' : '');
+            $msg .= " {$failCount} skipped ({$why}): {$list}.";
         }
 
         return back()->with($okCount > 0 ? 'status' : 'error', $msg);
+    }
+
+    /** Registered or transferred by hand: active with its registrar, expiry kept if still ahead, else today + the paid years. */
+    private function bulkMarkActive(DomainOperations $ops, Domain $domain): bool
+    {
+        if ($domain->status === 'active' || $domain->pending_action === 'renew') {
+            return false;
+        }
+        $expires = $domain->expires_at && $domain->expires_at->isFuture()
+            ? $domain->expires_at->copy()->startOfDay()
+            : now()->startOfDay()->addYears(max(1, (int) ($domain->pending_years ?: 1)));
+        $ops->markActive($domain, $domain->registrar, $expires);
+
+        return true;
+    }
+
+    /** Like WHMCS: only the status changes (no registrar call); the domain team's waiting task is cleared. */
+    private function bulkCancel(Domain $domain): bool
+    {
+        if ($domain->status === 'cancelled') {
+            return false;
+        }
+        $was = $domain->status;
+        $domain->forceFill([
+            'status' => 'cancelled', 'pending_action' => null, 'pending_years' => null, 'pending_since' => null,
+        ])->save();
+        Audit::log('domain.cancelled', $domain, ['name' => $domain->name, 'was' => $was, 'via' => 'bulk']);
+
+        return true;
+    }
+
+    private function bulkDelete(Domain $domain): bool
+    {
+        if (! $domain->canBeDeleted()) {
+            return false;
+        }
+        $meta = ['id' => $domain->id, 'client' => $domain->user_id, 'name' => $domain->name, 'status' => $domain->status, 'via' => 'bulk'];
+        $domain->delete();
+        Audit::log('domain.deleted', null, $meta);
+
+        return true;
     }
 
     public function export(Request $request): StreamedResponse

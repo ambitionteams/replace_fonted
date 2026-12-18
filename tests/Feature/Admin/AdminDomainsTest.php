@@ -124,6 +124,48 @@ class AdminDomainsTest extends BillingTestCase
         $this->assertFalse($d1->fresh()->registrar_lock);
     }
 
+    public function test_ticked_domains_on_an_order_are_marked_active_cancelled_or_deleted_together(): void
+    {
+        $admin = $this->admin();
+        $client = User::factory()->billedIn()->create();
+        $order = \App\Models\Order::create(['user_id' => $client->id, 'number' => 'ORD-BULK-1', 'currency' => 'INR', 'status' => 'active', 'total' => 0]);
+        $pending = fn (string $name) => $this->makeDomain($client, [
+            'name' => $name, 'order_id' => $order->id, 'status' => 'pending', 'pending_action' => 'register', 'pending_years' => 2,
+            'pending_since' => now(), 'registered_at' => null, 'expires_at' => null,
+        ]);
+        $a = $pending('bulk-a.in');
+        $b = $pending('bulk-b.in');
+        $c = $pending('bulk-c.in');
+        $live = $this->makeDomain($client, ['name' => 'bulk-live.in', 'order_id' => $order->id]);
+
+        // The order page lists its domains with a tick box and the shared "With selected" bar.
+        $this->actingAs($admin)->get(route('admin.orders.show', $order))->assertOk()
+            ->assertSee('order-domains-bulk', false)->assertSee('value="'.$a->id.'"', false)->assertSee('Cancel domains');
+
+        $this->from(route('admin.orders.show', $order))
+            ->post(route('admin.domains.bulk'), ['bulk_action' => 'mark_active', 'ids' => [$a->id, $live->id]])
+            ->assertRedirect(route('admin.orders.show', $order))->assertSessionHas('status', fn ($m) => str_contains($m, 'Marked 1 domain active') && str_contains($m, 'bulk-live.in'));
+        $a->refresh();
+        $this->assertSame('active', $a->status);
+        $this->assertNull($a->pending_action);
+        $this->assertSame(now()->addYears(2)->toDateString(), $a->expires_at->toDateString());
+
+        $this->post(route('admin.domains.bulk'), ['bulk_action' => 'cancel', 'ids' => [$b->id, $c->id]])->assertSessionHas('status');
+        $this->assertSame('cancelled', $b->fresh()->status);
+        $this->assertNull($c->fresh()->pending_action);
+        $this->assertSame(2, AuditLog::where('action', 'domain.cancelled')->count());
+
+        // Delete never removes an active domain.
+        $this->post(route('admin.domains.bulk'), ['bulk_action' => 'delete', 'ids' => [$b->id, $live->id]])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'Deleted 1 domain') && str_contains($m, 'cannot be deleted'));
+        $this->assertNull(Domain::find($b->id));
+        $this->assertNotNull(Domain::find($live->id));
+        $this->assertTrue(AuditLog::where('action', 'domain.deleted')->exists());
+
+        // The domain list carries the same actions.
+        $this->get(route('admin.domains'))->assertOk()->assertSee('Mark active (registered by hand)')->assertSee('data-select-all="domain-row-check"', false);
+    }
+
     public function test_domain_detail_page_updates_registrar_billing_lock_and_nameservers(): void
     {
         $admin = $this->admin();
