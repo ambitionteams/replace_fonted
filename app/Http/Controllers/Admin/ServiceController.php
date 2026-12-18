@@ -166,6 +166,37 @@ class ServiceController extends Controller
     }
 
     /**
+     * Owner 2026-12-18: the client asks to cancel in a ticket; staff press Cancel. Only the record changes (status cancelled,
+     * no more renewals); the account on the server stays until staff Terminate it.
+     */
+    public function cancel(Request $request, Service $service): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['nullable', 'string', 'max:160']]);
+        if (in_array($service->status, ['cancelled', 'terminated'], true)) {
+            return back()->with('error', 'Service #'.$service->id.' is already '.$service->status.'.');
+        }
+        $old = $service->status;
+        $service->forceFill(['status' => 'cancelled', 'terminated_at' => $service->terminated_at ?? now()])->save();
+        Audit::log('service.cancelled', $service, ['from' => $old, 'reason' => $data['reason'] ?? null]);
+
+        return back()->with('status', 'Service #'.$service->id.' is cancelled: no more renewal invoices. The account on the server is not removed (use Terminate for that).');
+    }
+
+    /** Owner 2026-12-18: delete a service that is not live. Active and suspended services can never be deleted. */
+    public function destroy(Service $service): RedirectResponse
+    {
+        if (! $service->canBeDeleted()) {
+            return back()->with('error', 'An '.$service->status.' service cannot be deleted. Cancel or terminate it first.');
+        }
+        $meta = ['id' => $service->id, 'client' => $service->user_id, 'name' => $service->name(), 'domain' => $service->domain, 'status' => $service->status];
+        $userId = $service->user_id;
+        $service->delete();
+        Audit::log('service.deleted', null, $meta);
+
+        return redirect()->route('admin.clients.show', $userId)->with('status', 'Service #'.$meta['id'].' deleted.');
+    }
+
+    /**
      * Owner 2026-12-14: a VPS built by hand (KVM, no panel link). Staff enter the IP, SSH port, username and root password
      * (write-only: blank keeps the saved one); "activate" turns a pending service active; "ticket" opens a support ticket
      * in the client's name with the login details (for PuTTY / SSH) and emails the client that it is there (the email

@@ -23,8 +23,17 @@
             <x-ui.button variant="outline" icon="key-round">Get EPP code</x-ui.button>
         </form>
         <x-ui.button variant="secondary" icon="user-round" :href="route('admin.clients.show', $domain->user)">Client profile</x-ui.button>
+        @if ($domain->canBeDeleted() && auth()->user()->hasPermission('domains.manage'))
+            <x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="domain-delete">Delete</x-ui.button>
+        @endif
     </x-slot:actions>
 </x-ui.page-header>
+
+@if ($domain->canBeDeleted() && auth()->user()->hasPermission('domains.manage'))
+    <x-ui.dialog.confirm id="domain-delete" :title="'Delete '.$domain->name.'?'" :action="route('admin.domains.destroy', $domain)" method="DELETE" confirm="Delete domain">
+        The domain record and its DNS records here are removed from this client. Its invoices stay. Nothing changes at the registrar. This cannot be undone. Active domains can never be deleted.
+    </x-ui.dialog.confirm>
+@endif
 
 @if (($shownEpp['id'] ?? null) === $domain->id)
     <x-ui.alert variant="success" icon="key-round" title="EPP / Auth code (shown once)" class="mb-6">
@@ -109,6 +118,7 @@
             <form method="POST" action="{{ route('admin.domains.update', $domain) }}" class="grid gap-5" novalidate>
                 @csrf @method('PUT')
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <x-ui.field class="sm:col-span-2" name="name" label="Domain name" :value="$domain->name" required autocomplete="off" hint="Change it when the domain was swapped for another one (e.g. the client's choice was taken). Map it to the registrar again afterwards." />
                     <div class="grid gap-1.5">
                         <x-ui.label for="d-registrar">Registrar</x-ui.label>
                         <x-ui.select id="d-registrar" name="registrar_id">

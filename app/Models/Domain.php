@@ -104,6 +104,12 @@ class Domain extends Model
     }
 
     /** Second-level label and TLD: "shop.co.in" -> ["shop", "co.in"]. */
+    /** Owner 2026-12-18: staff may delete a domain only when it is not active (cancelled, expired, transferred, pending...). */
+    public function canBeDeleted(): bool
+    {
+        return $this->status !== 'active';
+    }
+
     public function parts(): array
     {
         $tld = $this->tld ?: substr($this->name, strpos($this->name, '.') + 1);

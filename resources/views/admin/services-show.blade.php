@@ -25,7 +25,7 @@
         @endif
         <span><a href="{{ route('admin.clients.show', $service->user) }}" class="font-semibold text-cobalt hover:underline">{{ $service->user->name }}</a>{{ $service->user->clientLabel() ? ' · '.$service->user->clientLabel() : '' }} · {{ $service->user->email }}</span>
     </div>
-    @if ($billing && ($canProvision || in_array($service->status, ['active', 'suspended'], true)))
+    @if ($billing)
         <x-slot:actions>
             <form id="svc-actions" method="POST" action="{{ route('admin.services.action', $service) }}" class="flex flex-wrap gap-2">
                 @csrf
@@ -36,6 +36,8 @@
             </form>
             @if ($service->status === 'active')<x-ui.button type="button" variant="outline" icon="circle-pause" data-dialog-open="svc-suspend">Suspend</x-ui.button>@endif
             @if (in_array($service->status, ['active', 'suspended'], true))<x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="svc-terminate">Terminate</x-ui.button>@endif
+            @if (in_array($service->status, ['pending', 'active', 'suspended'], true))<x-ui.button type="button" variant="outline" icon="ban" data-dialog-open="svc-cancel">Cancel service</x-ui.button>@endif
+            @if ($service->canBeDeleted())<x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="svc-delete">Delete</x-ui.button>@endif
         </x-slot:actions>
     @endif
 </x-ui.page-header>
@@ -55,6 +57,20 @@
         <x-ui.dialog.confirm id="svc-terminate" :title="'Terminate service #'.$service->id.'?'" :action="route('admin.services.action', $service)" confirm="Terminate service">
             {{ $isVps ? 'The virtual machine and its disks are deleted.' : 'The hosting account and its files are deleted.' }} This cannot be undone.
             <x-slot:fields><input type="hidden" name="action" value="terminate"></x-slot:fields>
+        </x-ui.dialog.confirm>
+    @endif
+    @if (in_array($service->status, ['pending', 'active', 'suspended'], true))
+        <x-ui.dialog.confirm id="svc-cancel" :title="'Cancel service #'.$service->id.'?'" :action="route('admin.services.cancel', $service)" confirm="Cancel service" cancel="Keep it" icon="ban">
+            The status becomes Cancelled and no more renewal invoices are made. The account on the server is not removed: use Terminate for that.
+            <div class="mt-3 grid gap-1.5">
+                <x-ui.label for="svc-cancel-reason">Reason (for the audit log)</x-ui.label>
+                <x-ui.input id="svc-cancel-reason" name="reason" placeholder="Client asked in ticket #..." />
+            </div>
+        </x-ui.dialog.confirm>
+    @endif
+    @if ($service->canBeDeleted())
+        <x-ui.dialog.confirm id="svc-delete" :title="'Delete service #'.$service->id.'?'" :action="route('admin.services.destroy', $service)" method="DELETE" confirm="Delete service">
+            The service record is removed from this client. Its invoices and tickets stay. This cannot be undone. Active and suspended services can never be deleted.
         </x-ui.dialog.confirm>
     @endif
 @endif

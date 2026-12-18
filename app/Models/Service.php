@@ -116,6 +116,12 @@ class Service extends Model
     }
 
     /** WHMCS cycles kept on imported services that never renew (no next_due_at, no renewal invoice). */
+    /** Owner 2026-12-18: staff may delete a service only when it is not live (never active or suspended). */
+    public function canBeDeleted(): bool
+    {
+        return ! in_array($this->status, ['active', 'suspended'], true);
+    }
+
     public const NON_RECURRING = ['onetime' => 'One time', 'free' => 'Free'];
 
     /** False for imported one-time and free services: they are never renewed. */

@@ -61,6 +61,31 @@ class DomainController extends Controller
         ]);
     }
 
+    /** Owner 2026-12-18: delete a domain that is not active (cancelled, expired, transferred away, unused pending...). */
+    public function destroy(Domain $domain): RedirectResponse
+    {
+        if (! $domain->canBeDeleted()) {
+            return back()->with('error', 'An active domain cannot be deleted. Change its status first if it is really gone.');
+        }
+        $meta = ['id' => $domain->id, 'client' => $domain->user_id, 'name' => $domain->name, 'status' => $domain->status];
+        $userId = $domain->user_id;
+        $domain->delete();
+        Audit::log('domain.deleted', null, $meta);
+
+        return $userId
+            ? redirect()->route('admin.clients.show', $userId)->with('status', $meta['name'].' deleted.')
+            : redirect()->route('admin.domains')->with('status', $meta['name'].' deleted.');
+    }
+
+    /** Longest extension we sell that the name ends with (co.in before in), else everything after the first dot. */
+    private static function tldOf(string $name): string
+    {
+        $known = \App\Models\DomainTld::pluck('tld')->map(fn ($t) => ltrim((string) $t, '.'))
+            ->filter(fn ($t) => str_ends_with($name, '.'.$t))->sortByDesc(fn ($t) => strlen($t))->first();
+
+        return $known ?: substr($name, strpos($name, '.') + 1);
+    }
+
     public function show(Domain $domain, ?array $shownEpp = null): View
     {
         $domain->loadMissing('user', 'registrar', 'dnsProvider');
@@ -82,7 +107,10 @@ class DomainController extends Controller
 
     public function update(Request $request, Domain $domain, DomainOperations $ops): RedirectResponse
     {
+        $request->merge(['name' => strtolower(trim((string) $request->input('name', $domain->name)))]);
         $data = $request->validate([
+            // Owner 2026-12-18: like WHMCS, staff can correct the name (e.g. the client's choice was taken and swapped for another).
+            'name' => ['required', 'string', 'max:253', 'regex:/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', Rule::unique('domains', 'name')->ignore($domain->id)],
             'registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
             'status' => ['required', Rule::in(['active', 'pending', 'pending_transfer', 'expired', 'cancelled'])],
             'registered_at' => ['nullable', 'date'],
@@ -102,7 +130,10 @@ class DomainController extends Controller
             }
         }
 
+        $oldName = $domain->name;
         $domain->forceFill([
+            'name' => $data['name'],
+            'tld' => $data['name'] === $oldName ? $domain->tld : self::tldOf($data['name']),
             'registrar_id' => $data['registrar_id'] ?: null,
             'status' => $data['status'],
             'registered_at' => filled($data['registered_at'] ?? null) ? Carbon::parse($data['registered_at'])->startOfDay() : null,
@@ -112,8 +143,11 @@ class DomainController extends Controller
             'auto_renew' => $request->boolean('auto_renew'),
             'registrar_lock' => $newLock,
         ]);
-        if ($domain->isDirty('registrar_id')) {
-            $domain->mapped_at = null; // another registrar: map it again at Domain mapping
+        if ($domain->isDirty('name')) {
+            Audit::log('domain.renamed', $domain, ['from' => $oldName, 'to' => $domain->name]);
+        }
+        if ($domain->isDirty('registrar_id') || $domain->isDirty('name')) {
+            $domain->mapped_at = null; // another registrar or name: map it again at Domain mapping
         }
         $domain->save();
 

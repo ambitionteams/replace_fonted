@@ -279,6 +279,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/services/export', [Admin\ServiceController::class, 'export'])->name('services.export');
         Route::post('/services/bulk', [Admin\ServiceController::class, 'bulk'])->middleware('throttle:30,1,admin.services.bulk')->name('services.bulk');
         Route::post('/services/{service}/action', [Admin\ServiceController::class, 'action'])->name('services.action');
+        Route::post('/services/{service}/cancel', [Admin\ServiceController::class, 'cancel'])->whereNumber('service')->name('services.cancel');
+        Route::delete('/services/{service}', [Admin\ServiceController::class, 'destroy'])->whereNumber('service')->name('services.destroy');
         Route::put('/services/{service}/email', [Admin\ServiceController::class, 'email'])->whereNumber('service')->name('services.email');
         Route::put('/services/{service}/login-details', [Admin\ServiceController::class, 'loginDetails'])->whereNumber('service')->name('services.login-details');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
@@ -295,6 +297,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/domains/bulk', [Admin\DomainController::class, 'bulk'])->middleware('throttle:30,1,admin.domains.bulk')->name('domains.bulk');
         Route::get('/domains/{domain}', [Admin\DomainController::class, 'show'])->whereNumber('domain')->name('domains.show');
         Route::put('/domains/{domain}', [Admin\DomainController::class, 'update'])->whereNumber('domain')->name('domains.update');
+        Route::delete('/domains/{domain}', [Admin\DomainController::class, 'destroy'])->whereNumber('domain')->name('domains.destroy');
         Route::post('/domains/{domain}/action', [Admin\DomainController::class, 'action'])->name('domains.action');
         Route::post('/domains/{domain}/epp', [Admin\DomainController::class, 'epp'])->middleware('throttle:20,1,admin.domains.epp')->name('domains.epp');
         Route::get('/invoices', [Admin\InvoiceController::class, 'index'])->name('invoices');

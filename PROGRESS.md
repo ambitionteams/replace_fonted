@@ -304,6 +304,16 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Cancel service, delete inactive services / domains, rename a domain, docs facts (owner, 2026-12-18)
+- Admin service page: **Cancel service** (any pending / active / suspended; record only, reason in the audit) and **Delete** (only when not
+  active / suspended). Admin domain page: **Delete** (only when not active) and a **Domain name** field in the edit form (WHMCS-style swap:
+  unique, tld from the longest known extension, mapping cleared). Routes `admin.services.cancel`, `admin.services.destroy`, `admin.domains.destroy`
+  (permissions via the `admin.services.*` / `admin.domains.*` wildcards). Test `tests/Feature/Admin/CancelDeleteRenameTest.php`.
+- Docs (owner's facts): domain transfer 5 to 7 days; refunds = refund policy page; backups daily, latest 7 days kept; cancel = support ticket;
+  DNS / nameserver changes within about 24 hours; email storage per plan (5 / 10 / 50 GB per mailbox, Workspace 30 GB).
+- Open: the live `/dashboard/transfers` 500 is not reproduced locally (pages, imported rows and mail failure all handled); needs the
+  `storage/logs/laravel.log` error line from the server. Note: WordPress plan specs still say 14 / 30 restore points (owner says 7 days).
+
 ### Help docs for clients (owner, 2026-12-18)
 - `/docs` (index: category tiles) + `/docs/{slug}` (sidebar, steps, notes, prev/next, "Still need help?"): 14 guides in `config/docs.php`
   (account, ordering, invoices + renewals, wallet, register / manage / transfer domain, EPP code, cPanel hosting, business email, VPS,
