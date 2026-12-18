@@ -84,7 +84,7 @@
                 @foreach ($order->domains as $domain)
                     @php $meta = $lines->get('d'.$domain->id)?->meta ?? []; $years = (int) ($meta['years'] ?? 1); @endphp
                     <tr>
-                        <td class="min-w-52"><span class="block break-all font-semibold text-ink">{{ $domain->name }}</span><span class="block text-xs">{{ ($meta['action'] ?? 'register') === 'transfer' ? 'Transfer' : 'Registration' }}{{ $domain->pending_action ? ' · waiting for the domain team' : '' }}</span></td>
+                        <td class="min-w-52">@if (auth()->user()->hasPermission('domains.manage'))<a href="{{ route('admin.domains.show', $domain) }}" class="block break-all font-semibold text-cobalt hover:underline">{{ $domain->name }}</a><a href="{{ route('admin.domains.show', $domain) }}#f-name" class="text-xs font-medium text-cobalt hover:underline">Change name</a>@else<span class="block break-all font-semibold text-ink">{{ $domain->name }}</span>@endif<span class="block text-xs">{{ ($meta['action'] ?? 'register') === 'transfer' ? 'Transfer' : 'Registration' }}{{ $domain->pending_action ? ' · waiting for the domain team' : '' }}</span></td>
                         <td>{{ $years }} {{ \Illuminate\Support\Str::plural('year', $years) }}</td>
                         <td class="num whitespace-nowrap">@if ($domain->first_payment_amount !== null)<x-money :amount="$domain->first_payment_amount" :currency="$domain->currency" />@else – @endif</td>
                         <td class="num whitespace-nowrap"><x-money :amount="$domain->recurring_amount" :currency="$domain->currency" /> / yr</td>

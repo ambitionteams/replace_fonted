@@ -85,4 +85,33 @@ class CancelDeleteRenameTest extends BillingTestCase
         $log = AuditLog::where('action', 'domain.renamed')->latest('id')->first();
         $this->assertSame(['oldname.com', 'newbrand.co.in'], [$log->meta['from'], $log->meta['to']]);
     }
+
+    public function test_a_renamed_domain_updates_its_invoice_and_the_hosting_in_the_same_order(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $client = User::factory()->create(['role' => 'client']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = \App\Models\Order::forceCreate(['user_id' => $client->id, 'number' => 'ORD-T1', 'currency' => 'INR', 'status' => 'paid', 'total' => 1898]);
+        $domain = $this->domain($client, 'pending', 'takenname.com');
+        $domain->forceFill(['order_id' => $order->id])->save();
+        $hosting = $this->service($client, 'pending');
+        $hosting->forceFill(['order_id' => $order->id, 'domain' => 'takenname.com'])->save();
+        $other = $this->service($client, 'active'); // another order: untouched
+        $other->forceFill(['domain' => 'takenname.com'])->save();
+        $invoice = \App\Models\Invoice::forceCreate(['user_id' => $client->id, 'order_id' => $order->id, 'status' => 'paid', 'currency' => 'INR',
+            'tax_type' => 'none', 'subtotal' => 1898, 'total' => 1898, 'billing' => [], 'due_at' => now()]);
+        $line = $invoice->items()->create(['kind' => 'new_domain', 'domain_id' => $domain->id, 'description' => 'Domain registration: takenname.com (1 year)', 'amount' => 899]);
+        $hostLine = $invoice->items()->create(['kind' => 'new_service', 'service_id' => $hosting->id, 'description' => 'Starter (Annually) for takenname.com', 'amount' => 999]);
+
+        $this->actingAs($admin)->get(route('admin.orders.show', $order))->assertOk()->assertSee('Change name');
+        $this->put(route('admin.domains.update', $domain), ['name' => 'takenname.in', 'registrar_id' => '', 'status' => 'pending', 'recurring_amount' => 899])
+            ->assertSessionHas('status');
+
+        $this->assertSame('Domain registration: takenname.in (1 year)', $line->fresh()->description);
+        $this->assertSame('Starter (Annually) for takenname.in', $hostLine->fresh()->description);
+        $this->assertSame('899.00', (string) $line->fresh()->amount);
+        $this->assertSame('takenname.in', $hosting->fresh()->domain);
+        $this->assertSame('takenname.com', $other->fresh()->domain);
+        $this->assertSame(2, AuditLog::where('action', 'domain.renamed')->latest('id')->first()->meta['invoice_items']);
+    }
 }

@@ -77,6 +77,34 @@ class DomainController extends Controller
             : redirect()->route('admin.domains')->with('status', $meta['name'].' deleted.');
     }
 
+    /**
+     * Owner 2026-12-18: a domain swapped for another one (the client's choice was taken before we could register it).
+     * Its invoice lines (paid or not) and the hosting ordered with it in the same order follow the new name. Amounts never change.
+     *
+     * @return array{invoice_items: int, services: int}
+     */
+    private function followRename(Domain $domain, string $oldName): array
+    {
+        $services = $domain->order_id
+            ? \App\Models\Service::where('order_id', $domain->order_id)->where('user_id', $domain->user_id)->where('domain', $oldName)->get()
+            : collect();
+        foreach ($services as $service) {
+            $service->forceFill(['domain' => $domain->name])->save();
+        }
+        $items = \App\Models\InvoiceItem::where('domain_id', $domain->id)
+            ->when($services->isNotEmpty(), fn ($q) => $q->orWhereIn('service_id', $services->pluck('id')))->get();
+        $changed = 0;
+        foreach ($items as $item) {
+            $text = str_ireplace($oldName, $domain->name, (string) $item->description);
+            if ($text !== $item->description) {
+                $item->forceFill(['description' => $text])->save();
+                $changed++;
+            }
+        }
+
+        return ['invoice_items' => $changed, 'services' => $services->count()];
+    }
+
     /** Longest extension we sell that the name ends with (co.in before in), else everything after the first dot. */
     private static function tldOf(string $name): string
     {
@@ -143,13 +171,15 @@ class DomainController extends Controller
             'auto_renew' => $request->boolean('auto_renew'),
             'registrar_lock' => $newLock,
         ]);
-        if ($domain->isDirty('name')) {
-            Audit::log('domain.renamed', $domain, ['from' => $oldName, 'to' => $domain->name]);
-        }
+        $renamed = $domain->isDirty('name');
         if ($domain->isDirty('registrar_id') || $domain->isDirty('name')) {
             $domain->mapped_at = null; // another registrar or name: map it again at Domain mapping
         }
         $domain->save();
+        if ($renamed) {
+            $followed = $this->followRename($domain, $oldName);
+            Audit::log('domain.renamed', $domain, ['from' => $oldName, 'to' => $domain->name] + $followed);
+        }
 
         Audit::log('domain.admin_updated', $domain, [
             'status' => $domain->status,
@@ -163,7 +193,7 @@ class DomainController extends Controller
             return back()->with('error', "{$domain->name}: details saved, but registrar lock failed: {$lockWarning}");
         }
 
-        return back()->with('status', "{$domain->name}: domain details saved.");
+        return back()->with('status', "{$domain->name}: domain details saved.".($renamed ? " Renamed from {$oldName}: its invoices and the hosting ordered with it now show the new name (amounts unchanged)." : ''));
     }
 
     public function action(Request $request, Domain $domain, DomainOperations $ops, EppRequests $epp): RedirectResponse

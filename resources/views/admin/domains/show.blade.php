@@ -118,7 +118,7 @@
             <form method="POST" action="{{ route('admin.domains.update', $domain) }}" class="grid gap-5" novalidate>
                 @csrf @method('PUT')
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <x-ui.field class="sm:col-span-2" name="name" label="Domain name" :value="$domain->name" required autocomplete="off" hint="Change it when the domain was swapped for another one (e.g. the client's choice was taken). Map it to the registrar again afterwards." />
+                    <x-ui.field class="sm:col-span-2" name="name" label="Domain name" :value="$domain->name" required autocomplete="off" hint="Change it when the domain was swapped for another one (e.g. the client's choice was taken). Its invoices and the hosting ordered with it follow the new name; amounts stay the same. Map it to the registrar again afterwards." />
                     <div class="grid gap-1.5">
                         <x-ui.label for="d-registrar">Registrar</x-ui.label>
                         <x-ui.select id="d-registrar" name="registrar_id">
