@@ -202,7 +202,7 @@
                 ['Business Email', route('email')], ['Business Gmail', route('email.workspace')],
             ]],
             ['Company', 'building-2', 'var(--color-emerald-strong)', [
-                ['About us', route('about')], ['Contact', route('contact')], ['Help docs', route('docs')], ['Sales team', route('sales')],
+                ['About us', route('about')], ['Contact', route('contact')], ['Help docs', route('docs')], ['AI assistants (MCP)', route('docs.show', 'ai-assistants')], ['Sales team', route('sales')],
                 ['Submit a ticket', route('dashboard.tickets.create')], ['Service status', route('status')], [auth()->check() ? 'Client area' : 'Client login', $clientArea],
             ]],
             ['Legal', 'scale', 'var(--color-rose)', [

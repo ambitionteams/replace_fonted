@@ -2,6 +2,28 @@
 
 > Updated at the end of every task (see `CLAUDE.md` › Handoff rule). Newest status first.
 
+## Pending work (owner: do later) — check this list when the owner asks "what is left?"
+
+1. **Full audit log + permanent audit log on a subdomain** (owner, 2026-12-18: "बाद में करेंगे", after testing). Plan agreed in chat:
+   - Log **everything**, client and admin and system: every POST / PUT / DELETE by staff or clients automatically (who, when, IP, page,
+     record, before → after, secrets redacted), logins / logouts / failed logins / 2FA, payments, ticket replies, NS / DNS changes,
+     VPS power, MCP calls, cron and webhooks. Each line says **who**: client, staff (name + role), MCP app, cron or gateway webhook;
+     the actor's name / email / role is copied into the line so it survives a deleted user (today `audit_logs.user_id` is nulled).
+   - **Never deleted:** a separate MySQL database (cPanel) with a user that has only INSERT + SELECT, details in `.env` (not the admin,
+     so a hijacked admin cannot switch it off); every line carries the hash of the previous line (hash chain), `php artisan audit:verify`
+     + the viewer flag any edit or gap; optional daily copy off the server. Honest limit: root / SSH can still drop the database, but
+     the chain shows it.
+   - **Viewer on a subdomain** (e.g. `audit.ambitionhost.com`, cPanel subdomain → this app's `public`, AutoSSL, `Route::domain()`):
+     read-only search / filters (user, client, action, date) / CSV export, no edit or delete anywhere, own sign-in with 2FA.
+   - **Open questions for the owner:** subdomain name; who may open it (only the owner or all Administrators).
+2. Load balancing (owner, 2026-12-18: not now). When needed: Cloudflare first; later ticket uploads on shared storage (S3-style) and
+   the scheduler on one server only, so 2+ app servers can sit behind a load balancer (sessions / cache / queue are already in the DB).
+3. Check with the owner: WordPress plan specs say 14 / 30 restore points, the owner says backups are kept 7 days.
+4. Server log 2026-12-18: `Namecheap namecheap.domains.getInfo failed: Domain is invalid` (domain sync) — find which domain (wrong name
+   or not in that Namecheap account) and fix its registrar / mapping.
+5. Try the client MCP live once (switch on at Settings > AI assistants, add the connector in Claude / ChatGPT) and adjust the docs steps.
+6. Docs facts still unknown: who adds MX records for business email, the VPS OS list.
+
 ## Current status
 
 - Many registrar accounts + map page (owner, 2026-12-15): `registrars.module` is no longer unique (migration `2026_12_21_000011`), so one registrar can have many accounts. `Registrar::accountLabel()` ("Namecheap · Reseller 2") and `primaryFor($module)` (the first account, which the Registrars page cards, Test connection and Domain search settings edit; `/{admin}/registrars` lists the others under "More registrar accounts"). On the map page (`admin.domains.mapping.show`) the client is fixed ("Wrong client? Choose another" folds away), "Add a registrar account" = choose registrar > account name + its API fields > `admin.domains.mapping.account` (permission `registrars.manage`) tests the API (`testConnection`) before saving ("Save anyway" keeps it when the test fails), keys encrypted, never echoed or logged, then the new account is preselected for Map domain. "Check live nameservers" (`admin.domains.mapping.check`, `domains.view`) reads public DNS now through `NameserverCheck`. Test: `DomainMappingTest` (3).
@@ -311,7 +333,7 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
 - Auth: personal tokens (`/dashboard/ai-access`, sidebar "AI assistants", shown once, 30 / 90 / 365 days, max 10) or OAuth 2.1 sign-in
   (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/mcp/oauth/register|authorize|token`, consent page
   `mcp/authorize`). Tables `mcp_clients`, `mcp_tokens`, `mcp_auth_codes` (migration `2026_12_22_000001`, **run migrate on the server**).
-- Admin: Settings > AI assistants (MCP): on/off switch (default **off**) + Disconnect all AI apps. Docs guide `ai-assistants`.
+- Admin: Settings > AI assistants (MCP): on/off switch (default **off**) + Disconnect all AI apps. Docs guide `ai-assistants`, linked in the footer (Company > AI assistants (MCP)).
 - Security pass: login (throttle + per-account lockout + session regenerate), 6-digit codes (hashed, 5 tries), checkout (prices,
   currency and gateway never from the request), client IDOR scan (every model route calls `own()`), mass assignment (no role / wallet
   fillable, no `$request->all()`), redirects and raw Blade output reviewed: no issue found. Added baseline CSP
