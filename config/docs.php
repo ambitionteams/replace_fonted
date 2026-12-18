@@ -316,6 +316,35 @@ return [
             ],
         ],
 
+        'ai-assistants' => [
+            'links' => [['AI assistants', 'dashboard.mcp']],
+            'category' => 'help',
+            'title' => 'Connect Claude, ChatGPT and other AI apps (MCP)',
+            'summary' => 'Ask an AI assistant about your services, domains, invoices and tickets.',
+            'body' => [
+                ['p', 'Our MCP server lets AI apps read your :brand account, so you can ask things like "Which of my domains expire this month?" or "Do I have an unpaid invoice?".'],
+                ['h', 'Apps with sign-in (Claude, ChatGPT)'],
+                ['steps', [
+                    'Open AI assistants in your client area and copy the server address.',
+                    'In Claude choose Settings, Connectors, Add custom connector. In ChatGPT turn on developer mode under Apps and Connectors and create a connector.',
+                    'Paste the address and press Connect. Our sign-in page opens: log in and press Allow.',
+                ]],
+                ['h', 'Apps with a token (Claude Code, Cursor and others)'],
+                ['steps', [
+                    'Open AI assistants and create a personal token. Copy it at once: it is shown only one time.',
+                    'Add the server address in your app with the header Authorization: Bearer and your token.',
+                ]],
+                ['h', 'What an AI app can and cannot do'],
+                ['ul', [
+                    'It can read your account, services, domains with DNS records, invoices, orders, tickets and wallet, and check if a domain name is free.',
+                    'It cannot pay, order, change, cancel or delete anything.',
+                    'It never sees passwords, EPP codes or your support PIN. Password lines in tickets are hidden.',
+                    'It sees only your own account.',
+                ]],
+                ['warn', 'Treat a token like a password. If you lose one, or see an app you do not know, press Disconnect on the AI assistants page.'],
+            ],
+        ],
+
         'support' => [
             'links' => [['Open a ticket', 'dashboard.tickets.create'], ['Contact', 'contact'], ['Refund policy', 'legal.refund']],
             'category' => 'help',

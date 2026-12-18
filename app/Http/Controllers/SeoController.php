@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Route as Router;
 class SeoController extends Controller
 {
     /** Named routes that must never appear in the sitemap (private, transactional or utility URLs). */
-    public const PRIVATE = ['login', 'admin.login', 'dashboard', 'cart.index', 'currency.switch', 'domains.check', 'sitemap', 'robots', 'storage.local', 'storage.local.upload'];
+    public const PRIVATE = ['login', 'admin.login', 'dashboard', 'cart.index', 'currency.switch', 'domains.check', 'sitemap', 'robots', 'storage.local', 'storage.local.upload', 'mcp.oauth.resource', 'mcp.oauth.metadata'];
 
     /** Every public, parameter-free GET page, built from the route table so new pages appear automatically. */
     public static function publicRoutes(): array

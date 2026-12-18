@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Client MCP for AI assistants (stateless api group: Bearer token, no session / CSRF).
+        then: fn () => \Illuminate\Support\Facades\Route::middleware(['api', \App\Http\Middleware\SecurityHeaders::class])->group(base_path('routes/mcp.php')),
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // The JS currency switcher writes this cookie directly, so it must stay plain text.
@@ -27,6 +29,6 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->is('domains/check') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*') || $request->is('mcp', 'mcp/oauth/register', 'mcp/oauth/token', '.well-known/*') || $request->is('domains/check') || $request->expectsJson(),
         );
     })->create();

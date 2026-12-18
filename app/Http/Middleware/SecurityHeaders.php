@@ -21,6 +21,8 @@ class SecurityHeaders
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
             'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+            // Safe baseline (owner 2026-12-18 security pass): no <base> hijack, no plugins, no framing by other sites. Scripts are not restricted here (payment gateways).
+            'Content-Security-Policy' => "base-uri 'self'; object-src 'none'; frame-ancestors 'self'",
         ];
         if ($request->isSecure() && app()->isProduction()) {
             $headers['Strict-Transport-Security'] = 'max-age=31536000';

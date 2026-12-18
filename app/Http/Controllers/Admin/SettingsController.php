@@ -27,6 +27,12 @@ class SettingsController extends Controller
             'alerts' => app(\App\Services\Notify\NotifySettings::class)->form(), // order alerts (token never included)
             'smtp' => app(\App\Services\Mail\MailSettings::class)->form(), // outgoing email (password never included)
             'emailVerification' => \App\Support\EmailVerification::required(),
+            'mcp' => [
+                'enabled' => \App\Support\Mcp::enabled(),
+                'endpoint' => \App\Support\Mcp::endpoint(),
+                'connections' => \App\Models\McpToken::connected()->count(),
+                'clients' => \App\Models\McpToken::connected()->distinct()->count('user_id'),
+            ],
             'domainSearch' => app(\App\Services\Domains\DomainSearchSettings::class)->form(), // domain search source (API key never included)
             'emailProvider' => app(\App\Services\Email\ResellerClubSettings::class)->form() + \App\Http\Controllers\Admin\EmailProviderSettingsController::panel(), // ResellerClub (API key never included)
         ]);
@@ -56,6 +62,25 @@ class SettingsController extends Controller
         Audit::log('settings.other_dashboards', null, ['dashboards' => collect($list)->map(fn ($d) => $d['name'].' '.$d['url'])->all()]);
 
         return redirect()->to(route('admin.settings').'#other-dashboards')->with('status', $list === [] ? 'Other dashboards removed.' : 'Other dashboards saved. Open them from Switch in the top bar.');
+    }
+
+    /** Client MCP emergency switch (owner 2026-12-18): off = /mcp and its sign-in refuse at once; connections are kept. */
+    public function mcp(Request $request): RedirectResponse
+    {
+        $on = $request->boolean('mcp_enabled');
+        \App\Support\Mcp::set($on);
+        Audit::log('settings.mcp', null, ['on' => $on]);
+
+        return redirect()->to(route('admin.settings').'#mcp')->with('status', $on ? 'AI assistant access (MCP) is on for clients.' : 'AI assistant access (MCP) is switched off. Every AI app is refused until you switch it on.');
+    }
+
+    /** Disconnect every AI app and token of every client (they must connect again). */
+    public function mcpRevokeAll(): RedirectResponse
+    {
+        $count = \App\Models\McpToken::whereNull('revoked_at')->update(['revoked_at' => now(), 'refresh_hash' => null]);
+        Audit::log('settings.mcp_revoke_all', null, ['tokens' => $count]);
+
+        return redirect()->to(route('admin.settings').'#mcp')->with('status', "Disconnected {$count} AI connections. Clients must connect again.");
     }
 
     /** Sign-up email code on/off (keep it off until SMTP is set up). */

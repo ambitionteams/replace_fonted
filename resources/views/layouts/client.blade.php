@@ -24,6 +24,7 @@
         ['dashboard.wallet', 'Wallet', 'wallet', 'dashboard.wallet*', null],
         ['dashboard.transfers', 'Transfers', 'arrow-right-left', 'dashboard.transfers*', 'transfers'],
         ['dashboard.tickets', 'Support tickets', 'life-buoy', 'dashboard.tickets*', 'tickets'],
+        ['dashboard.mcp', 'AI assistants', 'bot', 'dashboard.mcp*', null],
         ['dashboard.security', 'Security & 2FA', 'shield-check', 'dashboard.security*', null],
         ['dashboard.account', 'Account profile', 'user-round', 'dashboard.account*', null],
     ];

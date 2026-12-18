@@ -119,7 +119,16 @@ Route::middleware('auth')->group(function () {
 
     // Client area
     // Client area: only after the 6-digit email code is confirmed (owner, 2026-12-12).
+    // MCP OAuth consent (owner 2026-12-18): a signed-in client allows an AI app to read the account.
+    Route::middleware('email.code')->group(function () {
+        Route::get('/mcp/oauth/authorize', [\App\Http\Controllers\McpOAuthController::class, 'authorize'])->middleware('throttle:30,1,mcp.oauth.authorize')->name('mcp.oauth.authorize');
+        Route::post('/mcp/oauth/authorize', [\App\Http\Controllers\McpOAuthController::class, 'decide'])->middleware('throttle:30,1,mcp.oauth.decide')->name('mcp.oauth.decide');
+    });
+
     Route::middleware('email.code')->prefix('dashboard')->name('dashboard.')->group(function () {
+        Route::get('/ai-access', [Client\McpAccessController::class, 'index'])->name('mcp');
+        Route::post('/ai-access', [Client\McpAccessController::class, 'store'])->middleware('throttle:10,10,dashboard.mcp.store')->name('mcp.store');
+        Route::delete('/ai-access/{token}', [Client\McpAccessController::class, 'destroy'])->whereNumber('token')->name('mcp.destroy');
         Route::get('/services', [Client\ServiceController::class, 'index'])->name('services');
         Route::get('/services/{service}', [Client\ServiceController::class, 'show'])->name('services.show');
         Route::post('/services/{service}/renew', [Client\ServiceController::class, 'renew'])->name('services.renew');
@@ -437,6 +446,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
         Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
         Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
+        Route::put('/settings/mcp', [Admin\SettingsController::class, 'mcp'])->name('settings.mcp');
+        Route::post('/settings/mcp/revoke-all', [Admin\SettingsController::class, 'mcpRevokeAll'])->middleware('throttle:5,1,admin.settings.mcp.revoke')->name('settings.mcp.revoke');
         Route::put('/settings/other-dashboards', [Admin\SettingsController::class, 'otherDashboards'])->name('settings.other-dashboards');
         Route::put('/settings/smtp', [Admin\MailSettingsController::class, 'update'])->name('settings.smtp');
         Route::post('/settings/smtp/test', [Admin\MailSettingsController::class, 'test'])->middleware('throttle:5,1,admin.settings.smtp.test')->name('settings.smtp.test');

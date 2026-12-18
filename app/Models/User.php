@@ -283,6 +283,12 @@ class User extends Authenticatable
         return $this->hasMany(WalletTransaction::class)->latest('id');
     }
 
+    /** MCP access tokens for AI assistants (personal + OAuth apps). */
+    public function mcpTokens(): HasMany
+    {
+        return $this->hasMany(McpToken::class);
+    }
+
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);

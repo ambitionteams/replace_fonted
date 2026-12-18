@@ -304,6 +304,20 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Client MCP for AI assistants + security pass (owner, 2026-12-18)
+- `POST /mcp` (MCP Streamable HTTP, JSON replies; no new composer package because the server only runs `git pull`). 12 read-only tools
+  (`ClientTools`): account, services, service, domains, domain (+ DNS records), invoices, invoice, orders, tickets, ticket, wallet,
+  domain availability. Every query starts from the client's own relation; secrets never leave; ticket password lines masked.
+- Auth: personal tokens (`/dashboard/ai-access`, sidebar "AI assistants", shown once, 30 / 90 / 365 days, max 10) or OAuth 2.1 sign-in
+  (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/mcp/oauth/register|authorize|token`, consent page
+  `mcp/authorize`). Tables `mcp_clients`, `mcp_tokens`, `mcp_auth_codes` (migration `2026_12_22_000001`, **run migrate on the server**).
+- Admin: Settings > AI assistants (MCP): on/off switch (default **off**) + Disconnect all AI apps. Docs guide `ai-assistants`.
+- Security pass: login (throttle + per-account lockout + session regenerate), 6-digit codes (hashed, 5 tries), checkout (prices,
+  currency and gateway never from the request), client IDOR scan (every model route calls `own()`), mass assignment (no role / wallet
+  fillable, no `$request->all()`), redirects and raw Blade output reviewed: no issue found. Added baseline CSP
+  (`base-uri 'self'; object-src 'none'; frame-ancestors 'self'`) in `SecurityHeaders` (+ `SecurityHeadersBaselineTest`).
+- Tests: `tests/Feature/Mcp/McpTest.php` (switch, tokens, isolation, secrets, staff/expired/revoked, OAuth PKCE + rotation, admin).
+
 ### Cancel service, delete inactive services / domains, rename a domain, docs facts (owner, 2026-12-18)
 - Admin service page: **Cancel service** (any pending / active / suspended; record only, reason in the audit) and **Delete** (only when not
   active / suspended). Admin domain page: **Delete** (only when not active) and a **Domain name** field in the edit form (WHMCS-style swap:

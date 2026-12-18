@@ -104,6 +104,30 @@
         </form>
         @endcan
 
+        @can('settings.brand')
+        <x-ui.card id="mcp" class="scroll-mt-24" :padding="false">
+            <x-ui.card.header border>
+                <x-ui.card.title>AI assistants (MCP) for clients</x-ui.card.title>
+                <x-ui.card.description>Clients connect Claude, ChatGPT, Cursor and other AI apps to read their own account (read only) at {{ $mcp['endpoint'] }}. Switch it off in an emergency: every AI app is refused at once and connections come back when you switch it on.</x-ui.card.description>
+            </x-ui.card.header>
+            <x-ui.card.content class="grid gap-4 pt-6">
+                <form method="POST" action="{{ route('admin.settings.mcp') }}" class="flex flex-wrap items-center justify-between gap-4" novalidate>
+                    @csrf @method('PUT')
+                    <input type="hidden" name="mcp_enabled" value="0">
+                    <x-ui.switch name="mcp_enabled" value="1" id="s-mcp" :checked="$mcp['enabled']" label="Allow AI assistant access (MCP)" :description="$mcp['enabled'] ? 'On: clients can connect.' : 'Off: /mcp refuses every request.'" />
+                    <x-ui.button variant="outline" icon="check">Save</x-ui.button>
+                </form>
+                <p class="text-sm">{{ $mcp['connections'] }} active {{ \Illuminate\Support\Str::plural('connection', $mcp['connections']) }} from {{ $mcp['clients'] }} {{ \Illuminate\Support\Str::plural('client', $mcp['clients']) }}.</p>
+            </x-ui.card.content>
+            <x-ui.card.footer>
+                <x-ui.button type="button" variant="destructive-outline" icon="unplug" data-dialog-open="mcp-revoke">Disconnect all AI apps</x-ui.button>
+            </x-ui.card.footer>
+        </x-ui.card>
+        <x-ui.dialog.confirm id="mcp-revoke" title="Disconnect every AI app?" :action="route('admin.settings.mcp.revoke')" confirm="Disconnect all">
+            Every client's tokens and signed-in apps stop working now. Clients must connect again from AI assistants in their client area.
+        </x-ui.dialog.confirm>
+        @endcan
+
         @if (isset($alerts) && auth()->user()->can('settings.notifications'))
             @include('admin.partials.order-alerts')
         @endif
