@@ -48,7 +48,7 @@ class AgentVpsTest extends TestCase
 
     public function test_page_renders_every_plan_with_live_prices_tools_steps_and_faq(): void
     {
-        $res = $this->get('/agent-hosting')->assertOk()
+        $res = $this->get('/ai-vps')->assertOk()
             ->assertSee('Your agents. Your workflows. Your own VPS.')
             ->assertSee('Bring the tools you love')->assertSee('Choose. Configure. Connect.')
             ->assertSee('https://docs.n8n.io/hosting/', false)->assertSee('https://hermes-agent.nousresearch.com/docs', false)
@@ -63,13 +63,21 @@ class AgentVpsTest extends TestCase
         foreach (['₹799', '₹1,299', '₹1,549', '₹2,549', '₹3,449', '₹4,599', '₹5,799', '₹7,849', '₹10,999', '₹16,549'] as $price) {
             $res->assertSee($price);
         }
-        $this->assertSame(10, substr_count($res->getContent(), 'name="slug" value="agent-'));
+        // Owner 2026-12-18: "Get {plan}" opens the same plan size on DeveloperJet (new tab), never our cart.
+        $this->assertSame(0, substr_count($res->getContent(), 'name="slug" value="agent-'));
+        $html = $res->getContent();
+        $this->assertSame(10, substr_count($html, 'data-partner-get='));
+        $this->assertMatchesRegularExpression('#<a href="https://developerjet\.com/n8n\?[^"]*utm_content=n8n-rise&amp;plan=n8n-rise\#plan-n8n-rise"[^>]*data-partner-get#', $html);
+        $this->assertMatchesRegularExpression('#<a href="https://developerjet\.com/plans\?[^"]*utm_content=titan"[^>]*data-partner-get#', $html);
+        // Other plan cards still add to our cart.
+        $this->get(route('hosting.vps'))->assertOk()->assertDontSee('data-partner-get', false);
     }
 
     public function test_page_is_in_the_menu_footer_and_sitemap(): void
     {
         $url = route('hosting.agent');
-        $this->assertStringEndsWith('/agent-hosting', $url);
+        $this->assertStringEndsWith('/ai-vps', $url);
+        $this->get('/agent-hosting')->assertRedirect($url)->assertStatus(301); // live URL (owner 2026-12-18)
         $this->assertSame($url, app(PricingService::class)->groupUrl('agent'));
         $this->get('/')->assertOk()->assertSee($url, false)->assertSee('AI Agent VPS');
         $this->get(route('sitemap'))->assertOk()->assertSee($url, false);

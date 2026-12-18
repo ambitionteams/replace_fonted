@@ -57,6 +57,7 @@ return [
             'utm' => 'utm_source=ambitionhost&utm_medium=referral&utm_campaign=agent_vps',
             'prefix' => 'agent-',
             'note' => 'One-click setup on DeveloperJet; their price, billing and terms apply.',
+            'get_on_partner' => true, // "Get {plan}" opens the same plan size on DeveloperJet, not our cart (owner, 2026-12-18)
             'apps' => [
                 'n8n' => [['n8n', ['maple', 'aurora', 'edge', 'rise', 'boost', 'prime', 'power']]],
                 'Hermes' => [['hermes-cli', ['maple', 'aurora', 'edge', 'rise', 'boost']], ['hermes-workspace', ['aurora', 'edge', 'rise', 'boost', 'prime', 'power']]],

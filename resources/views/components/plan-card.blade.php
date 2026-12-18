@@ -66,9 +66,15 @@
             Renews at <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'renewal_per_unit' : 'renewal'" all-cycles class="font-semibold text-ink" /><span data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? $unit }}</span>. <x-tax-note />
         </p>
 
-        <x-add-to-cart :plan="$slug" :cycle="$cycle" :variant="$featured ? 'primary' : 'outline'" :class="$compact ? 'mt-4' : 'mt-6'">
-            Get {{ $plan['name'] }}
-        </x-add-to-cart>
+        @if ($partnerUrl = \App\Support\SetupLinks::getUrl($plan))
+            {{-- AI Agent VPS: bought on DeveloperJet, same plan size (owner, 2026-12-18) --}}
+            <x-ui.button :href="$partnerUrl" :variant="$featured ? 'primary' : 'outline'" size="lg" icon-right="arrow-up-right" target="_blank" rel="noopener" data-partner-get
+                :class="'w-full '.($compact ? 'mt-4' : 'mt-6')">Get {{ $plan['name'] }}<span class="sr-only"> on {{ config('ambition.setup_links.'.$plan['group'].'.partner') }} (opens in a new tab)</span></x-ui.button>
+        @else
+            <x-add-to-cart :plan="$slug" :cycle="$cycle" :variant="$featured ? 'primary' : 'outline'" :class="$compact ? 'mt-4' : 'mt-6'">
+                Get {{ $plan['name'] }}
+            </x-add-to-cart>
+        @endif
         <x-product.setup-links :plan="$plan" />
     </div>
 

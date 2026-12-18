@@ -73,8 +73,8 @@ class ThemeInstaller
         'array_map', 'array_filter', 'array_walk', 'array_walk_recursive', 'array_reduce', 'usort', 'uasort', 'uksort',
     ];
 
-    /** Static calls allowed in expressions (pure helpers). */
-    private const STATIC_ALLOW = '/^\\\\?(?:Illuminate\\\\Support\\\\)?(?:Str|Number)$/';
+    /** Static calls allowed in expressions (pure helpers; SetupLinks only reads config: partner links on plan cards). */
+    private const STATIC_ALLOW = '/^\\\\?(?:(?:Illuminate\\\\Support\\\\)?(?:Str|Number)|App\\\\Support\\\\SetupLinks)$/';
 
     /** Services a theme may resolve with app()/resolve(): the public data contracts. */
     private const SERVICE_ALLOW = '/^\\\\?App\\\\Services\\\\(?:Pricing\\\\PricingService|Brand\\\\BrandService|Brand\\\\ThemeManager)::class$/';

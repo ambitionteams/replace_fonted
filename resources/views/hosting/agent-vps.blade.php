@@ -1,4 +1,4 @@
-{{-- AI Agent VPS (/agent-hosting): self-managed VPS plans for AI agent and workflow tools. Copy: config('ambition.products.agent'),
+{{-- AI Agent VPS (/ai-vps; the live URL /agent-hosting 301s here): self-managed VPS plans for AI agent and workflow tools. Copy: config('ambition.products.agent'),
      prices: PricingService (group "agent"). The tools are independent open-source projects, linked to their own docs. --}}
 @php
     $copy = config('ambition.products.agent');

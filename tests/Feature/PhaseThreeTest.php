@@ -88,7 +88,7 @@ class PhaseThreeTest extends TestCase
     {
         $xml = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8')->getContent();
 
-        foreach (['/', '/hosting/shared', '/hosting/vps', '/agent-hosting', '/email', '/domains', '/domains/transfer', '/contact', '/privacy'] as $path) {
+        foreach (['/', '/hosting/shared', '/hosting/vps', '/ai-vps', '/email', '/domains', '/domains/transfer', '/contact', '/privacy'] as $path) {
             $this->assertStringContainsString('<loc>'.url($path).'</loc>', $xml, $path);
         }
         foreach (['/cart', '/login', '/dashboard', '/domains/check', '/shared-hosting', '/ai-hosting'] as $path) {

@@ -34,8 +34,9 @@ Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // 3
 Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.managed-vps');
 // AI Hosting is retired (owner, 2026-12-12): the old URL 301s to the AI Agent VPS page.
 Route::get('/ai-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.ai-hosting');
-Route::view('/agent-hosting', 'hosting.agent-vps')->name('hosting.agent');
-Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency'); // Agency hosting (owner, 2026-12-10; was retired, now sold again)   // AI Agent VPS (live URL kept: ambitionhost.in/agent-hosting)
+Route::get('/agent-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.agent-hosting'); // live ambitionhost.in URL (owner 2026-12-18: page now /ai-vps)
+Route::view('/ai-vps', 'hosting.agent-vps')->name('hosting.agent'); // AI Agent VPS (nav: AI VPS)
+Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency'); // Agency hosting (owner, 2026-12-10; was retired, now sold again)
 Route::view('/email', 'products.email')->name('email');
 Route::view('/email/google-workspace', 'products.workspace')->name('email.workspace');
 Route::view('/offers', 'pages.offers')->name('offers');
