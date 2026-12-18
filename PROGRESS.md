@@ -311,8 +311,8 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   (permissions via the `admin.services.*` / `admin.domains.*` wildcards). Test `tests/Feature/Admin/CancelDeleteRenameTest.php`.
 - Docs (owner's facts): domain transfer 5 to 7 days; refunds = refund policy page; backups daily, latest 7 days kept; cancel = support ticket;
   DNS / nameserver changes within about 24 hours; email storage per plan (5 / 10 / 50 GB per mailbox, Workspace 30 GB).
-- Open: the live `/dashboard/transfers` 500 is not reproduced locally (pages, imported rows and mail failure all handled); needs the
-  `storage/logs/laravel.log` error line from the server. Note: WordPress plan specs still say 14 / 30 restore points (owner says 7 days).
+- Fixed: the live `/dashboard/transfers` 500 (log: `getKey() on string`) = a client with active domains but no active service; `ServiceTransfers::transferable()` merged into an empty Eloquent collection. Now `toBase()`; `TransferPageDomainsOnlyTest`.
+  Note: WordPress plan specs still say 14 / 30 restore points (owner says 7 days).
 
 ### Help docs for clients (owner, 2026-12-18)
 - `/docs` (index: category tiles) + `/docs/{slug}` (sidebar, steps, notes, prev/next, "Still need help?"): 14 guides in `config/docs.php`

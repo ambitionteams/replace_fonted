@@ -42,9 +42,9 @@ class ServiceTransfers
     /** Items the user may send: active services and active domains. Keys look like "service:12" / "domain:4". */
     public function transferable(User $user): Collection
     {
-        $services = $user->services()->where('status', 'active')->latest('id')->get()
+        $services = $user->services()->where('status', 'active')->latest('id')->get()->toBase()
             ->mapWithKeys(fn (Service $s) => ['service:'.$s->id => $this->label($s)]);
-        $domains = $user->domains()->where('status', 'active')->orderBy('name')->get()
+        $domains = $user->domains()->where('status', 'active')->orderBy('name')->get()->toBase()
             ->mapWithKeys(fn (Domain $d) => ['domain:'.$d->id => 'Domain — '.$d->name]);
 
         return $services->merge($domains);
