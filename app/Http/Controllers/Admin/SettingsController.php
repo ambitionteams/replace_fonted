@@ -29,6 +29,7 @@ class SettingsController extends Controller
             'emailVerification' => \App\Support\EmailVerification::required(),
             'mcp' => [
                 'enabled' => \App\Support\Mcp::enabled(),
+                'actions' => \App\Support\Mcp::actionsEnabled(),
                 'endpoint' => \App\Support\Mcp::endpoint(),
                 'connections' => \App\Models\McpToken::connected()->count(),
                 'clients' => \App\Models\McpToken::connected()->distinct()->count('user_id'),
@@ -69,7 +70,11 @@ class SettingsController extends Controller
     {
         $on = $request->boolean('mcp_enabled');
         \App\Support\Mcp::set($on);
-        Audit::log('settings.mcp', null, ['on' => $on]);
+        $meta = ['on' => $on];
+        if ($request->has('mcp_actions')) { // off = every connection is read only (no changes, no payments)
+            \App\Support\Mcp::setActions($meta['actions'] = $request->boolean('mcp_actions'));
+        }
+        Audit::log('settings.mcp', null, $meta);
 
         return redirect()->to(route('admin.settings').'#mcp')->with('status', $on ? 'AI assistant access (MCP) is on for clients.' : 'AI assistant access (MCP) is switched off. Every AI app is refused until you switch it on.');
     }

@@ -31,7 +31,8 @@ class McpOAuthController extends Controller
             'authorization_servers' => [url('/')],
             'bearer_methods_supported' => ['header'],
             'resource_name' => config('ambition.brand').' client account',
-            'resource_documentation' => route('docs.show', 'ai-assistants'),
+            'resource_documentation' => route('mcp.page'),
+            'scopes_supported' => ['account', ...array_keys(Mcp::SCOPES)],
         ]);
     }
 
@@ -46,7 +47,7 @@ class McpOAuthController extends Controller
             'grant_types_supported' => ['authorization_code', 'refresh_token'],
             'code_challenge_methods_supported' => ['S256'],
             'token_endpoint_auth_methods_supported' => ['none'],
-            'scopes_supported' => ['account:read'],
+            'scopes_supported' => ['account', ...array_keys(Mcp::SCOPES)],
         ]);
     }
 
@@ -119,7 +120,10 @@ class McpOAuthController extends Controller
             'state' => is_string($state) ? mb_substr($state, 0, 500) : null, 'user' => $user->id, 'at' => now()->timestamp,
         ]);
 
-        return view('mcp.authorize', ['client' => $client, 'host' => parse_url($redirect, PHP_URL_HOST) ?: $redirect]);
+        return view('mcp.authorize', [
+            'client' => $client, 'host' => parse_url($redirect, PHP_URL_HOST) ?: $redirect,
+            'scopes' => Mcp::SCOPES, 'never' => Mcp::NEVER, 'actions' => Mcp::actionsEnabled(),
+        ]);
     }
 
     /** POST: Allow / Deny. Uses only the request saved in the session by authorize(). */
@@ -139,12 +143,14 @@ class McpOAuthController extends Controller
             return redirect()->away(self::withQuery($saved['redirect'], array_filter($query + ['error' => 'access_denied'])));
         }
 
+        // The two optional rights are ticked here, once, by the client (owner 2026-12-18); unticked = not allowed.
+        $scopes = Mcp::cleanScopes($request->input('scopes'));
         $code = Str::random(64);
         McpAuthCode::create([
-            'code_hash' => hash('sha256', $code), 'mcp_client_id' => $client->id, 'user_id' => $user->id,
+            'code_hash' => hash('sha256', $code), 'mcp_client_id' => $client->id, 'user_id' => $user->id, 'scopes' => $scopes,
             'redirect_uri' => $saved['redirect'], 'code_challenge' => $saved['challenge'], 'expires_at' => now()->addMinutes(McpAuthCode::TTL_MINUTES),
         ]);
-        Audit::log('mcp.app_authorized', $user, ['app' => $client->name, 'client_id' => $client->client_id, 'redirect_host' => parse_url($saved['redirect'], PHP_URL_HOST)]);
+        Audit::log('mcp.app_authorized', $user, ['app' => $client->name, 'client_id' => $client->client_id, 'redirect_host' => parse_url($saved['redirect'], PHP_URL_HOST), 'rights' => $scopes]);
 
         return redirect()->away(self::withQuery($saved['redirect'], array_filter(['code' => $code] + $query)));
     }
@@ -184,7 +190,7 @@ class McpOAuthController extends Controller
             return $this->oauthError('invalid_grant', 'The account is not available.');
         }
 
-        $token = new McpToken(['user_id' => $code->user_id, 'mcp_client_id' => $code->mcp_client_id, 'name' => $code->client->name]);
+        $token = new McpToken(['user_id' => $code->user_id, 'mcp_client_id' => $code->mcp_client_id, 'name' => $code->client->name, 'scopes' => Mcp::cleanScopes($code->scopes)]);
 
         return $this->issue($token);
     }
@@ -215,7 +221,7 @@ class McpOAuthController extends Controller
 
         return $this->json([
             'access_token' => $access, 'token_type' => 'Bearer', 'expires_in' => McpToken::OAUTH_ACCESS_MINUTES * 60,
-            'refresh_token' => $refresh, 'scope' => 'account:read',
+            'refresh_token' => $refresh, 'scope' => Mcp::scopeString((array) $token->scopes),
         ]);
     }
 

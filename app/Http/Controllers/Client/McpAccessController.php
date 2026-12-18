@@ -32,6 +32,8 @@ class McpAccessController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:60'],
             'expires' => ['required', 'in:'.implode(',', array_keys(self::EXPIRY_DAYS))],
+            'scopes' => ['nullable', 'array'],
+            'scopes.*' => ['string', 'in:'.implode(',', array_keys(Mcp::SCOPES))],
         ]);
         $user = $request->user();
         if ($user->mcpTokens()->whereNull('mcp_client_id')->active()->count() >= self::MAX_PERSONAL) {
@@ -40,8 +42,9 @@ class McpAccessController extends Controller
         $plain = McpToken::newSecret();
         $token = $user->mcpTokens()->create([
             'name' => strip_tags($data['name']), 'token_hash' => McpToken::hash($plain), 'expires_at' => now()->addDays((int) $data['expires']),
+            'scopes' => Mcp::cleanScopes($data['scopes'] ?? []),
         ]);
-        Audit::log('mcp.token_created', $token, ['name' => $token->name, 'expires_at' => $token->expires_at->toDateString()]);
+        Audit::log('mcp.token_created', $token, ['name' => $token->name, 'expires_at' => $token->expires_at->toDateString(), 'rights' => $token->scopes]);
 
         return $this->page($request, $plain);
     }
@@ -63,6 +66,9 @@ class McpAccessController extends Controller
             'connections' => $request->user()->mcpTokens()->connected()->with('client')->latest('id')->get(),
             'newToken' => $newToken,
             'expiry' => self::EXPIRY_DAYS,
+            'scopes' => Mcp::SCOPES,
+            'never' => Mcp::NEVER,
+            'actions' => Mcp::actionsEnabled(),
         ]);
     }
 }

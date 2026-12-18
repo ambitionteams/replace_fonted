@@ -65,6 +65,11 @@ Route::view('/about', 'pages.about')->name('about');
 Route::get('/contact', [ContactController::class, 'show'])->name('contact');
 Route::get('/docs', [\App\Http\Controllers\DocsController::class, 'index'])->name('docs');
 Route::get('/docs/{slug}', [\App\Http\Controllers\DocsController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('docs.show');
+// MCP pages (owner 2026-12-18): landing + one guide per AI app, each its own route so it is in the sitemap.
+Route::get('/mcp-server', [\App\Http\Controllers\McpPageController::class, 'index'])->name('mcp.page');
+foreach (array_keys(config('mcp_guides.guides', [])) as $mcpGuide) {
+    Route::get('/mcp-server/'.$mcpGuide, [\App\Http\Controllers\McpPageController::class, 'guide'])->defaults('slug', $mcpGuide)->name('mcp.guide.'.$mcpGuide);
+}
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1,contact.store')->name('contact.store');
 Route::view('/status', 'pages.status')->name('status');
 Route::view('/terms', 'legal.terms')->name('legal.terms');

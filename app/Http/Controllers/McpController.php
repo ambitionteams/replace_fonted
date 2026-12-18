@@ -19,16 +19,24 @@ class McpController extends Controller
         if (json_last_error() !== JSON_ERROR_NONE) {
             return response()->json(McpServer::error(null, -32700, 'Parse error.'), 400);
         }
-        $reply = (new McpServer($request->user()))->handle($message);
+        $reply = (new McpServer($request->user(), $request->attributes->get('mcp_token')))->handle($message);
 
         return $reply === null
             ? response('', 202)
             : response()->json($reply, 200, ['Cache-Control' => 'no-store'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    /** No server-to-client stream: GET / DELETE are not offered (MCP Streamable HTTP allows 405). */
-    public function notAllowed(): Response
+    /**
+     * No server-to-client stream: GET / DELETE are not offered (MCP Streamable HTTP allows 405). A person who opens the
+     * address in a browser is sent to the MCP page instead.
+     */
+    public function notAllowed(Request $request): Response|\Illuminate\Http\RedirectResponse
     {
+        $accept = (string) $request->header('Accept');
+        if ($request->isMethod('GET') && str_contains($accept, 'text/html') && ! str_contains($accept, 'text/event-stream')) {
+            return redirect()->route('mcp.page');
+        }
+
         return response('', 405, ['Allow' => 'POST']);
     }
 }

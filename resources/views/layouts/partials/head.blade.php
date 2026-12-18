@@ -10,6 +10,7 @@
     @endphp
     <title>{{ $seoTitle }}</title>
     <meta name="description" content="{{ $seoDescription }}">
+    @if (! empty($keywords))<meta name="keywords" content="{{ $keywords }}">@endif
     <link rel="canonical" href="{{ $canonical }}">
     @if (! empty($noindex))<meta name="robots" content="noindex">@endif
     <meta name="theme-color" content="#ffffff">

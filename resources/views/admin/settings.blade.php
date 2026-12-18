@@ -108,13 +108,17 @@
         <x-ui.card id="mcp" class="scroll-mt-24" :padding="false">
             <x-ui.card.header border>
                 <x-ui.card.title>AI assistants (MCP) for clients</x-ui.card.title>
-                <x-ui.card.description>Clients connect Claude, ChatGPT, Cursor and other AI apps to read their own account (read only) at {{ $mcp['endpoint'] }}. Switch it off in an emergency: every AI app is refused at once and connections come back when you switch it on.</x-ui.card.description>
+                <x-ui.card.description>Clients connect Claude, ChatGPT, Cursor and other AI apps to their own account at {{ $mcp['endpoint'] }}. Switch it off in an emergency: every AI app is refused at once and connections come back when you switch it on. AI apps can never get an auth (EPP) code, delete or cancel anything, or see passwords.</x-ui.card.description>
             </x-ui.card.header>
             <x-ui.card.content class="grid gap-4 pt-6">
                 <form method="POST" action="{{ route('admin.settings.mcp') }}" class="flex flex-wrap items-center justify-between gap-4" novalidate>
                     @csrf @method('PUT')
                     <input type="hidden" name="mcp_enabled" value="0">
-                    <x-ui.switch name="mcp_enabled" value="1" id="s-mcp" :checked="$mcp['enabled']" label="Allow AI assistant access (MCP)" :description="$mcp['enabled'] ? 'On: clients can connect.' : 'Off: /mcp refuses every request.'" />
+                    <div class="grid gap-4">
+                        <x-ui.switch name="mcp_enabled" value="1" id="s-mcp" :checked="$mcp['enabled']" label="Allow AI assistant access (MCP)" :description="$mcp['enabled'] ? 'On: clients can connect.' : 'Off: /mcp refuses every request.'" />
+                        <input type="hidden" name="mcp_actions" value="0">
+                        <x-ui.switch name="mcp_actions" value="1" id="s-mcp-actions" :checked="$mcp['actions']" label="Allow actions (changes and payments)" :description="$mcp['actions'] ? 'On: AI apps can change nameservers / DNS, renew, open tickets, VPS power, and pay or change details when the client ticked it.' : 'Off: every AI app is read only.'" />
+                    </div>
                     <x-ui.button variant="outline" icon="check">Save</x-ui.button>
                 </form>
                 <p class="text-sm">{{ $mcp['connections'] }} active {{ \Illuminate\Support\Str::plural('connection', $mcp['connections']) }} from {{ $mcp['clients'] }} {{ \Illuminate\Support\Str::plural('client', $mcp['clients']) }}.</p>

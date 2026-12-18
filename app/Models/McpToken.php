@@ -25,7 +25,7 @@ class McpToken extends Model
 
     protected function casts(): array
     {
-        return ['expires_at' => 'datetime', 'refresh_expires_at' => 'datetime', 'last_used_at' => 'datetime', 'revoked_at' => 'datetime'];
+        return ['scopes' => 'array', 'expires_at' => 'datetime', 'refresh_expires_at' => 'datetime', 'last_used_at' => 'datetime', 'revoked_at' => 'datetime'];
     }
 
     public static function hash(string $plain): string

@@ -10,7 +10,7 @@ class DocsTest extends TestCase
 {
     public function test_docs_index_and_every_article_render(): void
     {
-        $this->get('/')->assertOk()->assertSee(route('docs'), false)->assertSee(route('docs.show', 'ai-assistants'), false)->assertSee('AI assistants (MCP)');
+        $this->get('/')->assertOk()->assertSee(route('docs'), false)->assertSee(route('mcp.page'), false)->assertSee('AI assistants (MCP)');
         $index = $this->get(route('docs'))->assertOk()->assertSee('Help docs');
 
         foreach (config('docs.articles') as $slug => $article) {
