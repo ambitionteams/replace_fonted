@@ -304,6 +304,11 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Client sidebar, homepage copy, transfer code mail failure (owner, 2026-12-18)
+- Client sidebar: "Billing" and "My VPS". Homepage: 10,000+ websites (`ambition.trust`). Footer: servers in India, USA, Canada, Europe and Singapore.
+- Homepage comparison cards: no strikethrough; the "Also:" line lists what we offer too (Apache, other locations, weekly backups, international cards).
+- `/dashboard/transfers` 500: the 6-digit `transfer_in` code mail threw when SMTP failed. `TransferController::sendCode()` now catches + `report()`s it and shows a plain error (nothing saved); `TransferMailFailureTest`. SMTP must work (Admin > Settings > SMTP) for codes to go out.
+
 ### Domain mapping: API details of the chosen account + dismissible notifications (owner, 2026-12-16)
 - `/{admin}/domains/mapping/{domain}`: choosing a registrar account in "Registrar account (API)" opens its API details right below
   (`[data-reg-panel]`, `initRegistrarPanels` in `ui-kit.js`): API user / username / IP filled in, keys blank (= keep, never echoed).

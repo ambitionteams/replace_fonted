@@ -48,7 +48,7 @@ class ClientPortalTest extends BillingTestCase
             ->assertSee('Unpaid invoices')->assertSee('Pay now')->assertSee('Open tickets')
             ->assertSee('Slow site')->assertSee('myshop.in')
             // Shell: sidebar sections, global search, cart, notifications, order CTA
-            ->assertSee('VPS &amp; cloud servers', false)->assertSee('Security &amp; 2FA', false)
+            ->assertSee('My VPS')->assertSee('Security &amp; 2FA', false)
             ->assertSee('Search services, domains, invoices, tickets')->assertSee('Order new service')
             ->assertSee('popovertarget="client-notifications"', false)->assertSee('AR')
             ->assertSee('noindex', false);

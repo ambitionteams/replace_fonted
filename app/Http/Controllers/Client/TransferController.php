@@ -22,6 +22,9 @@ class TransferController extends Controller
 {
     private const PENDING = 'transfer.pending';
 
+    /** Shown when the code email could not go out (owner 2026-12-18: this was a 500 error when the mail server refused it). */
+    private const MAIL_FAILED = 'We could not send the code email right now, so nothing was changed. Please try again in a few minutes, or open a support ticket and our team will move it for you.';
+
     public function __construct(private readonly ServiceTransfers $transfers, private readonly OneTimeCode $codes) {}
 
     public function index(Request $request): View
@@ -80,7 +83,9 @@ class TransferController extends Controller
             ]);
         }
 
-        $this->codes->send($to, 'transfer_in', ['from' => $user->email, 'label' => $this->transfers->label($item)]);
+        if (! $this->sendCode($to, ['from' => $user->email, 'label' => $this->transfers->label($item)])) {
+            return redirect()->route('dashboard.transfers')->withInput()->with('error', self::MAIL_FAILED);
+        }
         $request->session()->put(self::PENDING, [
             'item' => $data['item'],
             'label' => $this->transfers->label($item),
@@ -133,7 +138,9 @@ class TransferController extends Controller
         if ($wait = $this->codes->waitSeconds($to, 'transfer_in')) {
             return redirect()->to(route('dashboard.transfers').'#confirm')->with('error', "Please wait {$wait} seconds before asking for another code.");
         }
-        $this->codes->send($to, 'transfer_in', ['from' => $request->user()->email, 'label' => $pending['label']]);
+        if (! $this->sendCode($to, ['from' => $request->user()->email, 'label' => $pending['label']])) {
+            return redirect()->to(route('dashboard.transfers').'#confirm')->with('error', self::MAIL_FAILED);
+        }
 
         return redirect()->to(route('dashboard.transfers').'#confirm')->with('status', "We sent a new code to {$to->email}.");
     }
@@ -171,6 +178,20 @@ class TransferController extends Controller
         $ok = $this->transfers->cancel($transfer, $request->user());
 
         return redirect()->route('dashboard.transfers')->with($ok ? 'status' : 'error', $ok ? 'Transfer cancelled.' : 'This transfer can no longer be cancelled.');
+    }
+
+    /** Emails the recipient their code; a mail failure is reported to the team log instead of a 500 page. */
+    private function sendCode(User $to, array $context): bool
+    {
+        try {
+            $this->codes->send($to, 'transfer_in', $context);
+
+            return true;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return false;
+        }
     }
 
     private function recipient(array $pending): ?User

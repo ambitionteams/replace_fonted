@@ -118,21 +118,21 @@
             <x-art.speed-visualizer class="w-full" />
             <ul class="grid gap-3 sm:grid-cols-2">
                 @foreach ([
-                    ['Web server', 'zap', 'LiteSpeed Enterprise with LSCache', 'Apache', 'var(--color-amber-strong)'],
-                    ['Storage', 'hard-drive', 'NVMe Gen4 SSD in RAID-10', 'SATA SSD', 'var(--color-cobalt)'],
-                    ['Server location', 'map-pin', 'India', 'Often the US or Europe', 'var(--color-rose)'],
-                    ['Account isolation', 'boxes', 'CloudLinux limits per account', 'One busy site slows all', 'var(--color-violet)'],
-                    ['Malware protection', 'shield-check', 'Imunify360, real-time scanning', 'Paid add-on', 'var(--color-emerald-strong)'],
-                    ['Backups', 'archive-restore', 'JetBackup, self-service restore', 'Weekly, or paid', 'var(--color-cyan)'],
-                    ['Payments', 'badge-indian-rupee', 'UPI, RuPay, net banking', 'International cards only', 'var(--color-indigo)'],
-                    ['Support', 'headset', 'Engineers in India, Hindi and English', 'Outsourced chat', 'var(--color-cobalt-hover)'],
-                ] as [$row, $icon, $us, $them, $colour])
+                    ['Web server', 'zap', 'LiteSpeed Enterprise with LSCache', ['Also', 'Apache'], 'var(--color-amber-strong)'],
+                    ['Storage', 'hard-drive', 'NVMe Gen4 SSD in RAID-10', ['Others', 'SATA SSD'], 'var(--color-cobalt)'],
+                    ['Server location', 'map-pin', 'India', ['Also', 'USA, Canada, Europe and Singapore'], 'var(--color-rose)'],
+                    ['Account isolation', 'boxes', 'CloudLinux limits per account', ['Others', 'One busy site slows all'], 'var(--color-violet)'],
+                    ['Malware protection', 'shield-check', 'Imunify360, real-time scanning', ['Others', 'Paid add-on'], 'var(--color-emerald-strong)'],
+                    ['Backups', 'archive-restore', 'JetBackup, self-service restore', ['Also', 'Weekly backups'], 'var(--color-cyan)'],
+                    ['Payments', 'badge-indian-rupee', 'UPI, RuPay, net banking', ['Also', 'International cards'], 'var(--color-indigo)'],
+                    ['Support', 'headset', 'Engineers in India, Hindi and English', ['Others', 'Outsourced chat'], 'var(--color-cobalt-hover)'],
+                ] as [$row, $icon, $us, [$label, $them], $colour])
                     <li class="tile flex gap-3 p-4" style="--tile: {{ $colour }}">
                         <span class="tile-chip size-9" aria-hidden="true"><x-lucide :name="$icon" class="size-4.5" /></span>
                         <span class="min-w-0">
                             <span class="block text-xs font-medium text-ink-soft">{{ $row }}</span>
                             <span class="mt-0.5 block text-sm font-semibold leading-snug text-ink">{{ $us }}</span>
-                            <span class="mt-1 block text-xs text-ink-soft"><span class="sr-only">Typical budget host: </span><span aria-hidden="true">Others: </span><s class="decoration-ink-soft/40">{{ $them }}</s></span>
+                            <span class="mt-1 block text-xs text-ink-soft">@if ($label === 'Others')<span class="sr-only">Typical budget host: </span><span aria-hidden="true">Others: </span>@else Also: @endif{{ $them }}</span>
                         </span>
                     </li>
                 @endforeach

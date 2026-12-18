@@ -24,8 +24,8 @@ return [
     ],
 
     'trust' => [
-        'clients' => '5,000+',
-        'websites' => '5,000+ active websites',
+        'clients' => '10,000+',
+        'websites' => '10,000+ active websites',
         'datacenter' => 'Indian Data Center',
         'stack' => 'LiteSpeed + NVMe',
         'security' => 'Imunify360',
