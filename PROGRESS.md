@@ -304,6 +304,13 @@ New account / new developer: read `CLAUDE.md`, then **`docs/SRS.md`** (requireme
   `--products`, service passwords with `WHMCS_CC_ENCRYPTION_HASH` (`WhmcsCrypt`). Owner guide: **`docs/WHMCS-MIGRATION.md`**.
 - Known gap: Proxmox VNC console needs a websocket proxy (power + password reset work; VNC works on Virtualizor / SolusVM).
 
+### Help docs for clients (owner, 2026-12-18)
+- `/docs` (index: category tiles) + `/docs/{slug}` (sidebar, steps, notes, prev/next, "Still need help?"): 14 guides in `config/docs.php`
+  (account, ordering, invoices + renewals, wallet, register / manage / transfer domain, EPP code, cPanel hosting, business email, VPS,
+  security, account-to-account transfers, support). `DocsController`, views `docs/*`, footer Company > Help docs, `DocsTest`.
+- Owner to confirm (not written as fact yet): domain registration / transfer timings, refunds beyond the policy page, backup retention,
+  cancellation flow (today: billing ticket), VPS OS list, mailbox storage per plan, who adds MX records, migration steps.
+
 ### Client sidebar, homepage copy, transfer code mail failure (owner, 2026-12-18)
 - Client sidebar: "Billing" and "My VPS". Homepage: 10,000+ websites (`ambition.trust`). Footer: servers in India, USA, Canada, Europe and Singapore.
 - Homepage comparison cards: no strikethrough; the "Also:" line lists what we offer too (Apache, other locations, weekly backups, international cards).

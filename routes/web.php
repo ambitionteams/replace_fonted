@@ -62,6 +62,8 @@ Route::get('/domains/check', [DomainController::class, 'check'])->middleware('th
 // Company, support & legal
 Route::view('/about', 'pages.about')->name('about');
 Route::get('/contact', [ContactController::class, 'show'])->name('contact');
+Route::get('/docs', [\App\Http\Controllers\DocsController::class, 'index'])->name('docs');
+Route::get('/docs/{slug}', [\App\Http\Controllers\DocsController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('docs.show');
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1,contact.store')->name('contact.store');
 Route::view('/status', 'pages.status')->name('status');
 Route::view('/terms', 'legal.terms')->name('legal.terms');
