@@ -18,6 +18,9 @@ final class Audit
     {
         try {
             $request = request();
+            if ($staff = Impersonation::current()) {
+                $meta['by_staff'] = $staff['id']; // done by staff signed in as this client
+            }
             AuditLog::create([
                 'user_id' => $userId ?? Auth::id(),
                 'action' => $action,

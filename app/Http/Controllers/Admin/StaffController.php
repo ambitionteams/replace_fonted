@@ -3,12 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Mail\StaffInviteMail;
 use App\Models\StaffRole;
 use App\Models\User;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -54,10 +55,15 @@ class StaffController extends Controller
         Audit::log('staff.added', $user, ['email' => $email, 'role' => $role->slug, 'new_account' => $user->wasRecentlyCreated]);
 
         if ($invite) {
-            Password::sendResetLink(['email' => $email]);
+            try {
+                Mail::to($email)->send(new StaffInviteMail($user->name, $email, $role->name));
+            } catch (\Throwable $e) {
+                report($e);
+                $invite = false;
+            }
         }
 
-        return back()->with('status', "{$email} added as {$role->name}.".($invite ? ' A link to set their password was emailed.' : '').' They sign in at the staff login and must turn on two-factor sign-in.');
+        return back()->with('status', "{$email} added as {$role->name}.".($invite ? ' We emailed them how to choose a password (Forgot password? on the staff login page, no link).' : '').' They sign in at the staff login and must turn on two-factor sign-in.');
     }
 
     public function update(Request $request, User $user): RedirectResponse

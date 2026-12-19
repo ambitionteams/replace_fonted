@@ -15,7 +15,7 @@ class EnsureEmailVerified
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (\App\Support\EmailVerification::pendingFor($user)) {
+        if (\App\Support\EmailVerification::pendingFor($user) && ! \App\Support\Impersonation::active()) {
             if ($request->isMethod('GET')) {
                 redirect()->setIntendedUrl($request->fullUrl());
             }

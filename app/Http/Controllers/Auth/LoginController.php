@@ -197,11 +197,26 @@ class LoginController extends Controller
 
     public function destroy(Request $request): RedirectResponse
     {
+        if (\App\Support\Impersonation::active()) {
+            return $this->backToAdmin($request); // staff signed in as a client go back to the admin, not out
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('home');
+    }
+
+    /** Ends "Log in as client": the staff member is signed in again and lands on that client's admin page. */
+    public function backToAdmin(Request $request): RedirectResponse
+    {
+        $clientId = \App\Support\Impersonation::current()['client'] ?? null;
+        $staff = \App\Support\Impersonation::stop($request);
+        if (! $staff) {
+            return redirect()->route('admin.login')->with('status', 'Please sign in again.');
+        }
+
+        return redirect()->route($clientId ? 'admin.clients.show' : 'admin.dashboard', $clientId ? [$clientId] : [])->with('status', 'Back in the admin.');
     }
 
     private function complete(Request $request, User $user, bool $remember, bool $admin = false): RedirectResponse

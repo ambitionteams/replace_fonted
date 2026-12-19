@@ -323,6 +323,17 @@ class ClientController extends Controller
         return redirect()->to(route('admin.clients.show', $user).'#security')->with('status', "Login email changed from {$old} to {$new}.");
     }
 
+    /** Log in as client (owner 2026-12-19): staff open the client's own client area, e.g. to fix the billing address. */
+    public function loginAs(Request $request, User $user): RedirectResponse
+    {
+        if (! \App\Support\Impersonation::canTarget($user)) {
+            return back()->with('error', 'Only an open client account can be opened this way.');
+        }
+        \App\Support\Impersonation::start($request, $request->user(), $user);
+
+        return redirect()->route('dashboard')->with('status', 'You are now signed in as '.$user->name.'.');
+    }
+
     /** Switch a client's email two-step sign-in on or off (e.g. the client lost access to the mailbox). */
     public function twoFactor(Request $request, User $user, \App\Services\Auth\TwoFactor $twoFactor): RedirectResponse
     {

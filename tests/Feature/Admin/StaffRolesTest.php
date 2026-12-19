@@ -233,8 +233,15 @@ class StaffRolesTest extends BillingTestCase
         $this->assertSame(['clients.view', 'tickets.view'], $role->grants());
         $this->post(route('admin.staff.roles.store'), ['name' => 'Bad', 'permissions' => ['root.everything']])->assertSessionHasErrors('permissions.0');
 
-        // A new staff member on that role (password link emailed).
+        // A new staff member on that role (invite emailed: no link).
         $this->post(route('admin.staff.store'), ['name' => 'Asha', 'email' => 'Asha@Example.in', 'staff_role_id' => $role->id])->assertSessionHas('status');
+        // No password typed: a branded invite (no link, no password) tells them to use Forgot password? (owner 2026-12-19).
+        Mail::assertSent(\App\Mail\StaffInviteMail::class, function (\App\Mail\StaffInviteMail $mail) {
+            $text = $mail->render();
+
+            return $mail->hasTo('asha@example.in') && str_contains($text, 'Forgot password?') && str_contains($text, config('ambition.brand'))
+                && ! str_contains($text, 'Laravel') && ! str_contains($text, 'http');
+        });
         $asha = User::where('email', 'asha@example.in')->sole();
         $this->assertSame(['staff', $role->id], [$asha->role, $asha->staff_role_id]);
         $this->assertTrue($asha->isStaff());

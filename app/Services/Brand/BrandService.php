@@ -99,7 +99,8 @@ class BrandService
         }
 
         // Things derived from the brand: outgoing mail sender name and our GST state (GSTIN prefix).
-        config(['mail.from.name' => config('ambition.brand')]);
+        // app.name too, so nothing (a framework mail or page) ever says "Laravel" when APP_NAME is left at its default.
+        config(['mail.from.name' => config('ambition.brand'), 'app.name' => config('ambition.brand')]);
         $gstin = strtoupper((string) config('ambition.gstin'));
         if (! env('AMBITION_GST_STATE') && preg_match('/^\d{2}/', $gstin)) {
             config(['billing.seller_state' => substr($gstin, 0, 2)]);

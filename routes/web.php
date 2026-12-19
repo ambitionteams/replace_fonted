@@ -110,6 +110,7 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::post('/back-to-admin', [LoginController::class, 'backToAdmin'])->name('impersonation.stop');
 
     // 6-digit email code (sent at sign-up), required before checkout by the `email.code` middleware
     Route::get('/verify-email', [EmailVerificationController::class, 'show'])->name('verify-email');
@@ -282,6 +283,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
     Route::put('/clients/{user}', [Admin\ClientController::class, 'update'])->middleware('staff:admin')->whereNumber('user')->name('clients.update');
     // Only staff change a client's login email or switch their two-step sign-in (owner rule 2026-12-12; audited).
     Route::put('/clients/{user}/email', [Admin\ClientController::class, 'email'])->middleware(['staff:admin', 'throttle:20,1,admin.clients.email'])->whereNumber('user')->name('clients.email');
+    // Log in as client (owner 2026-12-19, like WHMCS): opens the client's own client area; permission clients.login_as.
+    Route::post('/clients/{user}/login-as', [Admin\ClientController::class, 'loginAs'])->middleware('throttle:20,1,admin.clients.login-as')->whereNumber('user')->name('clients.login-as');
     Route::put('/clients/{user}/two-factor', [Admin\ClientController::class, 'twoFactor'])->middleware(['staff:admin', 'throttle:20,1,admin.clients.two-factor'])->whereNumber('user')->name('clients.two-factor');
     // Permanent log of service / domain transfers between client accounts (read-only).
     Route::get('/transfers', [Admin\TransferController::class, 'index'])->middleware('staff:support,billing')->name('transfers');

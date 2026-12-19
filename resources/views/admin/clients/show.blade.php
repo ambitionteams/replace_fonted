@@ -24,6 +24,12 @@
         <span class="text-sm">{{ $client->email }} · joined {{ $client->created_at->format('j M Y') }}</span>
     </div>
     <x-slot:actions>
+        @if ($staff->hasPermission('clients.login_as') && \App\Support\Impersonation::canTarget($client))
+            <form method="POST" action="{{ route('admin.clients.login-as', $client) }}" data-confirm="Log in as {{ $client->name }}? You leave the admin until you press Back to admin. Passwords, two-step and transfers stay locked.">
+                @csrf
+                <x-ui.button variant="outline" icon="log-in">Log in as client</x-ui.button>
+            </form>
+        @endif
         @if ($staff->hasPermission('wallet.topup'))<x-ui.button variant="outline" icon="wallet" href="#wallet">Wallet</x-ui.button>@endif
         @if ($staff->hasPermission('tickets.reply') && $client->role === 'client')<x-ui.button variant="outline" icon="life-buoy" :href="route('admin.tickets.create', ['client' => $client->id])">Open ticket</x-ui.button>@endif
         @if ($staff->hasPermission('orders.manage') && $client->role === 'client')
@@ -251,7 +257,7 @@
 
         @if ($staff->hasPermission('clients.edit'))
             <x-ui.card as="section" title="Access" description="Role and whether the account can sign in.">
-                <form method="POST" action="{{ route('admin.clients.update', $client) }}" class="grid gap-4" novalidate>
+                <form method="POST" action="{{ route('admin.clients.update', $client) }}" class="grid gap-4" novalidate autocomplete="off">
                     @csrf @method('PUT')
                     <x-ui.field name="role" id="c-role" label="Role" type="select" :options="\App\Models\User::ROLES" :value="$client->role" />
                     <x-ui.field name="status" id="c-status" label="Account" type="select" :options="['active' => 'Active', 'inactive' => 'Inactive', 'closed' => 'Closed (cannot log in)']" :value="$client->status" />

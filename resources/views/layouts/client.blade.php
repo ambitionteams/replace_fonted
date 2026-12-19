@@ -36,6 +36,7 @@
     <script>try { if (localStorage.getItem('ah_sidebar') === 'collapsed') document.documentElement.setAttribute('data-sidebar-collapsed', ''); } catch (e) {}</script>
 </head>
 <body class="portal-glow min-h-screen bg-cloud font-sans text-ink-soft print:bg-paper">
+    @include('partials.impersonation-bar')
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-cobalt focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
 
     {{-- ============================== SIDEBAR (icon rail on lg, sheet below lg) ============================== --}}

@@ -20,6 +20,7 @@ return [
         'Clients' => [
             'clients.view' => 'View clients and their profile',
             'clients.edit' => 'Edit client account status',
+            'clients.login_as' => 'Log in as a client (open their client area)',
         ],
         'Orders' => [
             'orders.view' => 'View orders',
@@ -158,6 +159,7 @@ return [
         'admin.clients.update' => 'clients.edit',
         'admin.clients.email' => 'clients.edit',
         'admin.clients.two-factor' => 'clients.edit',
+        'admin.clients.login-as' => 'clients.login_as',
         'admin.transfers' => 'clients.view',
         'admin.transfers.show' => 'clients.view',
         'admin.transfers.approve' => 'clients.edit',   // completes a different-currency transfer (new currency + renewal price)
