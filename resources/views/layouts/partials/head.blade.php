@@ -3,7 +3,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @php
-        $seoTitle = (isset($title) ? $title.' | ' : '').config('ambition.brand');
+        // "Page | Brand", unless the page title already names the brand or the suffix would push it past 60 characters.
+        $seoBrand = config('ambition.brand');
+        $seoTitle = ! isset($title) ? $seoBrand
+            : (str_contains($title, $seoBrand) || mb_strlen($title) + mb_strlen($seoBrand) + 3 > 60 ? $title : $title.' | '.$seoBrand);
         $seoDescription = $description ?? config('ambition.seo.description');
         $seoImage = asset($ogImage ?? config('ambition.seo.og_image'));
         $canonical = $canonical ?? url()->current();

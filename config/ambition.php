@@ -165,7 +165,8 @@ return [
         // Live chat hours (ambitionhost.in/support).
         'chat_hours' => '9:00 am to 11:59 pm IST',
         'hours' => 'Support tickets 24/7. WhatsApp support 9:00 am to 11:59 pm IST; sales Monday to Saturday, 9 am to 6 pm IST.',
-        'reply_time' => 'We reply to sales enquiries within 4 working hours.',
+        // Same as the live sales page: 30 minutes during business hours.
+        'reply_time' => 'We aim to reply within 30 minutes during business hours.',
         // Where new contact-form enquiries are emailed (they are always stored in the `inquiries` table).
         'inquiry_recipient' => env('AMBITION_INQUIRY_EMAIL', env('AMBITION_SALES_EMAIL', 'sales@ambitionhost.com')),
         'languages' => 'Hindi and English',
@@ -423,6 +424,7 @@ return [
             ],
             'menu' => 'Our server team runs your VPS',
             'seo_title' => 'Fully Managed VPS Hosting: cPanel, LiteSpeed, Server Team',
+            'seo_description' => 'Add a management plan to any VPS: our server team installs cPanel & WHM with LiteSpeed, applies security updates and watches your server.',
             'headline' => 'Managed VPS hosting, worry-free.',
             'intro' => 'Managed VPS is not a separate server: pick any of our VPS plans and add a management plan. Our server team installs cPanel & WHM with LiteSpeed, sets everything up, applies security updates and watches the server for you.',
             'includes' => [
@@ -497,10 +499,10 @@ return [
                 ['building-2', 'Business applications', 'ERP, CRM, accounting and internal tools on a private server.'],
                 ['code', 'Development and testing', 'Docker, CI runners and staging environments with root access.'],
             ],
-            'menu' => '39 Linux VPS plans in USA, India, Canada and Europe',
-            'seo_title' => 'Cloud VPS Hosting: 39 Linux VPS Plans in 4 Locations',
+            'menu' => '53 Linux VPS plans in USA, India, Canada and Europe',
+            'seo_title' => 'Cloud VPS Hosting: 53 Linux VPS Plans in 4 Locations',
             'headline' => 'Cloud power, your way.',
-            'intro' => 'From small development projects to demanding cloud workloads: 39 Linux VPS plans across USA, India, Canada and Europe, from 1 vCPU and 2 GB to 20 vCPU and 96 GB.',
+            'intro' => 'From small development projects to demanding cloud workloads: 53 Linux VPS plans across USA, India, Canada and Europe, from 1 vCPU and 2 GB to 20 vCPU and 96 GB.',
             // Plan sections of /hosting/vps, in the live order. 'options' = slug prefix => toggle label (one option = no toggle).
             'series' => [
                 'developer' => [
@@ -526,6 +528,12 @@ return [
                     'intro' => 'Higher-memory Linux VPS with NVMe storage for production apps, multiple services and demanding projects. Pick USA or India.',
                     'options' => ['vps-biz-usa-' => 'USA', 'vps-biz-in-' => 'India'],
                     'note' => 'All 7 plans include NVMe storage and a 1 Gbps network port.',
+                ],
+                'business-ssd' => [
+                    'title' => 'Business SSD VPS', 'icon' => 'hard-drive',
+                    'intro' => 'The same higher-memory sizes as Business NVMe on SSD storage, for a lower monthly price. Pick USA or India.',
+                    'options' => ['vps-bizssd-usa-' => 'USA', 'vps-bizssd-in-' => 'India'],
+                    'note' => 'All 7 plans include SSD storage and a 1 Gbps network port.',
                 ],
             ],
             // Every VPS is self-managed. The vps-managed plans add a control panel and our server team to any VPS.
@@ -568,7 +576,7 @@ return [
         // /hosting/agency (owner, 2026-12-10): cPanel accounts for an agency's clients; plans + prices in ambition_pricing (group agency).
         'agency' => [
             'menu' => 'cPanel accounts for every client site',
-            'seo_title' => 'Agency Hosting: cPanel Accounts for Every Client, NVMe and Guaranteed Resources',
+            'seo_title' => 'Agency Hosting: cPanel for Every Client, NVMe, WHM',
             'headline' => 'Agency hosting for every client you take on.',
             'intro' => 'Give each client their own cPanel account with guaranteed CPU and memory, on fast NVMe storage. Start with 20 to 160 accounts and add more as your agency grows.',
             'plans_intro' => 'Every plan includes the cPanel accounts shown, with a paid upgrade up to the listed total. Billed monthly; prices update with the currency you choose.',
@@ -592,6 +600,7 @@ return [
         'agent' => [
             'menu' => 'Your own VPS for n8n, Hermes Agent and OpenClaw',
             'seo_title' => 'AI Agent VPS Hosting: Run n8n, Hermes Agent and OpenClaw',
+            'seo_description' => 'Self-managed Linux VPS with full root access for AI agents and automation: run n8n, Hermes Agent or OpenClaw on servers sized for them.',
             'eyebrow' => 'Infrastructure for your next idea',
             'headline' => 'Your agents. Your workflows. Your own VPS.',
             'intro' => 'Self-managed Linux VPS plans with full root access, sized for AI agents and automation tools like n8n, Hermes Agent and OpenClaw. Pick the CPU, memory and storage you need and install the stack you choose.',
@@ -712,7 +721,7 @@ return [
     */
     'cta' => [
         'home' => ['Launch your website today.', 'Free migration from your current host, a 30-day money-back guarantee and an invoice with every payment.', 'See hosting plans', 'Talk to sales'],
-        'shared' => ['Move your site to faster hosting today.', 'Our engineers migrate your site for free. Every plan has a 30-day money-back guarantee.', 'See premium plans', 'Talk to sales'],
+        'shared' => ['Move your site to faster hosting today.', 'Our engineers migrate your site for free, and every plan has a 30-day money-back guarantee.', 'See premium plans', 'Talk to sales'],
         'unlimited' => ['Get your first website online today.', 'Pick a plan, add a domain and start building. Upgrade to premium hosting any time.', 'See unlimited plans', 'Talk to sales'],
         'wordpress' => ['Give your WordPress site a faster home.', 'LiteSpeed Cache, staging and daily backups from day one, and a free move from your current host.', 'See WordPress plans', 'Talk to sales'],
         'cloud' => ['Room to grow, without running a server.', 'Guaranteed CPU and memory with cPanel, managed by our team. We move your site for free.', 'See cloud plans', 'Talk to sales'],
@@ -883,7 +892,7 @@ return [
         ['Where are your servers located?', 'In an Indian data center, so your visitors in India get lower latency and your data stays in the country.'],
         ['Which payment methods do you accept?', 'UPI, RuPay, Visa, Mastercard and net banking for INR payments, and international cards for USD. Every payment comes with an invoice.'],
         ['Do you migrate websites for free?', 'Yes. Our team moves your files, databases and email from your current host at no cost on every hosting plan.'],
-        ['Is there a money-back guarantee?', 'Yes. Hosting plans come with a 30-day money-back guarantee. Domain registrations are non-refundable once registered. See our refund policy for details.'],
+        ['Is there a money-back guarantee?', 'Yes. Shared (Premium and Unlimited) and Cloud hosting come with a 30-day money-back guarantee for new customers. VPS, Agency hosting and domain registrations are non-refundable. See our refund policy for details.'],
         ['Can I pay in US dollars?', 'Yes. Use the currency switch at the top of any page and every price updates to USD.'],
     ],
 ];

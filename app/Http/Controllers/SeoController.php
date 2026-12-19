@@ -38,6 +38,10 @@ class SeoController extends Controller
         };
 
         $urls = array_map(fn ($name) => ['loc' => route($name), 'priority' => $priority($name)], self::publicRoutes());
+        // Help articles (/docs/{slug}) have a parameter, so the route list above leaves them out.
+        foreach (array_keys(config('docs.articles', [])) as $slug) {
+            $urls[] = ['loc' => route('docs.show', $slug), 'priority' => '0.5'];
+        }
 
         // The XML declaration is added here, not in the view: with short_open_tag=On (common on shared
         // hosting) Blade would treat "<?xml" as a PHP block.

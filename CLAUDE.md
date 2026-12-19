@@ -247,6 +247,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 - Product pages add `<x-product.schema group="..." />` (Product/AggregateOffer priced by `PricingService`) and `<x-product.faq-section>` (FAQPage).
 - JSON-LD is printed with `{!! \App\Support\JsonLd::encode($data) !!}` (it adds `@context`), never multi-line `@json()`.
   Never type `'@context'` in a Blade file: Laravel 12.75+ compiles it as a directive even inside an echo (`JsonLdTest` guards this).
+- The head partial adds " | Brand" to a title only when the result stays within 60 characters and the title does not already name the brand; keep meta descriptions at 70-160 characters (product pages may set `seo_description`). Help articles `/docs/{slug}` are added to the sitemap from `config('docs.articles')`.
+- Page facts must agree everywhere (owner 2026-12-19): money-back = 30 days on Shared (Premium / Unlimited) and Cloud only (VPS, Agency, domains non-refundable); migration is free; support tickets 24/7, Support WhatsApp 9:00 am to 11:59 pm IST, sales Monday to Saturday 9 am to 6 pm IST, reply within 30 minutes in business hours; two WhatsApp numbers only (support / sales, each with its own "Hello … Team," text).
 - `/sitemap.xml` and `/robots.txt` are dynamic routes; there is no static `public/robots.txt`. Outside production robots disallows everything.
 
 ## 6. Design system: "Daylight & Cobalt" (bright, airy light UI)
@@ -403,7 +405,7 @@ resources/themes/{default,cloud-pro}/     bundled themes (theme.json + screensho
 tests/Feature/{Vps/VpsControlTest,Admin/ThemeTest}.php
 
 # Phase 7: live catalogue, VPS finder, cart + coupons
-config/ambition_pricing.php `$live()`      live monthly + yearly prices (ambitionhost.in); `$vpsSeries` = the 39 live VPS plans;
+config/ambition_pricing.php `$live()`      live monthly + yearly prices (ambitionhost.in); `$vpsSeries` = the 53 live VPS plans (Business SSD added 2026-12-19);
                                   groups unlimited, shared (Premium), wordpress, cloud, vps, vps-managed, agent, agency, ai, email, workspace
                                   (reseller, optimised VPS, SSL are retired: seeder deactivates them, URLs 301 to cloud / vps;
                                   agency is sold again since 2026-12-10 at /hosting/agency, linked in the footer; primary nav like the live site:

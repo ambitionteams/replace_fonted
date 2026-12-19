@@ -196,7 +196,7 @@ class CurrencyTest extends BillingTestCase
         $this->assertStringNotContainsString('₹', strip_tags(substr($addons, strpos($addons, 'Optional add-ons'), 4000)));
 
         // A bulk total is the per-domain price times the quantity in every currency.
-        $each = $pricing->convertedAmounts(641)['USD'];
+        $each = $pricing->convertedAmounts(675)['USD'];
         $this->withUnencryptedCookie('ah_currency', 'USD')->get(route('offers'))->assertSee($pricing->format(round($each * 5, 2), 'USD'));
     }
 }

@@ -1,5 +1,5 @@
 {{-- Wording copied as is from the live site (ambitionhost.in/terms.php). Brand and emails come from config. --}}
-@extends('layouts.document', ['title' => 'Terms of Service', 'updated' => 'April 2026', 'art' => ['icon' => 'file-text', 'tone' => 'var(--color-cobalt)', 'points' => ['User agreement', 'Payments & billing', 'Prohibited content', 'Data & backups', '30-day guarantee'], 'stamp' => '18+ to register', 'stampIcon' => 'user-check', 'note' => 'Read before you buy', 'noteIcon' => 'book-open-check'], 'intro' => 'Our commitment to transparency and fairness. Please read these terms carefully before using our services.'])
+@extends('layouts.document', ['title' => 'Terms of Service', 'description' => 'The terms for using '.config('ambition.brand').' hosting, domains and VPS: your account, payments and billing, allowed content, backups and refunds.', 'updated' => 'April 2026', 'art' => ['icon' => 'file-text', 'tone' => 'var(--color-cobalt)', 'points' => ['User agreement', 'Payments & billing', 'Prohibited content', 'Data & backups', '30-day guarantee'], 'stamp' => '18+ to register', 'stampIcon' => 'user-check', 'note' => 'Read before you buy', 'noteIcon' => 'book-open-check'], 'intro' => 'Our commitment to transparency and fairness. Please read these terms carefully before using our services.'])
 
 @php $brand = config('ambition.brand'); @endphp
 
@@ -85,7 +85,7 @@
 <p>If you don&apos;t pay the invoice after 7 days of the due date, your service will be terminated and all data will be deleted. You may dispute an invoice with {{ $brand }} prior to its due date. If you have any questions about a charge on your account, you may reach out to the billing department for assistance. Opening a dispute with your credit card company or initiating a chargeback is a violation of this agreement, and may incur an additional $75 chargeback fee.</p>
 
 <h2>Money-Back Guarantee</h2>
-<p>{{ $brand }} provides a 30-day money-back guarantee for shared, premium, and VPS accounts. The following are eligibility requirements for the money-back guarantee. Customers must meet all eligibility requirements in order to be awarded a refund as per our money-back guarantee.</p>
+<p>{{ $brand }} provides a 30-day money-back guarantee for Shared (Premium &amp; Unlimited) and Cloud Hosting accounts. VPS, Agency Hosting and domains are non-refundable, as set out in our Refund Policy. The following are eligibility requirements for the money-back guarantee. Customers must meet all eligibility requirements in order to be awarded a refund as per our money-back guarantee.</p>
 <ul>
     <li>You have not been a customer of {{ $brand }} in the past.</li>
     <li>Abuse or misuse has not occurred on your service (see Account Security and {{ $brand }} Systems, CPU, Bandwidth, and Disk Usage).</li>

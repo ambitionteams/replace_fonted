@@ -26,10 +26,32 @@ class CatalogueTest extends TestCase
             ['shared-starter', 59, 708, 708], ['shared-plus', 199, 2388, 2388], ['shared-pro', 269, 3228, 3228],
             ['cloud-power', 249, 2988, 2988], ['cloud-ultra', 375, 4500, 4500],
             ['vps-dev-usa-spark', 428, 5136, 5136], ['vps-dev-in-spark', 522, 6264, 6264], ['vps-biz-in-edge', 1249, 14988, 14988],
-            ['vps-ca-maple', 599, 7188, 7188], ['vps-eu-std-essential', 841, 10092, 10092], ['vps-eu-pro-infinity', 14139, 169668, 169668],
+            ['vps-ca-maple', 599, 7188, 7188], ['vps-eu-std-essential', 891, 10692, 10692], ['vps-eu-pro-infinity', 14439, 173268, 173268], ['vps-bizssd-usa-core', 825, 9900, 9900],
             ['managed-basic', 1500, 17988, 17988], ['managed-standard', 2000, 25188, 25188], ['managed-advanced', 3000, 35988, 35988],
             ['email-starter', 99, 713, 1188], ['email-professional', 199, 1433, 2388], ['email-enterprise', 299, 2153, 3588],
         ];
+    }
+
+    /** Owner 2026-12-19: the live-catalogue migration adds new plans / TLDs and moves only prices staff have not edited. */
+    public function test_live_catalogue_migration_keeps_admin_edited_prices(): void
+    {
+        $plan = fn (string $slug) => \App\Models\HostingPlan::where('slug', $slug)->first();
+        $monthly = fn (string $slug) => (float) $plan($slug)->prices()->where('currency_code', 'INR')->where('billing_cycle', 'monthly')->value('price');
+        // The server as it was: old seed prices, one price edited by staff, no Business SSD plans, no .ca.
+        $plan('vps-eu-std-essential')->prices()->where('currency_code', 'INR')->where('billing_cycle', 'monthly')->update(['price' => 841]);
+        $plan('vps-eu-pro-turbo')->prices()->where('currency_code', 'INR')->where('billing_cycle', 'monthly')->update(['price' => 6000]);
+        \App\Models\HostingPlan::where('slug', 'like', 'vps-bizssd-%')->get()->each(fn ($p) => $p->prices()->delete() || true)->each->delete();
+        \App\Models\DomainTld::where('tld', 'ca')->first()->delete();
+        \App\Models\DomainTld::where('tld', 'shop')->first()->prices()->where('currency_code', 'INR')->update(['register' => 149]);
+
+        (require database_path('migrations/2026_12_23_000001_sync_live_catalogue_2026_12_19.php'))->up();
+
+        $this->assertSame(891.0, $monthly('vps-eu-std-essential'));
+        $this->assertSame(6000.0, $monthly('vps-eu-pro-turbo'));
+        $this->assertSame(14, \App\Models\HostingPlan::where('slug', 'like', 'vps-bizssd-%')->count());
+        $this->assertSame(825.0, $monthly('vps-bizssd-usa-core'));
+        $this->assertEquals(1300, \App\Models\DomainTld::where('tld', 'ca')->first()->prices()->where('currency_code', 'INR')->value('register'));
+        $this->assertEquals(159, \App\Models\DomainTld::where('tld', 'shop')->first()->prices()->where('currency_code', 'INR')->value('register'));
     }
 
     public function test_plans_carry_the_live_monthly_and_yearly_prices(): void
@@ -48,7 +70,7 @@ class CatalogueTest extends TestCase
     public function test_the_live_lineup_has_every_plan(): void
     {
         $pricing = app(PricingService::class);
-        $counts = ['unlimited' => 4, 'shared' => 4, 'cloud' => 3, 'vps' => 39, 'vps-managed' => 3, 'email' => 3, 'workspace' => 1];
+        $counts = ['unlimited' => 4, 'shared' => 4, 'cloud' => 3, 'vps' => 53, 'vps-managed' => 3, 'email' => 3, 'workspace' => 1];
         foreach ($counts as $group => $n) {
             $this->assertCount($n, $pricing->plans($group), $group);
         }
@@ -65,7 +87,7 @@ class CatalogueTest extends TestCase
             ->assertSee('data-vps-option="vps-dev-in-"', false)->assertSee('data-vps-option="vps-eu-pro-"', false)
             ->assertSeeInOrder(['data-vps-track="vps-biz-in-"', 'hidden'], false)
             ->assertSee('Want cPanel &amp; WHM on your VPS?', false)->assertSee('Standard Managed');
-        $this->assertSame(39, substr_count($res->getContent(), '<article data-vps-card '));
+        $this->assertSame(53, substr_count($res->getContent(), '<article data-vps-card '));
         $this->assertNull(app(PricingService::class)->group('reseller'));
     }
 
@@ -84,7 +106,7 @@ class CatalogueTest extends TestCase
         $this->get(route('hosting.shared'))->assertOk()->assertSee('Premium hosting plans');
         $this->get(route('hosting.managed-vps'))->assertOk()->assertSee('Advanced Managed')->assertSee('Optional add-ons');
         $this->get(route('email.workspace'))->assertOk()->assertSee('Google Workspace Business Email');
-        $this->get(route('offers'))->assertOk()->assertSee('.com bulk pricing')->assertSee('₹571');
+        $this->get(route('offers'))->assertOk()->assertSee('.com bulk pricing')->assertSee('₹599')->assertSee('₹675')->assertSee('Best value');
         $this->get(route('sales'))->assertOk()->assertSee('Talk to our sales team');
     }
 

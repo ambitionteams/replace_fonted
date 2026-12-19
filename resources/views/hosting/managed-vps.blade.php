@@ -2,7 +2,7 @@
     $copy = config('ambition.products.vps-managed');
     $pricing = app(\App\Services\Pricing\PricingService::class);
 @endphp
-@extends('layouts.app', ['title' => $copy['seo_title'], 'description' => $copy['intro']])
+@extends('layouts.app', ['title' => $copy['seo_title'], 'description' => $copy['seo_description'] ?? $copy['intro']])
 
 @section('content')
 <x-page-hero :title="$copy['headline']" :intro="$copy['intro']">

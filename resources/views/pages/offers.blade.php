@@ -38,8 +38,8 @@
                         <tbody>
                             @foreach ($offers['com_bulk'] as [$qty, $each])
                                 <tr class="border-b border-line transition-colors last:border-0 hover:bg-ice/60">
-                                    <th scope="row" class="px-6 py-3.5 font-semibold text-ink sm:px-7">{{ $qty }}{{ $loop->last ? '+' : '' }} .com</th>
-                                    <td class="px-4 py-3.5 font-semibold text-ink"><x-converted-price :amount="$each" /></td>
+                                    <th scope="row" class="px-6 py-3.5 font-semibold text-ink sm:px-7"><span class="inline-flex flex-wrap items-center gap-2">{{ $qty }}{{ $loop->last ? '+' : '' }} .com @if ($loop->last)<x-ui.badge variant="info" icon="tag">Best value</x-ui.badge>@endif</span></th>
+                                    <td class="px-4 py-3.5"><span @class(['inline-flex rounded-lg px-3 py-1 font-display text-lg font-bold', 'bg-indigo-tint text-indigo' => ! $loop->last, 'bg-indigo text-white' => $loop->last])><x-converted-price :amount="$each" /></span></td>
                                     <td class="px-4 py-3.5">
                                         @if ($loop->last)
                                             Depends on quantity

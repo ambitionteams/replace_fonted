@@ -15,9 +15,9 @@
 
 return [
     'landing' => [
-        'seo_title' => ':brand MCP Server: Manage Hosting, Domains and Billing with ChatGPT, Claude and AI Apps',
+        'seo_title' => ':brand MCP Server for ChatGPT, Claude and AI Apps',
         'title' => ':brand MCP server',
-        'description' => 'Connect ChatGPT, Claude, Claude Code, Cursor or VS Code to your :brand account with the :brand MCP server. Check domains, DNS, invoices and services, renew, open tickets and more in plain words. Free and secure.',
+        'description' => 'Connect ChatGPT, Claude, Cursor or VS Code to your :brand account with our MCP server. Check domains, DNS, invoices and hosting in plain words.',
         'keywords' => ':brand MCP, :brand MCP server, hosting MCP server, domain MCP server, MCP for web hosting, connect ChatGPT to hosting, Claude MCP hosting, ChatGPT MCP connector, manage domains with AI, AI DNS management, Model Context Protocol hosting India',
         'intro' => 'Manage your hosting, domains and billing by talking to an AI assistant. The :brand MCP server connects ChatGPT, Claude and other AI apps to your own :brand account through the open Model Context Protocol, so you can ask questions and get things done in plain words instead of clicking through menus.',
         'can' => [
@@ -73,7 +73,7 @@ return [
         'get-started' => [
             'title' => 'How to enable the :brand MCP server',
             'seo_title' => 'How to Enable the :brand MCP Server (Step by Step)',
-            'description' => 'Turn on AI access to your :brand account: the MCP server address, signing in with OAuth or a personal token, the optional payment and account-detail rights, and how to disconnect.',
+            'description' => 'Turn on AI access to your :brand account: the MCP server address, sign-in with OAuth or a personal token, optional rights and how to disconnect.',
             'keywords' => 'enable :brand MCP, :brand MCP setup, MCP server address, MCP personal token, AI access hosting account',
             'app' => 'Any AI app', 'icon' => 'rocket', 'colour' => 'cobalt', 'minutes' => 2,
             'intro' => 'Every :brand client account is ready for AI assistants. There is nothing to install: you add our MCP server address to your AI app and sign in.',
@@ -135,7 +135,7 @@ return [
         'claude' => [
             'title' => 'How to connect the :brand MCP server to Claude',
             'seo_title' => 'Connect :brand MCP to Claude (Web, Desktop and Mobile)',
-            'description' => 'Add :brand as a custom connector in Claude: paste the MCP server URL, sign in, and manage domains, DNS, invoices, tickets and hosting with Claude on the web, desktop and mobile.',
+            'description' => 'Add :brand as a custom connector in Claude: paste the MCP server URL, sign in, and manage domains, DNS, invoices and hosting on web, desktop or mobile.',
             'keywords' => ':brand Claude, Claude custom connector, Claude MCP connector, connect Claude to hosting, Claude remote MCP server, manage DNS with Claude',
             'app' => 'Claude', 'icon' => 'sparkles', 'colour' => 'amber', 'minutes' => 2,
             'intro' => 'Add :brand to Claude as a custom connector. It then works in Claude on the web, in the desktop app and on your phone.',

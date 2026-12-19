@@ -1,4 +1,4 @@
-@extends('layouts.app', ['title' => 'Contact Sales & Support', 'description' => 'Talk to '.config('ambition.brand').' sales, support and billing. 24/7 support tickets, WhatsApp and phone, invoices for Indian businesses.'])
+@extends('layouts.app', ['title' => 'Contact Sales & Support', 'description' => 'Talk to '.config('ambition.brand').' sales, support and billing. 24/7 support tickets, WhatsApp and email, invoices for Indian businesses.'])
 
 @php
     $c = config('ambition.contact');
@@ -97,7 +97,7 @@
                         <li>
                             <a href="tel:{{ preg_replace('/[^\d+]/', '', $c['phone']) }}" class="group -mx-2 flex items-start gap-3 rounded-lg p-2 transition-colors hover:bg-cloud">
                                 <x-lucide name="phone" class="mt-0.5 text-cobalt" />
-                                <span><span class="block font-semibold text-ink group-hover:underline">Call us</span>9 am to 9 pm IST, Monday to Saturday</span>
+                                <span><span class="block font-semibold text-ink group-hover:underline">Call us</span>{{ config('ambition.sales.hours') }}</span>
                             </a>
                         </li>
                     @endif

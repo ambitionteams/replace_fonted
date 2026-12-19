@@ -1,5 +1,5 @@
 {{-- Wording copied as is from the live site (ambitionhost.in/refund.php). Brand and emails come from config. --}}
-@extends('layouts.document', ['title' => 'Refund & Cancellation Policy', 'art' => ['title' => 'Refund policy', 'icon' => 'rotate-ccw', 'tone' => 'var(--color-emerald-strong)', 'points' => ['30-day guarantee', 'Eligibility is key', 'Non-refundable items', 'Cancellation requests', 'Processing time'], 'stamp' => '30-day money-back', 'stampIcon' => 'badge-check', 'note' => 'Refunds in 5-7 business days', 'noteIcon' => 'clock'], 'intro' => 'Our policy on refunds, cancellations, and our 30-day money-back guarantee.'])
+@extends('layouts.document', ['title' => 'Refund & Cancellation Policy', 'description' => 'Our 30-day money-back guarantee on shared and cloud hosting, the services that are non-refundable, and how to cancel a service before it renews.', 'art' => ['title' => 'Refund policy', 'icon' => 'rotate-ccw', 'tone' => 'var(--color-emerald-strong)', 'points' => ['30-day guarantee', 'Eligibility is key', 'Non-refundable items', 'Cancellation requests', 'Processing time'], 'stamp' => '30-day money-back', 'stampIcon' => 'badge-check', 'note' => 'Refunds in 5-7 business days', 'noteIcon' => 'clock'], 'intro' => 'Our policy on refunds, cancellations, and our 30-day money-back guarantee.'])
 
 @php $brand = config('ambition.brand'); @endphp
 
@@ -25,7 +25,7 @@
 <ul>
     <li><strong>VPS &amp; Agency Hosting</strong>: All services related to Virtual Private Servers (VPS) and Agency Hosting, including any associated add-ons, are strictly non-refundable.</li>
     <li><strong>Domain Name Registrations &amp; Renewals</strong>: Once a domain is registered, transferred, or renewed, the fee is non-refundable. Please double-check your domain name for typos before completing your purchase.</li>
-    <li><strong>Setup Fees &amp; Migration Fees</strong>: Any one-time fees for account setup or professional migration are non-refundable.</li>
+    <li><strong>Setup Fees</strong>: Any one-time fees for account setup are non-refundable. Website migration to us is free.</li>
     <li><strong>Dedicated IP Addresses</strong>: The cost of a dedicated IP address is non-refundable.</li>
     <li><strong>Software Licenses</strong>: Any third-party software licenses (e.g., cPanel, LiteSpeed) are non-refundable.</li>
 </ul>

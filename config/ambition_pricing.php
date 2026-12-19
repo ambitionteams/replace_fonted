@@ -63,14 +63,21 @@ $vpsSeries = [
     'biz-in' => ['vps-biz-in', 'Business NVMe VPS', 'India', ['Edge', 'Rise', 'Boost', 'Prime', 'Power', 'Ultra', 'Titan'], [
         [4, 8, 100, 'NVMe', 1249], [6, 12, 200, 'NVMe', 2099], [8, 16, 250, 'NVMe', 2849], [10, 24, 300, 'NVMe', 3849], [12, 32, 400, 'NVMe', 4899], [16, 48, 500, 'NVMe', 6699], [20, 64, '1 TB', 'NVMe', 9199],
     ]],
+    // Business SSD VPS (live since 2026-12): same sizes as Business NVMe, SSD storage, 1 Gbps port.
+    'bizssd-usa' => ['vps-bizssd-usa', 'Business SSD VPS', 'USA', ['Core', 'Swift', 'Stride', 'Force', 'Vanguard', 'Nexus', 'Quantum'], [
+        [4, 8, 100, 'SSD', 825], [6, 12, 200, 'SSD', 1450], [8, 16, 250, 'SSD', 2199], [10, 24, 300, 'SSD', 2961], [12, 32, 400, 'SSD', 3599], [16, 48, 500, 'SSD', 4797], [20, 64, '1 TB', 'SSD', 5799],
+    ]],
+    'bizssd-in' => ['vps-bizssd-in', 'Business SSD VPS', 'India', ['Core', 'Swift', 'Stride', 'Force', 'Vanguard', 'Nexus', 'Quantum'], [
+        [4, 8, 100, 'SSD', 991], [6, 12, 200, 'SSD', 1599], [8, 16, 250, 'SSD', 2197], [10, 24, 300, 'SSD', 2999], [12, 32, 400, 'SSD', 3798], [16, 48, 500, 'SSD', 5175], [20, 64, '1 TB', 'SSD', 7199],
+    ]],
     'ca' => ['vps-ca', 'Canada Cloud VPS', 'Canada', ['Maple', 'Aurora', 'Summit'], [
         [2, 4, 40, 'SSD', 599], [4, 6, 80, 'SSD', 1049], [4, 8, 120, 'SSD', 1499],
     ]],
     'eu-std' => ['vps-eu-std', 'Europe Cloud VPS, Standard', 'Europe', ['Essential', 'Advance', 'Growth', 'Elevate', 'Pinnacle', 'Zenith'], [
-        [4, 8, 100, 'SSD', 841], [6, 12, 100, 'NVMe', 1260], [8, 24, 150, 'NVMe', 2274], [12, 48, 200, 'NVMe', 4050], [16, 64, 250, 'NVMe', 5993], [18, 96, 300, 'NVMe', 7858],
+        [4, 8, 100, 'SSD', 891], [6, 12, 100, 'NVMe', 1360], [8, 24, 150, 'NVMe', 2424], [12, 48, 200, 'NVMe', 4250], [16, 64, 250, 'NVMe', 6243], [18, 96, 300, 'NVMe', 8158],
     ]],
     'eu-pro' => ['vps-eu-pro', 'Europe Cloud VPS, Pro', 'Europe', ['Pulse', 'Accelerate', 'Turbo', 'Velocity', 'Apex', 'Infinity'], [
-        [4, 8, 150, 'NVMe', 1999], [6, 12, 300, 'NVMe', 2828], [8, 24, 450, 'NVMe', 5008], [12, 48, 600, 'NVMe', 8409], [16, 64, 750, 'NVMe', 11299], [18, 96, 900, 'NVMe', 14139],
+        [4, 8, 150, 'NVMe', 1999], [6, 12, 300, 'NVMe', 2928], [8, 24, 450, 'NVMe', 5158], [12, 48, 600, 'NVMe', 8609], [16, 64, 750, 'NVMe', 11549], [18, 96, 900, 'NVMe', 14439],
     ]],
 ];
 $vpsPlans = [];
@@ -458,7 +465,8 @@ return [
     ],
     'domain_offers' => [
         'in_first_year' => 299,
-        'com_bulk' => [[1, 699], [5, 641], [10, 611], [15, 591], [20, 571]],
+        // Owner 2026-12-19: 1 / 5 / 10 / 20+ .com.
+        'com_bulk' => [[1, 699], [5, 675], [10, 649], [20, 599]],
     ],
 
     /*
@@ -477,19 +485,19 @@ return [
         'ai' => ['category' => 'tech', 'featured' => true, 'promo' => false, 'min_years' => 2, 'prices' => ['INR' => [7999, 7999, 7999]]],
         'net.in' => ['category' => 'india', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [599, 699, 699]]],
         'us' => ['category' => 'popular', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [499, 899, 749]]],
-        'co' => ['category' => 'popular', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [399, 3299, 3299]]],
+        'co' => ['category' => 'popular', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [599, 3299, 3299]]],
         'co.uk' => ['category' => 'popular', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [629, 1799, 1799]]],
         'me' => ['category' => 'popular', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [699, 1699, 1699]]],
         'info' => ['category' => 'popular', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [399, 1699, 1399]]],
         'biz' => ['category' => 'popular', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [599, 1099, 1099]]],
         'pro' => ['category' => 'popular', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [329, 2199, 2199]]],
         'io' => ['category' => 'tech', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [3299, 4199, 4199]]],
-        'tech' => ['category' => 'tech', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [399, 4999, 4999]]],
+        'tech' => ['category' => 'tech', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [449, 5299, 5299]]],
         'page' => ['category' => 'tech', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [799, 999, 999]]],
         'science' => ['category' => 'tech', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [899, 999, 999]]],
         'academy' => ['category' => 'tech', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [1099, 3800, 3500]]],
         'xyz' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [299, 1399, 1399]]],
-        'shop' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [149, 3999, 3999]]],
+        'shop' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [159, 3999, 3999]]],
         'site' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [199, 2499, 2499]]],
         'live' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [299, 2899, 2499]]],
         'top' => ['category' => 'new', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [299, 551, 551]]],
@@ -504,6 +512,10 @@ return [
         'cfd' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [149, 1539, 999]]],
         'pw' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [299, 1499, 1199]]],
         'tax' => ['category' => 'new', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [849, 5599, 5599]]],
+        // Added from the live price list on 2026-12-19.
+        'ca' => ['category' => 'popular', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [1300, 2200, 2100]]],
+        'health' => ['category' => 'new', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [1099, 6300, 6300]]],
+        'it' => ['category' => 'popular', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [2799, 2899, 2899]]],
         // Not on the live price list: kept from the earlier seed, confirm or remove in /admin/pricing.
         'org.in' => ['category' => 'india', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [349, 649, 649], 'USD' => [4.49, 7.99, 7.99]]],
         'firm.in' => ['category' => 'india', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [349, 649, 649], 'USD' => [4.49, 7.99, 7.99]]],
