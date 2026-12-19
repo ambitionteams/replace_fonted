@@ -54,17 +54,19 @@
 <section class="mt-6 grid grid-cols-1 gap-4 {{ $revCols }}" aria-label="Revenue">
     @foreach ($currencies as $code)
         @php
-            $now = (float) ($thisMonth[$code]->total ?? 0);
-            $before = (float) ($lastMonth[$code]->total ?? 0);
-            $open = $unpaid[$code] ?? null;
+            // All sales converted into this card's currency (owner 2026-12-19); what was billed in it is shown below.
+            $all = $combined[$code];
+            $now = $all['now'];
+            $before = $all['before'];
+            $billed = (float) ($thisMonth[$code]->total ?? 0);
             $change = $before > 0 ? round(($now - $before) / $before * 100) : null;
-            $points = $series[$code];
+            $points = $all['series'];
             $max = max(array_column($points, 'total')) ?: 0;
         @endphp
         <x-ui.card as="article" class="min-w-0" aria-labelledby="rev-{{ $code }}">
             <div class="flex flex-wrap items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <h2 id="rev-{{ $code }}" class="text-sm font-semibold text-ink-soft">Revenue this month · {{ $code }}</h2>
+                    <h2 id="rev-{{ $code }}" class="text-sm font-semibold text-ink-soft">Revenue this month · in {{ $code }}</h2>
                     <p class="price mt-1.5 font-display text-3xl font-bold leading-none text-ink"><x-money :amount="$now" :currency="$code" /></p>
                 </div>
                 @if ($change !== null)
@@ -75,10 +77,14 @@
             </div>
 
             <dl class="mt-4 grid grid-cols-3 gap-2 border-y border-line-sky py-3 text-xs">
-                <div class="min-w-0"><dt>Before tax</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$thisMonth[$code]->net ?? 0" :currency="$code" /></dd></div>
+                <div class="min-w-0"><dt>Before tax</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$all['net']" :currency="$code" /></dd></div>
                 <div class="min-w-0"><dt>Last month</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$before" :currency="$code" /></dd></div>
-                <div class="min-w-0"><dt>Unpaid ({{ $open->invoices ?? 0 }})</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$open->total ?? 0" :currency="$code" /></dd></div>
+                <div class="min-w-0"><dt>Unpaid ({{ $all['unpaid_count'] }})</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$all['unpaid']" :currency="$code" /></dd></div>
             </dl>
+            <p class="mt-2 text-xs" data-rev-billed>
+                @if (count($currencies) > 1)All currencies converted at today's rates. @endif
+                Billed in {{ $code }} this month: <span class="price font-semibold text-ink"><x-money :amount="$billed" :currency="$code" /></span> ({{ (int) ($thisMonth[$code]->invoices ?? 0) }} {{ \Illuminate\Support\Str::plural('invoice', (int) ($thisMonth[$code]->invoices ?? 0)) }})
+            </p>
 
             {{-- Single-series bar chart: paid revenue per month, current month highlighted; hover or focus a bar for the figure. --}}
             <figure class="mt-4">
@@ -97,7 +103,7 @@
                     @foreach ($points as $point)<span @class(['flex-1', 'font-bold text-ink' => $loop->last])>{{ $point['label'] }}</span>@endforeach
                 </div>
                 <table class="sr-only">
-                    <caption>Paid revenue in {{ $code }} per month</caption>
+                    <caption>Paid revenue, all currencies in {{ $code }}, per month</caption>
                     <thead><tr><th scope="col">Month</th><th scope="col">Revenue</th><th scope="col">Invoices</th></tr></thead>
                     <tbody>@foreach ($points as $point)<tr><th scope="row">{{ $point['month'] }}</th><td><x-money :amount="$point['total']" :currency="$code" /></td><td>{{ $point['invoices'] }}</td></tr>@endforeach</tbody>
                 </table>

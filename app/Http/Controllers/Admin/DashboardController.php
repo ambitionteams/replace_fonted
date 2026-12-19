@@ -14,7 +14,10 @@ use App\Services\Reports\SalesReport;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** Revenue per currency (never summed across currencies), workload and automation health. */
+/**
+ * Revenue, workload and automation health. Owner 2026-12-19: each revenue card shows ALL sales converted into its
+ * currency (rates from Admin > Pricing, currencies.exchange_rate), with the amount actually billed in that currency below.
+ */
 class DashboardController extends Controller
 {
     public function __invoke(Request $request): View
@@ -46,6 +49,37 @@ class DashboardController extends Controller
             }
         }
 
+        // Every currency's figures converted into each card's currency (amount / rate[from] * rate[to]).
+        $rates = collect(app(\App\Services\Pricing\PricingService::class)->currencies())->map(fn ($m) => (float) ($m['exchange_rate'] ?? 1) ?: 1.0)->all();
+        $thisMonth = $paid(now()->startOfMonth());
+        $lastMonth = $paid(now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth());
+        $unpaid = Invoice::billable()->where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency');
+        $sum = function ($rows, string $field, string $to) use ($rates): float {
+            $total = 0.0;
+            foreach ($rows as $from => $row) {
+                $total += (float) ($row->{$field} ?? 0) / ($rates[$from] ?? 1.0) * ($rates[$to] ?? 1.0);
+            }
+
+            return round($total, 2);
+        };
+        $combined = [];
+        foreach ($currencies as $code) {
+            $combined[$code] = [
+                'now' => $sum($thisMonth, 'total', $code),
+                'net' => $sum($thisMonth, 'net', $code),
+                'before' => $sum($lastMonth, 'total', $code),
+                'unpaid' => $sum($unpaid, 'total', $code),
+                'unpaid_count' => (int) $unpaid->sum('invoices'),
+                'series' => array_map(function ($i) use ($series, $currencies, $rates, $code) {
+                    $point = $series[$code][$i];
+                    $point['total'] = round(array_sum(array_map(fn ($from) => $series[$from][$i]['total'] / ($rates[$from] ?? 1.0) * ($rates[$code] ?? 1.0), $currencies)), 2);
+                    $point['invoices'] = array_sum(array_map(fn ($from) => $series[$from][$i]['invoices'], $currencies));
+
+                    return $point;
+                }, array_keys($series[$code])),
+            ];
+        }
+
         // Plan-wise sales + status report (blueprint §6), only for roles that see sales figures.
         $period = SalesReport::period($request->query('period'));
         $report = $request->user()->hasPermission('reports.view') ? app(SalesReport::class) : null;
@@ -56,9 +90,11 @@ class DashboardController extends Controller
             'salesStatus' => $report?->status() ?? [],
             'series' => $series,
             'newClients' => User::where('role', 'client')->where('created_at', '>=', now()->startOfMonth())->count(),
-            'thisMonth' => $paid(now()->startOfMonth()),
-            'lastMonth' => $paid(now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth()),
-            'unpaid' => Invoice::billable()->where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency'),
+            'thisMonth' => $thisMonth,
+            'lastMonth' => $lastMonth,
+            'unpaid' => $unpaid,
+            'combined' => $combined,
+            'defaultCurrency' => app(\App\Services\Pricing\PricingService::class)->defaultCurrency(),
             'overdue' => Invoice::billable()->where('status', 'unpaid')->whereDate('due_at', '<', today())->count(),
             'counts' => [
                 'clients' => User::where('role', 'client')->where('status', 'active')->count(),

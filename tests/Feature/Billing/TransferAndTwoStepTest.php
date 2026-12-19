@@ -232,7 +232,7 @@ class TransferAndTwoStepTest extends TestCase
         $domains = collect(['one.in', 'two.in', 'three.in'])->map(fn ($n) => Domain::create(['user_id' => $owner->id, 'name' => $n, 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 699]));
         $keys = array_merge(['service:'.$service->id], $domains->map(fn ($d) => 'domain:'.$d->id)->all());
 
-        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Select all (4)')->assertSee('name="items[]"', false);
+        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Select all shown')->assertSee('data-transfer-search', false)->assertSee('data-transfer-group="domain"', false)->assertSee('two.in')->assertSee('name="items[]"', false);
         $this->post(route('dashboard.transfers.store'), ['email' => 'buyer@client.in'])->assertSessionHasErrors('items');
 
         $this->post(route('dashboard.transfers.store'), ['items' => $keys, 'email' => 'buyer@client.in'])->assertRedirect(route('dashboard.transfers').'#confirm');

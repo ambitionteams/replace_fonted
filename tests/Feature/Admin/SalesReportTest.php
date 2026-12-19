@@ -142,4 +142,20 @@ class SalesReportTest extends BillingTestCase
         $this->actingAs(User::factory()->create());
         $this->get(route('admin.reports.sales'))->assertNotFound();
     }
+    public function test_revenue_cards_show_all_sales_converted_into_each_currency(): void
+    {
+        // Owner 2026-12-19: the USD / EUR cards are not empty when sales are in INR: every card converts all sales.
+        $this->invoice('INR', [['kind' => 'new_service', 'amount' => 100000]], now()->startOfMonth()->addHour());
+        $this->invoice('USD', [['kind' => 'new_service', 'amount' => 10]], now()->startOfMonth()->addHour());
+        $rates = collect(app(\App\Services\Pricing\PricingService::class)->currencies())->map(fn ($m) => (float) $m['exchange_rate']);
+        $inUsd = round(100000 / $rates['INR'] * $rates['USD'] + 10, 2);
+        $inInr = round(100000 + 10 / $rates['USD'] * $rates['INR'], 2);
+
+        $page = $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.dashboard'))->assertOk()
+            ->assertSee('Revenue this month · in USD')->assertSee('All currencies converted at today', false);
+        $html = $page->getContent();
+        $this->assertStringContainsString(app(\App\Services\Pricing\PricingService::class)->format($inUsd, 'USD', 2), $html);
+        $this->assertStringContainsString('Billed in USD this month', $html);
+        $this->assertStringContainsString(app(\App\Services\Pricing\PricingService::class)->format($inInr, 'INR', 2), $html);
+    }
 }

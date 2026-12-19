@@ -97,24 +97,67 @@
                         <x-ui.empty-state icon="package" title="Nothing to transfer yet" description="Only active services and domains can be transferred." />
                     @else
                         @php $ticked = (array) old('items', []); @endphp
-                        <fieldset class="grid gap-2" data-transfer-items>
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <legend class="text-sm font-semibold text-ink">What to transfer <span class="text-danger" aria-hidden="true">*</span></legend>
-                                @if ($items->count() > 1)
-                                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-cobalt"><input type="checkbox" class="ui-checkbox" data-select-all="transfer-item">Select all ({{ $items->count() }})</label>
-                                @endif
+                        @php
+                            $groups = [
+                                'service' => ['Hosting and services', 'server', $items->filter(fn ($n, $k) => str_starts_with($k, 'service:'))],
+                                'domain' => ['Domains', 'globe', $items->filter(fn ($n, $k) => str_starts_with($k, 'domain:'))->map(fn ($n) => \Illuminate\Support\Str::after($n, 'Domain — '))],
+                            ];
+                        @endphp
+                        {{-- Built for long lists (owner 2026-12-19): search, filter by type or "Selected", select what is shown, grouped, scrolls inside. --}}
+                        <fieldset class="grid gap-3" data-transfer-items>
+                            <legend class="text-sm font-semibold text-ink">What to transfer <span class="text-danger" aria-hidden="true">*</span></legend>
+                            <p class="-mt-1 text-sm">Tick one or more. They all go to the same account with one code.</p>
+
+                            <div class="overflow-hidden rounded-lg border border-line-sky">
+                                <div class="grid gap-3 border-b border-line-sky bg-ice/70 p-3">
+                                    <div class="relative">
+                                        <x-lucide name="search" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
+                                        <input type="search" data-transfer-search placeholder="Search by domain or plan name" aria-label="Search services and domains"
+                                               class="h-10 w-full rounded-[var(--radius-control)] border border-line-strong bg-paper pl-9 pr-3 text-sm text-ink focus:border-cobalt focus:outline-none focus:ring-2 focus:ring-cobalt/20">
+                                    </div>
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="inline-flex flex-wrap gap-1 rounded-lg bg-paper p-1 ring-1 ring-inset ring-line-sky" role="group" aria-label="Show">
+                                            @foreach (['all' => ['All', $items->count()], 'service' => ['Hosting', $groups['service'][2]->count()], 'domain' => ['Domains', $groups['domain'][2]->count()], 'selected' => ['Selected', null]] as $value => [$text, $n])
+                                                <button type="button" data-transfer-filter="{{ $value }}" aria-pressed="{{ $value === 'all' ? 'true' : 'false' }}"
+                                                        class="rounded-md px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink aria-pressed:bg-cobalt aria-pressed:text-white">
+                                                    {{ $text }} <span class="font-normal" @if ($value === 'selected') data-transfer-selected-n @endif>({{ $n ?? 0 }})</span>
+                                                </button>
+                                            @endforeach
+                                        </div>
+                                        <div class="flex items-center gap-3 text-sm">
+                                            <label class="inline-flex cursor-pointer items-center gap-2 font-semibold text-cobalt"><input type="checkbox" class="ui-checkbox" data-transfer-all><span data-transfer-all-label>Select all shown</span></label>
+                                            <button type="button" data-transfer-clear class="font-semibold text-ink-soft hover:text-danger hover:underline">Clear</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="max-h-[26rem] overflow-y-auto" data-transfer-list>
+                                    @foreach ($groups as $type => [$heading, $icon, $list])
+                                        @continue($list->isEmpty())
+                                        <section data-transfer-group="{{ $type }}">
+                                            <h3 class="sticky top-0 z-10 flex items-center gap-2 border-b border-line-sky bg-paper/95 px-4 py-2 text-xs font-semibold text-ink-strong backdrop-blur">
+                                                <x-lucide :name="$icon" class="size-4 text-cobalt" />{{ $heading }} <span class="font-normal text-ink-soft">({{ $list->count() }})</span>
+                                            </h3>
+                                            <ul class="divide-y divide-line-sky">
+                                                @foreach ($list as $key => $name)
+                                                    <li data-transfer-row data-type="{{ $type }}" data-name="{{ strtolower($name) }}">
+                                                        <label class="flex cursor-pointer items-center gap-3 px-4 py-2 text-sm hover:bg-ice has-[:checked]:bg-cobalt-tint">
+                                                            <input type="checkbox" name="items[]" value="{{ $key }}" class="ui-checkbox transfer-item" @checked(in_array($key, $ticked, true))>
+                                                            <span class="min-w-0 flex-1 truncate text-ink" title="{{ $name }}">{{ $name }}</span>
+                                                        </label>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        </section>
+                                    @endforeach
+                                    <p class="px-4 py-6 text-center text-sm" data-transfer-empty hidden>Nothing matches. Clear the search or pick another filter.</p>
+                                </div>
+
+                                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line-sky bg-ice/70 px-4 py-2.5 text-sm">
+                                    <span aria-live="polite"><strong class="text-ink" data-transfer-count>0</strong> of {{ $items->count() }} selected</span>
+                                    <span data-transfer-shown></span>
+                                </div>
                             </div>
-                            <p class="text-sm">Tick one or more. They all go to the same account with one code.</p>
-                            <ul class="max-h-80 divide-y divide-line-sky overflow-y-auto rounded-lg border border-line-sky">
-                                @foreach ($items as $key => $name)
-                                    <li><label class="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-ice">
-                                        <input type="checkbox" name="items[]" value="{{ $key }}" class="ui-checkbox transfer-item" @checked(in_array($key, $ticked, true))>
-                                        <x-lucide :name="str_starts_with($key, 'domain:') ? 'globe' : 'server'" class="size-4 shrink-0 text-cobalt" />
-                                        <span class="min-w-0 break-words text-ink">{{ $name }}</span>
-                                    </label></li>
-                                @endforeach
-                            </ul>
-                            <p class="text-sm" data-transfer-count aria-live="polite"></p>
                             @foreach (array_merge($errors->get('item'), $errors->get('items'), $errors->get('items.*') ? collect($errors->get('items.*'))->flatten()->all() : []) as $message)
                                 <p class="text-sm font-medium text-danger">{{ $message }}</p>
                             @endforeach
@@ -186,16 +229,49 @@
 (() => {
     const box = document.querySelector('[data-transfer-items]');
     if (!box) return;
-    const items = [...box.querySelectorAll('.transfer-item')];
-    const all = box.querySelector('[data-select-all]');
-    const count = box.querySelector('[data-transfer-count]');
+    const rows = [...box.querySelectorAll('[data-transfer-row]')];
+    const boxOf = (row) => row.querySelector('.transfer-item');
+    const search = box.querySelector('[data-transfer-search]');
+    const filters = [...box.querySelectorAll('[data-transfer-filter]')];
+    const all = box.querySelector('[data-transfer-all]');
+    let filter = 'all';
+
+    const shown = () => rows.filter((r) => !r.hidden);
     const update = () => {
-        const n = items.filter((i) => i.checked).length;
-        count.textContent = n ? n + (n === 1 ? ' item' : ' items') + ' selected.' : '';
-        if (all) { all.checked = n === items.length; all.indeterminate = n > 0 && n < items.length; }
+        const q = (search.value || '').trim().toLowerCase();
+        rows.forEach((r) => {
+            const okType = filter === 'all' || (filter === 'selected' ? boxOf(r).checked : r.dataset.type === filter);
+            r.hidden = !(okType && (!q || r.dataset.name.includes(q)));
+        });
+        box.querySelectorAll('[data-transfer-group]').forEach((g) => { g.hidden = !g.querySelector('[data-transfer-row]:not([hidden])'); });
+        const visible = shown();
+        const picked = rows.filter((r) => boxOf(r).checked).length;
+        const pickedVisible = visible.filter((r) => boxOf(r).checked).length;
+        box.querySelector('[data-transfer-empty]').hidden = visible.length > 0;
+        box.querySelector('[data-transfer-count]').textContent = picked;
+        box.querySelector('[data-transfer-selected-n]').textContent = '(' + picked + ')';
+        box.querySelector('[data-transfer-shown]').textContent = visible.length === rows.length ? '' : 'Showing ' + visible.length;
+        all.checked = visible.length > 0 && pickedVisible === visible.length;
+        all.indeterminate = pickedVisible > 0 && pickedVisible < visible.length;
+        all.disabled = visible.length === 0;
+        box.querySelector('[data-transfer-all-label]').textContent = 'Select all shown (' + visible.length + ')';
     };
-    all?.addEventListener('change', () => { items.forEach((i) => { i.checked = all.checked; }); update(); });
-    items.forEach((i) => i.addEventListener('change', update));
+
+    search.addEventListener('input', update);
+    search.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+    filters.forEach((b) => b.addEventListener('click', () => {
+        filter = b.dataset.transferFilter;
+        filters.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false'));
+        update();
+    }));
+    all.addEventListener('change', () => { shown().forEach((r) => { boxOf(r).checked = all.checked; }); update(); });
+    box.querySelector('[data-transfer-clear]').addEventListener('click', () => { rows.forEach((r) => { boxOf(r).checked = false; }); update(); });
+    rows.forEach((r) => boxOf(r).addEventListener('change', () => { if (filter !== 'selected') update(); else {
+        // In "Selected" keep an unticked row until the filter changes, so it does not jump away under the pointer.
+        const picked = rows.filter((x) => boxOf(x).checked).length;
+        box.querySelector('[data-transfer-count]').textContent = picked;
+        box.querySelector('[data-transfer-selected-n]').textContent = '(' + picked + ')';
+    } }));
     update();
 })();
 </script>
