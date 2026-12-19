@@ -38,9 +38,9 @@ class LoginAsClientTest extends TestCase
 
         // Client-only changes stay locked.
         $this->from(route('dashboard.account'))->put(route('dashboard.account.password'), ['current_password' => 'password', 'password' => 'NewPass123', 'password_confirmation' => 'NewPass123'])
-            ->assertRedirect(route('dashboard.account'))->assertSessionHas('error');
-        $this->post(route('dashboard.account.pin'))->assertSessionHas('error');
-        $this->post(route('dashboard.mcp.store'), ['name' => 'x'])->assertSessionHas('error');
+            ->assertRedirect(route('dashboard.account'))->assertSessionHas('warning');
+        $this->post(route('dashboard.account.pin'))->assertSessionHas('warning');
+        $this->post(route('dashboard.mcp.store'), ['name' => 'x'])->assertSessionHas('warning');
 
         // Logout (or Back to admin) returns to the client's admin page as the staff member.
         $this->post(route('logout'))->assertRedirect(route('admin.clients.show', $client));

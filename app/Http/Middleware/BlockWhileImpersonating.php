@@ -23,7 +23,7 @@ class BlockWhileImpersonating
     {
         if (! $request->isMethod('GET') && ! $request->isMethod('HEAD') && Impersonation::active()
             && $request->routeIs(...self::LOCKED)) {
-            return back()->with('error', 'Only the client can do this. You are signed in as the client from the admin.');
+            return back()->with('warning', 'Locked while you are signed in as the client: passwords, support PIN, two-step, AI access and transfers stay with the client. Set a new panel password from the admin service page (Product details) if needed.');
         }
 
         return $next($request);

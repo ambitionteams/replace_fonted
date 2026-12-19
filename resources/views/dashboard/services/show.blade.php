@@ -48,7 +48,7 @@
         <section aria-labelledby="h-panel-login" id="panel-login" class="mb-6 scroll-mt-24 rounded-xl border border-line-sky bg-paper px-5 py-4 shadow-[var(--shadow-card)] sm:px-6">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <h2 id="h-panel-login" class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="key-round" class="size-4 text-cobalt" />{{ $panelLabel }} login details</h2>
-                @unless ($panelLogin)
+                @unless ($panelLogin || \App\Support\Impersonation::active())
                     <form method="POST" action="{{ route('dashboard.services.panel-login', $service) }}#panel-login">
                         @csrf<x-ui.button size="sm" variant="secondary" icon="eye">Show login details</x-ui.button>
                     </form>
@@ -69,6 +69,8 @@
                     </div>
                 </dl>
                 <p class="mt-3 text-sm">Keep these private. Open the URL in your browser, or use them in FTP and other apps.</p>
+            @elseif (\App\Support\Impersonation::active())
+                <p class="mt-1 text-sm" data-panel-login-locked>Only the client can see the password. Staff set a new one from the admin service page (Product details).</p>
             @else
                 <p class="mt-1 text-sm">See your {{ $panelLabel }} address, username and password to log in directly.</p>
             @endif
