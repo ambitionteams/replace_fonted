@@ -108,7 +108,7 @@ class TransferAndTwoStepTest extends TestCase
         $buyer = User::factory()->billedIn()->create(['email' => 'buyer@client.in']);
         $service = $this->service($owner);
 
-        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Send a service or domain')
+        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Send services or domains')
             ->assertSee('AmbitionHost to AmbitionHost account transfer')->assertSee('It does not move a domain to another company or registrar.');
 
         // Live check of the email: unknown, own, staff and registered accounts.
@@ -220,5 +220,35 @@ class TransferAndTwoStepTest extends TestCase
         $this->assertSame('closed', \App\Models\Ticket::find($transfer->ticket_id)->status);
         $log = AuditLog::where('action', 'transfer.approved_by_staff')->firstOrFail();
         $this->assertSame(['INR', 'USD'], [$log->meta['old_currency'], $log->meta['new_currency']]);
+    }
+
+    public function test_several_services_and_domains_move_together_with_one_code(): void
+    {
+        // Owner 2026-12-19: tick many items, one code to the recipient, all move at once; a bad item is named.
+        Mail::fake();
+        $owner = User::factory()->billedIn()->create();
+        User::factory()->billedIn()->create(['email' => 'buyer@client.in']);
+        $service = $this->service($owner);
+        $domains = collect(['one.in', 'two.in', 'three.in'])->map(fn ($n) => Domain::create(['user_id' => $owner->id, 'name' => $n, 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 699]));
+        $keys = array_merge(['service:'.$service->id], $domains->map(fn ($d) => 'domain:'.$d->id)->all());
+
+        $this->actingAs($owner)->get(route('dashboard.transfers'))->assertOk()->assertSee('Select all (4)')->assertSee('name="items[]"', false);
+        $this->post(route('dashboard.transfers.store'), ['email' => 'buyer@client.in'])->assertSessionHasErrors('items');
+
+        $this->post(route('dashboard.transfers.store'), ['items' => $keys, 'email' => 'buyer@client.in'])->assertRedirect(route('dashboard.transfers').'#confirm');
+        Mail::assertSent(OneTimeCodeMail::class, 1);
+        Mail::assertSent(OneTimeCodeMail::class, fn ($m) => str_starts_with($m->context['label'], '4 items: ') && str_contains($m->context['label'], 'three.in'));
+        $this->get(route('dashboard.transfers'))->assertSee('4 items: ');
+        $this->post(route('dashboard.transfers.confirm'), ['code' => $this->lastCode('transfer_in')])->assertSessionHas('status', fn ($m) => str_contains($m, 'two.in') && str_contains($m, 'are now in buyer@client.in'));
+
+        $buyer = User::where('email', 'buyer@client.in')->sole();
+        $this->assertSame(4, ServiceTransfer::where('status', 'accepted')->count());
+        $this->assertSame($buyer->id, $service->fresh()->user_id);
+        $domains->each(fn ($d) => $this->assertSame($buyer->id, $d->fresh()->user_id));
+
+        // An item that cannot go is named and nothing is sent.
+        $mine = Domain::create(['user_id' => $owner->id, 'name' => 'four.in', 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 699]);
+        $this->post(route('dashboard.transfers.store'), ['items' => ['domain:'.$mine->id, 'domain:'.$domains[0]->id], 'email' => 'buyer@client.in'])->assertSessionHasErrors('item');
+        Mail::assertSent(OneTimeCodeMail::class, 1);
     }
 }

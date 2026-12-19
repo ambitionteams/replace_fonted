@@ -73,7 +73,7 @@
                         <p class="mt-1 text-sm"><strong class="text-ink-strong">{{ $needsAdmin['label'] }}</strong> is billed in <strong class="text-ink-strong">{{ $needsAdmin['from'] }}</strong>, but {{ $needsAdmin['email'] }} is billed in <strong class="text-ink-strong">{{ $needsAdmin['to'] }}</strong>. Transfers between currencies are done by our team: send it as a request, the other person confirms it with the code we email them, then our team sets the {{ $needsAdmin['to'] }} renewal price and completes it. A billing ticket is opened for you.</p>
                         <form method="POST" action="{{ route('dashboard.transfers.store') }}" class="mt-4 flex flex-wrap gap-2">
                             @csrf
-                            <input type="hidden" name="item" value="{{ $needsAdmin['item'] }}">
+                            @foreach ($needsAdmin['items'] ?? [$needsAdmin['item'] ?? ''] as $key)<input type="hidden" name="items[]" value="{{ $key }}">@endforeach
                             <input type="hidden" name="email" value="{{ $needsAdmin['email'] }}">
                             <input type="hidden" name="note" value="{{ $needsAdmin['note'] }}">
                             <input type="hidden" name="admin_review" value="1">
@@ -89,14 +89,36 @@
             @csrf
             <x-ui.card as="section" aria-labelledby="h-new">
                 <x-ui.card.header border>
-                    <x-ui.card.title id="h-new" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-cobalt)"><x-lucide name="send" class="size-5" /></span>Send a service or domain</x-ui.card.title>
+                    <x-ui.card.title id="h-new" class="flex items-center gap-3"><span class="tile-chip" style="--tile: var(--color-cobalt)"><x-lucide name="send" class="size-5" /></span>Send services or domains</x-ui.card.title>
                     <x-ui.card.description>Enter the email the other person uses to log in to {{ config('ambition.brand') }}. We email them a 6-digit code; you enter it here to complete the transfer.</x-ui.card.description>
                 </x-ui.card.header>
                 <x-ui.card.content class="space-y-5 pt-6">
                     @if ($items->isEmpty())
                         <x-ui.empty-state icon="package" title="Nothing to transfer yet" description="Only active services and domains can be transferred." />
                     @else
-                        <x-ui.field name="item" label="What to transfer" type="select" :options="['' => 'Choose a service or domain'] + $items->all()" required />
+                        @php $ticked = (array) old('items', []); @endphp
+                        <fieldset class="grid gap-2" data-transfer-items>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <legend class="text-sm font-semibold text-ink">What to transfer <span class="text-danger" aria-hidden="true">*</span></legend>
+                                @if ($items->count() > 1)
+                                    <label class="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-cobalt"><input type="checkbox" class="ui-checkbox" data-select-all="transfer-item">Select all ({{ $items->count() }})</label>
+                                @endif
+                            </div>
+                            <p class="text-sm">Tick one or more. They all go to the same account with one code.</p>
+                            <ul class="max-h-80 divide-y divide-line-sky overflow-y-auto rounded-lg border border-line-sky">
+                                @foreach ($items as $key => $name)
+                                    <li><label class="flex cursor-pointer items-center gap-3 px-4 py-2.5 text-sm hover:bg-ice">
+                                        <input type="checkbox" name="items[]" value="{{ $key }}" class="ui-checkbox transfer-item" @checked(in_array($key, $ticked, true))>
+                                        <x-lucide :name="str_starts_with($key, 'domain:') ? 'globe' : 'server'" class="size-4 shrink-0 text-cobalt" />
+                                        <span class="min-w-0 break-words text-ink">{{ $name }}</span>
+                                    </label></li>
+                                @endforeach
+                            </ul>
+                            <p class="text-sm" data-transfer-count aria-live="polite"></p>
+                            @foreach (array_merge($errors->get('item'), $errors->get('items'), $errors->get('items.*') ? collect($errors->get('items.*'))->flatten()->all() : []) as $message)
+                                <p class="text-sm font-medium text-danger">{{ $message }}</p>
+                            @endforeach
+                        </fieldset>
                         <div class="grid gap-2">
                             <x-ui.field name="email" label="Their registered email" type="email" autocomplete="off" placeholder="name@example.com" required :hint="'They must already have a '.config('ambition.brand').' account with this email.'" data-transfer-lookup="transfer-lookup" :data-lookup-url="route('dashboard.transfers.lookup')" />
                             <p id="transfer-lookup" class="text-sm font-medium" role="status" aria-live="polite" hidden></p>
@@ -105,7 +127,7 @@
                     @endif
                 </x-ui.card.content>
                 @if ($items->isNotEmpty())
-                    <x-ui.card.footer class="justify-end"><x-ui.button variant="primary" icon="mail">Email them a code</x-ui.button></x-ui.card.footer>
+                    <x-ui.card.footer class="justify-end"><x-ui.button variant="primary" icon="mail" data-transfer-submit>Email them a code</x-ui.button></x-ui.card.footer>
                 @endif
             </x-ui.card>
         </form>
@@ -159,4 +181,23 @@
         @endforeach
     </aside>
 </div>
+@push('scripts')
+<script>
+(() => {
+    const box = document.querySelector('[data-transfer-items]');
+    if (!box) return;
+    const items = [...box.querySelectorAll('.transfer-item')];
+    const all = box.querySelector('[data-select-all]');
+    const count = box.querySelector('[data-transfer-count]');
+    const update = () => {
+        const n = items.filter((i) => i.checked).length;
+        count.textContent = n ? n + (n === 1 ? ' item' : ' items') + ' selected.' : '';
+        if (all) { all.checked = n === items.length; all.indeterminate = n > 0 && n < items.length; }
+    };
+    all?.addEventListener('change', () => { items.forEach((i) => { i.checked = all.checked; }); update(); });
+    items.forEach((i) => i.addEventListener('change', update));
+    update();
+})();
+</script>
+@endpush
 @endsection

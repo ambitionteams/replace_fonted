@@ -67,28 +67,62 @@ class TransferController extends Controller
     /** Step 1: check the request, then email the RECIPIENT a code; the owner enters it to complete the transfer. */
     public function store(Request $request): RedirectResponse
     {
+        // Several at once (owner 2026-12-19): items[] ticked on the page; a single "item" still works.
         $data = $request->validate([
-            'item' => ['required', 'string', 'max:40'],
+            'items' => ['required_without:item', 'array', 'max:100'],
+            'items.*' => ['string', 'max:40'],
+            'item' => ['nullable', 'string', 'max:40'],
             'email' => ['required', 'string', 'email', 'max:190'],
             'note' => ['nullable', 'string', 'max:500'],
             'admin_review' => ['nullable', 'boolean'],
-        ]);
+        ], ['items.required_without' => 'Tick at least one service or domain.']);
         $user = $request->user();
-        [$item, $to, $needsAdmin] = $this->transfers->check($user, $data['item'], $data['email']);
+        $keys = array_values(array_unique(array_filter($data['items'] ?? [$data['item'] ?? ''])));
+        if (! $keys) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['item' => 'Tick at least one service or domain.']);
+        }
+
+        // Every item is checked first; one bad email stops all, item problems are listed by name.
+        $labels = [];
+        $problems = [];
+        $to = null;
+        $needsAdmin = false;
+        $from = null;
+        $names = $this->transfers->transferable($user);
+        foreach ($keys as $key) {
+            try {
+                [$item, $to, $needs] = $this->transfers->check($user, $key, $data['email']);
+                $labels[] = $this->transfers->label($item);
+                if ($needs) {
+                    $needsAdmin = true;
+                    $from ??= $item->currency;
+                }
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                if (isset($e->errors()['email'])) {
+                    throw $e;
+                }
+                $problems[] = ($names[$key] ?? 'This item').': '.collect($e->errors())->flatten()->first();
+            }
+        }
+        if ($problems) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['item' => $problems]);
+        }
+        $label = count($labels) === 1 ? $labels[0] : count($labels).' items: '.implode(', ', $labels);
+
         if ($needsAdmin && ! $request->boolean('admin_review')) {
             // Different billing currency: explain, and offer to send it to our team instead (owner, 2026-12-12).
             return redirect()->route('dashboard.transfers')->withInput()->with('transfer_needs_admin', [
-                'item' => $data['item'], 'email' => $to->email, 'note' => $data['note'] ?? null,
-                'label' => $this->transfers->label($item), 'from' => $item->currency, 'to' => app(\App\Services\Billing\BillingService::class)->currencyFor($to),
+                'items' => $keys, 'email' => $to->email, 'note' => $data['note'] ?? null,
+                'label' => $label, 'from' => $from, 'to' => app(\App\Services\Billing\BillingService::class)->currencyFor($to),
             ]);
         }
 
-        if (! $this->sendCode($to, ['from' => $user->email, 'label' => $this->transfers->label($item)])) {
+        if (! $this->sendCode($to, ['from' => $user->email, 'label' => $label])) {
             return redirect()->route('dashboard.transfers')->withInput()->with('error', self::MAIL_FAILED);
         }
         $request->session()->put(self::PENDING, [
-            'item' => $data['item'],
-            'label' => $this->transfers->label($item),
+            'items' => $keys,
+            'label' => $label,
             'email' => $to->email,
             'to_id' => $to->id,
             'note' => $data['note'] ?? null,
@@ -118,14 +152,40 @@ class TransferController extends Controller
             return redirect()->to(route('dashboard.transfers').'#confirm')->withErrors(['code' => $error]);
         }
         $request->session()->forget(self::PENDING);
-        [$transfer, $error] = $this->transfers->sendConfirmed($user, $pending['item'], $pending['email'], $pending['note'], (bool) ($pending['admin_review'] ?? false));
-        if ($error) {
-            return redirect()->route('dashboard.transfers')->with('error', $error);
+
+        $moved = [];
+        $waiting = [];
+        $failed = [];
+        foreach ($pending['items'] ?? [$pending['item']] as $key) {
+            try {
+                [$transfer, $error] = $this->transfers->sendConfirmed($user, $key, $pending['email'], $pending['note'], (bool) ($pending['admin_review'] ?? false));
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $failed[] = collect($e->errors())->flatten()->first();
+
+                continue;
+            }
+            if ($error) {
+                $failed[] = $transfer->item_label.': '.$error;
+            } elseif ($transfer->fresh()->status === 'awaiting_admin') {
+                $waiting[] = $transfer;
+            } else {
+                $moved[] = $transfer->item_label;
+            }
         }
 
-        return redirect()->route('dashboard.transfers')->with('status', $transfer->fresh()->status === 'awaiting_admin'
-            ? "Confirmed. A billing ticket is open: our team sets the {$transfer->new_currency} renewal price and completes the move to {$transfer->to_email}."
-            : "Done. {$transfer->item_label} is now in {$transfer->to_email}'s account.");
+        $lines = [];
+        if ($moved) {
+            $lines[] = 'Done. '.implode(', ', $moved).' '.(count($moved) === 1 ? 'is' : 'are')." now in {$pending['email']}'s account.";
+        }
+        if ($waiting) {
+            $lines[] = 'Confirmed '.implode(', ', array_map(fn ($t) => $t->item_label, $waiting)).": a billing ticket is open; our team sets the {$waiting[0]->new_currency} renewal price and completes the move to {$pending['email']}.";
+        }
+        $redirect = redirect()->route('dashboard.transfers');
+        if ($lines) {
+            $redirect->with('status', implode(' ', $lines));
+        }
+
+        return $failed ? $redirect->with('error', 'Not moved: '.implode(' ', $failed)) : $redirect;
     }
 
     public function resend(Request $request): RedirectResponse
