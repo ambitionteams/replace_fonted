@@ -2,8 +2,6 @@
 
 @php
     $plan = $service->plan();
-    $labels = config('ambition.spec_labels');
-    $resourceLabels = config('ambition.resource_labels');
     $panelLabel = $service->hasPanel() ? ($service->server->moduleLabel() === 'DirectAdmin' ? 'DirectAdmin' : 'cPanel') : null;
     $canRenew = in_array($service->status, ['active', 'suspended'], true) && $service->isRecurring();
 @endphp
@@ -42,7 +40,39 @@
         @endif
     </section>
     @if ($service->status === 'active')
-        @php $directPort = $panelLabel === 'DirectAdmin' ? 2222 : 2083; @endphp
+        @php
+            $directPort = $panelLabel === 'DirectAdmin' ? 2222 : 2083;
+            $panelUrl = 'https://'.$service->server->hostname.':'.$directPort;
+        @endphp
+        {{-- Login details: shown only in the response to the POST that asked for them (never stored in the session). --}}
+        <section aria-labelledby="h-panel-login" id="panel-login" class="mb-6 scroll-mt-24 rounded-xl border border-line-sky bg-paper px-5 py-4 shadow-[var(--shadow-card)] sm:px-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="h-panel-login" class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="key-round" class="size-4 text-cobalt" />{{ $panelLabel }} login details</h2>
+                @unless ($panelLogin)
+                    <form method="POST" action="{{ route('dashboard.services.panel-login', $service) }}#panel-login">
+                        @csrf<x-ui.button size="sm" variant="secondary" icon="eye">Show login details</x-ui.button>
+                    </form>
+                @endunless
+            </div>
+            @if ($panelLogin)
+                <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3" data-panel-login>
+                    <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>{{ $panelLabel }} URL</dt><dd class="mt-0.5"><x-copy :value="$panelUrl" /></dd></div>
+                    <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>Username</dt><dd class="mt-0.5"><x-copy :value="$service->username" /></dd></div>
+                    <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>Password</dt>
+                        <dd class="mt-0.5">
+                            @if (filled($service->password))
+                                <x-copy :value="(string) $service->password" data-panel-password />
+                            @else
+                                <span class="text-ink">Not saved here. Set a new one below with Change {{ $panelLabel }} password.</span>
+                            @endif
+                        </dd>
+                    </div>
+                </dl>
+                <p class="mt-3 text-sm">Keep these private. Open the URL in your browser, or use them in FTP and other apps.</p>
+            @else
+                <p class="mt-1 text-sm">See your {{ $panelLabel }} address, username and password to log in directly.</p>
+            @endif
+        </section>
         <details class="mb-6 rounded-xl border border-line-sky bg-paper px-5 py-4 shadow-[var(--shadow-card)] sm:px-6" id="panel-password" @if ($errors->panelPassword->any()) open @endif>
             <summary class="flex cursor-pointer items-center gap-2 font-semibold text-ink"><x-lucide name="key-round" class="size-4 text-cobalt" />Change {{ $panelLabel }} password</summary>
             <p class="mt-2 text-sm">Only needed to log in directly at <span class="font-mono font-semibold text-ink">{{ $service->server->hostname }}:{{ $directPort }}</span> or from FTP and other apps. The one-click login above never needs it.</p>
@@ -233,36 +263,6 @@
         </x-ui.card>
 
         <x-billing-summary :record="$service" :tax="true" heading="Billing summary" />
-
-        {{-- ============================== SPECS ============================== --}}
-        @if ($plan && ($plan['resources'] ?? []))
-            <x-ui.card as="section" aria-labelledby="h-specs">
-                <x-ui.card.header><x-ui.card.title id="h-specs">Plan specs</x-ui.card.title></x-ui.card.header>
-                <x-ui.card.content>
-                    <dl class="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
-                        @foreach ($plan['resources'] as $key => $value)
-                            @php [$label, $icon] = $resourceLabels[$key] ?? [ucfirst($key), 'circle-dot']; @endphp
-                            <div class="flex items-center gap-3 border-b border-line-sky py-3">
-                                <span class="grid size-8 shrink-0 place-items-center rounded-md bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span>
-                                <dt class="min-w-0 flex-1 text-sm">{{ $label }}</dt>
-                                <dd class="text-right text-sm font-semibold text-ink">{{ $value }}</dd>
-                            </div>
-                        @endforeach
-                    </dl>
-                </x-ui.card.content>
-            </x-ui.card>
-        @elseif ($plan && $plan['specs'])
-            <x-ui.card as="section" aria-labelledby="h-specs">
-                <x-ui.card.header><x-ui.card.title id="h-specs">Plan specs</x-ui.card.title></x-ui.card.header>
-                <x-ui.card.content>
-                    <dl class="divide-y divide-line-sky">
-                        @foreach ($plan['specs'] as $key => $value)
-                            <div class="flex justify-between gap-4 py-2.5 text-sm"><dt>{{ $labels[$key] ?? ucfirst($key) }}</dt><dd class="font-semibold text-ink">{{ $value }}</dd></div>
-                        @endforeach
-                    </dl>
-                </x-ui.card.content>
-            </x-ui.card>
-        @endif
     </div>
 
     <aside class="min-w-0 space-y-6">

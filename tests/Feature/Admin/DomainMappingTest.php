@@ -99,14 +99,15 @@ class DomainMappingTest extends BillingTestCase
         $this->put(route('admin.domains.mapping.nameservers', $other), ['ns' => ['ns1.x.com', 'ns2.x.com']])->assertSessionHas('error');
 
         // The client changes nameservers of the mapped domain themselves (the global switch is off).
-        $this->actingAs($owner)->get(route('dashboard.domains.show', $domain))->assertOk()->assertDontSee('Auto-renew')->assertSee('How renewal works');
+        $this->actingAs($owner)->get(route('dashboard.domains.show', $domain))->assertOk()->assertDontSee('Auto-renew')->assertSee('Change nameservers');
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com']])
             ->assertSessionHas('status', fn ($m) => str_contains($m, 'updated at the registry'));
         Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.dns.setCustom' && $r['Nameservers'] === 'ns1.cloudflare.com,ns2.cloudflare.com');
 
-        // Unmapped again: the client is refused.
+        // Unmapped again: the change waits as a Pending request for the domain team (owner 2026-12-19).
         $this->actingAs($admin)->delete(route('admin.domains.mapping.unmap', $domain))->assertSessionHas('status');
-        $this->actingAs($owner)->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.other.com', 'ns2.other.com']])->assertSessionHas('error');
+        $this->actingAs($owner)->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.other.com', 'ns2.other.com']])->assertSessionHas('status', fn ($m) => str_contains($m, 'Pending'));
+        $this->assertSame(['ns1.other.com', 'ns2.other.com'], $domain->fresh()->ns_requested);
     }
 
     public function test_staff_add_a_domain_bought_at_the_registrar_and_map_it_to_a_client(): void

@@ -267,13 +267,24 @@ class DomainBlueprintTest extends BillingTestCase
         $user = User::factory()->billedIn()->create();
         $domain = $this->domain($user, null, ['nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in']]);
 
-        // Default: read-only list of our nameservers, PUT refused.
+        // Default (owner 2026-12-19): the client may always ask; an unmapped domain keeps its nameservers and the
+        // request waits as Pending for the domain team (manual task), with no registrar call.
         $this->actingAs($user)->get(route('dashboard.domains.show', $domain))->assertOk()
-            ->assertSee('ns1.ambitionhost.in')->assertSee('Manage your records in the zone editor below')
-            ->assertDontSee('Save nameservers');
-        $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', '', '']])
-            ->assertRedirect()->assertSessionHas('error', fn ($m) => str_contains($m, 'stays on our nameservers'));
+            ->assertSee('ns1.ambitionhost.in')->assertSee('Change nameservers')->assertSee('Check live')
+            ->assertDontSee('Registrar lock')->assertDontSee('How renewal works');
+        $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', 'ns3.cloudflare.com', 'ns4.cloudflare.com']])
+            ->assertRedirect()->assertSessionHas('status', fn ($m) => str_contains($m, 'Pending'));
         $this->assertSame(['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], $domain->fresh()->nameservers);
+        $this->assertSame(['ns1.cloudflare.com', 'ns2.cloudflare.com', 'ns3.cloudflare.com', 'ns4.cloudflare.com'], $domain->fresh()->ns_requested);
+        $this->assertStringContainsString('Client asked: set nameservers to ns1.cloudflare.com', $domain->fresh()->manual_task);
+        $this->get(route('dashboard.domains.show', $domain))->assertSee('data-ns-pending', false)->assertSee('ns4.cloudflare.com');
+        // Once public DNS shows them, Check live closes the request.
+        app(\App\Services\Dns\NsLookup::class)->answer = ['ns1.cloudflare.com', 'ns2.cloudflare.com', 'ns3.cloudflare.com', 'ns4.cloudflare.com'];
+        $this->get(route('dashboard.domains.show', [$domain, 'check' => 1]))->assertOk()->assertDontSee('data-ns-pending', false);
+        $this->assertNull($domain->fresh()->ns_requested);
+        $this->assertNull($domain->fresh()->manual_task);
+        $this->assertSame(['ns1.cloudflare.com', 'ns2.cloudflare.com', 'ns3.cloudflare.com', 'ns4.cloudflare.com'], $domain->fresh()->nameservers);
+        $domain->forceFill(['nameservers' => ['ns1.ambitionhost.in', 'ns2.ambitionhost.in']])->save();
 
         // The zone editor still works for the client: add, edit and delete A, AAAA, CNAME, MX, TXT, SRV and CAA.
         $records = [
@@ -303,14 +314,15 @@ class DomainBlueprintTest extends BillingTestCase
         $this->put(route('admin.dns.providers.policy'), ['clients_can_change_nameservers' => '1'])->assertRedirect();
         $this->assertSame('1', SiteSetting::find('clients_can_change_nameservers')?->value ?? SiteSetting::where('key', 'clients_can_change_nameservers')->value('value'));
 
-        $this->actingAs($user)->get(route('dashboard.domains.show', $domain))->assertOk()->assertSee('Save nameservers');
+        $this->actingAs($user)->get(route('dashboard.domains.show', $domain))->assertOk()->assertSee('Change nameservers');
         $this->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.cloudflare.com', 'ns2.cloudflare.com', '', '']])->assertSessionHas('status');
         $this->assertSame(['ns1.cloudflare.com', 'ns2.cloudflare.com'], $domain->fresh()->nameservers);
 
         // Off again; staff can still set nameservers from the admin domain list.
         $this->actingAs($admin)->put(route('admin.dns.providers.policy'), ['clients_can_change_nameservers' => '0']);
         app(BrandService::class)->flush();
-        $this->actingAs($user)->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.other.com', 'ns2.other.com', '', '']])->assertSessionHas('error');
+        $this->actingAs($user)->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.other.com', 'ns2.other.com', '', '']])->assertSessionHas('status', fn ($m) => str_contains($m, 'Pending'));
+        $this->assertSame(['ns1.other.com', 'ns2.other.com'], $domain->fresh()->ns_requested);
         $this->actingAs($admin)->post(route('admin.domains.action', $domain), ['action' => 'nameservers', 'ns' => 'ns1.ambitionhost.in, ns2.ambitionhost.in'])->assertSessionHas('status');
         $this->assertSame(['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], $domain->fresh()->nameservers);
         $this->post(route('admin.domains.action', $domain), ['action' => 'nameservers', 'ns' => 'only-one.com'])->assertSessionHas('error');

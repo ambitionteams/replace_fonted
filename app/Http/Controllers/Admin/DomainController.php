@@ -516,6 +516,7 @@ class DomainController extends Controller
         if ($ok) {
             $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save();
             Audit::log('domain.nameservers_set_by_staff', $domain, ['nameservers' => $ns]);
+            $ops->settleNameserverRequest($domain);
         }
 
         return [$ok, $message];

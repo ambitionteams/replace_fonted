@@ -42,6 +42,11 @@ class DomainController extends Controller
     {
         $this->own($domain);
         $domain->loadMissing('dnsProvider');
+        if (request()->boolean('check')) {
+            // "Check live": fresh public DNS lookup; a pending nameserver request that is now live is closed.
+            app(\App\Services\Domains\NameserverCheck::class)->check($domain);
+            $domain->refresh();
+        }
         $nsStatus = $this->dns->nameserverStatus($domain, request()->boolean('check'));
 
         return view('dashboard.domains.show', [
@@ -61,12 +66,6 @@ class DomainController extends Controller
     {
         $this->own($domain);
         abort_unless($domain->status === 'active', 404);
-        if (! $this->ops->clientCanChangeNameservers($domain)) {
-            Audit::log('domain.nameservers_refused', $domain);
-
-            return redirect()->to(route('dashboard.domains.show', $domain).'#h-ns')->with('error',
-                'Your domain stays on our nameservers. Manage your DNS records in the zone editor below, or open a ticket if you need other nameservers.');
-        }
 
         $data = $request->validate([
             'ns' => ['required', 'array', 'min:2', 'max:4'],
@@ -78,13 +77,26 @@ class DomainController extends Controller
             return back()->withErrors(['ns' => 'Enter at least two different nameservers.'])->withInput();
         }
 
-        [$ok, $message] = $this->ops->setNameservers($domain, $ns);
+        $back = redirect()->to(route('dashboard.domains.show', $domain).'#h-ns');
+        $pending = 'Request received. Our domain team will set these nameservers at the registry; this shows Pending until they are live.';
+
+        // Owner 2026-12-19: a mapped domain (or every domain when the admin allows it) changes at the registrar now;
+        // otherwise, or if the registrar refuses right now, the change waits as a Pending request for the domain team.
+        if (! $this->ops->clientCanChangeNameservers($domain)) {
+            $this->ops->requestNameservers($domain, $ns);
+
+            return $back->with('status', $pending);
+        }
+        [$ok] = $this->ops->setNameservers($domain, $ns);
         if (! $ok) {
-            return back()->withInput()->with('error', $message);
+            $this->ops->requestNameservers($domain, $ns);
+
+            return $back->with('status', $pending);
         }
         $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save(); // re-checked first by domains:check-ns
+        $this->ops->settleNameserverRequest($domain);
 
-        return back()->with('status', $this->ops->hasApi($domain)
+        return $back->with('status', $this->ops->hasApi($domain)
             ? 'Nameservers updated at the registry. DNS can take up to 24 hours to update worldwide.'
             : 'Nameservers saved. They reach the registry within a few hours; DNS can take up to 24 hours to update worldwide.');
     }

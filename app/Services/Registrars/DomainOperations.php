@@ -306,7 +306,7 @@ class DomainOperations
     public function clearManualTask(Domain $domain): void
     {
         $task = $domain->manual_task;
-        $domain->forceFill(['manual_task' => null, 'manual_task_at' => null])->save();
+        $domain->forceFill(['manual_task' => null, 'manual_task_at' => null, 'ns_requested' => null, 'ns_requested_at' => null])->save();
         Audit::log('domain.manual_task_done', $domain, ['task' => $task]);
     }
 
@@ -314,6 +314,34 @@ class DomainOperations
     {
         return $this->run($domain, 'nameservers', fn (RegistrarDriver $d) => $d->setNameservers($domain, $nameservers),
             manualTask: 'Set nameservers to '.implode(', ', $nameservers));
+    }
+
+    /**
+     * A client's nameserver change that cannot go to the registrar now (domain not mapped, or the API failed): kept as
+     * a Pending request for the domain team (owner 2026-12-19), with a manual task so it shows in the admin.
+     *
+     * @param  string[]  $nameservers
+     */
+    public function requestNameservers(Domain $domain, array $nameservers): void
+    {
+        $domain->forceFill(['ns_requested' => array_values($nameservers), 'ns_requested_at' => now()])->save();
+        $this->raiseManualTask($domain, 'Client asked: set nameservers to '.implode(', ', $nameservers));
+        Audit::log('domain.nameservers_requested', $domain, ['nameservers' => $nameservers]);
+    }
+
+    /** The request is done (applied by staff or through the API, or seen live): forget it. */
+    public function settleNameserverRequest(Domain $domain): void
+    {
+        if ($domain->ns_requested === null) {
+            return;
+        }
+        $lines = array_filter(explode("\n", (string) $domain->manual_task), fn ($line) => $line !== '' && ! str_contains($line, 'Client asked: set nameservers to '));
+        $domain->forceFill([
+            'ns_requested' => null, 'ns_requested_at' => null,
+            'manual_task' => $lines ? implode("\n", $lines) : null,
+            'manual_task_at' => $lines ? $domain->manual_task_at : null,
+        ])->save();
+        Audit::log('domain.nameservers_request_done', $domain);
     }
 
     public function setLock(Domain $domain, bool $locked): array

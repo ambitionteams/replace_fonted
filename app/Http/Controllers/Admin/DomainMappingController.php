@@ -155,6 +155,7 @@ class DomainMappingController extends Controller
             return back()->withInput()->with('error', "{$domain->registrar?->accountLabel()} did not accept the nameservers: ".($domain->fresh()->sync_error ?: 'no reason given'));
         }
         $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save();
+        app(\App\Services\Registrars\DomainOperations::class)->settleNameserverRequest($domain);
 
         return back()->with('status', "Nameservers of {$domain->name} updated at {$domain->registrar?->accountLabel()}: ".implode(', ', $ns).'. DNS can take up to 24 hours to update worldwide.');
     }

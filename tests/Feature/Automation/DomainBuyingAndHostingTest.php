@@ -259,7 +259,14 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         Http::fake(['*/json-api/passwd*' => Http::response(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => []]), '*' => Http::response('', 404)]);
 
         $this->actingAs($user)->get(route('dashboard.services.show', $service))->assertOk()
-            ->assertSee('Change cPanel password')->assertSee('web1.example.net:2083');
+            ->assertSee('Change cPanel password')->assertSee('web1.example.net:2083')
+            ->assertSee('Show login details')->assertDontSee('OldPassw0rd123')->assertDontSee('Plan specs');
+
+        // Show login details (owner 2026-12-19): URL, username and password with copy buttons, only in the POST response.
+        $this->post(route('dashboard.services.panel-login', $service))->assertOk()
+            ->assertSee('https://web1.example.net:2083')->assertSee('data-panel-password', false)->assertSee('OldPassw0rd123')->assertDontSee('Show login details');
+        $this->assertStringNotContainsString('OldPassw0rd123', json_encode(AuditLog::where('action', 'service.panel_login_viewed')->sole()->toArray()));
+        $this->get(route('dashboard.services.show', $service))->assertDontSee('OldPassw0rd123');
 
         // Weak, mismatched or username-containing passwords are refused before WHM is called.
         $this->post(route('dashboard.services.panel-password', $service), ['password' => 'short', 'password_confirmation' => 'short'])
@@ -283,5 +290,6 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         // Another client's service: 404.
         $this->actingAs(User::factory()->create())
             ->post(route('dashboard.services.panel-password', $service), ['password' => $new, 'password_confirmation' => $new])->assertNotFound();
+        $this->post(route('dashboard.services.panel-login', $service))->assertNotFound();
     }
 }

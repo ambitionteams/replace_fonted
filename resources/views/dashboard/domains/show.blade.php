@@ -1,9 +1,11 @@
 @extends('layouts.client', ['title' => $domain->name])
 
 @php
-    $ns = old('ns', $domain->nameservers ?: $defaultNameservers);
-    $ns = array_pad(array_values($ns), 4, '');
+    $ns = old('ns', $domain->ns_requested ?: ($domain->nameservers ?: $defaultNameservers));
+    $ns = array_pad(array_slice(array_values($ns), 0, 4), 4, '');
     $active = $domain->status === 'active';
+    $renewal = $domain->renewal();
+    $live = $nsStatus['current'];
 @endphp
 
 @section('client')
@@ -13,6 +15,9 @@
         @if ($domain->expires_at)<span>Expires {{ $domain->expires_at->format('j M Y') }}</span>@endif
     </p>
     <x-slot:actions>
+        @if (! $openInvoice && $renewal['open'])
+            <x-ui.button icon="refresh-cw" :href="route('dashboard.domains.renew.form', $domain)">Renew now</x-ui.button>
+        @endif
         <x-ui.button variant="outline" icon="life-buoy" :href="route('dashboard.tickets.create')">Get help</x-ui.button>
     </x-slot:actions>
 </x-ui.page-header>
@@ -28,73 +33,58 @@
             {{ \App\Services\Registrars\DomainOperations::PENDING_MESSAGES[$domain->pending_action] ?? 'Our domain team is working on this domain.' }}
         </x-ui.alert>
     @endif
+    @if ($openInvoice)
+        <x-ui.alert variant="warning" icon="receipt-indian-rupee" title="Renewal invoice {{ $openInvoice->displayNumber() }} is waiting for payment">
+            <x-slot:actions>
+                <x-ui.button size="sm" variant="outline" :href="route('dashboard.invoices.show', $openInvoice)">View and pay</x-ui.button>
+                @if ($renewal['open'])<x-ui.button size="sm" variant="ghost" :href="route('dashboard.domains.renew.form', $domain)">Change years</x-ui.button>@endif
+            </x-slot:actions>
+        </x-ui.alert>
+    @elseif ($renewal['open'] && $renewal['grace_until'])
+        <x-ui.alert variant="warning" icon="calendar-clock" title="Expired: renew before {{ $renewal['grace_until']->format('j M Y') }}">
+            Press Renew now to keep {{ $domain->name }}.
+        </x-ui.alert>
+    @endif
 </div>
 
 <x-billing-summary :record="$domain" :tax="true" class="mt-6" />
 
 <div class="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-2">
-    {{-- ============================== RENEWAL ============================== --}}
-    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-renewal">
-        <x-ui.card.header>
-            <x-ui.card.title id="h-renewal">Renewal</x-ui.card.title>
-            <x-ui.card.description>Keep the domain yours: renew early or let us raise the invoice for you.</x-ui.card.description>
-        </x-ui.card.header>
-        <x-ui.card.content class="space-y-5">
-            <dl class="grid grid-cols-2 gap-3">
-                <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt class="text-sm">Expires</dt><dd class="mt-0.5 font-semibold text-ink">{{ $domain->expires_at?->format('j M Y') ?? 'After the transfer' }}</dd></div>
-                <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt class="text-sm">Renewal price</dt><dd class="mt-0.5 font-semibold text-ink"><x-money :amount="$domain->recurring_amount" :currency="$domain->currency" />/yr <span class="font-normal text-ink-soft">+ tax</span></dd></div>
-            </dl>
-
-            <div class="rounded-lg border border-line-sky px-4 py-3 text-sm">
-                <p class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="calendar-clock" class="size-4 text-cobalt" />How renewal works</p>
-                <p class="mt-1">We send you a renewal invoice {{ config('billing.renewal_invoice_days') }} days before expiry. Pay it, or renew early for more years below, and our domain team renews it at the registry. Nothing is charged without you.</p>
-            </div>
-
-            @php $renewal = $domain->renewal(); @endphp
-            @if ($openInvoice)
-                <x-ui.alert variant="warning" icon="receipt-indian-rupee" title="Renewal invoice {{ $openInvoice->displayNumber() }} is waiting for payment">
-                    <x-slot:actions>
-                        <x-ui.button size="sm" variant="outline" :href="route('dashboard.invoices.show', $openInvoice)">View and pay</x-ui.button>
-                        @if ($renewal['open'])<x-ui.button size="sm" variant="ghost" :href="route('dashboard.domains.renew.form', $domain)">Change years</x-ui.button>@endif
-                    </x-slot:actions>
-                </x-ui.alert>
-            @elseif ($renewal['open'])
-                <div class="flex flex-wrap items-center gap-3">
-                    <x-ui.button icon="refresh-cw" :href="route('dashboard.domains.renew.form', $domain)">Renew now</x-ui.button>
-                    <p class="text-sm">Up to {{ $renewal['max_years'] }} {{ str('year')->plural($renewal['max_years']) }}@if ($renewal['grace_until']) · <span class="font-semibold text-amber-strong">expired: renew before {{ $renewal['grace_until']->format('j M Y') }}</span>@endif</p>
-                </div>
-            @elseif (! $domain->pending_action)
-                <p class="text-sm" data-renewal-closed>{{ $renewal['reason'] }}</p>
-            @endif
-        </x-ui.card.content>
-    </x-ui.card>
-
-    {{-- ============================== NAMESERVERS ============================== --}}
-    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-ns">
+    {{-- ============================== NAMESERVERS (owner 2026-12-19) ============================== --}}
+    <x-ui.card as="section" class="min-w-0 scroll-mt-24" aria-labelledby="h-ns">
         <x-ui.card.header>
             <x-ui.card.title id="h-ns">Nameservers</x-ui.card.title>
-            <x-ui.card.description>
-                @if (! $canChangeNameservers)
-                    Your domain uses our nameservers, so your website, email and DNS records work with no setup.
-                @else
-                    Point the domain at our hosting (default) or at another DNS provider.
+            <x-ui.card.description>Use our nameservers (default) or point the domain at another DNS provider. Two to four nameservers.</x-ui.card.description>
+            <x-ui.card.action>
+                @if ($domain->ns_requested)
+                    <x-ui.badge variant="warning" icon="hourglass" data-ns-pending>Pending</x-ui.badge>
+                @elseif ($nsStatus['state'] === 'ok')
+                    <x-ui.badge variant="success" icon="circle-check">Our nameservers</x-ui.badge>
                 @endif
-            </x-ui.card.description>
-            @if (! $canChangeNameservers)<x-ui.card.action><x-ui.badge variant="success" icon="shield-check">Managed by us</x-ui.badge></x-ui.card.action>@endif
+            </x-ui.card.action>
         </x-ui.card.header>
-        <x-ui.card.content>
-            @if (! $canChangeNameservers)
-                <ul class="divide-y divide-line-sky rounded-lg border border-line-sky bg-ice/40" aria-label="Our nameservers">
-                    @foreach ($defaultNameservers as $value)
-                        <li class="flex items-center gap-3 px-4 py-2.5 font-mono text-sm font-semibold text-ink"><x-lucide name="server" class="size-4 shrink-0 text-cobalt" /><span class="min-w-0 break-all">{{ $value }}</span></li>
-                    @endforeach
-                </ul>
-                @php $current = array_values(array_filter((array) $domain->nameservers)); @endphp
-                @if ($current && array_map('strtolower', $current) !== array_map('strtolower', $defaultNameservers))
-                    <p class="mt-3 text-sm">Currently set at the registry: {{ implode(', ', $current) }}. Our team can move it to the nameservers above.</p>
+        <x-ui.card.content class="space-y-4">
+            <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3 text-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="font-semibold text-ink">Live right now</p>
+                    <a href="{{ route('dashboard.domains.show', [$domain, 'check' => 1]) }}#h-ns" class="inline-flex items-center gap-1.5 font-semibold text-cobalt hover:underline" data-ns-check><x-lucide name="refresh-cw" class="size-4" />Check live</a>
+                </div>
+                @if ($live)
+                    <ul class="mt-1.5 space-y-0.5 font-mono font-semibold text-ink" data-ns-live>
+                        @foreach ($live as $value)<li class="break-all">{{ $value }}</li>@endforeach
+                    </ul>
+                @else
+                    <p class="mt-1.5">Public DNS gives no nameservers for this domain yet.</p>
                 @endif
-                <p class="mt-4 text-sm"><a href="#h-dns" class="font-semibold text-cobalt hover:underline">Manage your records in the zone editor below</a>: A, AAAA, CNAME, MX, TXT, SRV and CAA.</p>
-            @elseif ($active)
+            </div>
+
+            @if ($domain->ns_requested)
+                <x-ui.alert variant="info" icon="hourglass" title="Change requested on {{ $domain->ns_requested_at?->format('j M Y, g:i a') }}">
+                    {{ implode(', ', $domain->ns_requested) }}. Our domain team sets these at the registry. It stays Pending until they show live; press Check live to look now.
+                </x-ui.alert>
+            @endif
+
+            @if ($active)
                 <form method="POST" action="{{ route('dashboard.domains.nameservers', $domain) }}" class="space-y-3" novalidate>
                     @csrf @method('PUT')
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -104,36 +94,12 @@
                     </div>
                     @error('ns')<p class="text-sm font-medium text-danger">{{ $message }}</p>@enderror
                     <div class="flex flex-wrap items-center gap-3 pt-1">
-                        <x-ui.button>Save nameservers</x-ui.button>
+                        <x-ui.button icon="check">Change nameservers</x-ui.button>
                         <span class="text-sm">Ours: {{ implode(', ', $defaultNameservers) }}</span>
                     </div>
                 </form>
             @else
-                <ul class="space-y-1 font-mono text-sm font-semibold text-ink">
-                    @foreach (array_filter($ns) as $value)<li>{{ $value }}</li>@endforeach
-                </ul>
-                <p class="mt-3 text-sm">You can change nameservers once the domain is active.</p>
-            @endif
-        </x-ui.card.content>
-    </x-ui.card>
-
-    {{-- ============================== REGISTRAR LOCK ============================== --}}
-    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-lock">
-        <x-ui.card.header>
-            <x-ui.card.title id="h-lock">Registrar lock</x-ui.card.title>
-            <x-ui.card.description>Keeps the domain from being transferred away without you. Turn it off only while you move the domain to another registrar.</x-ui.card.description>
-        </x-ui.card.header>
-        <x-ui.card.content>
-            @if ($active)
-                <form method="POST" action="{{ route('dashboard.domains.lock', $domain) }}" class="rounded-lg border border-line-sky px-4 py-3">
-                    @csrf @method('PUT')
-                    <input type="hidden" name="registrar_lock" value="0">
-                    <x-ui.switch id="registrar-lock" name="registrar_lock" value="1" data-autosubmit :checked="$domain->registrar_lock" label="Transfer lock"
-                                 :description="$domain->registrar_lock ? 'On: transfers are blocked.' : 'Off: the domain can be transferred.'" />
-                    <noscript><x-ui.button size="sm" variant="secondary" class="mt-3">Save</x-ui.button></noscript>
-                </form>
-            @else
-                <p class="text-sm">Available once the domain is active.</p>
+                <p class="text-sm">You can change nameservers once the domain is active.</p>
             @endif
         </x-ui.card.content>
     </x-ui.card>

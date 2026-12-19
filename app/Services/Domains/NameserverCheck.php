@@ -33,6 +33,13 @@ class NameserverCheck
         $live = $this->lookup->nameservers($domain->name);
         $status = $this->status($domain, $live);
         $domain->forceFill(['ns_live' => $live, 'ns_status' => $status, 'ns_checked_at' => now()])->saveQuietly();
+        // A pending client request (owner 2026-12-19) is done once public DNS shows exactly those nameservers.
+        if ($domain->ns_requested && $live !== [] && $this->normalise((array) $domain->ns_requested) === $live) {
+            $domain->forceFill(['nameservers' => $live])->saveQuietly();
+            app(\App\Services\Registrars\DomainOperations::class)->settleNameserverRequest($domain);
+            $status = $this->status($domain, $live);
+            $domain->forceFill(['ns_status' => $status])->saveQuietly();
+        }
 
         return $status;
     }
