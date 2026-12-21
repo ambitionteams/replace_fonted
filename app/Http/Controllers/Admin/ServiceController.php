@@ -283,6 +283,15 @@ class ServiceController extends Controller
      * Email bought by hand (or a login the API could not create): order id, admin login, password (write-only, blank
      * keeps it), links and DNS records. "activate" turns a pending service active and emails the client.
      */
+    /** "Find at ResellerClub": links a mailbox bought earlier (e.g. in WHMCS) to its ResellerClub order by domain (read-only). */
+    public function findEmailOrder(Service $service, \App\Services\Email\EmailProvisioner $email): RedirectResponse
+    {
+        abort_unless($service->isEmail(), 404);
+        [$ok, $message] = $email->findOrder($service);
+
+        return redirect(route('admin.services.show', $service).'#h-email')->with($ok ? 'status' : 'error', $message);
+    }
+
     public function email(Request $request, Service $service): RedirectResponse
     {
         abort_unless($service->isEmail(), 404);

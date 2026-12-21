@@ -31,6 +31,12 @@ class ResellerClubClient
         return $this->send('post', $path, $params);
     }
 
+    /** Any method (GET, POST, PATCH, DELETE): the Titan REST API renews / suspends with PATCH and deletes with DELETE. */
+    public function call(string $method, string $path, array $params = []): array
+    {
+        return $this->send(strtolower($method), $path, $params);
+    }
+
     /**
      * The reseller's own balance in ResellerClub (funds are added only in the ResellerClub panel: there is no API to
      * add funds). available = what can be spent now.
@@ -66,7 +72,8 @@ class ResellerClubClient
         $scalar = fn ($v) => is_bool($v) ? ($v ? 'true' : 'false') : (string) $v;
         $params = ['auth-userid' => $this->settings->resellerId(), 'api-key' => $key]
             + array_map(fn ($v) => is_array($v) ? array_map($scalar, array_values($v)) : $scalar($v), array_filter($params, fn ($v) => $v !== null && $v !== '' && $v !== []));
-        $url = $this->baseUrl().ltrim($path, '/');
+        // A path starting with "/" is from the host root (Titan's REST API is /restapi/..., the classic API /api/...).
+        $url = str_starts_with($path, '/') ? rtrim(preg_replace('#^(https?://[^/]+).*$#', '$1', $this->baseUrl()), '/').$path : $this->baseUrl().ltrim($path, '/');
 
         try {
             $request = Http::timeout((int) config('email_providers.resellerclub.timeout', 25))->connectTimeout(8)->acceptJson()
@@ -74,7 +81,13 @@ class ResellerClubClient
             // ResellerClub repeats a key for a list (tlds=com&tlds=in), so the query string is built by hand.
             $query = self::query($params);
             /** @var Response $response */
-            $response = $method === 'get' ? $request->get($url.'?'.$query) : $request->withBody($query, 'application/x-www-form-urlencoded')->post($url);
+            // The REST API (paths from the host root) reads auth from the query string: send it there for every method.
+            $rest = str_starts_with($path, '/');
+            $response = match (true) {
+                $method === 'get' => $request->get($url.'?'.$query),
+                $method === 'post' => $request->withBody($query, 'application/x-www-form-urlencoded')->post($rest ? $url.'?'.$query : $url),
+                default => $request->withBody($query, 'application/x-www-form-urlencoded')->send(strtoupper($method), $url.'?'.$query),
+            };
         } catch (Throwable $e) {
             throw new EmailProviderException($this->clean('Could not reach ResellerClub: '.$e->getMessage(), $key));
         }
@@ -93,7 +106,8 @@ class ResellerClubClient
         }
 
         $status = strtolower((string) ($data['status'] ?? ''));
-        if (! $response->successful() || $status === 'error' || $status === 'failed') {
+        // The Titan REST API answers a failure as {"error": "..."} (sometimes with HTTP 200).
+        if (! $response->successful() || $status === 'error' || $status === 'failed' || (is_string($data['error'] ?? null) && $data['error'] !== '')) {
             $message = $data['message'] ?? $data['error'] ?? $data['actionstatusdesc'] ?? ('HTTP '.$response->status());
             throw new EmailProviderException($this->clean('ResellerClub: '.Str::limit(is_string($message) ? $message : json_encode($message), 250), $key));
         }

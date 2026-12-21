@@ -39,15 +39,31 @@ return [
         'titan' => [
             'label' => 'Titan Business Email (ResellerClub)',
             'brand' => 'Business Email',
-            'product' => env('RESELLERCLUB_TITAN_PRODUCT', 'eelite/in'),
+            // Titan REST API (ResellerClub KB "Titan Email API"): product key titanmailindia or titanmailglobal, auth in
+            // the query string. Paths are "METHOD path"; {product}, {order} and {months} are filled in.
+            'product' => env('RESELLERCLUB_TITAN_PRODUCT', 'titanmailindia'),
+            'rest' => true,
+            // Plan IDs of the Global product (India: 1761 Professional, 1758 Business, 1759 Enterprise).
+            'global_plan_ids' => ['1762', '1756', '1757', '1755'],
             'paths' => [
-                'add' => '{product}/add.json',
-                'details' => '{product}/details.json',
-                'orderid' => '{product}/orderid.json',
-                'admin' => '{product}/admin/add.json', // first mailbox / admin login; optional
-                'renew' => '{product}/renew.json',
-                'delete' => '{product}/delete.json',
-                'dns' => '{product}/dns-record.json',
+                'add' => 'POST /restapi/product/{product}/order',
+                'details' => 'GET /restapi/product/{product}',
+                'renew' => 'PATCH /restapi/product/{product}/order/{order}/tenure/{months}',
+                'suspend' => 'PATCH /restapi/product/{product}/order/{order}/suspend',
+                'unsuspend' => 'PATCH /restapi/product/{product}/order/{order}/unsuspend',
+                'delete' => 'DELETE /restapi/product/{product}/order/{order}',
+                'admin' => null, // Titan has no mailbox call: the client sets up mailboxes in the Titan admin panel
+                'dns' => null,   // DNS records come with the order details (filter=dns_records)
+                // One-use sign-in link to the Titan admin panel (valid 48 hours): the client adds mailboxes there.
+                'sso' => 'GET /restapi/product/{product}/order/{order}/sso-url',
+            ],
+            // Find an order bought earlier (e.g. in WHMCS) by its domain: tried in this order, read-only GET calls.
+            // Titan REST API (ResellerClub KB "Titan Email API", Get Order Details): GET /restapi/product/{key}?domain-name=
+            'lookup' => [
+                ['label' => 'Titan India', 'product' => 'titanmailindia', 'path' => '/restapi/product/titanmailindia'],
+                ['label' => 'Titan Global', 'product' => 'titanmailglobal', 'path' => '/restapi/product/titanmailglobal'],
+                ['label' => 'Business Email', 'product' => 'eelite/in', 'path' => 'eelite/in/orderid.json', 'details' => 'eelite/in/details.json'],
+                ['label' => 'Business Email (US)', 'product' => 'eelite/us', 'path' => 'eelite/us/orderid.json', 'details' => 'eelite/us/details.json'],
             ],
             'webmail_url' => 'https://app.titan.email/',
             'admin_url' => 'https://app.titan.email/',
@@ -70,6 +86,10 @@ return [
                 'renew' => '{product}/renew.json',
                 'delete' => '{product}/delete.json',
                 'dns' => null,
+            ],
+            'lookup' => [
+                ['label' => 'Google Workspace (India)', 'product' => 'gapps/in', 'path' => 'gapps/in/orderid.json', 'details' => 'gapps/in/details.json'],
+                ['label' => 'Google Workspace', 'product' => 'gapps/us', 'path' => 'gapps/us/orderid.json', 'details' => 'gapps/us/details.json'],
             ],
             'webmail_url' => 'https://mail.google.com/a/{domain}',
             'admin_url' => 'https://admin.google.com/',

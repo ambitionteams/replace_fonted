@@ -145,6 +145,7 @@ Route::middleware('auth')->group(function () {
         Route::post('/services/{service}/sso', [Client\ServiceController::class, 'sso'])->middleware('throttle:10,1,services.sso')->name('services.sso');
         Route::post('/services/{service}/panel-password', [Client\ServiceController::class, 'panelPassword'])->middleware('throttle:5,10,services.panel-password')->name('services.panel-password');
         Route::post('/services/{service}/panel-login', [Client\ServiceController::class, 'panelLogin'])->middleware('throttle:10,1,services.panel-login')->name('services.panel-login');
+        Route::post('/services/{service}/email-admin', [Client\ServiceController::class, 'emailAdmin'])->middleware('throttle:10,1,services.email-admin')->name('services.email-admin');
         Route::post('/services/{service}/email-password', [Client\ServiceController::class, 'emailPassword'])->middleware('throttle:10,1,services.email-password')->name('services.email-password');
         Route::post('/services/{service}/server-password', [Client\ServiceController::class, 'serverPassword'])->middleware('throttle:10,1,services.server-password')->name('services.server-password');
 
@@ -302,6 +303,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/services/{service}/cancel', [Admin\ServiceController::class, 'cancel'])->whereNumber('service')->name('services.cancel');
         Route::delete('/services/{service}', [Admin\ServiceController::class, 'destroy'])->whereNumber('service')->name('services.destroy');
         Route::put('/services/{service}/email', [Admin\ServiceController::class, 'email'])->whereNumber('service')->name('services.email');
+        Route::post('/services/{service}/email/find', [Admin\ServiceController::class, 'findEmailOrder'])->whereNumber('service')->middleware('throttle:20,1,admin.services.email-find')->name('services.email-find');
         Route::put('/services/{service}/login-details', [Admin\ServiceController::class, 'loginDetails'])->whereNumber('service')->name('services.login-details');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/export', [Admin\DomainController::class, 'export'])->name('domains.export');

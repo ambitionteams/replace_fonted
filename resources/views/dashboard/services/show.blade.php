@@ -169,7 +169,9 @@
                 @if ($service->status === 'active')
                     <div class="flex flex-col gap-2 sm:flex-row">
                         @if ($emailLinks['webmail'])<x-ui.button variant="primary" size="lg" icon="mail-open" :href="$emailLinks['webmail']" target="_blank" rel="noopener">Open webmail</x-ui.button>@endif
-                        @if ($emailLinks['admin'])<x-ui.button variant="outline" size="lg" icon="settings" :href="$emailLinks['admin']" target="_blank" rel="noopener">Email admin</x-ui.button>@endif
+                        @if (app(\App\Services\Email\EmailProvisioner::class)->hasSignIn($service))
+                            <form method="POST" action="{{ route('dashboard.services.email-admin', $service) }}" target="_blank">@csrf<x-ui.button variant="outline" size="lg" icon="settings" class="w-full">Email admin (add mailboxes)</x-ui.button></form>
+                        @elseif ($emailLinks['admin'])<x-ui.button variant="outline" size="lg" icon="settings" :href="$emailLinks['admin']" target="_blank" rel="noopener">Email admin</x-ui.button>@endif
                     </div>
                 @endif
             </div>

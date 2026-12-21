@@ -79,11 +79,21 @@ class EmailProvisioner
             }
 
             try {
-                $order = $this->api->post($this->path($module, 'add'), [
+                $months = BillingCycle::tryFrom((string) $service->cycle)?->months() ?? 12;
+                $accounts = max(1, (int) $service->quantity);
+                $this->remember($service, ['product' => $this->product($service, $module, $planId)]);
+                $order = $this->call($service, $module, 'add', $this->rest($module, $service) ? [
                     'domain-name' => $service->domain,
                     'customer-id' => $customerId,
-                    'months' => BillingCycle::tryFrom((string) $service->cycle)?->months() ?? 12,
-                    'no-of-accounts' => max(1, (int) $service->quantity),
+                    'plan-id' => $planId,
+                    'noOfMonths' => $months,
+                    'invoice-option' => config('email_providers.resellerclub.invoice_option', 'NoInvoice'),
+                    'additional-param-json' => json_encode(['no_of_accounts' => (string) $accounts]),
+                ] : [
+                    'domain-name' => $service->domain,
+                    'customer-id' => $customerId,
+                    'months' => $months,
+                    'no-of-accounts' => $accounts,
                     'plan-id' => $planId,
                     'invoice-option' => config('email_providers.resellerclub.invoice_option', 'NoInvoice'),
                 ]);
@@ -135,12 +145,17 @@ class EmailProvisioner
             return false;
         }
         try {
-            $this->api->post($this->path($module, 'renew'), [
+            $months = BillingCycle::tryFrom((string) $service->cycle)?->months() ?? 12;
+            $this->call($service, $module, 'renew', $this->rest($module, $service) ? [
                 'order-id' => $service->provider_order_id,
-                'months' => BillingCycle::tryFrom((string) $service->cycle)?->months() ?? 12,
+                'tenure' => $months,
+                'invoice-option' => config('email_providers.resellerclub.invoice_option', 'NoInvoice'),
+            ] : [
+                'order-id' => $service->provider_order_id,
+                'months' => $months,
                 'no-of-accounts' => max(1, (int) $service->quantity),
                 'invoice-option' => config('email_providers.resellerclub.invoice_option', 'NoInvoice'),
-            ]);
+            ], ['months' => $months]);
         } catch (EmailProviderException $e) {
             Audit::log('service.email_renewal_failed', $service, ['error' => $e->getMessage()]);
             $this->alerts->renewalFailed($service, $e->getMessage());
@@ -160,12 +175,104 @@ class EmailProvisioner
         if (! $service->provider_order_id || ! self::handles($module)) {
             return;
         }
+        $order = ['order-id' => $service->provider_order_id];
         match ($action) {
-            'suspend' => $this->api->post((string) config('email_providers.resellerclub.suspend_path'), ['order-id' => $service->provider_order_id, 'reason' => $service->suspension_reason ?: 'Suspended']),
-            'unsuspend' => $this->api->post((string) config('email_providers.resellerclub.unsuspend_path'), ['order-id' => $service->provider_order_id]),
-            'terminate' => $this->api->post($this->path($module, 'delete'), ['order-id' => $service->provider_order_id]),
+            'suspend' => $this->call($service, $module, 'suspend', $order + ['reason' => $service->suspension_reason ?: 'Suspended']),
+            'unsuspend' => $this->call($service, $module, 'unsuspend', $order),
+            'terminate' => $this->call($service, $module, 'delete', $order),
             default => null,
         };
+    }
+
+    /**
+     * Finds the ResellerClub order of a mailbox bought earlier (imported from WHMCS) by its domain name, with read-only
+     * calls only (owner 2026-12-21: the API key is saved, so staff should not type order IDs and DNS records). Saves the
+     * order id, its status / expiry / mailboxes and the DNS records the order needs. Never buys or changes anything.
+     *
+     * @return array{0: bool, 1: string}
+     */
+    public function findOrder(Service $service): array
+    {
+        if (! $service->domain) {
+            return [false, 'This service has no domain name to look up. Add it under Product details first.'];
+        }
+        if (! $this->settings->configured()) {
+            return [false, 'ResellerClub is not set up yet (Settings > Email provider: reseller ID and API key).'];
+        }
+        $module = $service->group === 'workspace' ? 'gworkspace' : 'titan';
+        $tried = [];
+        foreach ((array) config("email_providers.modules.{$module}.lookup", []) as $way) {
+            try {
+                $data = $this->api->get($way['path'], ['domain-name' => $service->domain]);
+            } catch (EmailProviderException $e) {
+                $tried[] = $way['label'].': '.Str::limit($e->getMessage(), 140);
+
+                continue;
+            }
+            $orderId = trim((string) ($data['orderid'] ?? $data['order-id'] ?? $data['entityid'] ?? $data['value'] ?? ''));
+            if (isset($data['error']) || ! ctype_digit($orderId) || $orderId === '0') {
+                $tried[] = $way['label'].': '.Str::limit(is_string($data['error'] ?? null) ? $data['error'] : 'no order for this domain', 140);
+
+                continue;
+            }
+
+            $service->forceFill(['provider_order_id' => $orderId])->save();
+            $this->remember($service, ['module' => $module, 'product' => $way['product'] ?? null, 'found_at' => now()->toDateTimeString(), 'details_error' => null]);
+            if (isset($data['orderid']) || isset($data['domainname'])) {
+                $this->rememberDetails($service, $data); // the Titan call answers with the whole order
+            } elseif (! empty($way['details'])) {
+                try {
+                    $this->rememberDetails($service, $this->api->get($way['details'], ['order-id' => $orderId]));
+                } catch (EmailProviderException $e) {
+                    $this->remember($service, ['details_error' => $e->getMessage()]);
+                }
+            }
+            Audit::log('service.email_order_found', $service, ['order_id' => $orderId, 'via' => $way['label']]);
+
+            return [true, "Found at ResellerClub ({$way['label']}): order {$orderId}. Its details and DNS records are saved on this service."];
+        }
+
+        return [false, 'No ResellerClub order was found for '.$service->domain.'.'
+            .($this->settings->sandbox() ? ' Test mode is on at Settings > Email provider: live orders are found only with it off.' : '')
+            .($tried ? ' ResellerClub said: '.implode(' | ', $tried) : '')];
+    }
+
+    private function rememberDetails(Service $service, array $details): void
+    {
+        $values = ['details' => array_intersect_key($details, array_flip([
+            'currentstatus', 'orderstatus', 'endtime', 'creationtime', 'noofaccounts', 'used_account_count', 'planname', 'plan_name', 'productkey', 'domainname',
+        ]))];
+        if ($dns = $this->dnsFrom($details)) {
+            $values['dns'] = $dns;
+        }
+        $this->remember($service, $values);
+    }
+
+    /** Whether the client's "Email admin" opens a fresh sign-in link (Titan SSO) instead of a plain address. */
+    public function hasSignIn(Service $service): bool
+    {
+        $module = (string) $service->providerData('module', $service->group === 'workspace' ? 'gworkspace' : 'titan');
+
+        return filled($service->provider_order_id) && $this->rest($module, $service) && filled(config("email_providers.modules.{$module}.paths.sso"));
+    }
+
+    /** A one-use sign-in link to the provider's admin panel (Titan), or null when it cannot be had. */
+    public function signInUrl(Service $service): ?string
+    {
+        if (! $this->hasSignIn($service) || ! $this->settings->configured()) {
+            return null;
+        }
+        $module = (string) $service->providerData('module', 'titan');
+        try {
+            $data = $this->call($service, $module, 'sso', ['order-id' => $service->provider_order_id]);
+        } catch (EmailProviderException $e) {
+            report($e);
+
+            return null;
+        }
+        $url = (string) ($data['sso_url'] ?? $data['ssoUrl'] ?? $data['url'] ?? $data['value'] ?? '');
+
+        return str_starts_with($url, 'https://') ? $url : null;
     }
 
     /** Links the client opens (webmail, admin console). */
@@ -264,11 +371,13 @@ class EmailProvisioner
         $email = $local.'@'.$service->domain;
         $path = config("email_providers.modules.{$module}.paths.admin");
         if (! $path) {
-            return "Create the login {$email} in the provider panel and save it on the service.";
+            return $this->hasSignIn($service)
+                ? "The client creates {$email} and other mailboxes from Email admin in their dashboard (Titan sign-in)."
+                : "Create the login {$email} in the provider panel and save it on the service.";
         }
         $password = Str::password(16, symbols: false);
         try {
-            $this->api->post($this->path($module, 'admin'), [
+            $this->call($service, $module, 'admin', [
                 'order-id' => $service->provider_order_id,
                 'email' => $email,
                 'username' => $local,
@@ -295,13 +404,15 @@ class EmailProvisioner
     private function refreshDetails(Service $service, string $module): void
     {
         try {
-            $details = $this->api->get($this->path($module, 'details'), ['order-id' => $service->provider_order_id]);
+            $details = $this->call($service, $module, 'details', ['order-id' => $service->provider_order_id]);
             $this->remember($service, ['details' => array_intersect_key($details, array_flip([
                 'currentstatus', 'orderstatus', 'endtime', 'creationtime', 'noofaccounts', 'planname', 'productkey', 'domainname',
             ]))]);
             $dns = $this->dnsFrom($details);
-            if (! $dns && config("email_providers.modules.{$module}.paths.dns")) {
-                $dns = $this->dnsFrom($this->api->get($this->path($module, 'dns'), ['order-id' => $service->provider_order_id]));
+            if (! $dns && $this->rest($module, $service)) {
+                $dns = $this->dnsFrom($this->call($service, $module, 'details', ['order-id' => $service->provider_order_id, 'filter' => 'dns_records']));
+            } elseif (! $dns && config("email_providers.modules.{$module}.paths.dns")) {
+                $dns = $this->dnsFrom($this->call($service, $module, 'dns', ['order-id' => $service->provider_order_id]));
             }
             if ($dns) {
                 $this->remember($service, ['dns' => $dns]);
@@ -340,11 +451,57 @@ class EmailProvisioner
         return array_slice($rows, 0, 30);
     }
 
-    private function path(string $module, string $name): string
-    {
-        $path = (string) config("email_providers.modules.{$module}.paths.{$name}");
+    /** Classic ResellerClub calls, for an order of an older product key such as eelite/in (found by "Find at ResellerClub"). */
+    private const CLASSIC = [
+        'add' => 'POST {product}/add.json', 'details' => 'GET {product}/details.json', 'renew' => 'POST {product}/renew.json',
+        'delete' => 'POST {product}/delete.json', 'admin' => 'POST {product}/admin/add.json', 'dns' => 'GET {product}/dns-record.json',
+    ];
 
-        return str_replace('{product}', trim((string) config("email_providers.modules.{$module}.product"), '/'), $path);
+    /** Whether this order goes through the REST API (Titan) rather than the classic .json calls. */
+    private function rest(string $module, ?Service $service = null): bool
+    {
+        return (bool) config("email_providers.modules.{$module}.rest", false)
+            && ! str_contains((string) $service?->providerData('product'), '/');
+    }
+
+    /** The product key of this order: the one saved on it, else Global for a Global plan ID, else the module default. */
+    private function product(Service $service, string $module, ?string $planId = null): string
+    {
+        if (($saved = (string) $service->providerData('product')) !== '') {
+            return $saved;
+        }
+        if ($this->rest($module) && $planId !== null && in_array(trim($planId), array_map('strval', (array) config("email_providers.modules.{$module}.global_plan_ids", [])), true)) {
+            return 'titanmailglobal';
+        }
+
+        return trim((string) config("email_providers.modules.{$module}.product"), '/');
+    }
+
+    /**
+     * One API call by name from the module's paths ("METHOD path" or a classic POST path). Suspend / unsuspend fall
+     * back to ResellerClub's generic order calls. Throws EmailProviderException.
+     */
+    private function call(Service $service, string $module, string $name, array $params, array $vars = []): array
+    {
+        $classic = config("email_providers.modules.{$module}.rest", false) && ! $this->rest($module, $service);
+        $template = ($classic ? (self::CLASSIC[$name] ?? null) : config("email_providers.modules.{$module}.paths.{$name}"))
+            ?? match ($name) {
+                'suspend' => config('email_providers.resellerclub.suspend_path'),
+                'unsuspend' => config('email_providers.resellerclub.unsuspend_path'),
+                default => null,
+            };
+        if (! $template) {
+            throw new EmailProviderException("This email product has no \"{$name}\" call.");
+        }
+        [$method, $path] = preg_match('/^(GET|POST|PATCH|PUT|DELETE)\s+(\S+)$/', (string) $template, $m)
+            ? [$m[1], $m[2]] : [$name === 'details' || $name === 'dns' ? 'GET' : 'POST', (string) $template];
+        $path = strtr($path, [
+            '{product}' => $this->product($service, $module),
+            '{order}' => rawurlencode((string) $service->provider_order_id),
+            '{months}' => (string) ($vars['months'] ?? ''),
+        ]);
+
+        return $this->api->call($method, $path, $params);
     }
 
     private function remember(Service $service, array $values): void

@@ -59,6 +59,10 @@ class Provisioner
         if (! $auto || in_array($service->status, ['terminated', 'cancelled'], true)) {
             return true;
         }
+        // Brought over from WHMCS while live: it exists already (bought / built there). Never buy or build it again.
+        if ($service->legacy_whmcs_service_id && $service->status !== 'pending') {
+            return true;
+        }
         if (EmailProvisioner::handles($auto['module'])) {
             return app(EmailProvisioner::class)->create($service, $auto['module'], $auto['package']);
         }

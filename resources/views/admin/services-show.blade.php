@@ -6,7 +6,9 @@
     $isVps = $service->isServer() || ($automation['module'] ?? null) === \App\Services\Provisioning\Provisioner::VPS_MODULE;
     $isEmailProduct = \App\Services\Email\EmailProvisioner::handles($automation['module'] ?? null);
     $built = $isEmailProduct ? (filled($service->provider_order_id) && $service->status === 'active') : ($isVps ? filled($service->vm_id) : (bool) $service->server_id);
-    $canProvision = $automation && ! $built && in_array($service->status, ['active', 'pending'], true);
+    // A live service brought over from WHMCS was bought / built there: never offer to buy or build it again.
+    $imported = $service->legacy_whmcs_service_id && $service->status !== 'pending';
+    $canProvision = $automation && ! $built && ! $imported && in_array($service->status, ['active', 'pending'], true);
     if ($panel) {
         $pills = ['running' => ['Running', 'pill-good'], 'stopped' => ['Stopped', 'pill-muted'], 'suspended' => ['Suspended', 'pill-bad'], 'unknown' => ['Status unknown', 'pill-warn']]; // same classes ui.js writes on refresh
         [$stateText, $stateClass] = $pills[$status->state] ?? $pills['unknown'];
@@ -87,7 +89,7 @@
     <x-ui.card as="section" class="mb-6 min-w-0" aria-labelledby="h-email" :padding="false">
         <x-ui.card.header border>
             <x-ui.card.title id="h-email">Business email</x-ui.card.title>
-            <x-ui.card.description>{{ $service->quantity }} {{ str($service->group === 'workspace' ? 'user' : 'mailbox')->plural((int) $service->quantity) }} · {{ $isEmailProduct ? 'bought automatically from ResellerClub' : 'manual (set the plan\'s Provisioning at Pricing to automate it)' }}</x-ui.card.description>
+            <x-ui.card.description>{{ $service->quantity }} {{ str($service->group === 'workspace' ? 'user' : 'mailbox')->plural((int) $service->quantity) }} · {{ $service->group === 'workspace' ? 'Google Workspace' : 'Titan Business Email' }} · {{ $imported ? 'imported from WHMCS (bought there)' : ($isEmailProduct ? 'bought automatically from ResellerClub' : 'manual (set the plan\'s Provisioning at Pricing to automate it)') }}</x-ui.card.description>
         </x-ui.card.header>
         <dl class="grid divide-y divide-line-sky text-sm md:grid-cols-2 md:divide-y-0">
             <div class="{{ $row }}"><dt>ResellerClub order</dt><dd class="font-semibold text-ink">{{ $service->provider_order_id ?: 'Not bought yet' }}</dd></div>
@@ -97,11 +99,20 @@
             @if ($balance = $service->providerData('balance_checked'))
                 <div class="{{ $row }}"><dt>Balance at order</dt><dd class="font-semibold text-ink">{{ trim(($balance['currency'] ?? '').' '.number_format((float) ($balance['available'] ?? 0), 2)) }}</dd></div>
             @endif
+            @if ($found = (array) $service->providerData('details', []))
+                <div class="{{ $row }}"><dt>At ResellerClub</dt><dd class="font-semibold text-ink">{{ $found['currentstatus'] ?? $found['orderstatus'] ?? '–' }}@if (! empty($found['plan_name'] ?? $found['planname'] ?? null)) · {{ $found['plan_name'] ?? $found['planname'] }}@endif</dd></div>
+                <div class="{{ $row }}"><dt>Mailboxes · expiry</dt><dd class="font-semibold text-ink">{{ $found['noofaccounts'] ?? '–' }}@if (! empty($found['used_account_count'])) ({{ $found['used_account_count'] }} used)@endif · {{ ! empty($found['endtime']) && is_numeric($found['endtime']) && $found['endtime'] > 0 ? \Illuminate\Support\Carbon::createFromTimestamp((int) $found['endtime'])->format('j M Y') : '–' }}</dd></div>
+            @endif
             @if ($loginError = $service->providerData('login_error'))
                 <div class="{{ $row }} md:col-span-2"><dt>Login note</dt><dd class="break-words font-semibold text-amber-strong">{{ $loginError }}</dd></div>
             @endif
         </dl>
         @if ($billing)
+            <form method="POST" action="{{ route('admin.services.email-find', $service) }}" class="flex flex-wrap items-center gap-3 border-t border-line-sky px-6 py-4">
+                @csrf
+                <x-ui.button :variant="$service->provider_order_id ? 'outline' : 'primary'" icon="search">{{ $service->provider_order_id ? 'Fetch again from ResellerClub' : 'Find at ResellerClub' }}</x-ui.button>
+                <p class="min-w-0 flex-1 text-sm">Looks up {{ $service->domain ?: 'the domain' }} with your saved ResellerClub API key and fills in the order ID, status, expiry, mailboxes and DNS records by itself. It only reads: nothing is bought or changed.</p>
+            </form>
             <form method="POST" action="{{ route('admin.services.email', $service) }}" class="border-t border-line-sky" novalidate>
                 @csrf @method('PUT')
                 <div class="grid gap-4 p-6 md:grid-cols-2">

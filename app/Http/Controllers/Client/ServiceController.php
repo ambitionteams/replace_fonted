@@ -73,6 +73,19 @@ class ServiceController extends Controller
         return $this->show($service, (string) $service->password);
     }
 
+    /** "Email admin" for Titan: a fresh one-use sign-in link to the client's Titan admin panel (mailboxes are added there). */
+    public function emailAdmin(Service $service, \App\Services\Email\EmailProvisioner $email): RedirectResponse
+    {
+        $this->own($service);
+        abort_unless($service->isEmail() && $service->status === 'active', 404);
+        $url = $email->signInUrl($service);
+        Audit::log('service.email_admin_opened', $service, ['signed_in' => $url !== null]);
+
+        return $url
+            ? redirect()->away($url)
+            : back()->with('error', 'We could not open your email admin right now. Please try again in a few minutes, or open a ticket and we will help.');
+    }
+
     /** Shows the control panel URL, username and password (owner 2026-12-19), once, in this response only. */
     public function panelLogin(Service $service): View
     {

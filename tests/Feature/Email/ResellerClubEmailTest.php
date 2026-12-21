@@ -45,13 +45,20 @@ class ResellerClubEmailTest extends BillingTestCase
             'httpapi.com/api/customers/details.json*' => Http::response(['status' => 'ERROR', 'message' => 'Customer not found']),
             'httpapi.com/api/customers/v2/signup.json' => Http::response('31337'),
             'httpapi.com/api/billing/reseller-balance.json*' => fn () => Http::response(['sellingcurrencybalance' => (string) $this->balance, 'lockedamount' => '0', 'sellingcurrencysymbol' => 'INR']),
-            'httpapi.com/api/eelite/in/add.json' => fn () => $this->addFails
-                ? Http::response(['status' => 'ERROR', 'message' => 'Plan id is invalid'], 500)
-                : Http::response(['entityid' => '987654', 'actionstatus' => 'Success', 'invoiceid' => '111']),
-            'httpapi.com/api/eelite/in/admin/add.json' => Http::response(['status' => 'Success']),
-            'httpapi.com/api/eelite/in/details.json*' => Http::response(['currentstatus' => 'Active', 'noofaccounts' => '3']),
-            'httpapi.com/api/eelite/in/dns-record.json*' => Http::response([]),
-            'httpapi.com/api/eelite/in/renew.json' => Http::response(['actionstatus' => 'Success']),
+            // Titan REST API (ResellerClub KB "Titan Email API").
+            'httpapi.com/restapi/product/titanmailindia/order/*/sso-url*' => Http::response(['sso_url' => 'https://app.titan.email/sso?token=one-use-abc', 'iframe_url' => 'https://app.titan.email/iframe']),
+            'httpapi.com/restapi/product/titanmailindia/order/*/tenure/*' => Http::response(['status' => 'Success', 'actionstatus' => 'Success', 'actiontype' => 'Renew']),
+            'httpapi.com/restapi/product/titanmailindia/order/*/suspend*' => Http::response(['status' => 'Success']),
+            'httpapi.com/restapi/product/titanmailindia/order*' => fn () => $this->addFails
+                ? Http::response(['error' => 'Plan id is invalid'])
+                : Http::response(['status' => 'Success', 'actionstatus' => 'Success', 'entityid' => '987654', 'orderid' => '987654', 'invoiceid' => '111']),
+            'httpapi.com/restapi/product/titanmailindia*' => fn (HttpRequest $r) => filled($r['order-id'] ?? null)
+                ? Http::response(['orderid' => (int) $r['order-id'], 'domainname' => 'myshop.in', 'currentstatus' => 'Active', 'noofaccounts' => 3, 'plan_name' => 'Business',
+                    'dns_records' => [['type' => 'MX', 'host' => '@', 'value' => 'mx1.titan.email', 'priority' => 10]]])
+                : Http::response(['error' => 'No order found for this domain']),
+            'httpapi.com/restapi/product/titanmailglobal*' => Http::response(['orderid' => 555123, 'domainname' => 'txtore.com', 'currentstatus' => 'Active',
+                'noofaccounts' => 2, 'used_account_count' => 1, 'plan_name' => 'Business', 'endtime' => '1798761600',
+                'dns_records' => [['type' => 'MX', 'host' => '@', 'value' => 'mx1.titan.email', 'priority' => 10], ['type' => 'TXT', 'host' => '@', 'value' => 'v=spf1 include:spf.titan.email ~all']]]),
             '*' => Http::response('', 404),
         ]);
         HostingPlan::where('group', 'email')->update(['server_module' => 'titan', 'server_package' => '1758']);
@@ -132,20 +139,24 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->assertSame('active', $service->status);
         $this->assertSame(3, $service->quantity);
         $this->assertSame('987654', $service->provider_order_id);
-        $this->assertSame('admin@myshop.in', $service->username);
-        $this->assertNotEmpty($service->password);
+        $this->assertSame('titanmailindia', $service->providerData('product'));
         $this->assertNull($service->provisioning_error);
-        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'eelite/in/add.json') && $r['domain-name'] === 'myshop.in'
-            && $r['no-of-accounts'] === '3' && $r['plan-id'] === '1758' && $r['customer-id'] === '778899' && $r['months'] === '1' && $r['invoice-option'] === 'NoInvoice');
-        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'admin/add.json') && $r['email'] === 'admin@myshop.in' && $r['alternate-email'] === 'asha@gmail.com');
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_starts_with($r->url(), 'https://httpapi.com/restapi/product/titanmailindia/order?')
+            && str_contains($r->url(), 'auth-userid=445566') && $r['domain-name'] === 'myshop.in' && $r['plan-id'] === '1758' && $r['customer-id'] === '778899'
+            && $r['noOfMonths'] === '1' && $r['invoice-option'] === 'NoInvoice' && json_decode($r['additional-param-json'], true) === ['no_of_accounts' => '3']);
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'eelite'));
+        $this->assertSame('mx1.titan.email', $service->providerData('dns.0.value'));
         $this->assertTrue(collect($this->telegram())->contains(fn ($t) => str_contains($t, 'Email activated automatically: myshop.in')));
         Mail::assertSent(EmailServiceReady::class, fn ($m) => $m->hasTo($service->user->email));
 
+        // Titan has no mailbox call: the client adds mailboxes in the Titan admin through a fresh one-use sign-in link.
         $page = $this->actingAs($service->user)->get(route('dashboard.services.show', $service))->assertOk()
-            ->assertSee('Your business email')->assertSee('Open webmail')->assertSee('admin@myshop.in')->assertSee('mx1.titan.email')->assertSee('Show password')
-            ->assertDontSee($service->password);
+            ->assertSee('Your business email')->assertSee('Open webmail')->assertSee('Email admin (add mailboxes)')->assertSee('mx1.titan.email');
         $this->assertStringNotContainsString('ResellerClub', $page->getContent());
-        $this->post(route('dashboard.services.email-password', $service))->assertOk()->assertSee($service->password);
+        $this->assertStringNotContainsString('one-use-abc', $page->getContent());
+        $this->post(route('dashboard.services.email-admin', $service))->assertRedirect('https://app.titan.email/sso?token=one-use-abc');
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'GET' && str_contains($r->url(), 'titanmailindia/order/987654/sso-url'));
+        $this->actingAs(User::factory()->create())->post(route('dashboard.services.email-admin', $service))->assertNotFound();
     }
 
     public function test_low_balance_holds_the_order_and_alerts_the_team_but_not_the_client(): void
@@ -157,7 +168,7 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->assertSame('pending', $service->status);
         $this->assertNull($service->provider_order_id);
         $this->assertStringContainsString('balance is too low', $service->provisioning_error);
-        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'add.json'));
+        Http::assertNotSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_contains($r->url(), 'titanmailindia/order'));
         $this->assertTrue(collect($this->telegram())->contains(fn ($t) => str_contains($t, 'Add ResellerClub funds: myshop.in')));
         Mail::assertQueued(StaffAlert::class, fn ($m) => $m->hasTo('sales-team@example.com') && $m->hasTo((string) config('ambition.contact.support_email')));
         Mail::assertNotSent(EmailServiceReady::class);
@@ -214,7 +225,7 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->assertSame('active', $service->status);
         $this->assertSame('31337', $service->providerData('customer_id'));
         Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'customers/v2/signup.json') && $r['username'] === $service->user->email && $r['country'] === 'IN');
-        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'eelite/in/add.json') && $r['customer-id'] === '31337');
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_contains($r->url(), 'titanmailindia/order?') && $r['customer-id'] === '31337');
 
         // Test mode answers 403 HTML: staff see a plain reason and the IP to whitelist, never the HTML.
         $this->configure(['resellerclub_sandbox' => '1']);
@@ -229,6 +240,44 @@ class ResellerClubEmailTest extends BillingTestCase
         $invoice = app(\App\Services\Billing\BillingService::class)->renewService($service);
         app(\App\Services\Billing\BillingService::class)->markPaid($invoice, 'test', 'TEST-RENEW-1', (float) $invoice->total, $invoice->currency);
 
-        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), 'eelite/in/renew.json') && $r['order-id'] === '987654' && $r['no-of-accounts'] === '3');
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'PATCH' && str_contains($r->url(), 'titanmailindia/order/987654/tenure/1?')
+            && str_contains($r->url(), 'invoice-option=NoInvoice') && str_contains($r->url(), 'api-key='));
+    }
+
+    public function test_a_mailbox_imported_from_whmcs_is_found_at_resellerclub_by_its_domain_and_never_bought_again(): void
+    {
+        $this->configure();
+        $client = User::factory()->create();
+        $service = Service::create(['user_id' => $client->id, 'plan_slug' => 'email-starter', 'group' => 'email', 'cycle' => 'monthly', 'status' => 'active',
+            'domain' => 'txtore.com', 'currency' => 'INR', 'recurring_amount' => 99, 'username' => 'support@txtore.com', 'legacy_whmcs_service_id' => 13095]);
+
+        $page = $this->actingAs($this->admin)->get(route('admin.services.show', $service))->assertOk()
+            ->assertSee('Find at ResellerClub')->assertSee('imported from WHMCS')->assertDontSee('Buy at ResellerClub now');
+
+        // Even when asked, a live imported service is never bought again.
+        $this->post(route('admin.services.action', $service), ['action' => 'provision'])->assertRedirect();
+        Http::assertNotSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_contains($r->url(), '/order'));
+
+        $this->post(route('admin.services.email-find', $service))->assertRedirect()->assertSessionHas('status');
+        $service->refresh();
+        $this->assertSame('555123', (string) $service->provider_order_id);
+        $this->assertSame(['titan', 'titanmailglobal'], [$service->providerData('module'), $service->providerData('product')]);
+        $this->assertSame('mx1.titan.email', $service->providerData('dns')[0]['value']);
+        $this->assertSame('Active', $service->providerData('details')['currentstatus']);
+        Http::assertSent(fn (HttpRequest $r) => str_starts_with($r->url(), 'https://httpapi.com/restapi/product/titanmailindia?') && str_contains($r->url(), 'domain-name=txtore.com'));
+        Http::assertNotSent(fn (HttpRequest $r) => $r->method() !== 'GET' && str_contains($r->url(), 'httpapi.com'));
+        $this->get(route('admin.services.show', $service))->assertOk()->assertSee('Fetch again from ResellerClub')->assertSee('2 (1 used)');
+        $this->assertStringNotContainsString(self::KEY, (string) session('status'));
+    }
+
+    public function test_finding_reports_what_resellerclub_said_when_nothing_matches(): void
+    {
+        $this->configure(['resellerclub_sandbox' => '1']);
+        $service = Service::create(['user_id' => User::factory()->create()->id, 'plan_slug' => 'email-starter', 'group' => 'email', 'cycle' => 'monthly',
+            'status' => 'active', 'domain' => 'nowhere.in', 'currency' => 'INR', 'recurring_amount' => 99, 'legacy_whmcs_service_id' => 13096]);
+
+        $this->actingAs($this->admin)->post(route('admin.services.email-find', $service))->assertRedirect()->assertSessionHas('error');
+        $this->assertStringContainsString('Test mode is on', (string) session('error'));
+        $this->assertNull($service->fresh()->provider_order_id);
     }
 }
