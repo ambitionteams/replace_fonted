@@ -14,6 +14,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\Whmcs\WhmcsCrypt;
+use App\Services\Whmcs\WhmcsImporter;
 use App\Support\WhmcsSync;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -358,6 +359,21 @@ class WhmcsImportTest extends BillingTestCase
         $this->assertSame(0, $run->counts['clients']['updated'] ?? 0);              // no client changed, none re-read
 
         $this->artisan('whmcs:sync', ['--force' => true, '--full' => true])->expectsOutputToContain('full sync')->assertSuccessful();
+    }
+
+    public function test_a_last_sync_dated_in_the_future_does_not_hold_the_sync_back(): void
+    {
+        // Moved to another folder / server whose app saved times in another timezone: the last run looks hours ahead.
+        WhmcsSync::set(true, 15);
+        ImportRun::create(['user_id' => null, 'status' => 'completed', 'dry_run' => false, 'options' => ['steps' => WhmcsImporter::STEPS, 'sync' => true],
+            'counts' => [], 'started_at' => now()->addHours(5), 'finished_at' => now()->addHours(5)]);
+        $this->assertTrue(WhmcsSync::due());
+
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->assertSame(2, ImportRun::count());
+        $this->assertFalse(WhmcsSync::due());                          // the new run is dated now: next one in 15 minutes
+        $this->artisan('whmcs:sync')->assertSuccessful();
+        $this->assertSame(2, ImportRun::count());
     }
 
     public function test_live_sync_brings_a_domain_that_became_active_later_under_an_old_id(): void

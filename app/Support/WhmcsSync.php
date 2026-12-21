@@ -60,6 +60,9 @@ final class WhmcsSync
             }
             $oldest = $oldest && $oldest->lt($run->started_at) ? $oldest : $run->started_at;
         }
+        if ($oldest?->isFuture()) {
+            $oldest = now(); // a run saved with a clock / timezone ahead of ours
+        }
 
         return $oldest?->copy()->subDay();
     }
@@ -67,7 +70,8 @@ final class WhmcsSync
     /** An import or sync started in the last hour that has not finished. */
     public static function busy(): bool
     {
-        return ImportRun::where('status', 'running')->where('started_at', '>', now()->subHour())->exists();
+        // A run dated in the future (saved under another clock or timezone) is not running now.
+        return ImportRun::where('status', 'running')->where('started_at', '>', now()->subHour())->where('started_at', '<=', now()->addMinutes(5))->exists();
     }
 
     /** "Sync now" from the admin: the scheduler (whmcs:sync, every minute) picks it up in its own process. */
@@ -81,7 +85,7 @@ final class WhmcsSync
         $at = app(BrandService::class)->saved()['whmcs_sync_requested'] ?? null;
         $last = self::lastRun();
 
-        return $at !== null && (! $last || $last->started_at->lt(\Illuminate\Support\Carbon::parse($at)));
+        return $at !== null && (! $last || $last->started_at->isFuture() || $last->started_at->lt(\Illuminate\Support\Carbon::parse($at)));
     }
 
     /** Nothing running, and "Sync now" was pressed or the sync is on and its interval has passed. */
@@ -95,7 +99,8 @@ final class WhmcsSync
         }
         $last = self::lastRun();
 
-        return self::enabled() && (! $last || $last->started_at->lte(now()->subMinutes(self::minutes())->addSeconds(30)));
+        // A last run dated in the future (moved server, clock or timezone change) must not hold the sync back for hours.
+        return self::enabled() && (! $last || $last->started_at->isFuture() || $last->started_at->lte(now()->subMinutes(self::minutes())->addSeconds(30)));
     }
 
     /** Staff pressed "WHMCS is closed": this app now bills, reminds, suspends and emails imported clients too. */
