@@ -426,7 +426,7 @@ class WhmcsImportTest extends BillingTestCase
 
         config(['database.connections.whmcs.database' => '/nonexistent/dir/whmcs.sqlite']);
         DB::purge('whmcs');
-        $this->get(route('admin.migrate'))->assertOk()->assertSee('Not connected');
+        $this->get(route('admin.migrate', ['fresh' => 1]))->assertOk()->assertSee('Not connected');
     }
 
     public function test_client_ids_pins_amounts_wallet_credit_and_invoice_numbers_carry_over(): void
@@ -540,6 +540,59 @@ class WhmcsImportTest extends BillingTestCase
         $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
         $this->assertSame('shared-plus', Service::where('legacy_whmcs_service_id', 11)->value('plan_slug'));
         $this->actingAs($admin)->get(route('admin.migrate'))->assertOk()->assertSee('Save mapping')->assertDontSee('WHMCS_PRODUCT_MAP');
+    }
+
+    public function test_a_whmcs_product_can_keep_its_own_name_and_its_vps_gets_the_root_login(): void
+    {
+        config(['admin.require_two_factor' => false, 'whmcs.products' => [1 => 'shared-plus']]);
+        DB::connection('whmcs')->table('tblproducts')->where('id', 2)->update(['name' => 'Mega VPS']);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->get(route('admin.migrate'))->assertOk()->assertSee('Keep WHMCS names for all 1 unmapped')->assertSee('Keep WHMCS name as VPS / server');
+        // The page keeps what it read from WHMCS for 10 minutes; Refresh WHMCS counts re-reads it.
+        DB::connection('whmcs')->table('tblproducts')->where('id', 1)->update(['name' => 'Business Renamed']);
+        $this->get(route('admin.migrate'))->assertOk()->assertDontSee('Business Renamed')->assertSee('Refresh WHMCS counts');
+        $this->get(route('admin.migrate', ['fresh' => 1]))->assertOk()->assertSee('Business Renamed');
+
+        $this->post(route('admin.migrate.products'), ['map' => [1 => 'shared-plus'], 'auto' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+
+        $plan = \App\Models\HostingPlan::where('slug', 'whmcs-mega-vps')->firstOrFail();
+        $this->assertSame(['vps', 'Mega VPS', false], [$plan->group, $plan->name, $plan->is_active]);
+        $this->assertNull(app(\App\Services\Pricing\PricingService::class)->plan('whmcs-mega-vps')); // never sold on the site
+
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+        $vps = Service::where('legacy_whmcs_service_id', 11)->firstOrFail();
+        $this->assertSame(['whmcs-mega-vps', 'vps'], [$vps->plan_slug, $vps->group]);
+        $this->assertStringContainsString('Mega VPS', $vps->name());
+        $this->assertSame('shared-plus', Service::where('legacy_whmcs_service_id', 10)->value('plan_slug'));
+
+        // Saved again: the same plan is reused; a real plan chosen later wins over it.
+        $this->post(route('admin.migrate.products'), ['map' => [1 => 'shared-plus', 2 => 'keep:vps']])->assertRedirect();
+        $this->assertSame(1, \App\Models\HostingPlan::where('slug', 'like', 'whmcs-%')->count());
+
+        // Root login: the admin service page of that VPS.
+        $this->get(route('admin.services.show', $vps))->assertOk()->assertSee('VPS login details');
+        $this->put(route('admin.services.login-details', $vps), ['ip_address' => '160.187.68.59', 'ssh_port' => 22, 'username' => 'root',
+            'password' => 'R00t-pass-for-test', 'ticket' => '1'])->assertRedirect()->assertSessionHasNoErrors();
+        $vps->refresh();
+        $this->assertSame(['160.187.68.59', 'root', 'R00t-pass-for-test'], [$vps->ip_address, $vps->username, $vps->password]);
+        $this->assertTrue(Ticket::where('user_id', $vps->user_id)->where('subject', 'like', 'VPS login details%')->exists());
+
+        $this->post(route('admin.migrate.products'), ['map' => [1 => 'shared-plus', 2 => 'vps-dev-in-launch']])->assertRedirect();
+        $this->assertSame('vps-dev-in-launch', app(WhmcsImporter::class)->productMap()[2]);
+        // The VPS already imported follows the new mapping at once, its login untouched.
+        $vps->refresh();
+        $this->assertSame(['vps-dev-in-launch', 'vps', 'R00t-pass-for-test'], [$vps->plan_slug, $vps->group, $vps->password]);
+
+        // Mail first mapped to the wrong product family moves with its plan (Titan vs Google decides the webmail and DNS).
+        $this->post(route('admin.migrate.products'), ['map' => [1 => 'shared-plus', 2 => 'keep:email']])->assertRedirect()->assertSessionHas('status');
+        $this->assertSame('email', $vps->fresh()->group);
+
+        // Titan and Google Workspace are two products: both are named apart in the list and guessed apart.
+        $this->get(route('admin.migrate'))->assertOk()->assertSee('Business Email (Titan): Starter')
+            ->assertSee('Business Gmail (Google Workspace): Google Workspace Business Email')->assertSee('Keep WHMCS name as Business Gmail (Google Workspace)');
+        $guess = fn (string $name) => \App\Http\Controllers\Admin\MigrateController::guessGroup(['name' => $name, 'group' => '', 'type' => 'other']);
+        $this->assertSame(['email', 'workspace', 'workspace', 'vps', 'shared'], [$guess('Business Email'), $guess('Business Gmail'), $guess('Google Workspace'), $guess('Customized VPS'), $guess('Seed')]);
     }
 
     public function test_source_database_is_entered_in_the_admin_and_the_password_is_never_shown(): void

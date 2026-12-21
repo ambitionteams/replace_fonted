@@ -91,6 +91,68 @@ class WhmcsImporter
     }
 
     /** Connection test + row counts of the source tables, for /admin/migrate-whmcs. */
+    /** Cache keys of what the Migrate WHMCS page reads from WHMCS (owner 2026-12-21: big tables made every open slow). */
+    public const PAGE_CACHE = ['whmcs.page.check', 'whmcs.page.products'];
+
+    public const PAGE_CACHE_SECONDS = 600;
+
+    /** check() for the admin page, kept 10 minutes when it worked ($fresh re-reads WHMCS). */
+    public function cachedCheck(bool $fresh = false): array
+    {
+        if ($fresh) {
+            \Illuminate\Support\Facades\Cache::forget(self::PAGE_CACHE[0]);
+        }
+        $check = \Illuminate\Support\Facades\Cache::get(self::PAGE_CACHE[0]);
+        if (! is_array($check)) {
+            $check = $this->check() + ['read_at' => now()->toDateTimeString()];
+            if ($check['ok']) {
+                \Illuminate\Support\Facades\Cache::put(self::PAGE_CACHE[0], $check, self::PAGE_CACHE_SECONDS);
+            }
+        }
+
+        return $check;
+    }
+
+    /** products() with the WHMCS counts kept 10 minutes; the plan of each is always read fresh from the mapping here. */
+    public function cachedProducts(bool $fresh = false): array
+    {
+        if ($fresh) {
+            \Illuminate\Support\Facades\Cache::forget(self::PAGE_CACHE[1]);
+        }
+        $raw = \Illuminate\Support\Facades\Cache::remember(self::PAGE_CACHE[1], self::PAGE_CACHE_SECONDS, fn () => $this->productRows());
+        $map = $this->productMap();
+
+        return array_map(fn (array $p) => $p + ['plan' => isset($map[$p['pid']]) && $this->planInfo($map[$p['pid']]) ? $map[$p['pid']] : null], $raw);
+    }
+
+    /**
+     * Services already imported from WHMCS product $pid move to plan $slug (and its group), e.g. Titan mail first mapped
+     * to Google Workspace (owner 2026-12-21). The live sync reads only changed rows, so a new mapping is applied here.
+     * Amounts, dates and logins stay as they are. Returns how many services changed.
+     */
+    public function remapServices(int $pid, string $slug): int
+    {
+        $plan = $this->planInfo($slug);
+        if (! $plan) {
+            return 0;
+        }
+        $changed = 0;
+        foreach ($this->source()->table('tblhosting')->where('packageid', $pid)->pluck('id')->chunk(1000) as $ids) {
+            $changed += Service::whereIn('legacy_whmcs_service_id', $ids->all())
+                ->where(fn ($q) => $q->where('plan_slug', '!=', $slug)->orWhere('group', '!=', $plan['group']))
+                ->update(['plan_slug' => $slug, 'group' => $plan['group']]);
+        }
+
+        return $changed;
+    }
+
+    public static function forgetPageCache(): void
+    {
+        foreach (self::PAGE_CACHE as $key) {
+            \Illuminate\Support\Facades\Cache::forget($key);
+        }
+    }
+
     public function check(): array
     {
         try {
@@ -110,6 +172,14 @@ class WhmcsImporter
      */
     public function products(): array
     {
+        $map = $this->productMap();
+
+        return array_map(fn (array $p) => $p + ['plan' => isset($map[$p['pid']]) && $this->planInfo($map[$p['pid']]) ? $map[$p['pid']] : null], $this->productRows());
+    }
+
+    /** @return list<array{pid: int, name: string, type: string, group: string, services: int, live: int}> read from WHMCS */
+    private function productRows(): array
+    {
         $src = $this->source();
         $groups = $src->getSchemaBuilder()->hasTable('tblproductgroups') ? $src->table('tblproductgroups')->pluck('name', 'id')->all() : [];
         $hasGid = $src->getSchemaBuilder()->hasColumn('tblproducts', 'gid');
@@ -117,22 +187,34 @@ class WhmcsImporter
         // "live" = the services an import brings over (active / suspended); the rest are left out anyway.
         $live = $src->table('tblhosting')->whereRaw('LOWER(domainstatus) IN (\''.implode("','", self::SERVICE_STATUSES).'\')')
             ->selectRaw('packageid, count(*) as n')->groupBy('packageid')->pluck('n', 'packageid')->all();
-        $map = $this->productMap();
 
         return $src->table('tblproducts')->orderBy('id')->get()->map(fn ($p) => [
             'pid' => (int) $p->id,
             'name' => (string) $p->name,
+            'type' => strtolower((string) ($p->type ?? '')), // hostingaccount, reselleraccount, server, other
             'group' => $hasGid ? (string) ($groups[$p->gid] ?? '') : '',
             'services' => (int) ($services[$p->id] ?? 0),
             'live' => (int) ($live[$p->id] ?? 0),
-            'plan' => isset($map[$p->id]) && $this->pricing->plan($map[$p->id]) ? $map[$p->id] : null,
         ])->all();
     }
 
-    /** @return array<int, string> WHMCS pid => plan slug (hosting_plans.legacy_whmcs_pid first, then config). */
+    /** @var array<string, array|null> */
+    private array $planInfo = [];
+
+    /**
+     * A plan by slug: the live catalogue, else a plan kept only for imported services (not sold, e.g. a WHMCS product
+     * kept under its own name, owner 2026-12-21). Null = no such plan.
+     */
+    public function planInfo(string $slug): ?array
+    {
+        return $this->planInfo[$slug] ??= $this->pricing->plan($slug)
+            ?? HostingPlan::where('slug', $slug)->first(['slug', 'name', 'group'])?->only(['slug', 'name', 'group']);
+    }
+
+    /** @return array<int, string> WHMCS pid => plan slug (the mapping saved at Migrate WHMCS first, then hosting_plans.legacy_whmcs_pid). */
     public function productMap(): array
     {
-        return HostingPlan::whereNotNull('legacy_whmcs_pid')->pluck('slug', 'legacy_whmcs_pid')->all() + config('whmcs.products', []);
+        return array_filter((array) config('whmcs.products', [])) + HostingPlan::whereNotNull('legacy_whmcs_pid')->pluck('slug', 'legacy_whmcs_pid')->all();
     }
 
     /**
@@ -417,7 +499,7 @@ class WhmcsImporter
                         }
                         $user = $users[$row->userid] ?? null;
                         $slug = $planByPid[$row->packageid] ?? null;
-                        $plan = $slug ? $this->pricing->plan($slug) : null;
+                        $plan = $slug ? $this->planInfo($slug) : null;
                         $cycle = self::CYCLES[strtolower(trim((string) $row->billingcycle))] ?? null;
 
                         if (! $user) {

@@ -107,7 +107,11 @@ class Service extends Model
     {
         $pricing = app(PricingService::class);
 
-        return ($pricing->group($this->group)['name'] ?? ucfirst($this->group)).' — '.($this->plan()['name'] ?? $this->plan_slug);
+        // A plan kept only for imported services is not in the catalogue: use its own name.
+        static $kept = [];
+        $name = $this->plan()['name'] ?? ($kept[$this->plan_slug] ??= (string) (HostingPlan::where('slug', $this->plan_slug)->value('name') ?: $this->plan_slug));
+
+        return ($pricing->group($this->group)['name'] ?? ucfirst($this->group)).' — '.$name;
     }
 
     public function cycleLabel(): string

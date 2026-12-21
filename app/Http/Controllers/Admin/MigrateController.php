@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\RunWhmcsImport;
+use App\Models\HostingPlan;
 use App\Models\ImportRun;
 use App\Services\Whmcs\WhmcsImporter;
 use App\Services\Whmcs\WhmcsSource;
@@ -11,33 +12,38 @@ use App\Support\Audit;
 use App\Support\WhmcsSync;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** /admin/migrate-whmcs: source check, dry run / import (queued), and the log of every run. */
 class MigrateController extends Controller
 {
-    public function index(WhmcsImporter $importer, WhmcsSource $source): View
+    public function index(Request $request, WhmcsImporter $importer, WhmcsSource $source): View
     {
+        // WHMCS counts and products are kept 10 minutes (big WHMCS tables made every open slow); ?fresh=1 re-reads them.
+        $fresh = $request->boolean('fresh');
+
         return view('admin.migrate', [
-            'check' => $importer->check(),
+            'check' => $importer->cachedCheck($fresh),
             'steps' => WhmcsImporter::STEPS,
             'runs' => ImportRun::with('user')->latest('id')->paginate(20),
             'connection' => config('database.connections.'.config('whmcs.connection')),
             'mapped' => count(config('whmcs.products', [])) + \App\Models\HostingPlan::whereNotNull('legacy_whmcs_pid')->count(),
-            'products' => $this->products($importer),
+            'products' => $this->products($importer, $fresh),
             'source' => $source->form(),
             'plans' => \App\Models\HostingPlan::orderBy('group')->orderBy('sort_order')->get(['slug', 'name', 'group'])
-                ->mapWithKeys(fn ($p) => [$p->slug => ucfirst(str_replace('-', ' ', $p->group)).': '.$p->name.' ('.$p->slug.')'])->all(),
+                ->mapWithKeys(fn ($p) => [$p->slug => self::groupLabel($p->group).': '.$p->name.' ('.$p->slug.')'])->all(),
             'sync' => ['closed' => WhmcsSync::closed(), 'on' => WhmcsSync::enabled(), 'minutes' => WhmcsSync::minutes(), 'last' => WhmcsSync::lastRun(), 'requested' => WhmcsSync::requested()],
         ]);
     }
 
     /** WHMCS products and the plan each maps to; empty when the source cannot be read. */
-    private function products(WhmcsImporter $importer): array
+    private function products(WhmcsImporter $importer, bool $fresh = false): array
     {
         try {
-            return $importer->products();
+            return $importer->cachedProducts($fresh);
         } catch (\Throwable) {
             return [];
         }
@@ -56,6 +62,7 @@ class MigrateController extends Controller
         ], [], ['whmcs_db_host' => 'host', 'whmcs_db_port' => 'port', 'whmcs_db_database' => 'database name', 'whmcs_db_username' => 'username', 'whmcs_db_password' => 'password', 'whmcs_cc_hash' => 'encryption hash']);
 
         $source->save($data, $data['whmcs_db_password'] ?? null, $data['whmcs_cc_hash'] ?? null);
+        WhmcsImporter::forgetPageCache();
         Audit::log('whmcs.source_saved', null, ['host' => $data['whmcs_db_host'], 'database' => $data['whmcs_db_database'], 'username' => $data['whmcs_db_username'],
             'password_changed' => filled($data['whmcs_db_password'] ?? null), 'hash_changed' => filled($data['whmcs_cc_hash'] ?? null)]);
 
@@ -69,23 +76,112 @@ class MigrateController extends Controller
     public function forgetSource(WhmcsSource $source): RedirectResponse
     {
         $source->forget();
+        WhmcsImporter::forgetPageCache();
         Audit::log('whmcs.source_removed');
 
         return redirect(route('admin.migrate').'#source')->with('status', 'The WHMCS database details were removed from this app.');
     }
 
     /** Product mapping saved here instead of WHMCS_PRODUCT_MAP in .env. */
-    public function mapProducts(Request $request, WhmcsSource $source): RedirectResponse
+    /**
+     * Product mapping saved here instead of WHMCS_PRODUCT_MAP in .env. Besides a plan, a product can be kept under its
+     * own WHMCS name ("keep:vps|email|shared", owner 2026-12-21: old VPS / mail product names do not match today's
+     * plans): a plan that is not sold is made for it, so its services come over named as in WHMCS. "auto" does that for
+     * every product with live services that has no plan yet.
+     */
+    public function mapProducts(Request $request, WhmcsSource $source, WhmcsImporter $importer): RedirectResponse
     {
         $data = $request->validate([
             'map' => ['nullable', 'array'],
-            'map.*' => ['nullable', 'string', Rule::exists('hosting_plans', 'slug')],
+            'map.*' => ['nullable', 'string', 'max:190'],
+            'auto' => ['nullable', 'boolean'],
         ]);
-        $map = collect($data['map'] ?? [])->filter(fn ($slug, $pid) => is_numeric($pid))->all();
-        $source->saveMap($map);
-        Audit::log('whmcs.products_mapped', null, ['mapped' => count(array_filter($map))]);
+        $map = collect($data['map'] ?? [])->filter(fn ($slug, $pid) => is_numeric($pid))->map(fn ($v) => (string) $v)->all();
+        $products = collect($this->products($importer))->keyBy('pid');
+        if ($data['auto'] ?? false) {
+            // Keep the choices on the page; every live product still without a plan keeps its WHMCS name.
+            $map = $products->mapWithKeys(fn ($p) => [$p['pid'] => $map[$p['pid']] ?? (string) $p['plan']])->all() ?: $map;
+            foreach ($products as $p) {
+                if ($p['live'] > 0 && ($map[$p['pid']] ?? '') === '') {
+                    $map[$p['pid']] = 'keep:'.self::guessGroup($p);
+                }
+            }
+        }
 
-        return redirect(route('admin.migrate').'#h-products')->with('status', 'Product mapping saved. Run the services step again to bring in their services.');
+        $before = $importer->productMap();
+        $kept = 0;
+        $plans = HostingPlan::pluck('slug')->flip();
+        foreach ($map as $pid => $value) {
+            if ($value === '' || isset($plans[$value])) {
+                continue;
+            }
+            if (! preg_match('/^keep:('.implode('|', array_keys(self::KEEP_GROUPS)).')$/', $value, $m) || ! ($product = $products->get((int) $pid))) {
+                throw ValidationException::withMessages(["map.$pid" => 'Choose a plan for WHMCS product '.$pid.'.']);
+            }
+            $map[$pid] = $this->keptPlan($product, $m[1])->slug;
+            $kept++;
+        }
+        $source->saveMap($map);
+        // Services already here follow a changed mapping at once (the sync reads only changed WHMCS rows).
+        $moved = 0;
+        foreach (array_filter($map) as $pid => $slug) {
+            if (($before[$pid] ?? null) !== $slug) {
+                try {
+                    $moved += $importer->remapServices((int) $pid, $slug);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
+        }
+        Audit::log('whmcs.products_mapped', null, ['mapped' => count(array_filter($map)), 'kept_own_name' => $kept, 'services_moved' => $moved]);
+
+        return redirect(route('admin.migrate').'#h-products')->with('status', 'Product mapping saved.'
+            .($kept ? " {$kept} ".str('product')->plural($kept).' kept under the WHMCS name (not sold on the site).' : '')
+            .($moved ? " {$moved} imported ".str('service')->plural($moved).' moved to the new plan.' : '')
+            .' The next sync brings in their live services.');
+    }
+
+    /** "Keep WHMCS name" choices: group => label. Titan (email) and Google Workspace are two different products. */
+    public const KEEP_GROUPS = ['vps' => 'VPS / server', 'email' => 'Business Email (Titan)', 'workspace' => 'Business Gmail (Google Workspace)', 'shared' => 'Web hosting'];
+
+    /** Mapping list label of a plan group: the site's group name, plus which mail service it is. */
+    public static function groupLabel(string $group): string
+    {
+        $name = (string) (config("ambition_pricing.groups.{$group}.name") ?: ucfirst(str_replace('-', ' ', $group)));
+
+        return $name.match ($group) { 'email' => ' (Titan)', 'workspace' => ' (Google Workspace)', default => '' };
+    }
+
+    /** VPS for WHMCS "server" products or VPS-like names, email for mail-like names, else web hosting. */
+    public static function guessGroup(array $product): string
+    {
+        $text = strtolower($product['name'].' '.($product['group'] ?? ''));
+
+        return match (true) {
+            ($product['type'] ?? '') === 'server' || (bool) preg_match('/\b(vps|kvm|server|dedicated|cloud vm)\b/', $text) => 'vps',
+            (bool) preg_match('/gmail|google|workspace|g ?suite/', $text) => 'workspace',
+            (bool) preg_match('/mail|titan|zimbra/', $text) => 'email',
+            default => 'shared',
+        };
+    }
+
+    /** The plan that keeps a WHMCS product's own name (not sold: inactive, no prices); reused when it already exists. */
+    private function keptPlan(array $product, string $group): HostingPlan
+    {
+        $existing = HostingPlan::where('slug', 'like', 'whmcs-%')->where('legacy_whmcs_pid', $product['pid'])->first();
+        if ($existing) {
+            $existing->update(['group' => $group, 'name' => Str::limit($product['name'], 120, '')]);
+
+            return $existing;
+        }
+        $base = 'whmcs-'.(Str::slug(Str::limit($product['name'], 60, '')) ?: 'product');
+        $slug = HostingPlan::where('slug', $base)->exists() ? $base.'-'.$product['pid'] : $base;
+
+        return HostingPlan::create([
+            'group' => $group, 'slug' => $slug, 'name' => Str::limit($product['name'], 120, ''),
+            'tagline' => 'Kept from WHMCS for imported services (not sold)', 'is_active' => false, 'sort_order' => 900,
+            'legacy_whmcs_pid' => $product['pid'], 'default_cycle' => 'monthly',
+        ]);
     }
 
     public function show(ImportRun $run): View

@@ -24,6 +24,10 @@
                         <div class="min-w-0 rounded-lg bg-ice/70 px-3 py-2"><dt class="break-all font-mono text-xs">{{ $table }}</dt><dd class="price font-semibold text-ink">{{ $count === null ? 'missing' : number_format($count) }}</dd></div>
                     @endforeach
                 </dl>
+                <p class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <span>WHMCS counts and products read {{ \Illuminate\Support\Carbon::parse($check['read_at'] ?? now())->diffForHumans() }} (kept 10 minutes so this page opens fast).</span>
+                    <a href="{{ route('admin.migrate', ['fresh' => 1]) }}" class="inline-flex items-center gap-1.5 font-semibold text-cobalt hover:underline"><x-lucide name="refresh-cw" class="size-4" />Refresh WHMCS counts</a>
+                </p>
             @else
                 <x-ui.alert variant="destructive" title="Not connected"><span class="break-words">{{ $check['error'] }}</span></x-ui.alert>
             @endif
@@ -155,7 +159,16 @@
 @if ($products)
     <section class="mt-8" aria-labelledby="h-products">
         <h2 id="h-products" class="font-display text-xl font-semibold text-ink">Product mapping</h2>
-        <p class="mt-1 mb-4 max-w-3xl text-sm">Only active and suspended services are imported, so only products with some in that column need a plan here. Pick the plan for each product, press Save mapping, then run the services step again.</p>
+        <p class="mt-1 max-w-3xl text-sm">Only active and suspended services are imported, so only products with some in that column need a plan here. Pick today's plan for each product, or <span class="font-semibold text-ink">Keep WHMCS name</span> when the old name (an old VPS or business mail plan) does not match any plan: a plan with that name is made only for these services and is never sold on the site. Press Save mapping; the next sync brings their services in.</p>
+        @php $unmappedLive = collect($products)->filter(fn ($p) => ! $p['plan'] && $p['live'] > 0)->count(); @endphp
+        <div class="mt-3 mb-4 flex flex-wrap items-center gap-3">
+            @if ($unmappedLive)
+                <x-ui.button variant="outline" icon="wand-sparkles" form="product-map" name="auto" value="1">Keep WHMCS names for all {{ $unmappedLive }} unmapped</x-ui.button>
+                <p class="text-sm">VPS / server products become VPS, Gmail / Google products Business Gmail (Google Workspace), other mail Business Email (Titan), the rest Web hosting. Change any of them below afterwards.</p>
+            @else
+                <x-ui.badge variant="success" dot>Every product with live services has a plan</x-ui.badge>
+            @endif
+        </div>
         <form method="POST" action="{{ route('admin.migrate.products') }}" id="product-map">@csrf</form>
         <x-ui.table label="WHMCS products">
             <x-slot:head><th scope="col">WHMCS pid</th><th scope="col">Product</th><th scope="col" class="num">Services</th><th scope="col" class="num">Active / suspended</th><th scope="col">Plan here</th></x-slot:head>
@@ -167,7 +180,7 @@
                     <td class="num">{{ number_format($p['live']) }}</td>
                     <td><div class="flex flex-wrap items-center gap-2">
                         <x-ui.select :id="'map-'.$p['pid']" :name="'map['.$p['pid'].']'" form="product-map" :aria-label="'Plan for '.$p['name']"
-                            :options="['' => 'Not mapped'] + $plans" :selected="(string) $p['plan']" class="min-w-48 max-w-72" />
+                            :options="['' => 'Not mapped'] + collect(\App\Http\Controllers\Admin\MigrateController::KEEP_GROUPS)->mapWithKeys(fn ($label, $g) => ['keep:'.$g => 'Keep WHMCS name as '.$label])->all() + $plans" :selected="(string) $p['plan']" class="min-w-48 max-w-72" />
                         @if (! $p['plan'] && $p['live'] > 0)<x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>@endif
                     </div></td>
                 </tr>
