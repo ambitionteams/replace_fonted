@@ -360,6 +360,27 @@ class WhmcsImportTest extends BillingTestCase
         $this->artisan('whmcs:sync', ['--force' => true, '--full' => true])->expectsOutputToContain('full sync')->assertSuccessful();
     }
 
+    public function test_live_sync_brings_a_domain_that_became_active_later_under_an_old_id(): void
+    {
+        // Ordered in WHMCS (id 19, below the newest domain 20), left out while Cancelled, then made Active by staff in WHMCS
+        // without a newer id or updated_at: the next sync must still bring it.
+        DB::connection('whmcs')->table('tbldomains')->insert([
+            ['id' => 19, 'userid' => 1, 'domain' => 'late-active.org', 'registrar' => '', 'status' => 'Cancelled', 'donotrenew' => 0,
+                'registrationdate' => '2026-12-15', 'expirydate' => '0000-00-00', 'nextduedate' => '2027-12-15', 'firstpaymentamount' => 799, 'recurringamount' => 1349, 'registrationperiod' => 1],
+        ]);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-14 22:00'));
+        $this->artisan('whmcs:import', ['--chunk' => 50])->assertSuccessful();
+        $this->assertFalse(Domain::where('name', 'late-active.org')->exists());
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-15 10:00'));
+        DB::connection('whmcs')->table('tbldomains')->where('id', 19)->update(['status' => 'Active']);
+        $this->artisan('whmcs:sync', ['--force' => true])->expectsOutputToContain('Reading WHMCS changes since')->assertSuccessful();
+
+        $domain = Domain::where('legacy_whmcs_domain_id', 19)->firstOrFail();
+        $this->assertSame(['late-active.org', 'active', '1349.00'], [$domain->name, $domain->status, (string) $domain->recurring_amount]);
+        $this->assertSame(0, ImportRun::latest('id')->first()->counts['domains']['updated'] ?? 0); // priya.in is not re-read
+    }
+
     public function test_only_option_and_existing_accounts_are_linked(): void
     {
         $existing = User::factory()->create(['email' => 'priya@example.in']);

@@ -8,13 +8,21 @@
     </x-slot:actions>
 </x-ui.page-header>
 
+@if ($domains->total() > $domains->perPage() || request('q'))
+    <x-ui.list-search label="Search your domains" placeholder="Domain name" />
+@endif
+
 <x-ui.table :empty="$domains->isEmpty()" label="Your domains" caption="Your domains" class="[&_caption]:sr-only">
     <x-slot:head><th scope="col">Domain</th><th scope="col">Status</th><th scope="col">Expires</th><th scope="col">Renews at</th><th scope="col"><span class="sr-only">Actions</span></th></x-slot:head>
     <x-slot:emptyState>
+        @if (request('q'))
+        <x-ui.empty-state icon="search" title="No domain matches" description="Check the spelling, or clear the search to see all {{ $totalDomains }} domains." class="border-0" />
+        @else
         <x-ui.empty-state icon="globe" title="No domains yet" description="Search for your name, or bring a domain you already own." class="border-0">
             <x-ui.button variant="primary" icon="search" :href="route('domains.index')">Find a domain</x-ui.button>
             <x-ui.button variant="outline" :href="route('domains.transfer')">Transfer a domain</x-ui.button>
         </x-ui.empty-state>
+        @endif
     </x-slot:emptyState>
     @foreach ($domains as $domain)
         <tr>
@@ -42,4 +50,5 @@
         </tr>
     @endforeach
 </x-ui.table>
+<x-ui.pagination :paginator="$domains" />
 @endsection

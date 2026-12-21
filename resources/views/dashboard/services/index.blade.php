@@ -7,7 +7,13 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-@if ($services->isEmpty())
+@if ($services->total() > $services->perPage() || $searching)
+    <x-ui.list-search label="Search your services" placeholder="Domain name" />
+@endif
+
+@if ($services->isEmpty() && $searching)
+    <x-ui.empty-state icon="search" title="No service matches" description="Check the spelling, or clear the search to see every service." />
+@elseif ($services->isEmpty())
     <x-ui.empty-state icon="server" title="No services yet" description="Hosting you order appears here as soon as it's paid.">
         <x-ui.button variant="primary" :href="route('hosting.shared')">Shared hosting</x-ui.button>
         <x-ui.button variant="outline" :href="route('hosting.vps')">VPS</x-ui.button>
@@ -58,5 +64,6 @@
             </li>
         @endforeach
     </ul>
+    <x-ui.pagination :paginator="$services" />
 @endif
 @endsection

@@ -29,8 +29,14 @@ class ServiceController extends Controller
 
     public function index(Request $request): View
     {
+        $q = trim((string) $request->query('q', ''));
+
         return view('dashboard.services.index', [
-            'services' => $request->user()->services()->orderByRaw("case status when 'active' then 0 when 'suspended' then 1 when 'pending' then 2 else 3 end")->latest()->get(),
+            'services' => $request->user()->services()
+                ->when($q !== '', fn ($w) => $w->where('domain', 'like', '%'.addcslashes($q, '%_\\').'%'))
+                ->orderByRaw("case status when 'active' then 0 when 'suspended' then 1 when 'pending' then 2 else 3 end")->latest()->orderByDesc('id')
+                ->paginate(25)->withQueryString(),
+            'searching' => $q !== '',
         ]);
     }
 

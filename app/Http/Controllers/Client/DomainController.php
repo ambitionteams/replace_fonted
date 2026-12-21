@@ -33,8 +33,14 @@ class DomainController extends Controller
 
     public function index(Request $request): View
     {
+        $q = trim((string) $request->query('q', ''));
+
         return view('dashboard.domains.index', [
-            'domains' => $request->user()->domains()->orderByRaw("case when status in ('active','pending_transfer') then 0 else 1 end")->orderBy('expires_at')->get(),
+            'domains' => $request->user()->domains()
+                ->when($q !== '', fn ($w) => $w->where('name', 'like', '%'.addcslashes($q, '%_\\').'%'))
+                ->orderByRaw("case when status in ('active','pending_transfer') then 0 else 1 end")->orderBy('expires_at')->orderBy('id')
+                ->paginate(25)->withQueryString(),
+            'totalDomains' => $q !== '' ? $request->user()->domains()->count() : null,
         ]);
     }
 

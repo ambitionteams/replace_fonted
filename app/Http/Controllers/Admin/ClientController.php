@@ -227,20 +227,32 @@ class ClientController extends Controller
             ->with('status', 'Support PIN verified: this caller is '.$client->name.($client->clientLabel() ? ' ('.$client->clientLabel().')' : '').'.');
     }
 
-    public function show(User $user): View
+    /** Each tab is its own page of rows (a client may hold hundreds of domains), with its own page name, so tabs page apart. */
+    public const TAB_PER_PAGE = 25;
+
+    public function show(Request $request, User $user): View
     {
-        $emailLogs = $user->emailLogs()->with('sentBy:id,name')->latest('id')->limit(30)->get();
-        $activityLogs = AuditLog::with('user:id,name')
+        $page = fn ($query, string $tab) => $query->paginate(self::TAB_PER_PAGE, ['*'], $tab.'_page')->withQueryString()->fragment($tab);
+        $like = fn (string $param) => '%'.addcslashes(trim((string) $request->query($param, '')), '%_\\').'%';
+        $sq = trim((string) $request->query('sq', ''));
+        $dq = trim((string) $request->query('dq', ''));
+
+        $emailLogs = $page($user->emailLogs()->with('sentBy:id,name')->latest('id'), 'emails');
+        $activityLogs = $page(AuditLog::with('user:id,name')
             ->where(fn ($q) => $q->where('user_id', $user->id)
                 ->orWhere(fn ($s) => $s->where('subject_type', (new User)->getMorphClass())->where('subject_id', $user->id)))
-            ->latest('id')
-            ->limit(30)
-            ->get();
+            ->latest('id'), 'activity');
 
         return view('admin.clients.show', [
-            'client' => $user->load(['services' => fn ($q) => $q->latest(), 'domains' => fn ($q) => $q->latest()]),
-            'invoices' => $user->invoices()->latest('id')->limit(20)->get(),
-            'tickets' => $user->tickets()->latest('id')->limit(10)->get(),
+            'client' => $user,
+            'services' => $page($user->services()->latest()->orderByDesc('id')
+                ->when($sq !== '', fn ($q) => $q->where(fn ($w) => $w->where('domain', 'like', $like('sq'))->orWhere('username', 'like', $like('sq'))
+                    ->orWhere('legacy_whmcs_service_id', ctype_digit($sq) ? (int) $sq : 0))), 'services'),
+            'domains' => $page($user->domains()->latest()->orderByDesc('id')
+                ->when($dq !== '', fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', $like('dq'))
+                    ->orWhere('legacy_whmcs_domain_id', ctype_digit($dq) ? (int) $dq : 0))), 'domains'),
+            'invoices' => $page($user->invoices()->latest('id'), 'invoices'),
+            'tickets' => $page($user->tickets()->latest('id'), 'tickets'),
             'emailLogs' => $emailLogs,
             'activityLogs' => $activityLogs,
             'walletLines' => $user->walletTransactions()->limit(5)->get(),

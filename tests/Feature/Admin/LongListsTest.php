@@ -1,0 +1,56 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Models\Domain;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Owner 2026-12-21: a client with hundreds of domains or services gets pages + a search, in the admin and the client area. */
+class LongListsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function domains(User $client, int $n): void
+    {
+        for ($i = 1; $i <= $n; $i++) {
+            Domain::create(['user_id' => $client->id, 'name' => sprintf('site%03d.com', $i), 'tld' => 'com', 'status' => 'active', 'currency' => 'INR',
+                'recurring_amount' => 799, 'expires_at' => now()->addMonths(6)->addDays($i), 'legacy_whmcs_domain_id' => 70000 + $i]);
+        }
+    }
+
+    public function test_admin_client_page_pages_and_searches_domains(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $client = User::factory()->create();
+        $this->domains($client, 30);
+
+        $this->actingAs($admin)->get(route('admin.clients.show', $client))->assertOk()
+            ->assertSee('data-list-search', false)->assertSee('domains_page=2', false)
+            ->assertSee('site030.com')->assertDontSee('site001.com');
+        $this->get(route('admin.clients.show', [$client, 'domains_page' => 2]))->assertOk()->assertSee('site001.com');
+
+        $this->get(route('admin.clients.show', [$client, 'dq' => 'site007']))->assertOk()->assertSee('site007.com')->assertDontSee('site008.com');
+        $this->get(route('admin.clients.show', [$client, 'dq' => '70012']))->assertOk()->assertSee('site012.com')->assertDontSee('site013.com');
+        $this->get(route('admin.clients.show', [$client, 'dq' => 'nothing-here']))->assertOk()->assertSee('No domain matches');
+    }
+
+    public function test_client_area_pages_and_searches_domains_and_services(): void
+    {
+        $client = User::factory()->create();
+        $this->domains($client, 30);
+        $other = User::factory()->create();
+        Domain::create(['user_id' => $other->id, 'name' => 'site999.com', 'tld' => 'com', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 799]);
+
+        $this->actingAs($client)->get(route('dashboard.domains'))->assertOk()
+            ->assertSee('site001.com')->assertDontSee('site030.com')->assertSee('page=2', false);
+        $this->get(route('dashboard.domains', ['page' => 2]))->assertOk()->assertSee('site030.com');
+        $this->get(route('dashboard.domains', ['q' => 'site02']))->assertOk()->assertSee('site025.com')->assertDontSee('site001.com');
+        $this->get(route('dashboard.domains', ['q' => 'site999']))->assertOk()->assertSee('No domain matches')->assertDontSee('site999.com</a>', false);
+
+        $this->get(route('dashboard.services'))->assertOk()->assertDontSee('data-list-search', false);
+        $this->get(route('dashboard.services', ['q' => 'nope.in']))->assertOk()->assertSee('No service matches');
+    }
+}

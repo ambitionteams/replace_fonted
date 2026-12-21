@@ -3,13 +3,13 @@
 @php
     $staff = auth()->user();
     $tabs = [
-        'services' => ['Services', 'server', $client->services->count()],
-        'domains' => ['Domains', 'globe', $client->domains->count()],
-        'invoices' => ['Invoices', 'receipt-indian-rupee', $invoices->count()],
-        'tickets' => ['Tickets', 'life-buoy', $tickets->count()],
-        'emails' => ['Emails', 'mail', $emailLogs->count()],
+        'services' => ['Services', 'server', request('sq') ? $client->services()->count() : $services->total()],
+        'domains' => ['Domains', 'globe', request('dq') ? $client->domains()->count() : $domains->total()],
+        'invoices' => ['Invoices', 'receipt-indian-rupee', $invoices->total()],
+        'tickets' => ['Tickets', 'life-buoy', $tickets->total()],
+        'emails' => ['Emails', 'mail', $emailLogs->total()],
         'transfers' => ['Transfers', 'arrow-right-left', $transfers->count()],
-        'activity' => ['Activity', 'history', $activityLogs->count()],
+        'activity' => ['Activity', 'history', $activityLogs->total()],
     ];
 @endphp
 
@@ -41,9 +41,12 @@
 {{-- Full-width record tabs so multi-column tables never squeeze beside profile cards --}}
 <x-ui.tabs id="client" :tabs="$tabs" hash label="Client records">
             <x-ui.tabs.panel name="services">
-                <x-ui.table label="Services" :empty="$client->services->isEmpty()" empty-title="No services" empty-icon="server">
+                @if ($services->total() > \App\Http\Controllers\Admin\ClientController::TAB_PER_PAGE || request('sq'))
+                    <x-ui.list-search name="sq" label="Search this client's services" placeholder="Domain, username or WHMCS id" anchor="services" page="services_page" />
+                @endif
+                <x-ui.table label="Services" :empty="$services->isEmpty()" :empty-title="request('sq') ? 'No service matches' : 'No services'" empty-icon="server">
                     <x-slot:head><th scope="col">Service</th><th scope="col">Registered</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring</th><th scope="col">Cycle</th><th scope="col">Next due</th><th scope="col">Status</th></x-slot:head>
-                    @foreach ($client->services as $service)
+                    @foreach ($services as $service)
                         <tr>
                             <td class="min-w-44"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block max-w-[16rem] truncate text-xs">{{ $service->domain }}</span>@endif @if ($service->legacy_whmcs_service_id)<span class="block text-xs">WHMCS #{{ $service->legacy_whmcs_service_id }}</span>@endif</td>
                             <td class="whitespace-nowrap">{{ $service->created_at?->format('j M Y') }}</td>
@@ -55,12 +58,16 @@
                         </tr>
                     @endforeach
                 </x-ui.table>
+                <x-ui.pagination :paginator="$services" />
             </x-ui.tabs.panel>
 
             <x-ui.tabs.panel name="domains">
-                <x-ui.table label="Domains" :empty="$client->domains->isEmpty()" empty-title="No domains" empty-icon="globe">
+                @if ($domains->total() > \App\Http\Controllers\Admin\ClientController::TAB_PER_PAGE || request('dq'))
+                    <x-ui.list-search name="dq" label="Search this client's domains" placeholder="Domain name or WHMCS id" anchor="domains" page="domains_page" />
+                @endif
+                <x-ui.table label="Domains" :empty="$domains->isEmpty()" :empty-title="request('dq') ? 'No domain matches' : 'No domains'" empty-icon="globe">
                     <x-slot:head><th scope="col">Domain</th><th scope="col">Registered</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring / yr</th><th scope="col">Expires</th><th scope="col">Status</th></x-slot:head>
-                    @foreach ($client->domains as $domain)
+                    @foreach ($domains as $domain)
                         <tr>
                             <td class="whitespace-nowrap font-semibold text-ink">
                                 @if (Route::has('admin.domains.show'))
@@ -80,6 +87,7 @@
                         </tr>
                     @endforeach
                 </x-ui.table>
+                <x-ui.pagination :paginator="$domains" />
             </x-ui.tabs.panel>
 
             <x-ui.tabs.panel name="invoices">
@@ -94,6 +102,7 @@
                         </tr>
                     @endforeach
                 </x-ui.table>
+                <x-ui.pagination :paginator="$invoices" />
             </x-ui.tabs.panel>
 
             <x-ui.tabs.panel name="tickets">
@@ -106,6 +115,7 @@
                         </tr>
                     @endforeach
                 </x-ui.table>
+                <x-ui.pagination :paginator="$tickets" />
             </x-ui.tabs.panel>
 
             <x-ui.tabs.panel name="emails">
@@ -134,6 +144,7 @@
                         </tr>
                     @endforeach
                 </x-ui.table>
+                <x-ui.pagination :paginator="$emailLogs" />
             </x-ui.tabs.panel>
 
             <x-ui.tabs.panel name="transfers">
@@ -165,6 +176,7 @@
                         </tr>
                     @endforeach
                 </x-ui.table>
+                <x-ui.pagination :paginator="$activityLogs" />
             </x-ui.tabs.panel>
         </x-ui.tabs>
 

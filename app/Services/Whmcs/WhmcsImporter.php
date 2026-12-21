@@ -933,10 +933,12 @@ class WhmcsImporter
             'tblclients' => $query->where(fn ($w) => $w->where('id', '>', $max(User::class, 'legacy_whmcs_client_id'))
                 ->when($has('updated_at'), fn ($x) => $x->orWhere('updated_at', '>=', $since))),
             'tblhosting' => $has('updated_at')
-                ? $query->where(fn ($w) => $w->where('id', '>', $max(Service::class, 'legacy_whmcs_service_id'))->orWhere('updated_at', '>=', $since))
+                ? $query->where(fn ($w) => $w->where('id', '>', $max(Service::class, 'legacy_whmcs_service_id'))->orWhere('updated_at', '>=', $since)
+                    ->orWhereIn('id', $this->missingLive('tblhosting', 'domainstatus', self::SERVICE_STATUSES, Service::class, 'legacy_whmcs_service_id')))
                 : $query,
             'tbldomains' => $query->where(fn ($w) => $w->where('id', '>', $max(Domain::class, 'legacy_whmcs_domain_id'))
-                ->when($has('updated_at'), fn ($x) => $x->orWhere('updated_at', '>=', $since))),
+                ->when($has('updated_at'), fn ($x) => $x->orWhere('updated_at', '>=', $since))
+                ->orWhereIn('id', $this->missingLive('tbldomains', 'status', self::DOMAIN_STATUSES, Domain::class, 'legacy_whmcs_domain_id'))),
             'tblinvoices' => $query->where(fn ($w) => $w->where('id', '>', $max(Invoice::class, 'legacy_whmcs_invoice_id'))
                 ->when($has('updated_at'), fn ($x) => $x->orWhere('updated_at', '>=', $since))
                 ->when($has('datepaid'), fn ($x) => $x->orWhere('datepaid', '>=', $since))
@@ -953,6 +955,25 @@ class WhmcsImporter
                 ->when($has('lastreply'), fn ($x) => $x->orWhere('lastreply', '>=', $since))),
             default => $query,
         };
+    }
+
+    /**
+     * Ids of rows that are live in WHMCS but not here: a domain or service that was left out (Pending, Cancelled...) and
+     * later made Active by staff in WHMCS keeps an old id, and WHMCS often changes the status without touching updated_at,
+     * so the id / updated_at filters alone never read it again. Read these on every pass until they are here.
+     *
+     * @param  array<int, string>  $statuses
+     * @param  class-string<\Illuminate\Database\Eloquent\Model>  $model
+     * @return array<int, int>
+     */
+    private function missingLive(string $table, string $column, array $statuses, string $model, string $legacyColumn): array
+    {
+        $live = $this->source()->table($table)
+            ->whereRaw('LOWER('.$column.') IN ('.implode(',', array_fill(0, count($statuses), '?')).')', $statuses)
+            ->pluck('id');
+        $here = $model::whereNotNull($legacyColumn)->pluck($legacyColumn)->flip();
+
+        return $live->reject(fn ($id) => isset($here[$id]))->values()->all() ?: [0];
     }
 
     private function usersFor(Collection $legacyIds): Collection
