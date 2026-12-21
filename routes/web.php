@@ -90,6 +90,7 @@ Route::post('/cart/add', [CartController::class, 'add'])->name('cart.add');
 Route::post('/cart/promo', [CartController::class, 'applyPromo'])->middleware('throttle:10,1,cart.promo')->name('cart.promo');
 Route::delete('/cart/promo', [CartController::class, 'removePromo'])->name('cart.promo.remove');
 Route::post('/cart/{id}/cycle', [CartController::class, 'cycle'])->name('cart.cycle');
+Route::post('/cart/{id}/years', [CartController::class, 'years'])->name('cart.years');
 Route::post('/cart/{id}/quantity', [CartController::class, 'quantity'])->name('cart.quantity');
 Route::delete('/cart/{id}', [CartController::class, 'remove'])->name('cart.remove');
 

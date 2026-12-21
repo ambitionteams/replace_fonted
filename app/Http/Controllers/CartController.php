@@ -38,6 +38,7 @@ class CartController extends Controller
         return view('cart.index', $summary + [
             'currency' => $currency,
             'cycles' => $cycles,
+            'domainYears' => collect($summary['lines'])->filter(fn ($l) => $l['type'] === 'domain' && $l['action'] === 'register')->mapWithKeys(fn ($l) => [$l['id'] => $this->pricing->tldYears($l['tld'])])->all(),
             'needsDomain' => $hasPlan && ! $hasDomain,
             // A VPS without a management plan: offer cPanel & WHM + our server team as an add-on.
             'offerManagement' => array_intersect(\App\Models\Service::VPS_GROUPS, array_column($summary['lines'], 'group')) && ! in_array('vps-managed', array_column($summary['lines'], 'group'), true)
@@ -54,6 +55,17 @@ class CartController extends Controller
         }
 
         return redirect()->route('cart.index')->with('status', 'Billing period updated.');
+    }
+
+    /** POST /cart/{id}/years: how many years a domain registration line is bought for (only terms its extension offers). */
+    public function years(Request $request, string $id): RedirectResponse
+    {
+        $years = (int) $request->validate(['years' => ['required', 'integer', 'min:1', 'max:10']])['years'];
+        if (! $this->cart->setYears($id, $years)) {
+            throw ValidationException::withMessages(['years' => 'Choose a term this domain extension offers.']);
+        }
+
+        return redirect()->route('cart.index')->with('status', 'Registration period updated.');
     }
 
     /** POST /cart/{id}/quantity: number of mailboxes / users on an email line. */
@@ -142,7 +154,7 @@ class CartController extends Controller
                 throw ValidationException::withMessages(['domain' => 'Enter a domain with an extension we offer, like example.in.']);
             }
             $tld = $this->pricing->tld($split[1]);
-            $years = max($tld['min_years'], min($tld['max_years'], (int) ($input['years'] ?? $tld['min_years'])));
+            $years = $this->pricing->tldTerm($split[1], isset($input['years']) ? (int) $input['years'] : null);
             $action = $input['action'] ?? 'register';
             if ($action === 'transfer') {
                 $years = 1; // a transfer always adds exactly one year

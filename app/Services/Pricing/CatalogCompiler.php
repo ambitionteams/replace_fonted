@@ -108,6 +108,7 @@ class CatalogCompiler
                 'promo' => $tld->is_promo,
                 'min_years' => $tld->min_years,
                 'max_years' => $tld->max_years,
+                'years' => $tld->saleYears(),
                 'sort' => $tld->sort_order,
                 'prices' => $tld->prices->mapWithKeys(fn ($p) => [$p->currency_code => [
                     'register' => $p->register,
@@ -194,6 +195,7 @@ class CatalogCompiler
                 'promo' => (bool) $t['promo'],
                 'min_years' => $t['min_years'] ?? 1,
                 'max_years' => $t['max_years'] ?? 10,
+                'years' => \App\Models\DomainTld::yearsFrom($t['years'] ?? null, $t['min_years'] ?? 1, $t['max_years'] ?? 10),
                 'sort' => ++$i,
                 'prices' => array_map(fn ($p) => [
                     'register' => (float) $p[0],

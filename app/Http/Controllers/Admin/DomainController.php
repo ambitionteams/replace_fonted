@@ -505,6 +505,8 @@ class DomainController extends Controller
                         });
                 });
             })
+            // Owner 2026-12-21: live domains first (active, then pending ones), expired / cancelled at the end.
+            ->orderByRaw("case when status = 'active' then 0 when status in ('pending', 'pending_transfer', 'grace', 'redemption') then 1 else 2 end")
             ->orderByRaw('case when pending_action is not null then 0 when epp_requested_at is not null then 1 when manual_task is not null then 2 else 3 end')
             ->orderBy('expires_at')
             ->orderBy('id');

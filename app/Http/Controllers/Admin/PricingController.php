@@ -119,8 +119,20 @@ class PricingController extends Controller
             'tlds.*.prices.*.register' => ['nullable', 'numeric', 'min:0', 'max:999999'],
             'tlds.*.prices.*.renew' => ['nullable', 'numeric', 'min:0', 'max:999999'],
             'tlds.*.prices.*.transfer' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'tlds.*.years' => ['nullable', 'array'],
+            'tlds.*.years.*' => ['integer', Rule::in(DomainTld::YEAR_CHOICES)],
         ]);
+        $data['tlds'] = (array) $request->input('tlds'); // validated above (nested rules alone would drop the rest)
         $tlds = DomainTld::with('prices')->get()->keyBy('id');
+        $missing = [];
+        foreach (array_keys($data['tlds']) as $id) {
+            if (($tld = $tlds->get((int) $id)) && $request->boolean("tlds.{$id}.years_shown") && empty($data['tlds'][$id]['years'])) {
+                $missing["tlds.{$id}.years"] = 'Tick at least one term for .'.$tld->tld.'.';
+            }
+        }
+        if ($missing) {
+            throw ValidationException::withMessages($missing);
+        }
 
         DB::transaction(function () use ($data, $tlds, $codes, $request) {
             foreach ($data['tlds'] as $id => $input) {
@@ -129,7 +141,16 @@ class PricingController extends Controller
                     continue;
                 }
                 // Buying mode (auto_purchase) and registrar live on Registrars > How each extension is bought.
-                $tld->update(['is_active' => $request->boolean("tlds.{$id}.is_active"), 'is_featured' => $request->boolean("tlds.{$id}.is_featured")]);
+                // Years sold (owner 2026-12-21): the shortest ticked term is the minimum; renewals may still go up to max_years.
+                $years = empty($input['years']) ? null : DomainTld::yearsFrom($input['years']);
+                $tld->update([
+                    'is_active' => $request->boolean("tlds.{$id}.is_active"),
+                    'is_featured' => $request->boolean("tlds.{$id}.is_featured"),
+                ] + ($years ? [
+                    'sale_years' => $years,
+                    'min_years' => $years[0],
+                    'max_years' => max((int) $tld->max_years, end($years)),
+                ] : []));
                 foreach ($input['prices'] ?? [] as $code => $p) {
                     if (! in_array($code, $codes, true)) {
                         continue;

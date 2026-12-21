@@ -53,4 +53,19 @@ class LongListsTest extends TestCase
         $this->get(route('dashboard.services'))->assertOk()->assertDontSee('data-list-search', false);
         $this->get(route('dashboard.services', ['q' => 'nope.in']))->assertOk()->assertSee('No service matches');
     }
+
+    public function test_admin_domain_list_shows_active_domains_before_expired_ones(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $client = User::factory()->create();
+        $make = fn (string $name, string $status, $expires) => Domain::create(['user_id' => $client->id, 'name' => $name, 'tld' => 'com', 'status' => $status,
+            'currency' => 'INR', 'recurring_amount' => 699, 'expires_at' => $expires]);
+        $make('oldgone.com', 'expired', now()->subYears(3));
+        $make('waiting.com', 'pending', now()->subYears(2));
+        $make('livesite.com', 'active', now()->addMonth());
+
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->get(route('admin.domains'))->assertOk()
+            ->assertSeeInOrder(['livesite.com', 'waiting.com', 'oldgone.com']);
+        $this->get(route('admin.domains', ['status' => 'expired']))->assertOk()->assertSee('oldgone.com')->assertDontSee('livesite.com');
+    }
 }

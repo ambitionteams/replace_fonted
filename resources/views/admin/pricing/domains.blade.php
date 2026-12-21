@@ -16,6 +16,7 @@
         <div>
             <h2 class="font-display text-lg font-semibold text-ink">Domain extensions</h2>
             <p class="text-sm">Per year, before tax. Type only the {{ $defaultCurrency }} prices: the grey {{ $currencies->where('is_default', false)->pluck('code')->implode(' and ') }} figures fill in by themselves from the exchange rate, here and on the site. Type in a grey box only to fix a different price. Empty renew or transfer copies the register price. Buying for 2 or 3 years costs the register price for each year.</p>
+            <p class="mt-1 text-sm"><span class="font-semibold text-ink">Years sold:</span> tick the terms a new registration can be bought for. The site still shows the 1-year price; the cart adds the shortest ticked term (tick only 2, 3 and 5 and a client buys at least 2 years). Transfers always add 1 year.</p>
         </div>
         <div class="flex flex-wrap gap-2">
             @if ($currencies->count() > 1)<x-ui.button type="button" variant="outline" icon="refresh-cw" data-auto-clear>Make all {{ $currencies->where('is_default', false)->pluck('code')->implode(' / ') }} automatic</x-ui.button>@endif
@@ -24,11 +25,11 @@
     </div>
     <p class="px-6 pt-4 text-sm">Manual or automatic buying and the registrar of each extension are set under <a href="{{ route('admin.registrars') }}#buying" class="font-semibold text-cobalt hover:underline">Registrars: How each extension is bought</a>.</p>
     <div class="m-6 mt-4 max-h-[36rem] overflow-auto rounded-lg border border-line-sky" role="region" aria-label="Domain prices" tabindex="0">
-        <table class="ui-table min-w-[56rem]" data-sticky>
+        <table class="ui-table min-w-[72rem]" data-sticky>
             <caption class="sr-only">Domain prices</caption>
             <thead>
                 <tr>
-                    <th scope="col">TLD</th><th scope="col">Active</th><th scope="col">Featured</th>
+                    <th scope="col">TLD</th><th scope="col">Active</th><th scope="col">Featured</th><th scope="col">Years sold</th>
                     @foreach ($currencies as $currency)<th scope="col">{{ $currency->code }} register / renew / transfer</th>@endforeach
                 </tr>
             </thead>
@@ -38,6 +39,20 @@
                         <th scope="row" class="sticky left-0 z-[5] bg-paper text-sm font-semibold text-ink">.{{ $tld->tld }}</th>
                         <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_active]" value="1" class="ui-checkbox" @checked($tld->is_active) aria-label=".{{ $tld->tld }} active"></td>
                         <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_featured]" value="1" class="ui-checkbox" @checked($tld->is_featured) aria-label=".{{ $tld->tld }} featured"></td>
+                        <td>
+                            @php $sold = old("tlds.{$tld->id}.years", $tld->saleYears()); @endphp
+                            <fieldset class="flex gap-1" data-sale-years>
+                                <legend class="sr-only">.{{ $tld->tld }} can be bought for</legend>
+                                <input type="hidden" name="tlds[{{ $tld->id }}][years_shown]" value="1">
+                                @foreach (\App\Models\DomainTld::YEAR_CHOICES as $y)
+                                    <label class="relative cursor-pointer" title="{{ $y }} {{ \Illuminate\Support\Str::plural('year', $y) }}">
+                                        <input type="checkbox" name="tlds[{{ $tld->id }}][years][]" value="{{ $y }}" class="peer sr-only" @checked(in_array($y, array_map('intval', (array) $sold), true))>
+                                        <span class="grid h-8 min-w-8 place-items-center rounded-md border border-line-strong bg-paper px-1.5 text-xs font-semibold text-ink-soft shadow-xs transition-colors hover:border-cobalt/60 peer-checked:border-cobalt peer-checked:bg-cobalt peer-checked:text-paper peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/25">{{ $y }}<span class="sr-only"> {{ \Illuminate\Support\Str::plural('year', $y) }}</span></span>
+                                    </label>
+                                @endforeach
+                            </fieldset>
+                            @error("tlds.{$tld->id}.years")<p class="field-error mt-1 whitespace-nowrap">{{ $message }}</p>@enderror
+                        </td>
                         @foreach ($currencies as $currency)
                             @php $row = $tld->prices->firstWhere('currency_code', $currency->code); $n = "tlds[{$tld->id}][prices][{$currency->code}]"; @endphp
                             <td>

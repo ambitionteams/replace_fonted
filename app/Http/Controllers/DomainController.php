@@ -44,6 +44,7 @@ class DomainController extends Controller
                 $r['register'] = $pricing->tldAmounts($r['tld'], 'register');
                 $r['renew'] = $pricing->tldAmounts($r['tld'], 'renew');
                 $r['transfer'] = $pricing->tldAmounts($r['tld'], 'transfer');
+                $r['min_years'] = $pricing->tldYears($r['tld'])[0];
             }
 
             return $r;

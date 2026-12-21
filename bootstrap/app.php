@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         then: fn () => \Illuminate\Support\Facades\Route::middleware(['api', \App\Http\Middleware\SecurityHeaders::class])->group(base_path('routes/mcp.php')),
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(\App\Http\Middleware\CompressResponse::class); // outermost: gzips the final HTML / JSON
         // The JS currency switcher writes this cookie directly, so it must stay plain text.
         $middleware->encryptCookies(except: ['ah_currency']);
         $middleware->web(append: [ResolveCurrency::class, ApplyTheme::class, \App\Http\Middleware\SecurityHeaders::class, \App\Http\Middleware\BlockWhileImpersonating::class]);

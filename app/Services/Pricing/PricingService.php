@@ -284,6 +284,32 @@ class PricingService
         return $this->catalog()['tlds'][ltrim(strtolower($tld), '.')] ?? null;
     }
 
+    /**
+     * Years a new registration of $tld can be bought for, shortest first (admin ticks them per extension; the price
+     * stays per year).
+     *
+     * @return list<int>
+     */
+    public function tldYears(string $tld): array
+    {
+        $t = $this->tld($tld);
+
+        return $t['years'] ?? \App\Models\DomainTld::yearsFrom(null, (int) ($t['min_years'] ?? 1), (int) ($t['max_years'] ?? 10));
+    }
+
+    /** The term a registration is bought for: $years when offered, else the next longer offered term (else the longest). */
+    public function tldTerm(string $tld, ?int $years = null): int
+    {
+        $offered = $this->tldYears($tld);
+        foreach ($offered as $y) {
+            if ($y >= (int) $years) {
+                return $y;
+            }
+        }
+
+        return end($offered);
+    }
+
     /** @param  'register'|'renew'|'transfer'|'restore'  $action */
     public function tldPrice(string $tld, string $action = 'register', ?string $currency = null): ?float
     {

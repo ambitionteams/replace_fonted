@@ -75,6 +75,20 @@ class Cart
         return true;
     }
 
+    /** Change a domain registration line's term. Returns false when the line is not a registration or the term is not offered. */
+    public function setYears(string $id, int $years): bool
+    {
+        $items = $this->raw();
+        $item = $items[$id] ?? null;
+        if (! $item || $item['type'] !== 'domain' || $item['action'] !== 'register' || ! in_array($years, $this->pricing->tldYears($item['tld']), true)) {
+            return false;
+        }
+        $items[$id]['years'] = $years;
+        $this->session->put(self::KEY, $items);
+
+        return true;
+    }
+
     public function applyPromo(PromoCode $promo): void
     {
         $this->session->put(self::PROMO, $promo->code);
@@ -199,6 +213,10 @@ class Cart
                     'renewal' => round($quote['renewal'] * $qty, 2),
                 ];
             } else {
+                if ($item['action'] === 'register') {
+                    // Only the terms the extension offers (admin may have changed them since it was added).
+                    $item['years'] = $choice['years'] = $this->pricing->tldTerm($item['tld'], (int) ($item['years'] ?? 0));
+                }
                 $first = $this->pricing->tldPrice($item['tld'], $item['action'], $currency);
                 $renew = $this->pricing->tldPrice($item['tld'], 'renew', $currency);
                 if ($first === null) {

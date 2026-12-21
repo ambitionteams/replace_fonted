@@ -297,7 +297,7 @@ class OrderManager
                 continue;
             }
             $tld = $this->pricing->tld($split[1]);
-            $years = $action === 'transfer' ? 1 : max($tld['min_years'], min($tld['max_years'], (int) ($d['years'] ?? $tld['min_years'])));
+            $years = $action === 'transfer' ? 1 : $this->pricing->tldTerm($split[1], isset($d['years']) ? (int) $d['years'] : null);
             if ($action === 'transfer') {
                 $epp = trim((string) ($d['epp'] ?? ''));
                 if (strlen($epp) < 6 || preg_match('/\s/', $epp)) {

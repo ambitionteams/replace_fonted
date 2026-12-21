@@ -27,6 +27,7 @@
         @if (session('error'))
             <x-ui.alert variant="destructive" class="mt-6">{{ session('error') }}</x-ui.alert>
         @endif
+        @error('years')<x-ui.alert variant="destructive" class="mt-6">{{ $message }}</x-ui.alert>@enderror
         @error('cycle')<x-ui.alert variant="destructive" class="mt-6">{{ $message }}</x-ui.alert>@enderror
 
         @if (empty($lines))
@@ -148,6 +149,29 @@
                                                             ])>
                                                                 {{ ucfirst(\App\Enums\BillingCycle::from($c)->label()) }}
                                                                 @if ($pct > 0)<x-ui.badge variant="success" class="px-1.5">&minus;{{ $pct }}%</x-ui.badge>@endif
+                                                            </button>
+                                                        @endforeach
+                                                    </div>
+                                                </fieldset>
+                                            </form>
+                                        @endif
+
+                                        @if (! $isPlan && count($domainYears[$line['id']] ?? []) > 1)
+                                            @php $perYear = $pricing->tldPrice($line['tld'], 'register', $currency); @endphp
+                                            <form method="POST" action="{{ route('cart.years', $line['id']) }}" class="mt-4" data-domain-years>
+                                                @csrf
+                                                <fieldset>
+                                                    <legend class="text-sm font-semibold text-ink">Register for</legend>
+                                                    <div class="mt-2 flex flex-wrap gap-2">
+                                                        @foreach ($domainYears[$line['id']] as $y)
+                                                            @php $on = $y === (int) $line['years']; @endphp
+                                                            <button type="submit" name="years" value="{{ $y }}" aria-pressed="{{ $on ? 'true' : 'false' }}" @class([
+                                                                'inline-flex h-9.5 items-center gap-2 rounded-lg border px-3.5 text-sm font-semibold shadow-xs transition-colors',
+                                                                'border-cobalt bg-cobalt-tint text-cobalt ring-1 ring-cobalt' => $on,
+                                                                'border-line-strong bg-paper text-ink hover:border-cobalt/60 hover:text-cobalt' => ! $on,
+                                                            ])>
+                                                                {{ $y }} {{ \Illuminate\Support\Str::plural('year', $y) }}
+                                                                @if ($perYear !== null)<span class="price font-normal text-ink-soft">{{ $pricing->format($perYear * $y, $currency, 2) }}</span>@endif
                                                             </button>
                                                         @endforeach
                                                     </div>
