@@ -137,14 +137,13 @@ nullable `legacy_whmcs_*` column used by that importer.
   company name, email or GSTIN into a view.
 - **Themes (like WHMCS `/templates`):** a theme is `{root}/{slug}/theme.json` (`slug`, `name`, `version`, `author`,
   `description`, `screenshot`, `layouts`) + `views/` holding only the views it changes; `ThemeManager` puts the active
-  theme's `views/` in front of `resources/views`. Roots: `resources/themes` (bundled: `default` = the approved light UI in
-  `resources/views`, `cloud-pro` starter) and `config('admin.themes_path')` (ZIP uploads, default `storage/app/themes`).
+  theme's `views/` in front of `resources/views`. Root: `resources/themes` only (bundled: `default` = the approved light UI in
+  `resources/views`, `cloud-pro` starter). **No theme ZIP upload (owner 2026-12-22):** Blade is PHP, so an uploaded theme could run code; a new theme ships in git.
   A theme only overrides Blade views and reads the same data contracts (`PricingService`, `<x-price>`, `<x-add-to-cart>`,
   `config('ambition.*')`); it never touches controllers, billing or provisioning. Backend services never render views.
   Keep overridable seams small: page sections that themes may restyle become components (e.g. `components/home/hero`).
   `/admin/themes` (admin role): gallery, staff-only live preview `?preview_theme=slug` (`ApplyTheme` middleware, session,
-  `?preview_theme=off`), 1-click activate, ZIP install via `ThemeInstaller` (allow-listed files, no PHP tags/`@inject`,
-  deny-listed calls, no admin/invoices/mail/billing/errors overrides, compiled Blade must parse). `/admin` always renders with
+  `?preview_theme=off`), 1-click activate. `/admin` always renders with
   the default theme; recovery from the shell: `php artisan theme:use default`. Every theme must keep the light theme rules
   (`LightThemeTest` scans `resources/themes` too) and render every public page (`ThemeTest`).
 - **First-visit currency:** cookie > session > visitor country (`CountryResolver`: CF-IPCountry and other CDN headers, then
@@ -159,7 +158,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   Billing, Support, Sales, Domain team, Managed services team; custom roles at `/admin/staff/roles`, staff at `/admin/staff`.
   `EnsureStaff` checks the route name against `permissions.routes` (wildcards; **every new admin route needs an entry**), else
   falls back to the old `staff:billing` / `staff:admin` strings. Check with `$user->hasPermission()` or `@can('domains.manage')`.
-  Clients and disabled staff get 404, missing permission 403, admins pass all; the last Administrator cannot be removed.
+  Clients and disabled staff get 404, missing permission 403, admins pass all; the last Administrator cannot be removed. Only an Administrator gives / takes the Administrator role or changes an Administrator; nobody changes their own role (owner 2026-12-22).
   Staff need 2FA when `ADMIN_REQUIRE_2FA`. First admin: `php artisan admin:user`.
 - **Passwords:** the `legacy-eloquent` provider accepts WHMCS hashes in `users.legacy_password` once, then rehashes to bcrypt.
   2FA is TOTP (`Totp`, `TwoFactor`) with hashed recovery codes.
@@ -404,7 +403,7 @@ app/Services/Email/{ResellerClubSettings,ResellerClubClient,EmailProvisioner}.ph
 app/Services/Virtualization/{VpsDriverInterface,VpsManager,VpsStatus,VncConsole}.php + Drivers/{Virtualizor,Proxmox,SolusVm,Simulator}Driver.php
 app/Models/{VpsNode,SshKey}.php + config/virtualization.php (OS list, status cache, poll interval)   /admin/vps-nodes (encrypted creds)
 resources/views/dashboard/vps/{index,show}.blade.php   power, OS reinstall, root password, SSH keys, telemetry, noVNC console
-app/Services/Brand/{ThemeManager,ThemeInstaller,ThemeValidationException}.php + app/Http/Middleware/ApplyTheme.php   themes
+app/Services/Brand/ThemeManager.php + app/Http/Middleware/ApplyTheme.php   themes
 app/Http/Controllers/Admin/ThemeController.php + resources/views/admin/themes.blade.php   /admin/themes gallery, preview, activate, ZIP
 app/Console/Commands/ThemeUse.php         php artisan theme:use [slug]
 resources/themes/{default,cloud-pro}/     bundled themes (theme.json + screenshot.svg; cloud-pro/views overrides hero, page-hero, plan-card)

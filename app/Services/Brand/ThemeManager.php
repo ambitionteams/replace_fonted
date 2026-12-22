@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\View;
  * controllers, components, billing and provisioning keep returning the same view names: a theme never touches the
  * backend, and every theme reads the same data contracts (PricingService, BrandService, config('ambition.*')).
  *
- * Roots: resources/themes (bundled, shipped in git) and storage/app/themes (installed from a ZIP at /admin/themes).
+ * Root: resources/themes (bundled, shipped in git). Installing a theme from a ZIP was removed (owner 2026-12-22).
  * "default" is the approved Daylight & Cobalt UI in resources/views; its folder holds only its manifest.
  *
  * theme.json: {"name", "version", "author", "description", "screenshot": "screenshot.svg",
@@ -36,12 +36,8 @@ class ThemeManager
     /** @return array<string, string> root path => "bundled" | "installed" */
     public function roots(): array
     {
-        return [resource_path('themes') => 'bundled', $this->installRoot() => 'installed'];
-    }
-
-    public function installRoot(): string
-    {
-        return rtrim((string) (config('admin.themes_path') ?: storage_path('app/themes')), '/\\');
+        // Owner 2026-12-22: only themes shipped with the code. ZIP uploads (storage/app/themes) are never loaded: a theme is code.
+        return [resource_path('themes') => 'bundled'];
     }
 
     /**

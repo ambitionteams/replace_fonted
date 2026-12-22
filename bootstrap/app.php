@@ -32,4 +32,24 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->is('mcp', 'mcp/oauth/register', 'mcp/oauth/token', '.well-known/*') || $request->is('domains/check') || $request->expectsJson(),
         );
+
+        // A form field sent as a list (email[]=x, q[]=x) where the page expects text is a tampered request, not a server
+        // error (security audit 2026-12-22): answer "check the form" instead of a 500 page, on every form and list.
+        $tamperedInput = fn (\Throwable $e, Request $request) => ($e instanceof \TypeError || ($e instanceof \ErrorException && str_contains($e->getMessage(), 'Array to string')))
+            && collect($request->query())->merge($request->post())->contains(fn ($v) => is_array($v));
+        $exceptions->dontReportWhen(fn (\Throwable $e) => app()->bound('request') && $tamperedInput($e, request()));
+        $exceptions->render(function (\Throwable $e, Request $request) use ($tamperedInput) {
+            if (! $tamperedInput($e, $request)) {
+                return null;
+            }
+            $message = 'Something in the form was not valid. Please check it and try again.';
+            if ($request->expectsJson() || $request->is('api/*', 'mcp', 'mcp/*', 'domains/check')) {
+                return response()->json(['message' => $message, 'errors' => ['input' => [$message]]], 422);
+            }
+
+            return $request->isMethod('GET')
+                ? redirect()->to($request->url())->with('error', $message) // same page without the bad query string
+                : back()->withInput(array_filter($request->except(['password', 'password_confirmation', 'current_password', 'code', 'epp_code', 'auth_code']), fn ($v) => ! is_array($v)))
+                    ->withErrors(['input' => $message])->with('error', $message);
+        });
     })->create();

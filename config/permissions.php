@@ -75,7 +75,7 @@ return [
             'settings.notifications' => 'Order alerts and notifications',
             'gateways.manage' => 'Configure payment gateways (Razorpay, Stripe, Dodo, Offline)',
             'mail.templates' => 'Edit email templates and send mass mail',
-            'themes.manage' => 'Install, preview and activate themes',
+            'themes.manage' => 'Preview and activate themes',
         ],
         'System' => [
             'staff.manage' => 'Manage staff and roles',

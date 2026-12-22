@@ -292,7 +292,7 @@ class StaffRolesTest extends BillingTestCase
         $adminRole = StaffRole::where('slug', 'administrator')->first();
 
         $this->actingAs($manager);
-        $this->put(route('admin.staff.update', $admin), ['staff_role_id' => $billingRole->id])->assertSessionHas('error', 'At least one active administrator must remain.');
+        $this->put(route('admin.staff.update', $admin), ['staff_role_id' => $billingRole->id])->assertSessionHas('error', 'Only an Administrator can make someone an Administrator or change an Administrator.');
         $this->post(route('admin.staff.toggle', $admin))->assertSessionHas('error');
         $this->delete(route('admin.staff.destroy', $admin))->assertSessionHas('error');
         $this->assertTrue($admin->fresh()->isAdministrator());
@@ -317,5 +317,36 @@ class StaffRolesTest extends BillingTestCase
         // A client account cannot be made staff from the client page without staff.manage.
         $client = User::factory()->create();
         $this->actingAs($admin->fresh())->put(route('admin.clients.update', $client), ['role' => 'admin', 'status' => 'active'])->assertForbidden();
+    }
+
+    public function test_only_an_administrator_gives_or_takes_the_administrator_role(): void
+    {
+        // Owner 2026-12-22: a staff member who manages the team stays staff; only an Administrator decides who is one.
+        $lead = StaffRole::create(['name' => 'Team lead', 'slug' => 'team-lead', 'permissions' => ['staff.manage']]);
+        $teamLead = User::factory()->create(['role' => 'staff', 'staff_role_id' => $lead->id]);
+        $adminRole = StaffRole::where('slug', StaffRole::ADMINISTRATOR)->sole();
+        $admin = $this->member('administrator');
+        $other = $this->member('support');
+
+        $this->actingAs($teamLead);
+        $this->put(route('admin.staff.update', $teamLead), ['staff_role_id' => $adminRole->id])->assertSessionHas('error');
+        $this->assertFalse($teamLead->fresh()->isAdministrator());
+        $this->put(route('admin.staff.update', $other), ['staff_role_id' => $adminRole->id])->assertSessionHas('error');
+        $this->assertFalse($other->fresh()->isAdministrator());
+        $this->post(route('admin.staff.store'), ['name' => 'X', 'email' => 'x@example.in', 'staff_role_id' => $adminRole->id])->assertSessionHas('error');
+        $this->assertNull(User::where('email', 'x@example.in')->first());
+        $this->put(route('admin.staff.update', $admin), ['staff_role_id' => $lead->id])->assertSessionHas('error');
+        $this->post(route('admin.staff.toggle', $admin))->assertSessionHas('error');
+        $this->delete(route('admin.staff.destroy', $admin))->assertSessionHas('error');
+        $this->assertTrue($admin->fresh()->isAdministrator());
+        $this->assertNull($admin->fresh()->staff_disabled_at);
+        $this->put(route('admin.staff.roles.update', $lead), ['name' => 'Team lead', 'permissions' => Permissions::all()])->assertSessionHas('error');
+        $this->assertSame(['staff.manage'], $lead->fresh()->grants());
+        // Other staff roles still work for the team lead.
+        $this->put(route('admin.staff.update', $other), ['staff_role_id' => StaffRole::where('slug', 'billing')->value('id')])->assertSessionHas('status');
+
+        // An Administrator can make anyone an Administrator.
+        $this->actingAs($admin)->put(route('admin.staff.update', $teamLead), ['staff_role_id' => $adminRole->id])->assertSessionHas('status');
+        $this->assertTrue($teamLead->fresh()->isAdministrator());
     }
 }

@@ -58,6 +58,9 @@ class StaffRoleController extends Controller
     public function update(Request $request, StaffRole $role): RedirectResponse
     {
         abort_if($role->isAdministrator(), 403, 'The Administrator role cannot be edited.');
+        if ($request->user()->staff_role_id === $role->id && ! $request->user()->isAdministrator()) {
+            return back()->with('error', 'You cannot change the permissions of your own role. Ask an Administrator.');
+        }
         $before = $role->grants();
         $role->update($this->validated($request, $role));
         Audit::log('staff_role.updated', $role, [

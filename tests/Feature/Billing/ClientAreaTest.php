@@ -127,6 +127,34 @@ class ClientAreaTest extends BillingTestCase
         $this->post(route('dashboard.services.upgrade', $service), ['plan' => 'vps-dev-usa-spark'])->assertSessionHas('error'); // other group
     }
 
+    public function test_an_old_upgrade_invoice_cannot_buy_the_bigger_plan_for_a_new_term(): void
+    {
+        // Audit 2026-12-22: an upgrade prorated to the last minutes of a term, paid after the renewal, gave a whole year.
+        $user = User::factory()->billedIn()->create();
+        $billing = app(BillingService::class);
+        $service = $this->activeService($user, 'shared-starter', 'annually', now()->addMinutes(30));
+
+        $upgrade = $billing->upgradeService($service, 'shared-plus');
+        $this->assertNotNull($upgrade);
+        $this->assertSame('term_end', array_key_last($upgrade->items->sole()->meta));
+
+        // The renewal is raised: the unpaid upgrade is cancelled, and no new upgrade until the renewal is paid.
+        $renewal = $billing->renewService($service->fresh());
+        $this->assertSame('cancelled', $upgrade->fresh()->status);
+        $this->assertNull($billing->upgradeService($service->fresh(), 'shared-plus'));
+        $this->actingAs($user)->post(route('dashboard.services.upgrade', $service), ['plan' => 'shared-plus'])->assertSessionHas('error');
+
+        // Even an upgrade invoice paid after the term moved on does not change the plan.
+        $this->post(route('invoices.test.complete', $renewal), ['outcome' => 'success']);
+        $service->refresh();
+        $this->assertSame('shared-starter', $service->plan_slug);
+        $service->forceFill(['next_due_at' => now()->addMinutes(30)])->save(); // back to the old term to raise an upgrade
+        $stale = $billing->upgradeService($service, 'shared-plus');
+        $service->forceFill(['next_due_at' => now()->addMinutes(30)->addYear()])->save(); // the term moved on (e.g. staff renewed it)
+        $this->post(route('invoices.test.complete', $stale), ['outcome' => 'success']);
+        $this->assertSame('shared-starter', $service->fresh()->plan_slug);
+        $this->assertTrue(\App\Models\AuditLog::where('action', 'service.upgrade_stale')->exists());
+    }
     public function test_domain_manager_nameservers_auto_renew_epp_and_renewal(): void
     {
         $user = User::factory()->billedIn()->create();

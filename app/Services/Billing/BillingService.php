@@ -171,6 +171,8 @@ class BillingService
         if ($open = $service->openInvoice('renew_service')) {
             return $open;
         }
+        // An unpaid upgrade was prorated to the term that is ending: it can no longer be paid (owner 2026-12-22).
+        $service->openInvoice('upgrade_service')?->update(['status' => 'cancelled']);
         // A scheduled downgrade takes effect with this renewal, at the smaller plan's price.
         $downgrade = $service->pending_plan_slug && $this->pricing->plan($service->pending_plan_slug) ? $service->pending_plan_slug : null;
         $slug = $downgrade ?? $service->plan_slug;
@@ -294,8 +296,8 @@ class BillingService
     public function upgradeService(Service $service, string $toSlug): ?Invoice
     {
         $option = $this->upgradeOptions($service)[$toSlug] ?? null;
-        if (! $option) {
-            return null;
+        if (! $option || ! $service->next_due_at || $service->next_due_at->isPast() || $service->openInvoice('renew_service')) {
+            return null; // pay the renewal first: an upgrade is prorated only inside the current term
         }
         // One pending upgrade at a time: a new choice replaces the unpaid one.
         $service->openInvoice('upgrade_service')?->update(['status' => 'cancelled']);
@@ -303,7 +305,8 @@ class BillingService
         return $this->raise($service->user, $service->currency, [[
             'kind' => 'upgrade_service', 'service_id' => $service->id, 'amount' => $option['charge'],
             'description' => 'Upgrade: '.$service->name().' to '.$option['name'].', prorated to '.$service->next_due_at->format('j M Y'),
-            'meta' => ['from_plan' => $service->plan_slug, 'to_plan' => $toSlug, 'new_recurring' => $option['renewal']],
+            'meta' => ['from_plan' => $service->plan_slug, 'to_plan' => $toSlug, 'new_recurring' => $option['renewal'],
+                'term_end' => $service->next_due_at->toIso8601String()],
         ]]);
     }
 
@@ -501,7 +504,7 @@ class BillingService
                 'pending_since' => now(),
             ]),
             // Suspended services are unsuspended by the InvoicePaid listener (control panel first, then status).
-            'renew_service' => ($s = Service::find($item->service_id)) && $s->forceFill([
+            'renew_service' => ($s = Service::find($item->service_id)) && $this->cancelStaleUpgrades($s) && $s->forceFill([
                 'next_due_at' => ($s->next_due_at ?? now())->copy()->addMonthsNoOverflow((int) ($meta['months'] ?? 1)),
             ] + (isset($meta['to_plan']) ? [
                 'plan_slug' => $meta['to_plan'],
@@ -514,13 +517,39 @@ class BillingService
                 'pending_years' => ($d->pending_action === 'renew' ? (int) $d->pending_years : 0) + max(1, (int) ($meta['years'] ?? 1)),
                 'pending_since' => $d->pending_since ?? now(),
             ]),
-            'upgrade_service' => ($s = Service::find($item->service_id)) && $s->update([
+            'upgrade_service' => ($s = Service::find($item->service_id)) && $this->upgradeStillValid($s, $meta, $item) && $s->update([
                 'plan_slug' => $meta['to_plan'],
                 'pending_plan_slug' => null,
                 'recurring_amount' => $meta['new_recurring'],
             ]),
             default => null,
         };
+    }
+
+    /** Cancels unpaid upgrade invoices of a service (they were prorated to a term that is now paid for). Always true. */
+    private function cancelStaleUpgrades(Service $service): bool
+    {
+        while ($open = $service->openInvoice('upgrade_service')) {
+            $open->update(['status' => 'cancelled']);
+        }
+
+        return true;
+    }
+
+    /**
+     * An upgrade invoice is prorated to one term of one plan. Paid after that term (or after another plan change) it must
+     * not move the service: staff see it in the audit log and refund or credit the small amount.
+     */
+    private function upgradeStillValid(Service $service, array $meta, InvoiceItem $item): bool
+    {
+        $samePlan = ($meta['from_plan'] ?? $service->plan_slug) === $service->plan_slug;
+        $sameTerm = ! isset($meta['term_end']) || ($service->next_due_at && $service->next_due_at->equalTo(\Illuminate\Support\Carbon::parse($meta['term_end'])));
+        if ($samePlan && $sameTerm) {
+            return true;
+        }
+        Audit::log('service.upgrade_stale', $service, ['invoice_id' => $item->invoice_id, 'to_plan' => $meta['to_plan'] ?? null, 'amount' => (float) $item->amount]);
+
+        return false;
     }
 
     private function remainingFraction(Service $service): float

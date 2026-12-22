@@ -69,9 +69,10 @@ class PasswordResetController extends Controller
         $user = User::where('email', strtolower(trim($data['email'])))->first();
         $error = $user && ! $user->isClosed()
             ? $this->codes->verify($user, 'password_reset', $data['code'])
-            : 'That code is not right. Check the latest email from us and try again.';
+            : 'no account';
         if ($error) {
-            return back()->withErrors(['code' => $error]);
+            // One answer for every failure (wrong, expired, too many tries, no account), so it never tells whether an email has an account.
+            return back()->withErrors(['code' => 'That code is not right or has expired. Check the latest email from us, or send a new code.']);
         }
 
         $user->forceFill(['password' => $data['password'], 'legacy_password' => null, 'remember_token' => Str::random(60)])->save();

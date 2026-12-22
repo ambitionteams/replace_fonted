@@ -14,6 +14,4 @@ return [
     // Commands whose heartbeat the dashboard shows.
     'monitored_commands' => ['billing:generate-renewals', 'billing:send-reminders', 'billing:process-overdue', 'domains:sync', 'domains:check-ns', 'orders:remind-pending', 'billing:renewals-digest'],
 
-    // Where /admin/themes installs uploaded ZIP themes (keep it on persistent storage that deploys do not replace).
-    'themes_path' => env('ADMIN_THEMES_PATH') ?: storage_path('app/themes'),
 ];

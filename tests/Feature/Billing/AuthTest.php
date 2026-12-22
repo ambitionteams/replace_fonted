@@ -157,5 +157,13 @@ class AuthTest extends BillingTestCase
         // The code is used up.
         $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $code, 'password' => 'other2026xx', 'password_confirmation' => 'other2026xx'])
             ->assertSessionHasErrors('code');
+
+        // An expired code and an email with no account get the same answer (it never tells whether an account exists).
+        $real = session('errors')->first('code');
+        $this->post(route('password.update'), ['email' => 'nobody@example.in', 'code' => '123456', 'password' => 'other2026xx', 'password_confirmation' => 'other2026xx'])
+            ->assertSessionHasErrors('code');
+        $this->assertSame($real, session('errors')->first('code'));
+        $this->assertSame(6, strlen((string) $code));
+        $this->assertSame(10, \App\Services\Auth\OneTimeCode::TTL_MINUTES);
     }
 }
