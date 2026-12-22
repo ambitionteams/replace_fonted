@@ -1,4 +1,4 @@
-# AmbitionHost.in
+# AmbitionHost
 
 Native Laravel website, cart and (soon) billing portal for AmbitionHost. WHMCS is being retired.
 

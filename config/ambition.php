@@ -11,7 +11,7 @@ return [
     'tagline' => env('AMBITION_TAGLINE', 'Web, cloud and AI hosting on LiteSpeed and NVMe servers in an Indian Data Center, with support from people who answer.'),
     'logo_url' => env('AMBITION_LOGO_URL'),
     'theme' => env('AMBITION_THEME', 'default'),   // slug of a theme in resources/themes or storage/app/themes (ThemeManager, /admin/themes)
-    'domain' => 'ambitionhost.in',
+    'domain' => 'ambitionhost.com',
     'legal_name' => env('AMBITION_LEGAL_NAME', 'AmbitionHost'),
     'address' => env('AMBITION_ADDRESS', 'India'),
     'gstin' => env('AMBITION_GSTIN', ''),
@@ -662,9 +662,9 @@ return [
             'headline' => 'Email on your own domain, delivered to the inbox.',
             'intro' => 'Professional mailboxes like you@yourbrand.in with spam filtering, SPF, DKIM and DMARC set up for you, and sync to every phone and laptop. Priced per mailbox.',
             'dns' => [
-                ['MX', '@', 'mx1.ambitionhost.in', '10'],
-                ['MX', '@', 'mx2.ambitionhost.in', '20'],
-                ['TXT', '@', 'v=spf1 include:_spf.ambitionhost.in ~all', ''],
+                ['MX', '@', 'mx1.ambitionhost.com', '10'],
+                ['MX', '@', 'mx2.ambitionhost.com', '20'],
+                ['TXT', '@', 'v=spf1 include:_spf.ambitionhost.com ~all', ''],
                 ['TXT', 'default._domainkey', 'v=DKIM1; k=rsa; p=MIIBIjANBg…', ''],
                 ['TXT', '_dmarc', 'v=DMARC1; p=quarantine; rua=mailto:dmarc@yourbrand.in', ''],
             ],
