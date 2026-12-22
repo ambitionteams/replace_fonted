@@ -29,6 +29,15 @@ class ContactEmailsTest extends TestCase
         }
     }
 
+    public function test_an_old_in_address_from_the_server_env_or_settings_never_shows(): void
+    {
+        app(\App\Services\Brand\BrandService::class)->set(['support_email' => 'support@ambitionhost.in', 'sales_email' => 'billing@ambitionhost.com']);
+
+        $this->assertSame('support@ambitionhost.com', config('ambition.contact.support_email'));
+        $this->assertSame('sales@ambitionhost.com', config('ambition.contact.sales_email'));
+        $this->get(route('contact'))->assertOk()->assertSee('support@ambitionhost.com')->assertSee('sales@ambitionhost.com')->assertDontSee('ambitionhost.in');
+    }
+
     public function test_old_in_addresses_saved_in_the_database_move_to_ambitionhost_com(): void
     {
         SiteSetting::create(['key' => 'support_email', 'value' => 'support@ambitionhost.in']);

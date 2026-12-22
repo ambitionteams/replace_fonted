@@ -98,6 +98,14 @@ class BrandService
             config([$path => $value]);
         }
 
+        // Owner 2026-12-22: only support@ / sales@ambitionhost.com. An old .in address or billing@ (server .env or Settings) never shows.
+        foreach (['support_email' => 'support', 'sales_email' => 'sales', 'inquiry_recipient' => 'sales'] as $key => $box) {
+            $email = strtolower(trim((string) config('ambition.contact.'.$key)));
+            if ($email === '' || str_contains($email, 'ambitionhost.in') || str_starts_with($email, 'billing@') || str_starts_with($email, 'abuse@')) {
+                config(['ambition.contact.'.$key => $box.'@ambitionhost.com']);
+            }
+        }
+
         // Things derived from the brand: outgoing mail sender name and our GST state (GSTIN prefix).
         // app.name too, so nothing (a framework mail or page) ever says "Laravel" when APP_NAME is left at its default.
         config(['mail.from.name' => config('ambition.brand'), 'app.name' => config('ambition.brand')]);
