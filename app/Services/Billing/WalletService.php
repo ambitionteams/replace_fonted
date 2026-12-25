@@ -13,8 +13,8 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 /**
- * Client wallet (WHMCS "credit balance"). Funds come in only through staff (`/admin/clients/{user}`) after the sales team
- * has received the money, always with the payment's transaction ID; a top-up is an advance, not a sale, so it carries no
+ * Client wallet (WHMCS "credit balance"). Funds come in through staff (`/admin/clients/{user}`) after the sales team
+ * has received the money, always with the payment's transaction ID, or as USDT confirmed on the public chain (UsdtPayments); a top-up is an advance, not a sale, so it carries no
  * GST. Paying from the wallet costs the price before tax (owner 2026-12-25): a ₹675 domain takes ₹675, never ₹675 + 18%.
  * The invoice then shows that price and no GST at all (applyWalletPrice(), tax_type none). Every change locks the user row and writes a ledger line
  * with the balance after it, so the balance always equals the sum of the ledger.
@@ -69,6 +69,12 @@ class WalletService
         } catch (UniqueConstraintViolationException) {
             throw $duplicate; // saved by someone else a moment ago: the balance change was rolled back
         }
+    }
+
+    /** USDT that arrived on the public chain (UsdtPayments only). The transaction hash is the unique top-up key. */
+    public function creditUsdt(User $client, float $amount, string $currency, string $txHash, string $note, ?User $staff = null): WalletTransaction
+    {
+        return $this->write($client, 'credit', 'topup', $amount, $currency, ['method' => 'usdt', 'reference' => $txHash, 'topup_key' => mb_strtoupper($txHash), 'staff_id' => $staff?->id, 'note' => $note]);
     }
 
     /**

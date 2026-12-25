@@ -256,6 +256,38 @@
     </x-ui.card>
 
     {{-- ========================== 4. OFFLINE BANK / UPI ========================== --}}
+    <x-ui.card as="section" id="gateway-usdt" class="scroll-mt-24" :padding="false" aria-labelledby="h-usdt">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-usdt" class="flex items-center gap-2"><x-lucide name="badge-check" class="size-5 text-cobalt" />USDT (TRC20 / BEP20)</x-ui.card.title>
+            <x-ui.card.description>Clients add wallet funds and pay invoices in USDT. Payments are confirmed from the public chain by themselves and go straight to your own wallet.</x-ui.card.description>
+            <x-ui.card.action>
+                <x-ui.badge :variant="$usdt['configured'] && $usdt['enabled'] ? 'success' : 'muted'" dot>{{ $usdt['enabled'] ? ($usdt['configured'] ? 'Ready' : 'Add an address') : 'Off' }}</x-ui.badge>
+            </x-ui.card.action>
+        </x-ui.card.header>
+
+        <form method="POST" action="{{ route('admin.gateways.update', 'usdt') }}" class="grid gap-4 p-6" novalidate>
+            @csrf
+            @method('PUT')
+            <input type="hidden" name="enabled" value="0">
+            <x-ui.switch id="usdt-enabled" name="enabled" value="1" :checked="$usdt['enabled']" label="Accept USDT" description="Shown in the client's wallet, at checkout and on unpaid invoices." />
+            <x-ui.alert variant="warning">Enter only the receiving addresses. Never enter a private key or a seed phrase, here or anywhere else.</x-ui.alert>
+            <x-ui.field name="trc20" id="usdt-trc20" bag="usdt" label="Your TRC20 address (Tron)" :value="$usdt['trc20']" input-class="font-mono" placeholder="T…" maxlength="64" autocomplete="off" spellcheck="false" hint="Empty = this network is not offered. The QR code is made from the address." />
+            <x-ui.field name="bep20" id="usdt-bep20" bag="usdt" label="Your BEP20 address (BNB Smart Chain)" :value="$usdt['bep20']" input-class="font-mono" placeholder="0x…" maxlength="64" autocomplete="off" spellcheck="false" />
+            <x-ui.field name="min" id="usdt-min" bag="usdt" label="Smallest wallet top-up (USDT)" type="number" step="0.01" min="1" :value="$usdt['min']" />
+            <div>
+                <x-ui.field name="trongrid_key" id="usdt-key" bag="usdt" type="password" label="TronGrid API key (optional)" :placeholder="$usdt['key_saved'] ? 'Saved (write-only, enter only to replace)' : 'Only needed with many payments a day'" input-class="font-mono" autocomplete="new-password" />
+                @if ($usdt['key_saved'])
+                    <label class="mt-2 inline-flex items-center gap-2 text-xs text-ink-soft"><input type="checkbox" name="clear_trongrid_key" value="1" class="rounded border-line-strong text-cobalt focus:ring-cobalt">Clear the saved key</label>
+                @endif
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-line-sky pt-4">
+                <x-ui.button type="submit" variant="primary" icon="shield-check">Save USDT</x-ui.button>
+                <x-ui.button type="submit" variant="outline" icon="zap" form="test-usdt">Test connection</x-ui.button>
+            </div>
+        </form>
+        <form id="test-usdt" method="POST" action="{{ route('admin.gateways.test', 'usdt') }}">@csrf</form>
+    </x-ui.card>
+
     <x-ui.card as="section" id="gateway-offline" class="scroll-mt-24" :padding="false" aria-labelledby="h-offline">
         <x-ui.card.header border>
             <x-ui.card.title id="h-offline" class="flex items-center gap-2"><x-lucide name="wallet" class="size-5 text-cobalt" />Offline Bank Transfer / UPI</x-ui.card.title>

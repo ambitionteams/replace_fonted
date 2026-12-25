@@ -66,6 +66,7 @@ return [
                 ['ul', [
                     'UPI, RuPay and other cards, and net banking, through our payment gateway.',
                     'International cards for clients outside India.',
+                    'USDT on TRC20 or BEP20, when it is offered at checkout.',
                     'Your :brand wallet balance, when it covers the full amount.',
                     'Bank transfer: our sales team gives you the details on request.',
                 ]],
@@ -117,9 +118,10 @@ return [
                 ['p', 'Your wallet is a prepaid balance in your account currency. You can pay checkout or any unpaid invoice with it when it covers the full amount.'],
                 ['h', 'Add funds'],
                 ['steps', [
-                    'Open Wallet and press Add funds on WhatsApp to reach our sales team.',
-                    'Pay them by UPI or bank transfer and share the transaction ID.',
-                    'Our billing team adds the amount to your wallet. Every movement is listed with the balance after it.',
+                    'Open Wallet and choose the currency you pay in.',
+                    'For INR, USD or EUR, message our sales team on WhatsApp. Pay by UPI, bank transfer or card and share the transaction ID.',
+                    'If USDT is offered, choose TRC20 or BEP20, send the exact amount shown to the address on the page, and it is added by itself after a few minutes.',
+                    'Every movement is listed with the balance after it.',
                 ]],
                 ['note', 'Wallet top-ups carry no tax, and nothing is added on top when you pay with the wallet: you pay the price shown, and your invoice shows the tax inside it.'],
             ],

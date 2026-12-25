@@ -73,7 +73,7 @@ return [
             'settings.brand' => 'Brand, company and contact details',
             'settings.admin_path' => 'Change the admin URL',
             'settings.notifications' => 'Order alerts and notifications',
-            'gateways.manage' => 'Configure payment gateways (Razorpay, Stripe, Dodo, Offline)',
+            'gateways.manage' => 'Configure payment gateways (Razorpay, Stripe, Dodo, USDT, Offline)',
             'mail.templates' => 'Edit email templates and send mass mail',
             'themes.manage' => 'Preview and activate themes',
         ],
@@ -182,6 +182,8 @@ return [
         'admin.quotes' => 'quotes.view',
         'admin.quotes.show' => 'quotes.view',
         'admin.quotes.*' => 'quotes.manage',
+        'admin.wallet.usdt.approve' => 'wallet.topup',
+        'admin.wallet.usdt.reject' => 'wallet.topup',
         'admin.wallet*' => 'wallet.view',
         'admin.transactions*' => 'invoices.view', // payment history: invoice payments + wallet movements
         'admin.coupons' => 'coupons.view',

@@ -5,6 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Services\Payments\GatewayManager;
 use App\Services\Payments\PaymentGatewaySettings;
+use App\Services\Notify\Telegram;
+use App\Services\Usdt\UsdtAddress;
+use App\Services\Usdt\UsdtChain;
+use App\Services\Usdt\UsdtSettings;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +25,7 @@ class GatewayController extends Controller
     {
         return view('admin.gateways', [
             'gateways' => $settings->form(),
+            'usdt' => app(UsdtSettings::class)->form(),
             'webhooks' => [
                 'razorpay' => route('webhooks.razorpay'),
                 'stripe' => route('webhooks.stripe'),
@@ -33,6 +38,7 @@ class GatewayController extends Controller
     public function update(Request $request, string $gateway, PaymentGatewaySettings $settings): RedirectResponse
     {
         $enabled = $request->boolean('enabled');
+        $usdtBefore = $gateway === 'usdt' ? app(UsdtSettings::class)->form() : [];
         $plain = ["pg_{$gateway}_enabled" => $enabled ? '1' : '0'];
         $secrets = [];
         $clear = [];
@@ -98,6 +104,22 @@ class GatewayController extends Controller
             if ($data['clear_webhook_secret'] ?? false) {
                 $clear[] = 'pg_dodo_webhook_secret';
             }
+        } elseif ($gateway === 'usdt') {
+            $address = fn (string $network) => fn (string $attribute, mixed $value, \Closure $fail) => UsdtAddress::valid($network, trim((string) $value))
+                ?: $fail('This is not a valid '.config("usdt.networks.{$network}.name").' address. Copy it again from your wallet.');
+            $data = $request->validateWithBag('usdt', [
+                'enabled' => ['nullable', 'boolean'],
+                'trc20' => ['nullable', 'string', 'max:64', $address('trc20')],
+                'bep20' => ['nullable', 'string', 'max:64', $address('bep20')],
+                'min' => ['required', 'numeric', 'min:1', 'max:1000'],
+                'trongrid_key' => ['nullable', 'string', 'max:120'],
+                'clear_trongrid_key' => ['nullable', 'boolean'],
+            ]);
+            $plain += ['pg_usdt_trc20' => (string) ($data['trc20'] ?? ''), 'pg_usdt_bep20' => (string) ($data['bep20'] ?? ''), 'pg_usdt_min' => (string) $data['min']];
+            $secrets = ['pg_usdt_trongrid_key' => $data['trongrid_key'] ?? null];
+            if ($data['clear_trongrid_key'] ?? false) {
+                $clear[] = 'pg_usdt_trongrid_key';
+            }
         } elseif ($gateway === 'offline') {
             $data = $request->validateWithBag('offline', [
                 'enabled' => ['nullable', 'boolean'],
@@ -126,11 +148,21 @@ class GatewayController extends Controller
             'secrets_updated' => $secretsUpdated,
             'secrets_cleared' => $clear,
         ]);
+        foreach (['trc20', 'bep20'] as $network) {
+            // Money goes to this address, so a change is always told to the team.
+            if ($gateway === 'usdt' && $usdtBefore[$network] !== trim($plain["pg_usdt_{$network}"])) {
+                $to = trim($plain["pg_usdt_{$network}"]) ?: 'none';
+                Audit::log('settings.usdt_address_changed', null, ['network' => $network, 'from' => $usdtBefore[$network], 'to' => $to]);
+                $text = '<b>USDT address changed</b> ('.strtoupper($network).")\nNew address: ".Telegram::e($to)."\nBy: ".Telegram::e($request->user()->email);
+                dispatch(fn () => app(Telegram::class)->toTeam($text))->afterResponse();
+            }
+        }
 
         $labels = [
             'razorpay' => 'Razorpay',
             'stripe' => 'Stripe',
             'dodo' => 'Dodo Payments',
+            'usdt' => 'USDT',
             'offline' => 'Offline Bank / UPI',
         ];
 
@@ -144,6 +176,7 @@ class GatewayController extends Controller
             'razorpay' => $manager->razorpay()->testConnection(),
             'stripe' => $manager->stripe()->testConnection(),
             'dodo' => $manager->dodo()->testConnection(),
+            'usdt' => app(UsdtChain::class)->test(),
         };
 
         Audit::log('settings.gateway_tested', null, ['gateway' => $gateway, 'ok' => $result['ok']]);

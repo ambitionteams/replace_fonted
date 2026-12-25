@@ -14,11 +14,14 @@ class GatewayManager
         DodoGateway $dodo,
         OfflineGateway $offline,
         TestGateway $test,
+        UsdtGateway $usdt,
+        private readonly SalesTeamGateway $sales,
     ) {
         $this->gateways = [
             'razorpay' => $razorpay,
             'stripe' => $stripe,
             'dodo' => $dodo,
+            'usdt' => $usdt,
             'offline' => $offline,
             'test' => $test,
         ];
@@ -32,6 +35,11 @@ class GatewayManager
         $preferred = $map[$currency] ?? $map['*'] ?? null;
 
         uksort($usable, fn ($a, $b) => [$a !== $preferred, $a === 'offline', $a === 'test'] <=> [$b !== $preferred, $b === 'offline', $b === 'test']);
+
+        // No online card payment in this currency: the sales team takes it, so nobody is stuck at checkout.
+        if (! array_intersect(['razorpay', 'stripe', 'dodo', 'test'], array_keys($usable)) && $this->sales->available()) {
+            $usable = ['sales' => $this->sales] + $usable;
+        }
 
         return $usable;
     }

@@ -2,11 +2,6 @@
 
 @section('client')
 <x-ui.page-header icon="wallet" tone="emerald-strong" title="Wallet" description="Keep a balance with us and pay orders and renewals in one click at checkout.">
-    <x-slot:actions>
-        @if ($whatsappUrl)
-            <x-ui.button variant="primary" icon="message-circle" :href="$whatsappUrl" rel="noopener" target="_blank">Add funds on WhatsApp</x-ui.button>
-        @endif
-    </x-slot:actions>
 </x-ui.page-header>
 
 <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
@@ -21,31 +16,61 @@
         </div>
     </section>
 
-    <x-ui.card as="section" class="min-w-0" aria-labelledby="h-add">
+    <x-ui.card as="section" id="add-funds" class="min-w-0 scroll-mt-24" aria-labelledby="h-add">
         <x-ui.card.header>
             <x-ui.card.title id="h-add">Add funds</x-ui.card.title>
-            <x-ui.card.description>Funds are added by our sales team, so you can pay the way that suits you.</x-ui.card.description>
+            <x-ui.card.description>Choose how you want to pay.{{ $networks ? ' USDT is added by itself; the rest goes through our sales team.' : '' }}</x-ui.card.description>
         </x-ui.card.header>
-        <x-ui.card.content class="space-y-4">
-            <ol class="space-y-3 text-sm">
-                @foreach ([
-                    ['message-circle', 'Message our sales team on WhatsApp with the amount you want to add.'],
-                    ['indian-rupee', 'Pay by UPI, bank transfer or the method they share with you.'],
-                    ['badge-check', 'The team adds it to your wallet with the payment\'s transaction ID. It shows below straight away.'],
-                ] as [$icon, $text])
-                    <li class="flex items-start gap-3"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span><span class="pt-1.5">{{ $text }}</span></li>
+        <x-ui.card.content>
+            @php
+                $tabs = collect($currencies)->map(fn ($c, $code) => $c['symbol'].' '.$code)->all() + ($networks ? ['USDT' => 'USDT'] : []);
+                $openTab = $networks && $errors->hasAny(['network', 'amount']) ? 'USDT' : (isset($tabs[$currency]) ? $currency : null);
+            @endphp
+            <x-ui.tabs id="funds" :tabs="$tabs" :active="$openTab" label="Currency you pay in">
+                @foreach ($currencies as $code => $c)
+                    <x-ui.tabs.panel :name="$code">
+                        <ol class="space-y-3 text-sm">
+                            @foreach ([
+                                ['message-circle', "Message our sales team on WhatsApp with the amount in {$code}."],
+                                $code === 'INR' ? ['indian-rupee', 'Pay by UPI or bank transfer with the details they share.'] : ['credit-card', "Pay by card in {$code} with the payment request they send you."],
+                                ['badge-check', 'They add it to your wallet with the transaction ID of your payment.'],
+                            ] as [$icon, $text])
+                                <li class="flex items-start gap-3"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span><span class="pt-1.5">{{ $text }}</span></li>
+                            @endforeach
+                        </ol>
+                        <div class="mt-5 flex flex-wrap gap-3">
+                            @if ($whatsapp[$code])<x-ui.button icon="message-circle" :href="$whatsapp[$code]" rel="noopener" target="_blank">Message sales on WhatsApp</x-ui.button>@endif
+                            <x-ui.button variant="outline" :href="route('sales')">Contact sales</x-ui.button>
+                        </div>
+                    </x-ui.tabs.panel>
                 @endforeach
-            </ol>
-            <x-ui.alert icon="info">No GST is added on top when you add funds or pay with your wallet: you pay the price shown, and that is the amount on your invoice.</x-ui.alert>
+                @if ($networks)
+                    <x-ui.tabs.panel name="USDT">
+                        <form method="POST" action="{{ route('dashboard.usdt.store') }}" class="grid gap-5" novalidate>
+                            @csrf
+                            <x-usdt-networks :networks="$networks" />
+                            <x-ui.field name="amount" id="usdt-amount" label="Amount in USDT" type="number" step="0.01" :min="$minimum" inputmode="decimal" required
+                                :hint="'From '.$minimum.' USDT. 1 USDT adds '.app(\App\Services\Pricing\PricingService::class)->format($perUsdt, $currency, 2).' to your wallet.'" />
+                            <div><x-ui.button variant="primary" icon="arrow-right">Show address and QR code</x-ui.button></div>
+                        </form>
+                    </x-ui.tabs.panel>
+                @endif
+            </x-ui.tabs>
+            <x-ui.alert icon="info" class="mt-5">No GST is added on top when you add funds or pay with your wallet: you pay the price shown, and that is the amount on your invoice.</x-ui.alert>
         </x-ui.card.content>
-        <x-ui.card.footer>
-            @if ($whatsappUrl)
-                <x-ui.button icon="message-circle" :href="$whatsappUrl" rel="noopener" target="_blank">Message sales on WhatsApp</x-ui.button>
-            @endif
-            <x-ui.button variant="outline" :href="route('sales')">Contact sales</x-ui.button>
-        </x-ui.card.footer>
     </x-ui.card>
 </div>
+
+@if ($openUsdt->isNotEmpty())
+    <section class="mt-6 grid gap-3" aria-label="Open USDT payments">
+        @foreach ($openUsdt as $p)
+            <a href="{{ route('dashboard.usdt.show', $p) }}" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-sky bg-paper p-4 text-sm shadow-xs transition-colors hover:border-cobalt/50">
+                <span class="font-semibold text-ink">{{ $p->amountText() }} USDT on {{ $p->networkName() }}</span>
+                <x-ui.badge :variant="$p->badge()[1]" dot>{{ $p->badge()[0] }}</x-ui.badge>
+            </a>
+        @endforeach
+    </section>
+@endif
 
 <section class="mt-8" aria-labelledby="h-history">
     <h2 id="h-history" class="font-display text-lg font-semibold text-ink">Transactions</h2>

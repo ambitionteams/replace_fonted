@@ -679,7 +679,29 @@ function initServerLive() {
     });
 }
 
+/** USDT payment page: asks every 10 seconds whether the chain shows the payment, and reloads when its status changes. */
+function initUsdtStatus() {
+    const box = document.querySelector('[data-usdt-status]');
+    if (!box) return;
+    const ask = async () => {
+        if (!document.hidden) {
+            try {
+                const res = await fetch(box.dataset.usdtStatus, { headers: { Accept: 'application/json' } });
+                const typing = document.activeElement?.name === 'tx' && document.activeElement.value;
+                const status = res.ok ? (await res.json()).status : null;
+                if (status && status !== box.dataset.status && !(typing && status === 'expired')) {
+                    window.location.reload();
+                    return;
+                }
+            } catch { /* offline for a moment */ }
+        }
+        setTimeout(ask, 10000);
+    };
+    setTimeout(ask, 5000);
+}
+
 export function initUi() {
+    initUsdtStatus();
     initServerLive();
     initTransferLookup();
     initAnchorSettle();

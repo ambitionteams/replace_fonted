@@ -4,23 +4,34 @@ namespace App\Http\Controllers\Client;
 
 use App\Http\Controllers\Controller;
 use App\Services\Billing\BillingService;
+use App\Models\UsdtPayment;
+use App\Services\Payments\SalesTeamGateway;
+use App\Services\Pricing\PricingService;
+use App\Services\Usdt\UsdtPayments;
+use App\Services\Usdt\UsdtSettings;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-/** The client's wallet: balance, ledger and how to add funds (through the sales team; staff credit it in /admin). */
+/** The client's wallet: balance, ledger and how to add funds (INR, USD, EUR through the sales team; USDT by itself). */
 class WalletController extends Controller
 {
-    public function index(Request $request, BillingService $billing): View
+    public function index(Request $request, BillingService $billing, PricingService $pricing, UsdtSettings $usdt, UsdtPayments $payments): View
     {
         $user = $request->user();
-        $wa = config('ambition.contact.sales_whatsapp');
-        $message = 'Hello Sales Team, I would like to add funds to my '.config('ambition.brand').' wallet. Account: '.$user->email.' (client #'.$user->id.'). Amount: ';
+        $currency = $user->wallet_currency ?? $billing->currencyFor($user);
+        $message = fn (string $code) => 'Hello Sales Team, I would like to add funds to my '.config('ambition.brand').' wallet'
+            .($code === 'INR' ? '' : ' by card').'. Account: '.$user->email.' (client #'.($user->client_number ?: $user->id)."). Amount in {$code}: ";
 
         return view('dashboard.wallet', [
             'user' => $user,
-            'currency' => $user->wallet_currency ?? $billing->currencyFor($user),
+            'currency' => $currency,
             'transactions' => $user->walletTransactions()->with('invoice')->paginate(25),
-            'whatsappUrl' => $wa ? 'https://wa.me/'.preg_replace('/\D/', '', $wa).'?text='.rawurlencode($message) : null,
+            'currencies' => $pricing->currencies(),
+            'whatsapp' => collect($pricing->currencies())->map(fn ($c, $code) => SalesTeamGateway::whatsapp($message($code)))->all(),
+            'networks' => $usdt->enabled() ? array_keys($usdt->addresses()) : [],
+            'minimum' => $usdt->minimum(),
+            'perUsdt' => $pricing->isCurrency('USD') ? $payments->convert(1, 'USD', $currency) : null,
+            'openUsdt' => UsdtPayment::where('user_id', $user->id)->whereIn('status', ['waiting', 'review'])->latest('id')->limit(5)->get(),
         ]);
     }
 }

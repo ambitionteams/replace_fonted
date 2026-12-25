@@ -76,10 +76,12 @@ nullable `legacy_whmcs_*` column used by that importer.
   Gateways verify signatures; webhooks live under `/webhooks/*` (CSRF-exempt). `TestGateway` must never work in production.
 - Client-area controllers call `$this->own($record)` before touching a record (another account's id → 404).
 - **Wallet** (WHMCS credit balance): only `WalletService` changes `users.wallet_balance` (row lock + `wallet_transactions` ledger line
-  with `balance_after` + `Audit::log`). Funds come in only through billing staff at `/admin/clients/{user}#wallet` after the sales team
+  with `balance_after` + `Audit::log`). Funds come in as USDT (below) or through billing staff at `/admin/clients/{user}#wallet` after the sales team
   takes payment (WhatsApp / UPI / bank); a top-up **requires a transaction ID, unique across top-ups**, and carries **no GST** (an advance,
   not a sale). Clients pay checkout or an unpaid invoice with `gateway=wallet` (full amount only); `payInvoice()` debits and calls
   `markPaid(..., 'wallet', 'WALLET-{line id}')` in one transaction, in one step with the wallet price below. One currency per wallet.
+- **USDT (owner 2026-12-25):** `App\Services\Usdt\{UsdtPayments,UsdtChain,UsdtSettings,UsdtAddress}`, tables `usdt_payments` / `usdt_transfers`, settings at Payment gateways > USDT (only receiving addresses, **never a private key**), staff page `/{admin}/wallet/usdt`, `usdt:check` every minute.
+  Each open request has its own exact amount; only a confirmed transfer of the real USDT contract with exactly that amount is credited by itself (wallet, or `markPaid('usdt')` for an invoice). A transaction ID alone never credits: hashes are public, so another amount waits for staff. 1 USDT = 1 USD, other currencies by `exchange_rate`, fixed at the request. Wallet page: INR = sales WhatsApp, USD / EUR = card through sales, USDT = QR. A currency without an online card gateway offers `SalesTeamGateway` at checkout.
 - **Management plans need a VPS:** `vps-managed` is an add-on (cPanel & WHM + server team), never a server. `Cart::needsServer()`
   blocks checkout until the cart has a `vps` plan or the client already owns a VPS service.
 - **Paying from the wallet costs the price only, no 18% on top (owner 2026-12-25):** Razorpay and the other gateways charge price + GST; the wallet charges the pre-tax price

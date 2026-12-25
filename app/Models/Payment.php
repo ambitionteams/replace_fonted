@@ -24,6 +24,7 @@ class Payment extends Model
             'whmcs' => \App\Http\Controllers\Admin\TransactionController::whmcsGateway((string) ($this->payload['whmcs_gateway'] ?? '')),
             'manual' => WalletTransaction::METHODS[$this->payload['method'] ?? ''] ?? 'Manual payment',
             'upi' => 'UPI',
+            'usdt' => 'USDT',
             default => ucfirst((string) $this->gateway),
         };
     }

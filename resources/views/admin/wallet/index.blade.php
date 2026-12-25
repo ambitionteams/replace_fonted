@@ -9,6 +9,7 @@
             @endforeach
             <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
         </form>
+        <x-ui.button variant="outline" icon="badge-check" :href="route('admin.wallet.usdt')">USDT payments</x-ui.button>
         @can('invoices.view')<x-ui.button variant="outline" icon="arrow-left-right" :href="route('admin.transactions')">All transactions</x-ui.button>@endcan
     </x-slot:actions>
 </x-ui.page-header>

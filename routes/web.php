@@ -165,6 +165,13 @@ Route::middleware('auth')->group(function () {
         Route::post('/domains/{domain}/renew', [Client\DomainController::class, 'renew'])->name('domains.renew');
 
         Route::get('/wallet', [Client\WalletController::class, 'index'])->name('wallet');
+        // USDT on BEP20 / TRC20, confirmed from the public chain (owner 2026-12-25)
+        Route::post('/usdt', [Client\UsdtController::class, 'store'])->middleware('throttle:10,1,dashboard.usdt.store')->name('usdt.store');
+        Route::get('/usdt/invoice/{invoice}', [Client\UsdtController::class, 'invoice'])->name('usdt.invoice');
+        Route::post('/usdt/invoice/{invoice}', [Client\UsdtController::class, 'storeInvoice'])->middleware('throttle:10,1,dashboard.usdt.invoice')->name('usdt.invoice.store');
+        Route::get('/usdt/{payment}', [Client\UsdtController::class, 'show'])->whereNumber('payment')->name('usdt.show');
+        Route::get('/usdt/{payment}/status', [Client\UsdtController::class, 'status'])->whereNumber('payment')->middleware('throttle:30,1,dashboard.usdt.status')->name('usdt.status');
+        Route::post('/usdt/{payment}/transaction', [Client\UsdtController::class, 'claim'])->whereNumber('payment')->middleware('throttle:6,1,dashboard.usdt.claim')->name('usdt.claim');
         Route::get('/search', Client\SearchController::class)->middleware('throttle:30,1,dashboard.search')->name('search');
         Route::view('/order', 'dashboard.order')->name('order');
 
@@ -349,6 +356,9 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/transactions/export', [Admin\TransactionController::class, 'export'])->name('transactions.export');
         Route::get('/transactions/proofs', [Admin\TransactionController::class, 'proofs'])->name('transactions.proofs');
         Route::get('/wallet/export', [Admin\WalletController::class, 'export'])->name('wallet.export');
+        Route::get('/wallet/usdt', [Admin\UsdtController::class, 'index'])->name('wallet.usdt');
+        Route::post('/wallet/usdt/{payment}/approve', [Admin\UsdtController::class, 'approve'])->middleware('throttle:30,1,admin.wallet.usdt.approve')->name('wallet.usdt.approve');
+        Route::post('/wallet/usdt/{payment}/reject', [Admin\UsdtController::class, 'reject'])->middleware('throttle:30,1,admin.wallet.usdt.reject')->name('wallet.usdt.reject');
         Route::post('/clients/{user}/wallet', [Admin\WalletController::class, 'store'])->middleware('throttle:30,1,admin.clients.wallet')->name('clients.wallet');
 
         Route::get('/coupons', [Admin\CouponController::class, 'index'])->name('coupons');
@@ -441,8 +451,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/themes/{slug}/activate', [Admin\ThemeController::class, 'activate'])->name('themes.activate');
 
         Route::get('/gateways', [Admin\GatewayController::class, 'index'])->name('gateways');
-        Route::put('/gateways/{gateway}', [Admin\GatewayController::class, 'update'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo', 'offline'])->name('gateways.update');
-        Route::post('/gateways/{gateway}/test', [Admin\GatewayController::class, 'test'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo'])->middleware('throttle:10,1,admin.gateways.test')->name('gateways.test');
+        Route::put('/gateways/{gateway}', [Admin\GatewayController::class, 'update'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo', 'usdt', 'offline'])->name('gateways.update');
+        Route::post('/gateways/{gateway}/test', [Admin\GatewayController::class, 'test'])->whereIn('gateway', ['razorpay', 'stripe', 'dodo', 'usdt'])->middleware('throttle:10,1,admin.gateways.test')->name('gateways.test');
 
         Route::get('/email-templates', [Admin\EmailTemplateController::class, 'index'])->name('email-templates');
         Route::get('/email-templates/{slug}', [Admin\EmailTemplateController::class, 'edit'])->name('email-templates.edit');
