@@ -158,6 +158,15 @@ class OrdersTest extends BillingTestCase
         $this->assertTrue(AuditLog::where('action', 'order.accepted')->where('subject_id', $order->id)->exists());
     }
 
+    public function test_an_unpaid_order_cannot_be_accepted(): void
+    {
+        $order = $this->checkoutOrder(User::factory()->billedIn()->create());
+        $this->actingAs($this->admin())->get(route('admin.orders.show', $order))->assertOk()->assertDontSee('Accept order')->assertSee('Open unpaid invoice');
+        $this->post(route('admin.orders.status', $order), ['action' => 'accept'])->assertSessionHas('error');
+        $this->post(route('admin.orders.bulk'), ['bulk_action' => 'accept', 'ids' => [$order->id]]);
+        $this->assertSame(['pending', null], [$order->fresh()->status, $order->fresh()->accepted_at]);
+    }
+
     public function test_cancel_cancels_unpaid_invoice_and_items_then_delete(): void
     {
         $client = User::factory()->billedIn()->create();

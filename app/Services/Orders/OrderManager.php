@@ -57,6 +57,9 @@ class OrderManager
         if (in_array($order->status, ['cancelled', 'fraud'], true)) {
             return [false, ['Set the order back to pending before accepting it.']];
         }
+        if ($order->awaitsPayment()) {
+            return [false, ['Order '.$order->number.' is not paid yet, so it cannot be accepted. Record the payment on its invoice first.']];
+        }
         $notes = [];
         $paid = $order->invoices()->where('status', 'paid')->with('items')->get();
         foreach ($paid->flatMap->items as $item) {
@@ -77,10 +80,6 @@ class OrderManager
                 }
             }
         }
-        if ($order->invoices()->billable()->where('status', 'unpaid')->exists()) {
-            $notes[] = 'The invoice is not paid yet: its items are set up when it is paid.';
-        }
-
         $order->forceFill(['status' => 'active', 'accepted_at' => now(), 'accepted_by_id' => $staff->id])->save();
         Audit::log('order.accepted', $order, ['number' => $order->number, 'notes' => $notes]);
 

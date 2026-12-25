@@ -11,6 +11,7 @@ use App\Services\Cart\Cart;
 use App\Services\Domains\DomainAvailability;
 use App\Services\Domains\PrimaryDomain;
 use App\Services\Payments\GatewayManager;
+use App\Services\Payments\SalesTeamGateway;
 use App\Services\Pricing\PricingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -75,6 +76,10 @@ class CheckoutController extends Controller
             'totals' => $totals,
             'taxLines' => TaxCalculator::lines($totals),
             'gateways' => $this->gateways->forCurrency($currency),
+            // Card through the sales team: no order is placed, the client messages them with the cart (owner 2026-12-25).
+            'salesUrl' => SalesTeamGateway::whatsapp('Hello Sales Team, I would like to order and pay by card in '.$currency.":\n"
+                .implode("\n", array_map(fn ($l) => '- '.$l['title'].(filled($l['detail'] ?? null) ? ', '.$l['detail'] : ''), $lines))
+                ."\nTotal: ".$this->pricing->format($totals['total'], $currency, 2)."\nAccount: ".$user->email),
             'walletPrice' => $walletPrice,
             'walletCanPay' => $this->wallet->canPay($user, $walletPrice, $currency),
             'hostingDomains' => $hostingDomains,
@@ -105,7 +110,7 @@ class CheckoutController extends Controller
         }
 
         $data = $request->validate([
-            'gateway' => ['required', Rule::in([...array_keys($this->gateways->forCurrency($currency)), 'wallet'])],
+            'gateway' => ['required', Rule::in([...array_diff(array_keys($this->gateways->forCurrency($currency)), ['sales']), 'wallet'])],
             'plan_domain' => ['array'],
             'plan_domain.*' => ['nullable', 'string', 'max:253'],
             'email_setup' => ['array'],
@@ -116,7 +121,7 @@ class CheckoutController extends Controller
             'terms' => ['accepted'],
         ], [
             'gateway.required' => 'Choose how you want to pay.',
-            'gateway.in' => 'Choose how you want to pay.',
+            'gateway.in' => $request->input('gateway') === 'sales' ? 'To pay by card, message our sales team on WhatsApp. No order is placed until then.' : 'Choose how you want to pay.',
             'terms.accepted' => 'Please accept the terms of service and refund policy.',
         ]);
 

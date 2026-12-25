@@ -11,6 +11,7 @@
     $fromWhmcs = $order->legacy_whmcs_order_id && ! \App\Support\WhmcsSync::closed();
     $live = $fromWhmcs ? collect() : $order->services->whereIn('status', ['active', 'suspended']);
     $liveDomains = $fromWhmcs ? collect() : $order->domains->where('status', 'active');
+    $awaitsPayment = $status === 'pending' && $order->awaitsPayment();
     $closed = in_array($status, ['cancelled', 'fraud'], true);
     $fmt = fn ($at) => $at ? \Illuminate\Support\Carbon::parse($at)->timezone('Asia/Kolkata')->format('j M Y, H:i') : '–';
 @endphp
@@ -23,7 +24,9 @@
         <x-slot:actions>
             <form id="order-status" method="POST" action="{{ route('admin.orders.status', $order) }}" class="flex flex-wrap gap-2">
                 @csrf
-                @if ($status === 'pending')
+                @if ($awaitsPayment && $firstInvoice)
+                    <x-ui.button variant="primary" icon="receipt" :href="route('admin.invoices.show', $firstInvoice)">Open unpaid invoice</x-ui.button>
+                @elseif ($status === 'pending' && ! $awaitsPayment)
                     <x-ui.button variant="primary" name="action" value="accept" icon="check">Accept order</x-ui.button>
                 @endif
                 @if ($status !== 'pending')
@@ -54,7 +57,9 @@
 @endif
 
 @if ($manage)
-    @if ($status === 'pending')
+    @if ($awaitsPayment)
+        <x-ui.alert variant="warning" class="mb-6">This order is not paid yet, so it cannot be accepted. It moves on by itself when the client pays, or when you record the payment on its invoice.</x-ui.alert>
+    @elseif ($status === 'pending')
         <x-ui.alert variant="info" class="mb-6">Accept runs the automation for paid items: hosting accounts and VPS are created, domains go to the domain team (or are bought at once when the TLD has auto-purchase on).</x-ui.alert>
     @endif
     @if ($closed && $live->isNotEmpty())

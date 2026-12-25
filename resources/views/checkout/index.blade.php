@@ -156,6 +156,13 @@
                         @else Export of services: zero-rated, no GST. @endif
                     </p>
 
+                    @if (isset($gateways['sales']))
+                        <div class="mt-5 hidden group-has-[[value=sales]:checked]/pay:block">
+                            <x-ui.button variant="primary" size="lg" icon="message-circle" class="w-full" :href="$salesUrl" rel="noopener" target="_blank">Contact sales on WhatsApp</x-ui.button>
+                            <p class="mt-3 text-sm">Our sales team sends you the card payment request and places the order for you. Nothing is ordered until then.</p>
+                        </div>
+                    @endif
+                    <div class="group-has-[[value=sales]:checked]/pay:hidden">
                     <label class="mt-5 flex items-start gap-3 text-sm">
                         <input type="checkbox" name="terms" value="1" class="ui-checkbox mt-0.5 shrink-0" @checked(old('terms')) @error('terms') aria-invalid="true" @enderror>
                         <span>I agree to the <a href="{{ route('legal.terms') }}" class="font-semibold text-cobalt hover:underline">terms of service</a> and <a href="{{ route('legal.refund') }}" class="font-semibold text-cobalt hover:underline">refund policy</a>.</span>
@@ -164,6 +171,7 @@
 
                     <x-ui.button variant="primary" size="lg" icon="lock" class="mt-5 w-full" :disabled="! $gateways && ! $walletCanPay">Place order and pay</x-ui.button>
                     <p class="mt-3 flex items-center justify-center gap-1.5 text-center text-xs"><x-lucide name="shield-check" class="size-3.5 text-emerald-strong" />Secure payment. Your services start as soon as it clears.</p>
+                    </div>
                 </section>
             </aside>
         </form>

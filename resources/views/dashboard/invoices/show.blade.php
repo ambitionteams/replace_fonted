@@ -40,17 +40,15 @@
                             <x-wallet-option :can-pay="$walletCanPay" :price="$walletPrice" :currency="$invoice->currency" :no-tax="$walletSaves" :checked="! $gateways" />
                         </div>
                     </fieldset>
-                    @if (isset($gateways['sales']) && ($wa = \App\Services\Payments\SalesTeamGateway::whatsapp('Hello Sales Team, I would like to pay invoice '.$invoice->displayNumber().' ('.$invoice->currency.' '.number_format((float) $invoice->total, 2).') by card. Account: '.$invoice->user->email)))
-                        <div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-sky bg-ice/60 p-4">
-                            <p class="text-sm">Paying by card in {{ $invoice->currency }}? Our sales team sends you the payment request.</p>
-                            <x-ui.button variant="outline" icon="message-circle" :href="$wa" rel="noopener" target="_blank">Message sales on WhatsApp</x-ui.button>
-                        </div>
-                    @endif
                     @error('gateway')<p class="mt-3 flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
                 </x-ui.card.content>
                 <x-ui.card.footer class="justify-between">
                     <p class="text-sm">Total to pay <span @class(['group-has-[[value=wallet]:checked]/pay:hidden' => $walletSaves])><x-money :amount="$invoice->total" :currency="$invoice->currency" class="font-semibold text-ink" /></span>@if ($walletSaves)<span class="hidden group-has-[[value=wallet]:checked]/pay:inline"><x-money :amount="$walletPrice" :currency="$invoice->currency" class="font-semibold text-ink" /> from your wallet, no GST added on top</span>@endif</p>
-                    <x-ui.button variant="primary" size="lg" icon="lock">Pay now</x-ui.button>
+                    @if (isset($gateways['sales']))
+                        <div class="hidden group-has-[[value=sales]:checked]/pay:block"><x-ui.button variant="primary" size="lg" icon="message-circle" rel="noopener" target="_blank"
+                            :href="\App\Services\Payments\SalesTeamGateway::whatsapp('Hello Sales Team, I would like to pay invoice '.$invoice->displayNumber().' ('.$invoice->currency.' '.number_format((float) $invoice->total, 2).') by card. Account: '.$invoice->user->email)">Contact sales on WhatsApp</x-ui.button></div>
+                    @endif
+                    <div class="group-has-[[value=sales]:checked]/pay:hidden"><x-ui.button variant="primary" size="lg" icon="lock">Pay now</x-ui.button></div>
                 </x-ui.card.footer>
             </form>
         @else

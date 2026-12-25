@@ -200,9 +200,10 @@ class UsdtTest extends BillingTestCase
         $this->withUnencryptedCookie('ah_currency', 'EUR');
         $this->withPlanInCart($this->client());
         $this->get(route('checkout'))->assertOk()->assertSee('Card, through our sales team')->assertDontSee('set up yet');
-        $this->post(route('checkout.store'), ['billed_in' => 'EUR', 'gateway' => 'sales', 'terms' => '1', 'plan_domain' => $this->planDomains()])
-            ->assertRedirect(route('dashboard.invoices.show', Invoice::sole()));
-        $this->get(route('dashboard.invoices.show', Invoice::sole()))->assertOk()->assertSee('Message sales on WhatsApp');
-        $this->assertSame(['unpaid', 'EUR'], [Invoice::sole()->status, Invoice::sole()->currency]);
+        // The client contacts the sales team: nothing is ordered and the cart stays.
+        $this->get(route('checkout'))->assertSee('Contact sales on WhatsApp')->assertSee('wa.me/910000000000', false);
+        $this->post(route('checkout.store'), ['billed_in' => 'EUR', 'gateway' => 'sales', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasErrors('gateway');
+        $this->assertSame(0, Invoice::count() + \App\Models\Order::count());
+        $this->get(route('cart.index'))->assertOk()->assertSee('Checkout');
     }
 }

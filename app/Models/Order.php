@@ -127,6 +127,14 @@ class Order extends Model
     }
 
     /** paid / unpaid / cancelled, from the first invoice. */
+    /** Nothing was paid yet, or something still is not: such an order cannot be accepted (owner 2026-12-25). */
+    public function awaitsPayment(): bool
+    {
+        $invoices = $this->invoices()->billable()->pluck('status');
+
+        return $invoices->contains('unpaid') || ($invoices->isNotEmpty() && ! $invoices->contains('paid'));
+    }
+
     public function paymentStatus(): string
     {
         return $this->firstInvoice()?->status ?? ($this->status === 'paid' ? 'paid' : 'unpaid');
