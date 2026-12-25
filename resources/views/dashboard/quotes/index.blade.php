@@ -3,7 +3,11 @@
 @section('client')
 <x-ui.page-header icon="file-text" tone="violet" title="Quotes" description="Custom proposals prepared for your account. Accept a quote to generate a payable GST invoice immediately." />
 
-<x-ui.table label="Your quotes" :empty="$quotes->isEmpty()" empty-title="No quotes yet" empty-text="Custom quotes sent by our sales team will show up here." empty-icon="file-text">
+@if ($quotes->total() > 0 || $q !== '')
+    <x-ui.list-search label="Search your quotes" placeholder="Quote number, subject or amount" :count="$quotes->total()" />
+@endif
+
+<x-ui.table label="Your quotes" :empty="$quotes->isEmpty()" :empty-title="$q !== '' ? 'No quote matches' : 'No quotes yet'" :empty-text="$q !== '' ? 'Check the spelling, or clear the search to see all.' : 'Custom quotes sent by our sales team will show up here.'" empty-icon="file-text">
     <x-slot:head><th scope="col">Quote #</th><th scope="col">Subject</th><th scope="col">Valid until</th><th scope="col" class="num">Total</th><th scope="col">Status</th><th scope="col"><span class="sr-only">Open</span></th></x-slot:head>
     @foreach ($quotes as $quote)
         <tr>
@@ -18,5 +22,5 @@
         </tr>
     @endforeach
 </x-ui.table>
-<div class="mt-4">{{ $quotes->links() }}</div>
+<x-ui.pagination :paginator="$quotes" />
 @endsection

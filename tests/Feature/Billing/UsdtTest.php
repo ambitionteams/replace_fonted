@@ -98,6 +98,19 @@ class UsdtTest extends BillingTestCase
         $this->get(route('dashboard.usdt.show', $payment))->assertOk()->assertSee('Payment confirmed')->assertSee($hash);
     }
 
+    public function test_the_payment_page_guides_the_client_and_offers_help(): void
+    {
+        config(['ambition.contact.whatsapp' => '910000000001']);
+        $payment = $this->request($client = $this->client());
+        $this->get(route('dashboard.usdt.show', $payment))->assertOk()->assertSee('data-usdt-left', false)->assertSee('I have sent the payment')
+            ->assertSee('Waiting for your payment')->assertSee('Your payment is not finished')->assertSee('screenshot of the payment')
+            ->assertSee('wa.me/910000000001', false)->assertSee(rawurlencode("USDT-{$payment->id}"), false);
+        $this->get(route('dashboard.tickets.create', ['usdt' => $payment->id]))->assertOk()->assertSee('USDT payment not added')->assertSee("USDT-{$payment->id}");
+        $this->actingAs($this->client())->get(route('dashboard.tickets.create', ['usdt' => $payment->id]))->assertOk()->assertDontSee('USDT payment not added');
+        $payment->update(['status' => 'expired']);
+        $this->actingAs($client)->get(route('dashboard.usdt.show', $payment))->assertOk()->assertDontSee('id="usdt-wait"', false)->assertSee('Money sent, but not added?');
+    }
+
     public function test_bep20_pays_an_invoice_with_gst_at_checkout(): void
     {
         $this->withPlanInCart($client = $this->client());

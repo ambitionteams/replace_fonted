@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'Open a ticket'])
 
 @php
-    $department = old('department', 'support');
+    $department = old('department', $usdt ? 'billing' : 'support');
     $departmentIcons = ['support' => 'wrench', 'billing' => 'receipt-indian-rupee', 'sales' => 'shopping-bag'];
     $serviceOptions = $services->mapWithKeys(fn ($s) => [$s->id => $s->name().($s->domain ? ' ('.$s->domain.')' : '')])->all();
     $priorityOptions = collect(\App\Services\Support\TicketService::PRIORITIES)->map(fn ($label, $key) => $key === 'high' ? 'High: something is down' : $label)->all();
@@ -35,9 +35,9 @@
                     <x-ui.field name="priority" id="f-priority" label="Priority" type="select" :options="$priorityOptions" :value="old('priority', 'normal')" />
                 </div>
 
-                <x-ui.field name="subject" label="Subject" maxlength="150" placeholder="Example: Website shows a 500 error after a plugin update" required />
+                <x-ui.field name="subject" label="Subject" :value="old('subject', $usdt ? 'USDT payment not added: '.$usdt->amountText().' USDT' : null)" maxlength="150" placeholder="Example: Website shows a 500 error after a plugin update" required />
 
-                <x-ui.field name="body" id="f-body" label="Message" type="textarea" rows="8" required hint="Never send passwords here. If we need access, we'll ask for a temporary login." />
+                <x-ui.field name="body" id="f-body" label="Message" type="textarea" rows="8" :value="old('body', $usdt ? 'Payment ID: USDT-'.$usdt->id.PHP_EOL.'Amount: '.$usdt->amountText().' USDT on '.$usdt->networkName().PHP_EOL.'Started: '.$usdt->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i').' IST'.PHP_EOL.'Transaction ID: '.PHP_EOL.PHP_EOL.'I have attached a screenshot of the payment.' : null)" required hint="Never send passwords here. If we need access, we'll ask for a temporary login." />
 
                 <x-ticket.attachments-input />
             </x-ui.card.content>

@@ -12,6 +12,7 @@ use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\WalletService;
 use App\Services\Payments\GatewayManager;
 use Illuminate\Http\RedirectResponse;
+use App\Support\ClientSearch;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -29,8 +30,12 @@ class InvoiceController extends Controller
 
     public function index(Request $request): View
     {
+        $q = ClientSearch::term($request->query('q'));
+
         return view('dashboard.invoices.index', [
-            'invoices' => $request->user()->invoices()->where(fn ($q) => $q->billable()->orWhere('status', 'unpaid'))->latest('id')->paginate(20),
+            'q' => $q,
+            'invoices' => ClientSearch::invoices($request->user()->invoices()->where(fn ($w) => $w->billable()->orWhere('status', 'unpaid')), $q)
+                ->latest('id')->paginate(20)->withQueryString(),
         ]);
     }
 

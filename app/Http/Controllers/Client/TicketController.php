@@ -8,6 +8,7 @@ use App\Models\TicketAttachment;
 use App\Services\Support\TicketService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
+use App\Support\ClientSearch;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -22,8 +23,11 @@ class TicketController extends Controller
 
     public function index(Request $request): View
     {
+        $q = ClientSearch::term($request->query('q'));
+
         return view('dashboard.tickets.index', [
-            'tickets' => $request->user()->tickets()->orderByRaw("case when status = 'closed' then 1 else 0 end")->latest('last_reply_at')->paginate(20),
+            'q' => $q,
+            'tickets' => ClientSearch::tickets($request->user()->tickets(), $q)->orderByRaw("case when status = 'closed' then 1 else 0 end")->latest('last_reply_at')->paginate(20)->withQueryString(),
         ]);
     }
 
@@ -32,6 +36,8 @@ class TicketController extends Controller
         return view('dashboard.tickets.create', [
             'services' => $request->user()->services()->whereIn('status', ['active', 'suspended', 'pending'])->get(),
             'selected' => $request->integer('service') ?: null,
+            // From the USDT payment page: the details are filled in, the client adds the screenshot.
+            'usdt' => $request->integer('usdt') ? \App\Models\UsdtPayment::where('user_id', $request->user()->id)->find($request->integer('usdt')) : null,
         ]);
     }
 

@@ -7,6 +7,7 @@ use App\Models\Quote;
 use App\Services\Billing\QuoteService;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
+use App\Support\ClientSearch;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -19,8 +20,11 @@ class QuoteController extends Controller
 
     public function index(Request $request): View
     {
+        $q = ClientSearch::term($request->query('q'));
+
         return view('dashboard.quotes.index', [
-            'quotes' => $request->user()->quotes()->with('invoice')->latest('id')->paginate(20),
+            'q' => $q,
+            'quotes' => ClientSearch::quotes($request->user()->quotes()->with('invoice'), $q)->latest('id')->paginate(20)->withQueryString(),
         ]);
     }
 

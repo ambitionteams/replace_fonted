@@ -8,6 +8,7 @@ use App\Services\Virtualization\VncConsole;
 use App\Services\Virtualization\VpsManager;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use App\Support\ClientSearch;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -25,13 +26,15 @@ class VpsController extends Controller
 
     public function index(Request $request): View
     {
-        $services = $request->user()->services()->with('vpsNode')
+        $q = ClientSearch::term($request->query('q'));
+        $services = ClientSearch::services($request->user()->services()->with('vpsNode'), $q, $request->user())
             ->where(fn ($q) => $q->whereIn('group', Service::SERVER_GROUPS)->orWhereNotNull('vps_node_id'))
-            ->whereIn('status', ['active', 'suspended', 'pending'])->latest()->get();
+            ->whereIn('status', ['active', 'suspended', 'pending'])->latest()->latest('id')->paginate(12)->withQueryString(); // each one asks its panel for a live status
 
         return view('dashboard.vps.index', [
+            'q' => $q,
             'services' => $services,
-            'statuses' => $services->filter->hasVpsControl()->mapWithKeys(fn ($s) => [$s->id => $this->vps->status($s)]),
+            'statuses' => $services->getCollection()->filter->hasVpsControl()->mapWithKeys(fn ($s) => [$s->id => $this->vps->status($s)]),
         ]);
     }
 

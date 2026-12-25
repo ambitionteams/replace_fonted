@@ -9,6 +9,7 @@ use App\Services\Payments\SalesTeamGateway;
 use App\Services\Pricing\PricingService;
 use App\Services\Usdt\UsdtPayments;
 use App\Services\Usdt\UsdtSettings;
+use App\Support\ClientSearch;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -25,7 +26,8 @@ class WalletController extends Controller
         return view('dashboard.wallet', [
             'user' => $user,
             'currency' => $currency,
-            'transactions' => $user->walletTransactions()->with('invoice')->paginate(25),
+            'q' => $q = ClientSearch::term($request->query('q')),
+            'transactions' => ClientSearch::wallet($user->walletTransactions()->with('invoice'), $q)->paginate(25)->withQueryString()->fragment('history'),
             'currencies' => $pricing->currencies(),
             'whatsapp' => collect($pricing->currencies())->map(fn ($c, $code) => SalesTeamGateway::whatsapp($message($code)))->all(),
             'networks' => $usdt->enabled() ? array_keys($usdt->addresses()) : [],

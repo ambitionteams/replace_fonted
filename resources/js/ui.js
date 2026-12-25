@@ -679,25 +679,77 @@ function initServerLive() {
     });
 }
 
-/** USDT payment page: asks every 10 seconds whether the chain shows the payment, and reloads when its status changes. */
+/**
+ * USDT payment page: countdown, "I have sent the payment" (a waiting screen with a running clock over the page), a question before
+ * leaving, help after five minutes, and a reload as soon as the chain shows the payment.
+ */
 function initUsdtStatus() {
     const box = document.querySelector('[data-usdt-status]');
     if (!box) return;
+    const waiting = box.dataset.status === 'waiting';
+    const key = `ah_usdt_${box.dataset.usdtId}`;
+    const wait = document.getElementById('usdt-wait');
+    const leave = document.getElementById('usdt-leave');
+    const store = { get: () => { try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; } }, set: (v) => { try { localStorage.setItem(key, v); } catch { /* private mode */ } } };
+    const clock = (s) => [...(s >= 3600 ? [Math.floor(s / 3600)] : []), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    const opened = Date.now();
+    let sent = waiting ? store.get() : 0;
+    let going = false;
+
     const ask = async () => {
-        if (!document.hidden) {
-            try {
-                const res = await fetch(box.dataset.usdtStatus, { headers: { Accept: 'application/json' } });
-                const typing = document.activeElement?.name === 'tx' && document.activeElement.value;
-                const status = res.ok ? (await res.json()).status : null;
-                if (status && status !== box.dataset.status && !(typing && status === 'expired')) {
-                    window.location.reload();
-                    return;
-                }
-            } catch { /* offline for a moment */ }
-        }
-        setTimeout(ask, 10000);
+        try {
+            const res = await fetch(box.dataset.usdtStatus, { headers: { Accept: 'application/json' } });
+            const typing = document.activeElement?.name === 'tx' && document.activeElement.value;
+            const status = res.ok ? (await res.json()).status : null;
+            if (status && status !== box.dataset.status && !(typing && status === 'expired')) {
+                going = true;
+                window.location.reload();
+            }
+        } catch { /* offline for a moment */ }
     };
-    setTimeout(ask, 5000);
+    const loop = async () => {
+        if (!document.hidden || sent) await ask();
+        if (!going) setTimeout(loop, sent ? 6000 : 10000);
+    };
+    setTimeout(loop, 4000);
+    if (!waiting || !wait || !leave) return;
+
+    const tick = () => {
+        const left = Math.max(0, Number(box.dataset.left) - Math.floor((Date.now() - opened) / 1000));
+        box.querySelector('[data-usdt-left]').textContent = clock(left);
+        if (!sent) return;
+        const gone = Math.max(0, Math.floor((Date.now() - sent) / 1000));
+        wait.querySelector('[data-usdt-elapsed]').textContent = clock(gone);
+        wait.querySelector('[data-usdt-late]').hidden = gone < 300;
+    };
+    const showWait = () => {
+        box.querySelector('[data-usdt-step="2"]').setAttribute('data-on', '');
+        if (!wait.open) wait.showModal();
+        tick();
+    };
+    const button = box.querySelector('[data-usdt-sent]');
+    button.hidden = false;
+    button.addEventListener('click', () => {
+        if (!sent) store.set(sent = Date.now());
+        showWait();
+        ask();
+    });
+    tick();
+    setInterval(tick, 1000);
+    if (sent && !box.querySelector('.field-error, [aria-invalid="true"]')) showWait();
+
+    // Leaving in the middle of a payment: ask first. New tabs (WhatsApp, ticket) and the page's own form are free to go.
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest?.('a[href]');
+        if (!link || link.target === '_blank' || link.getAttribute('href').startsWith('#') || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        if (link.hasAttribute('data-usdt-leave')) { going = true; return; }
+        e.preventDefault();
+        e.stopPropagation();
+        leave.querySelector('[data-usdt-leave]').href = link.href;
+        leave.showModal();
+    }, true);
+    document.addEventListener('submit', () => { going = true; });
+    window.addEventListener('beforeunload', (e) => { if (sent && !going) e.preventDefault(); });
 }
 
 export function initUi() {

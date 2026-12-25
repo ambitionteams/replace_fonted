@@ -10,7 +10,13 @@
     <x-slot:actions><x-ui.button variant="outline" icon="plus" :href="$vpsUrl">Add a server</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 
-@if ($services->isEmpty())
+@if ($services->total() > 0 || $q !== '')
+    <x-ui.list-search label="Search your servers" placeholder="Hostname, IP, plan or username" :count="$services->total()" />
+@endif
+
+@if ($services->isEmpty() && $q !== '')
+    <x-ui.empty-state icon="search" title="No server matches" description="Check the spelling, or clear the search to see all." />
+@elseif ($services->isEmpty())
     <x-ui.empty-state icon="cpu" title="You have no VPS or cloud servers yet." description="KVM VPS with full root access, NVMe storage and Indian data-center locations.">
         <x-ui.button variant="primary" :href="$vpsUrl">See VPS plans</x-ui.button>
     </x-ui.empty-state>
@@ -57,5 +63,6 @@
             </x-ui.card>
         @endforeach
     </div>
+    <x-ui.pagination :paginator="$services" />
 @endif
 @endsection

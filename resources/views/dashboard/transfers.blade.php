@@ -193,9 +193,12 @@
             </x-ui.card>
         @endif
 
-        <x-ui.card as="section" aria-labelledby="h-history" :padding="false">
+        <x-ui.card as="section" id="history" class="scroll-mt-24" aria-labelledby="h-history" :padding="false">
             <x-ui.card.header border><x-ui.card.title id="h-history">Transfer history</x-ui.card.title></x-ui.card.header>
-            <x-ui.table flush label="Transfer history" :empty="$history->isEmpty()" empty-title="No transfers yet" empty-icon="arrow-right-left">
+            @if ($history->total() > 0 || $q !== '')
+                <x-ui.list-search label="Search your transfers" placeholder="Domain, service or email" anchor="history" :count="$history->total()" class="px-5 pt-4" />
+            @endif
+            <x-ui.table flush label="Transfer history" :empty="$history->isEmpty()" :empty-title="$q !== '' ? 'No transfer matches' : 'No transfers yet'" empty-icon="arrow-right-left">
                 <x-slot:head><th>Date</th><th>Item</th><th>From</th><th>To</th><th>Status</th></x-slot:head>
                 @foreach ($history as $t)
                     <tr>
@@ -207,6 +210,7 @@
                     </tr>
                 @endforeach
             </x-ui.table>
+            <x-ui.pagination :paginator="$history" class="px-5 pb-5" />
         </x-ui.card>
     </div>
 

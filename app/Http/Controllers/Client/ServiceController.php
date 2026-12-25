@@ -13,6 +13,7 @@ use App\Services\Provisioning\ServerDriver;
 use App\Support\Audit;
 use App\Support\PasswordRules;
 use Illuminate\Http\RedirectResponse;
+use App\Support\ClientSearch;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -29,11 +30,10 @@ class ServiceController extends Controller
 
     public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q', ''));
+        $q = ClientSearch::term($request->query('q'));
 
         return view('dashboard.services.index', [
-            'services' => $request->user()->services()
-                ->when($q !== '', fn ($w) => $w->where('domain', 'like', '%'.addcslashes($q, '%_\\').'%'))
+            'services' => ClientSearch::services($request->user()->services(), $q, $request->user())
                 ->orderByRaw("case status when 'active' then 0 when 'suspended' then 1 when 'pending' then 2 else 3 end")->latest()->orderByDesc('id')
                 ->paginate(25)->withQueryString(),
             'searching' => $q !== '',

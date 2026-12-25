@@ -11,7 +11,7 @@
 
 <form method="GET" class="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-line-sky bg-paper p-3.5 shadow-xs" role="search">
     <div class="grid min-w-0 flex-1 basis-56 gap-1.5 sm:max-w-md">
-        <x-ui.label for="u-q">Client or transaction ID</x-ui.label>
+        <x-ui.label for="u-q">Client, payment ID or transaction ID</x-ui.label>
         <x-ui.input id="u-q" name="q" type="search" icon="search" :value="$q" />
     </div>
     <div class="grid min-w-[10rem] gap-1.5">
@@ -29,7 +29,7 @@
             $got = $p->received ?? $p->reviewTransfer?->amount;
         @endphp
         <tr>
-            <td class="whitespace-nowrap text-sm">{{ $p->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
+            <td class="whitespace-nowrap text-sm">{{ $p->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}<span class="block text-xs">USDT-{{ $p->id }}</span></td>
             <td class="max-w-[14rem]"><a href="{{ route('admin.clients.show', $p->user) }}#wallet" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $p->user->name }}</a><span class="block truncate text-xs">{{ $p->user->email }}</span></td>
             <td class="text-sm">@if ($p->invoice)<a href="{{ route('admin.invoices.show', $p->invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $p->invoice->displayNumber() }}</a>@else Wallet @endif<span class="block text-xs"><x-money :amount="$p->credit_amount" :currency="$p->credit_currency" /></span></td>
             <td class="num whitespace-nowrap">{{ $p->amountText() }}<span class="block text-xs">{{ $p->networkName() }}</span></td>

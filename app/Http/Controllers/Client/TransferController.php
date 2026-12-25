@@ -9,6 +9,7 @@ use App\Services\Auth\OneTimeCode;
 use App\Services\Transfers\ServiceTransfers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use App\Support\ClientSearch;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -39,7 +40,9 @@ class TransferController extends Controller
             'outgoing' => ServiceTransfer::where('from_user_id', $user->id)
                 ->where(fn ($q) => $q->where('status', 'awaiting_admin')->orWhere(fn ($p) => $p->open()))->latest('id')->get(),
             'awaiting' => ServiceTransfer::where('to_user_id', $user->id)->where('status', 'awaiting_admin')->latest('id')->get(),
-            'history' => ServiceTransfer::involving($user)->whereNotIn('status', ['pending', 'awaiting_admin'])->latest('id')->limit(30)->get(),
+            'q' => $q = ClientSearch::term($request->query('q')),
+            'history' => ClientSearch::transfers(ServiceTransfer::involving($user)->whereNotIn('status', ['pending', 'awaiting_admin']), $q)
+                ->latest('id')->paginate(20)->withQueryString()->fragment('history'),
             'needsAdmin' => session('transfer_needs_admin'),
             'confirm' => $pending,
             'wait' => $pending && ($to = $this->recipient($pending)) ? $this->codes->waitSeconds($to, 'transfer_in') : 0,

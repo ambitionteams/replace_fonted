@@ -72,9 +72,12 @@
     </section>
 @endif
 
-<section class="mt-8" aria-labelledby="h-history">
+<section id="history" class="mt-8 scroll-mt-24" aria-labelledby="h-history">
     <h2 id="h-history" class="font-display text-lg font-semibold text-ink">Transactions</h2>
-    <x-ui.table :empty="$transactions->isEmpty()" empty-icon="wallet" empty-title="No wallet activity yet" empty-text="Funds you add and payments you make from your wallet appear here."
+    @if ($transactions->total() > 0 || $q !== '')
+        <x-ui.list-search label="Search your wallet transactions" placeholder="Invoice, amount or transaction ID" anchor="history" :count="$transactions->total()" class="mt-3" />
+    @endif
+    <x-ui.table :empty="$transactions->isEmpty()" empty-icon="wallet" :empty-title="$q !== '' ? 'No transaction matches' : 'No wallet activity yet'" :empty-text="$q !== '' ? 'Check the number, or clear the search to see all.' : 'Funds you add and payments you make from your wallet appear here.'"
                 label="Wallet transactions" caption="Wallet transactions" class="mt-3 [&_caption]:sr-only">
         <x-slot:head><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Reference</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance</th></x-slot:head>
         @foreach ($transactions as $t)

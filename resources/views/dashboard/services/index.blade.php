@@ -7,8 +7,8 @@
     </x-slot:actions>
 </x-ui.page-header>
 
-@if ($services->total() > $services->perPage() || $searching)
-    <x-ui.list-search label="Search your services" placeholder="Domain name" />
+@if ($services->total() > 0 || $searching)
+    <x-ui.list-search label="Search your services" placeholder="Domain, plan or IP address" :count="$services->total()" />
 @endif
 
 @if ($services->isEmpty() && $searching)

@@ -87,7 +87,7 @@
             <form role="search" method="GET" action="{{ route('dashboard.search') }}" class="relative min-w-0 flex-1 max-sm:hidden lg:max-w-xl">
                 <label for="global-search" class="sr-only">Search your account</label>
                 <x-lucide name="search" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
-                <input id="global-search" type="search" name="q" value="{{ request()->routeIs('dashboard.search') ? request('q') : '' }}" maxlength="80"
+                <input id="global-search" type="search" name="q" value="{{ request()->routeIs('dashboard.search') ? \App\Support\ClientSearch::term(request()->query('q')) : '' }}" maxlength="80"
                        placeholder="Search services, domains, invoices, tickets" autocomplete="off" data-command-search
                        class="h-9.5 w-full rounded-lg border border-input bg-ice/60 pl-9 pr-12 text-sm text-ink shadow-xs transition-[color,box-shadow,border-color,background-color] placeholder:text-ink-soft/80 hover:bg-paper focus-visible:border-ring focus-visible:bg-paper focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25">
                 <x-ui.kbd class="absolute right-2.5 top-1/2 -translate-y-1/2 max-lg:hidden">/</x-ui.kbd>

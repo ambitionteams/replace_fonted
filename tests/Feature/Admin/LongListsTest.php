@@ -54,6 +54,51 @@ class LongListsTest extends TestCase
         $this->get(route('dashboard.services', ['q' => 'nope.in']))->assertOk()->assertSee('No service matches');
     }
 
+    public function test_every_client_list_searches_only_the_clients_own_records(): void
+    {
+        $client = User::factory()->billedIn('27')->create();
+        $other = User::factory()->billedIn('27')->create();
+        $make = function (User $u, string $tag, float $total) {
+            $invoice = $u->invoices()->create(['status' => 'unpaid', 'currency' => 'INR', 'subtotal' => $total, 'total' => $total, 'tax_type' => 'none', 'due_at' => now()->addWeek(), 'billing' => $u->billingSnapshot()]);
+            $invoice->items()->create(['kind' => 'new_service', 'description' => "Hosting for {$tag}.in", 'amount' => $total]);
+            $u->tickets()->create(['number' => $tag === 'mine' ? '663980' : '663981', 'subject' => "Help with {$tag}", 'department' => 'support', 'status' => 'open', 'last_reply_at' => now()]);
+            $u->services()->create(['plan_slug' => 'shared-plus', 'group' => 'shared', 'cycle' => 'monthly', 'domain' => "{$tag}.in", 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => $total, 'ip_address' => '192.0.2.7']);
+            app(\App\Services\Billing\WalletService::class)->topUp($u, User::factory()->create(['role' => 'billing']), $total, 'INR', 'upi', "UTR{$tag}123");
+
+            return $invoice;
+        };
+        $invoice = $make($client, 'mine', 1416.50);
+        $make($other, 'theirs', 1416.50);
+        $this->actingAs($client);
+
+        foreach (['dashboard.tickets', 'dashboard.invoices', 'dashboard.wallet', 'dashboard.services'] as $route) {
+            $this->get(route($route))->assertOk()->assertSee('data-list-search', false);
+        }
+        foreach (['663980', '#663980', 'help with', 'technical'] as $q) {
+            $this->get(route('dashboard.tickets', ['q' => $q]))->assertOk()->assertSee('Help with mine')->assertDontSee('Help with theirs');
+        }
+        $this->get(route('dashboard.tickets', ['q' => '663981']))->assertOk()->assertSee('No ticket matches');
+
+        foreach ([$invoice->displayNumber(), 'P-'.$invoice->id, '1416', '₹1,416.50', 'mine.in', 'unpaid'] as $q) {
+            $this->get(route('dashboard.invoices', ['q' => $q]))->assertOk()->assertSee(route('dashboard.invoices.show', $invoice), false)->assertSee('</span> found', false);
+        }
+        foreach (['1416.40', 'theirs.in', '%'] as $q) {
+            $this->get(route('dashboard.invoices', ['q' => $q]))->assertOk()->assertSee('No invoice matches');
+        }
+        foreach (['UTRmine', '1,416.50', 'funds', 'upi'] as $q) {
+            $this->get(route('dashboard.wallet', ['q' => $q]))->assertOk()->assertSee('UTRmine123')->assertDontSee('UTRtheirs123');
+        }
+        $this->get(route('dashboard.wallet', ['q' => 'UTRtheirs']))->assertOk()->assertSee('No transaction matches');
+        foreach (['mine.in', 'plus', '192.0.2.7'] as $q) {
+            $this->get(route('dashboard.services', ['q' => $q]))->assertOk()->assertSee('mine.in')->assertDontSee('theirs.in');
+        }
+        foreach (['dashboard.quotes', 'dashboard.transfers', 'dashboard.vps'] as $route) {
+            $this->get(route($route, ['q' => 'nothing']))->assertOk()->assertSee('matches');
+        }
+        $this->get(route('dashboard.search', ['q' => '1416']))->assertOk()->assertSee($invoice->displayNumber());
+        $this->get(route('dashboard.invoices').'?q[]=x')->assertOk();
+    }
+
     public function test_admin_domain_list_shows_active_domains_before_expired_ones(): void
     {
         config(['admin.require_two_factor' => false]);

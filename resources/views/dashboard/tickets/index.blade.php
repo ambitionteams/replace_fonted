@@ -7,12 +7,20 @@
     </x-slot:actions>
 </x-ui.page-header>
 
+@if ($tickets->total() > 0 || $q !== '')
+    <x-ui.list-search label="Search your tickets" placeholder="Ticket number or subject" :count="$tickets->total()" />
+@endif
+
 <x-ui.table :empty="$tickets->isEmpty()" label="Your tickets" caption="Your support tickets" class="[&_caption]:sr-only">
     <x-slot:head><th scope="col">Ticket</th><th scope="col">Department</th><th scope="col">Status</th><th scope="col">Last update</th></x-slot:head>
     <x-slot:emptyState>
+        @if ($q !== '')
+        <x-ui.empty-state icon="search" title="No ticket matches" description="Check the spelling, or clear the search to see all." class="border-0" />
+        @else
         <x-ui.empty-state icon="life-buoy" title="No tickets yet" description="Something not working, or a billing question? We're here." class="border-0">
             <x-ui.button variant="primary" icon="message-square-plus" :href="route('dashboard.tickets.create')">Open a ticket</x-ui.button>
         </x-ui.empty-state>
+        @endif
     </x-slot:emptyState>
     @foreach ($tickets as $ticket)
         <tr @class(['bg-cobalt-tint/40' => $ticket->status === 'answered'])>

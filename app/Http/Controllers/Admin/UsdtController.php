@@ -22,7 +22,7 @@ class UsdtController extends Controller
         return view('admin.wallet.usdt', [
             'payments' => UsdtPayment::with(['user', 'invoice', 'reviewTransfer'])
                 ->when($status, fn ($w) => $w->where('status', $status))
-                ->when($q !== '', fn ($w) => $w->where(fn ($s) => $s->where('tx_hash', strtolower($q))->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))))
+                ->when($q !== '', fn ($w) => $w->where(fn ($s) => $s->where('tx_hash', strtolower($q))->orWhere('id', preg_match('/^usdt-(\d{1,9})$/i', $q, $m) ? (int) $m[1] : 0)->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))))
                 ->orderByRaw("CASE WHEN status = 'review' THEN 0 ELSE 1 END")->latest('id')->paginate(25)->withQueryString(),
             'unmatched' => UsdtTransfer::whereNull('usdt_payment_id')
                 ->whereNotIn('id', UsdtPayment::where('status', 'review')->whereNotNull('review_transfer_id')->select('review_transfer_id'))->where('amount', '>=', 0.5)->latest('sent_at')->paginate(10, ['*'], 'transfers')->withQueryString(),
