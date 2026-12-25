@@ -79,7 +79,7 @@
             </div>
 
             @if ($domain->ns_requested)
-                <x-ui.alert variant="info" icon="hourglass" title="Change requested on {{ $domain->ns_requested_at?->format('j M Y, g:i a') }}">
+                <x-ui.alert variant="info" icon="hourglass" title="Change requested on {{ $domain->ns_requested_at?->timezone('Asia/Kolkata')?->format('j M Y, g:i a') }}">
                     {{ implode(', ', $domain->ns_requested) }}. Our domain team sets these at the registry. It stays Pending until they show live; press Check live to look now.
                 </x-ui.alert>
             @endif

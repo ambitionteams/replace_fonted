@@ -178,7 +178,9 @@ class OrderFlowTest extends BillingTestCase
         $this->assertTrue($service->next_due_at->isSameDay(now()->addYear()));
         $this->get(route('dashboard.services.show', $service))->assertOk()->assertSee('cPanel login details')
             ->assertSee('ns1.web1.example.net')->assertSee('ns2.web1.example.net')->assertDontSee((string) $service->password);
-        $this->post(route('dashboard.services.panel-login', $service))->assertOk()->assertSee((string) $service->password)->assertSee('ns1.web1.example.net');
+        $this->post(route('dashboard.services.panel-login', $service))->assertOk()->assertSee((string) $service->password)->assertSee('ns1.web1.example.net')
+            ->assertSee('data-copy="'.$service->username.'"', false)->assertSee('data-copy="'.e($service->password).'"', false);
+        $this->assertStringNotContainsString('Ctrl+C', (string) file_get_contents(resource_path('js/ui.js')));
 
         $this->get('/dashboard/services/'.$service->id.'/panel-login')->assertRedirect(route('dashboard.services.show', $service));
 

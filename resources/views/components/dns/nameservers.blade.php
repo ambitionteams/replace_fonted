@@ -20,7 +20,7 @@
             <li class="flex items-center gap-2 rounded-[var(--radius-control)] border border-line-sky bg-paper px-3 py-2">
                 <span class="text-xs font-semibold text-ink-soft">NS{{ $i + 1 }}</span>
                 <code class="min-w-0 flex-1 truncate font-mono text-sm text-ink">{{ $ns }}</code>
-                <button type="button" data-copy="{{ $ns }}" class="grid size-8 shrink-0 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-cloud hover:text-cobalt" aria-label="Copy {{ $ns }}"><x-lucide name="copy" class="size-4" /></button>
+                <x-copy-button :value="$ns" />
             </li>
         @endforeach
     </ul>

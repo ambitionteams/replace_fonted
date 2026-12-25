@@ -139,7 +139,7 @@
                 <form method="POST" action="{{ route('admin.domains.mapping.unmap', $domain) }}" data-confirm="Unmap {{ $domain->name }}? The client can no longer change its nameservers.">
                     @csrf @method('DELETE')
                     <x-ui.button variant="ghost" size="sm" icon="unlink">Unmap</x-ui.button>
-                    <span class="text-xs">Mapped {{ $domain->mapped_at->format('j M Y, H:i') }}</span>
+                    <span class="text-xs">Mapped {{ $domain->mapped_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</span>
                 </form>
             @endif
             @endcan

@@ -286,7 +286,7 @@ class Provisioner
     /** Records the error for staff; $pending puts a paid service whose account could not be created back to pending. */
     private function fail(Service $service, string $action, string $message, bool $pending = false): bool
     {
-        $service->forceFill(['provisioning_error' => now()->format('Y-m-d H:i')." {$action}: {$message}"]
+        $service->forceFill(['provisioning_error' => now('Asia/Kolkata')->format('Y-m-d H:i')." {$action}: {$message}"]
             + ($pending && $service->status === 'active' ? ['status' => 'pending'] : []))->save();
         Audit::log('service.provisioning_failed', $service, ['action' => $action, 'error' => $message]);
         report(new ProvisioningException("Service {$service->id} {$action}: {$message}"));

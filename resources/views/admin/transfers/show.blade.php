@@ -25,11 +25,11 @@
                 'Item' => (\App\Models\ServiceTransfer::TYPES[$transfer->item_type] ?? $transfer->item_type).' #'.$transfer->item_id.' · '.$transfer->item_label,
                 'From' => ($transfer->fromUser?->name ? $transfer->fromUser->name.' · ' : '').$transfer->from_email,
                 'To' => ($transfer->toUser?->name ? $transfer->toUser->name.' · ' : '').$transfer->to_email,
-                'Requested' => $transfer->created_at->format('j M Y, H:i').' from IP '.($transfer->requested_ip ?? '—'),
+                'Requested' => $transfer->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i').' from IP '.($transfer->requested_ip ?? '—'),
                 'Current renewal' => $transfer->old_recurring_amount !== null ? $pricing->format((float) $transfer->old_recurring_amount, $transfer->old_currency).' ('.$transfer->old_currency.')' : null,
                 'New renewal' => $transfer->new_recurring_amount !== null ? $pricing->format((float) $transfer->new_recurring_amount, $transfer->new_currency).' ('.$transfer->new_currency.')' : null,
                 'Note from client' => $transfer->note,
-                'Decided' => $transfer->decided_at ? $transfer->decided_at->format('j M Y, H:i').($transfer->decidedBy ? ' by '.$transfer->decidedBy->name : '') : null,
+                'Decided' => $transfer->decided_at ? $transfer->decided_at->timezone('Asia/Kolkata')->format('j M Y, H:i').($transfer->decidedBy ? ' by '.$transfer->decidedBy->name : '') : null,
                 'Staff note' => $transfer->admin_note,
             ]) as $label => $value)
                 <div class="grid grid-cols-[9rem_minmax(0,1fr)] gap-3 px-6 py-2.5"><dt>{{ $label }}</dt><dd class="break-words font-semibold text-ink">{{ $value }}</dd></div>

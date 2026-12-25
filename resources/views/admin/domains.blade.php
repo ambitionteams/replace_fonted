@@ -184,7 +184,7 @@
                         </x-ui.alert>
                     @endif
                     @if ($domain->hasOpenEppRequest() || ($shownEpp['id'] ?? null) === $domain->id)
-                        <x-ui.alert variant="info" icon="key-round" :title="$domain->hasOpenEppRequest() ? 'EPP code requested '.$domain->epp_requested_at->format('j M Y, H:i').' ('.$domain->epp_requested_at->diffForHumans().')' : null">
+                        <x-ui.alert variant="info" icon="key-round" :title="$domain->hasOpenEppRequest() ? 'EPP code requested '.$domain->epp_requested_at->timezone('Asia/Kolkata')->format('j M Y, H:i').' ('.$domain->epp_requested_at->diffForHumans().')' : null">
                             @if ($domain->hasOpenEppRequest())
                                 <p>Reply with it in @if ($domain->epp_ticket_id && auth()->user()->hasPermission('tickets.view'))<a href="{{ route('admin.tickets.show', $domain->epp_ticket_id) }}" class="font-semibold text-cobalt underline">the client's ticket</a>@else the client's ticket @endif, then press Mark sent.</p>
                             @endif

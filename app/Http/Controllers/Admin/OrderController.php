@@ -66,7 +66,7 @@ class OrderController extends Controller
                     yield [
                         $order->id,
                         $order->number,
-                        $order->created_at?->format('Y-m-d H:i') ?? '',
+                        $order->created_at?->timezone('Asia/Kolkata')?->format('Y-m-d H:i') ?? '',
                         $order->user?->client_number ? '#'.$order->user->client_number : '',
                         $order->user?->name ?? '',
                         $order->user?->email ?? '',

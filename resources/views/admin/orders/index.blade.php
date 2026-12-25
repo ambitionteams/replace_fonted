@@ -70,7 +70,7 @@
                 </td>
             @endif
             <td class="whitespace-nowrap"><a href="{{ route('admin.orders.show', $order) }}" class="font-semibold text-cobalt hover:underline">{{ $order->number }}</a>@if ($order->placed_by_id)<span class="mt-0.5 block text-xs">Placed by staff</span>@endif</td>
-            <td class="whitespace-nowrap">{{ $order->created_at->format('j M Y') }}<span class="block text-xs">{{ $order->created_at->format('H:i') }}</span></td>
+            <td class="whitespace-nowrap">{{ $order->created_at->timezone('Asia/Kolkata')->format('j M Y') }}<span class="block text-xs">{{ $order->created_at->timezone('Asia/Kolkata')->format('H:i') }}</span></td>
             <td class="max-w-[14rem]"><span class="block truncate font-semibold text-ink">{{ $order->user->name }}</span><span class="block truncate text-xs" title="{{ $order->user->email }}">{{ $order->user->email }}</span></td>
             <td class="min-w-48 max-w-[20rem] text-sm"><span class="line-clamp-2" title="{{ $items->implode('; ') }}">{{ \Illuminate\Support\Str::limit($items->implode('; '), 140) ?: '–' }}</span></td>
             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$invoice?->total ?? $order->total" :currency="$order->currency" /></td>

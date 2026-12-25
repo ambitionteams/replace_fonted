@@ -102,7 +102,7 @@
             <h2 id="h-payments" class="text-sm font-semibold text-ink-soft">Payments</h2>
             <ul class="mt-2 space-y-1 text-sm">
                 @foreach ($captured as $payment)
-                    <li class="flex flex-wrap justify-between gap-3"><span>{{ $payment->updated_at->format('j M Y, g:i a') }} · {{ $payment->methodLabel() }}@if ($payment->reference() !== '') · {{ $payment->reference() }}@endif</span><x-money :amount="$payment->amount" :currency="$payment->currency" class="font-semibold text-ink" /></li>
+                    <li class="flex flex-wrap justify-between gap-3"><span>{{ $payment->updated_at->timezone('Asia/Kolkata')->format('j M Y, g:i a') }} · {{ $payment->methodLabel() }}@if ($payment->reference() !== '') · {{ $payment->reference() }}@endif</span><x-money :amount="$payment->amount" :currency="$payment->currency" class="font-semibold text-ink" /></li>
                 @endforeach
             </ul>
         </section>

@@ -161,7 +161,7 @@
     <x-slot:head><th scope="col">Date</th><th scope="col">Client</th><th scope="col">Type</th><th scope="col">Transaction ID / note</th><th scope="col">By</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance</th></x-slot:head>
     @foreach ($transactions as $t)
         <tr>
-            <td class="whitespace-nowrap">{{ $t->created_at->format('j M Y, H:i') }}</td>
+            <td class="whitespace-nowrap">{{ $t->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
             <td class="min-w-44 max-w-[14rem]">@if ($t->user)<a href="{{ route('admin.clients.show', $t->user) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $t->user->name }}</a><span class="block truncate text-xs" title="{{ $t->user->email }}">{{ $t->user->email }}</span>@endif</td>
             <td><x-ui.badge :variant="$t->type === 'credit' ? 'success' : 'muted'">{{ $t->label() }}</x-ui.badge>@if ($t->method)<span class="mt-0.5 block text-xs">{{ \App\Models\WalletTransaction::METHODS[$t->method] ?? $t->method }}</span>@endif</td>
             <td class="max-w-[16rem] text-sm"><span class="block truncate font-mono text-ink" title="{{ $t->reference }}">{{ $t->reference }}</span>@if ($t->note)<span class="block truncate text-xs" title="{{ $t->note }}">{{ $t->note }}</span>@endif</td>

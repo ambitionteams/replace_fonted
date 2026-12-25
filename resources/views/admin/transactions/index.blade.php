@@ -39,7 +39,7 @@
     <x-slot:head><th scope="col">Date</th><th scope="col">Client</th><th scope="col">Invoice &amp; proof</th><th scope="col">Method</th><th scope="col">Transaction ID</th><th scope="col">By</th><th scope="col">Status</th><th scope="col" class="num">Amount</th></x-slot:head>
     @foreach ($rows as $r)
         <tr>
-            <td class="whitespace-nowrap">{{ $r->created_at->format('j M Y, H:i') }}</td>
+            <td class="whitespace-nowrap">{{ $r->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
             <td class="min-w-44 max-w-[14rem]">@if ($r->user)<a href="{{ route('admin.clients.show', $r->user) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $r->user->name }}</a><span class="block truncate text-xs" title="{{ $r->user->email }}">{{ $r->user->email }}@if ($r->user->client_number) · #{{ $r->user->client_number }}@endif</span>@endif</td>
             <td class="whitespace-nowrap text-sm">
                 @if ($r->invoice)

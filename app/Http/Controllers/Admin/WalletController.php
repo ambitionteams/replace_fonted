@@ -77,7 +77,7 @@ class WalletController extends Controller
                 foreach ($query->cursor() as $t) {
                     yield [
                         $t->id,
-                        $t->created_at?->format('Y-m-d H:i') ?? '',
+                        $t->created_at?->timezone('Asia/Kolkata')?->format('Y-m-d H:i') ?? '',
                         $t->user?->client_number ? '#'.$t->user->client_number : '',
                         $t->user?->name ?? '',
                         $t->user?->email ?? '',

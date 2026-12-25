@@ -90,7 +90,7 @@
     <x-ui.card as="section" class="min-w-0 xl:col-span-2" aria-labelledby="h-usage" data-vps-status="{{ route($routes['status'], $service) }}" data-poll="{{ config('virtualization.poll_seconds') }}">
         <x-ui.card.header>
             <x-ui.card.title id="h-usage">Resource usage</x-ui.card.title>
-            <x-ui.card.description><span data-vps-updated>Updated {{ now()->format('H:i:s') }}</span></x-ui.card.description>
+            <x-ui.card.description><span data-vps-updated>Updated {{ now()->timezone('Asia/Kolkata')->format('H:i:s') }}</span></x-ui.card.description>
             <x-ui.card.action>
                 @if ($simulated)<x-ui.badge variant="info">Example figures</x-ui.badge>@endif
                 <x-ui.badge variant="success" dot>Live</x-ui.badge>

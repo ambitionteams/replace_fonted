@@ -123,7 +123,7 @@
                     <x-slot:head><th scope="col">Date</th><th scope="col">Subject &amp; message</th><th scope="col">Type</th><th scope="col">By</th>@if ($staff->hasAnyPermission('clients.edit', 'tickets.reply'))<th scope="col"><span class="sr-only">Actions</span></th>@endif</x-slot:head>
                     @foreach ($emailLogs as $log)
                         <tr>
-                            <td class="whitespace-nowrap">{{ $log->created_at?->format('j M Y, H:i') }}</td>
+                            <td class="whitespace-nowrap">{{ $log->created_at?->timezone('Asia/Kolkata')?->format('j M Y, H:i') }}</td>
                             <td class="min-w-60 max-w-[26rem]">
                                 <span class="block font-semibold text-ink">{{ $log->subject }}</span>
                                 <details class="mt-1">
@@ -152,12 +152,12 @@
                     <x-slot:head><th scope="col">Requested</th><th scope="col">Item</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Status</th><th scope="col">Decided</th></x-slot:head>
                     @foreach ($transfers as $t)
                         <tr>
-                            <td class="whitespace-nowrap">{{ $t->created_at->format('j M Y, H:i') }}</td>
+                            <td class="whitespace-nowrap">{{ $t->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
                             <td class="font-semibold text-ink">{{ $t->item_label }}</td>
                             <td class="break-all">{{ $t->from_email }}</td>
                             <td class="break-all">{{ $t->to_email }}</td>
                             <td><x-status :status="$t->displayStatus()" /></td>
-                            <td class="whitespace-nowrap">{{ $t->decided_at?->format('j M Y, H:i') ?? '—' }}</td>
+                            <td class="whitespace-nowrap">{{ $t->decided_at?->timezone('Asia/Kolkata')?->format('j M Y, H:i') ?? '—' }}</td>
                         </tr>
                     @endforeach
                 </x-ui.table>
@@ -169,7 +169,7 @@
                     <x-slot:head><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">IP</th></x-slot:head>
                     @foreach ($activityLogs as $entry)
                         <tr>
-                            <td class="whitespace-nowrap">{{ $entry->created_at?->format('j M Y, H:i') }}</td>
+                            <td class="whitespace-nowrap">{{ $entry->created_at?->timezone('Asia/Kolkata')?->format('j M Y, H:i') }}</td>
                             <td class="font-mono text-xs text-ink">{{ $entry->action }}</td>
                             <td class="whitespace-nowrap text-sm">{{ $entry->user?->name ?? 'System' }}</td>
                             <td class="whitespace-nowrap font-mono text-xs">{{ $entry->ip ?? '—' }}</td>

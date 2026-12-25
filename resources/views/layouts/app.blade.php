@@ -256,7 +256,7 @@
                 <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
                     @foreach ($footerLinks as [$heading, $icon, $colour, $links])
                         <nav aria-label="{{ $heading }}" style="--tile: {{ $colour }}">
-                            <p class="flex items-center gap-2 whitespace-nowrap font-display font-semibold text-ink">
+                            <p class="flex items-center gap-2 font-display sm:whitespace-nowrap font-semibold text-ink">
                                 <span class="tile-chip size-7 rounded-md" aria-hidden="true"><x-lucide :name="$icon" class="size-3.5" /></span>{{ $heading }}
                             </p>
                             <ul class="mt-4 space-y-2.5 text-[0.9375rem] text-ink-strong">

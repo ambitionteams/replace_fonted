@@ -198,7 +198,7 @@
             @php $totals = array_values($run->totals()); @endphp
             <tr>
                 <td class="font-semibold text-ink">#{{ $run->id }}</td>
-                <td class="whitespace-nowrap">{{ $run->started_at->format('j M Y, H:i') }}</td>
+                <td class="whitespace-nowrap">{{ $run->started_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
                 <td>{{ $run->user?->name ?? (($run->options['sync'] ?? false) ? 'Live sync' : 'Command line') }}</td>
                 <td><x-status :status="$run->status" /></td>
                 <td class="num whitespace-nowrap">{{ number_format($totals[0]) }} / {{ number_format($totals[1]) }} / {{ number_format($totals[2]) }} / <span @class(['font-semibold text-danger' => $totals[3] > 0])>{{ number_format($totals[3]) }}</span></td>

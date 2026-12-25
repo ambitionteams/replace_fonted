@@ -205,12 +205,12 @@
                     @if (filled($service->username))
                         <div class="rounded-lg border border-line-sky bg-paper px-4 py-3">
                             <p class="text-sm">Admin login</p>
-                            <p class="mt-0.5 break-all font-semibold text-ink">{{ $service->username }}</p>
+                            <p class="mt-0.5"><x-copy :value="$service->username" /></p>
                         </div>
                         <div class="rounded-lg border border-line-sky bg-paper px-4 py-3">
                             <p class="text-sm">Password</p>
                             @if ($emailPassword)
-                                <p class="mt-0.5 flex items-center gap-2"><span class="break-all font-mono font-semibold text-ink" data-copy-value>{{ $emailPassword }}</span></p>
+                                <p class="mt-0.5"><x-copy :value="(string) $emailPassword" /></p>
                                 <p class="mt-1 text-sm">Shown once. Change it after your first login.</p>
                             @elseif (filled($service->password))
                                 <form method="POST" action="{{ route('dashboard.services.email-password', $service) }}" class="mt-1">

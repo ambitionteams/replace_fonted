@@ -277,21 +277,44 @@ function initRazorpay() {
     wait();
 }
 
+/**
+ * Puts text on the clipboard. The clipboard API exists only on https and may be refused by the browser, so a hidden text box
+ * and the old copy command stand in for it. The box sits inside an open dialog, because a modal keeps the focus.
+ */
+async function copyText(text, near) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch { /* not available or refused: the old way below */ }
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.readOnly = true;
+    box.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px';
+    (near.closest('dialog') ?? document.body).append(box);
+    box.focus({ preventScroll: true });
+    box.select();
+    box.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { /* ok stays false */ }
+    box.remove();
+    near.focus({ preventScroll: true });
+    return ok;
+}
+
 /** [data-copy="text"] buttons start hidden (the value stays selectable without JS) and copy to the clipboard. */
 function initCopy() {
     document.querySelectorAll('[data-copy]').forEach((btn) => {
         btn.hidden = false;
-        const label = btn.querySelector('[data-copy-label]') ?? btn;
-        const idle = label.textContent;
+        const label = btn.querySelector('[data-copy-label]');
+        const idle = label?.textContent.trim() ?? '';
+        if (label) label.textContent = idle;
+        let timer;
         btn.addEventListener('click', async () => {
-            try {
-                await navigator.clipboard.writeText(btn.dataset.copy);
-                label.textContent = 'Copied';
-                btn.toggleAttribute('data-copied', true);
-            } catch {
-                label.textContent = 'Press Ctrl+C';
-            }
-            setTimeout(() => { label.textContent = idle; btn.removeAttribute('data-copied'); }, 1600);
+            const ok = await copyText(btn.dataset.copy, btn);
+            btn.toggleAttribute('data-copied', ok);
+            if (label) label.textContent = ok ? 'Copied' : 'Not copied';
+            clearTimeout(timer);
+            timer = setTimeout(() => { if (label) label.textContent = idle; btn.removeAttribute('data-copied'); }, 1800);
         });
     });
 }

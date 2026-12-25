@@ -28,7 +28,7 @@
     <x-slot:head><th scope="col">Requested</th><th scope="col">Item</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Status</th><th scope="col">Decided</th><th scope="col">IP</th></x-slot:head>
     @foreach ($transfers as $t)
         <tr>
-            <td class="whitespace-nowrap">{{ $t->created_at->format('j M Y, H:i') }}</td>
+            <td class="whitespace-nowrap">{{ $t->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
             <td class="min-w-48"><a href="{{ route('admin.transfers.show', $t) }}" class="block font-semibold text-cobalt hover:underline">{{ $t->item_label }}</a>@if ($t->needs_admin)<span class="block text-xs font-semibold text-amber-strong">{{ $t->old_currency }} → {{ $t->new_currency }} · staff completes</span>@endif<span class="text-xs">{{ \App\Models\ServiceTransfer::TYPES[$t->item_type] ?? $t->item_type }} #{{ $t->item_id }}</span>@if ($t->note)<span class="block text-xs italic">“{{ $t->note }}”</span>@endif</td>
             <td class="min-w-44">
                 @if ($t->fromUser)<a href="{{ route('admin.clients.show', $t->fromUser) }}" class="font-semibold text-cobalt hover:underline">{{ $t->fromUser->name }}</a>@endif
@@ -39,7 +39,7 @@
                 <span class="block break-all text-xs">{{ $t->to_email }}</span>
             </td>
             <td><x-status :status="$t->displayStatus()" /></td>
-            <td class="whitespace-nowrap">{{ $t->decided_at?->format('j M Y, H:i') ?? '—' }}@if ($t->decidedBy)<span class="block text-xs">by {{ $t->decidedBy->name }}</span>@endif</td>
+            <td class="whitespace-nowrap">{{ $t->decided_at?->timezone('Asia/Kolkata')?->format('j M Y, H:i') ?? '—' }}@if ($t->decidedBy)<span class="block text-xs">by {{ $t->decidedBy->name }}</span>@endif</td>
             <td class="whitespace-nowrap font-mono text-xs">{{ $t->requested_ip ?? '—' }}@if ($t->decided_ip)<span class="block">{{ $t->decided_ip }}</span>@endif</td>
         </tr>
     @endforeach

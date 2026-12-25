@@ -2,7 +2,7 @@
 
 @section('admin')
 <x-ui.page-header icon="database" tone="cyan" :title="'Run #'.$run->id" :breadcrumb="[['WHMCS import', route('admin.migrate')], ['Run #'.$run->id]]"
-    :description="'Started '.$run->started_at->format('j M Y, H:i').' by '.($run->user?->name ?? (($run->options['sync'] ?? false) ? 'the live sync' : 'the command line')).($run->finished_at ? ', finished '.$run->finished_at->format('H:i') : '').'. Steps: '.implode(', ', $run->options['steps'] ?? []).'; '.($run->options['chunk'] ?? '').' rows per batch.'">
+    :description="'Started '.$run->started_at->timezone('Asia/Kolkata')->format('j M Y, H:i').' by '.($run->user?->name ?? (($run->options['sync'] ?? false) ? 'the live sync' : 'the command line')).($run->finished_at ? ', finished '.$run->finished_at->timezone('Asia/Kolkata')->format('H:i') : '').'. Steps: '.implode(', ', $run->options['steps'] ?? []).'; '.($run->options['chunk'] ?? '').' rows per batch.'">
     <div class="mt-2"><x-status :status="$run->status" /></div>
 </x-ui.page-header>
 

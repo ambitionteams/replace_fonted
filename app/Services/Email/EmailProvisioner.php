@@ -514,7 +514,7 @@ class EmailProvisioner
     {
         $already = $service->provisioning_error !== null && str_contains($service->provisioning_error, $reason);
         $service->forceFill([
-            'provisioning_error' => now()->format('Y-m-d H:i').' create: '.$reason,
+            'provisioning_error' => now('Asia/Kolkata')->format('Y-m-d H:i').' create: '.$reason,
             'status' => $service->status === 'active' ? 'pending' : $service->status,
         ])->save();
         Audit::log('service.provisioning_failed', $service, ['action' => 'email_purchase', 'error' => $reason]);

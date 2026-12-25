@@ -78,7 +78,7 @@ class TransactionController extends Controller
                 foreach ($query->lazy(500)->chunk(500) as $chunk) {
                     foreach ($this->hydrate(collect($chunk->values()->all())) as $r) {
                     yield [
-                        $r->created_at, $r->kind === 'invoice' ? 'Invoice payment' : 'Wallet', $r->user?->client_number ? '#'.$r->user->client_number : '',
+                        $r->created_at->timezone('Asia/Kolkata')->format('Y-m-d H:i:s'), $r->kind === 'invoice' ? 'Invoice payment' : 'Wallet', $r->user?->client_number ? '#'.$r->user->client_number : '',
                         $r->user?->name ?? '', $r->user?->email ?? '', $r->invoice?->displayNumber() ?? '', $r->method_label, $r->display_reference,
                         $r->direction === 'in' ? 'In' : 'Out', number_format((float) $r->amount, 2, '.', ''), $r->currency, $r->status_label,
                         $r->staff?->name ?? $r->by_label ?? '', $r->note ?? '',

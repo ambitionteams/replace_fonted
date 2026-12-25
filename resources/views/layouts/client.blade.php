@@ -101,7 +101,7 @@
                     @if ($cartCount)<span class="count-badge" aria-hidden="true">{{ $cartCount }}</span>@endif
                 </a>
                 @if ($user->support_pin)
-                    <button type="button" popovertarget="client-pin" class="icon-btn size-9 max-sm:hidden" aria-label="Client ID and support PIN"><x-lucide name="key-round" class="size-4.5" /></button>
+                    <button type="button" popovertarget="client-pin" class="icon-btn size-9" aria-label="Client ID and support PIN"><x-lucide name="key-round" class="size-4.5" /></button>
                 @endif
                 <button type="button" popovertarget="client-notifications" class="icon-btn size-9" aria-label="Notifications, {{ $alerts->count() }}">
                     <x-lucide name="bell" class="size-4.5" />

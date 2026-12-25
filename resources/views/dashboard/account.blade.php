@@ -68,7 +68,7 @@
                         <dt class="text-sm">Support PIN</dt>
                         <dd class="mt-0.5 flex items-center justify-between gap-3">
                             <span class="price font-display text-2xl font-bold tracking-widest text-ink" data-support-pin>{{ $user->support_pin ?? 'None yet' }}</span>
-                            @if ($user->support_pin)<button type="button" hidden data-copy="{{ $user->support_pin }}" class="inline-flex items-center gap-1 rounded-md border border-line-strong bg-paper px-2 py-0.5 text-xs font-semibold text-ink-strong hover:border-cobalt hover:text-cobalt"><x-lucide name="copy" class="size-3.5" /><span data-copy-label>Copy</span><span class="sr-only"> support PIN</span></button>@endif
+                            @if ($user->support_pin)<x-copy-button :value="$user->support_pin" name="support PIN" />@endif
                         </dd>
                     </div>
                 </dl>

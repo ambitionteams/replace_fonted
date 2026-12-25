@@ -90,6 +90,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **Indian address (owner 2026-12-25):** State, then a city list of that state (or own text), then PIN; the PIN must belong to the state (`IndianAddress::pinError()`, data in `config/india.php`), phones via `PhoneNumber`.
 - **Purchase mails (owner 2026-12-25):** `PaymentReceipt` on every paid invoice (`SendPaymentReceipt`, not for Pay all wrappers, zero totals or WHMCS-owned invoices), `DomainPurchased` when a domain becomes active,
   `HostingReady` when the account exists (never the password). `App\Mail\Concerns\HasTitle` sets the headline; in a mail text `Item | amount` lines become an items table.
+- **Copy buttons:** always `<x-copy :value>` (value + icon) or `<x-copy-button :value>`; `copyText()` in `ui.js` falls back when the browser has no clipboard API, and the icon turns into a tick.
+- **Clock times** people read are shown in IST: `->timezone('Asia/Kolkata')->format('… H:i')` (the app clock and the database stay UTC).
 - **Account passwords** everywhere: `App\Support\PasswordRules::account()` (12+, letters + numbers) with `<x-password-checklist for="field-id">` beside the box.
 - **Sign-up** is short: account type (personal / business + company + GSTIN or VAT/tax ID), name, email, phone with country code
   (`config/dial_codes.php`), password (12+, letters + numbers). The address is asked at checkout. A 6-digit email code

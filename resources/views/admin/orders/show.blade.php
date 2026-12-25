@@ -7,12 +7,12 @@
     $payment = $order->paymentStatus();
     $renewals = $firstInvoice?->items->where('kind', 'renew_domain') ?? collect();
     $bulkDomains = $staff->hasPermission('domains.manage') && $order->domains->isNotEmpty();
-    $fmt = fn ($at) => $at ? \Illuminate\Support\Carbon::parse($at)->format('j M Y, H:i') : '–';
+    $fmt = fn ($at) => $at ? \Illuminate\Support\Carbon::parse($at)->timezone('Asia/Kolkata')->format('j M Y, H:i') : '–';
 @endphp
 
 @section('admin')
 <x-ui.page-header icon="shopping-cart" tone="cobalt" :title="'Order '.$order->number" :breadcrumb="[['Orders', route('admin.orders')], [$order->number]]"
-    :description="'Placed '.$order->created_at->format('j M Y, H:i').($order->placedBy ? ' by staff: '.$order->placedBy->name : '').($order->accepted_at ? ' · accepted '.$order->accepted_at->format('j M Y, H:i').($order->acceptedBy ? ' by '.$order->acceptedBy->name : '') : '')">
+    :description="'Placed '.$order->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i').($order->placedBy ? ' by staff: '.$order->placedBy->name : '').($order->accepted_at ? ' · accepted '.$order->accepted_at->timezone('Asia/Kolkata')->format('j M Y, H:i').($order->acceptedBy ? ' by '.$order->acceptedBy->name : '') : '')">
     <div class="mt-2 flex flex-wrap items-center gap-2"><x-status :status="$status" /><x-status :status="$payment" /></div>
     @if ($manage)
         <x-slot:actions>
@@ -126,7 +126,7 @@
                         @if ($invoice->payments->isNotEmpty())
                             <ul class="mt-3 grid gap-1.5 border-t border-line-sky pt-3 text-sm">
                                 @foreach ($invoice->payments as $p)
-                                    <li class="flex flex-wrap items-center gap-2"><x-status :status="$p->status" /> {{ ucfirst($p->gateway) }}{{ ($p->payload['method'] ?? null) ? ' ('.$p->payload['method'].')' : '' }} · <x-money :amount="$p->amount" :currency="$p->currency" /> · {{ $p->created_at->format('j M Y, H:i') }}@if ($p->gateway_payment_id)<span class="break-all font-mono text-xs">· {{ $p->gateway_payment_id }}</span>@endif</li>
+                                    <li class="flex flex-wrap items-center gap-2"><x-status :status="$p->status" /> {{ ucfirst($p->gateway) }}{{ ($p->payload['method'] ?? null) ? ' ('.$p->payload['method'].')' : '' }} · <x-money :amount="$p->amount" :currency="$p->currency" /> · {{ $p->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}@if ($p->gateway_payment_id)<span class="break-all font-mono text-xs">· {{ $p->gateway_payment_id }}</span>@endif</li>
                                 @endforeach
                             </ul>
                         @endif
@@ -143,7 +143,7 @@
                 <x-slot:head><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">Details</th></x-slot:head>
                 @foreach ($audit as $row)
                     <tr>
-                        <td class="whitespace-nowrap">{{ $row->created_at->format('j M Y, H:i') }}</td>
+                        <td class="whitespace-nowrap">{{ $row->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
                         <td>{{ $row->user?->name ?? 'System' }}</td>
                         <td><x-ui.badge variant="muted" class="font-mono">{{ $row->action }}</x-ui.badge></td>
                         <td class="min-w-56 max-w-[24rem] break-all text-xs">{{ $row->meta ? \Illuminate\Support\Str::limit(json_encode($row->meta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 220) : '' }}</td>

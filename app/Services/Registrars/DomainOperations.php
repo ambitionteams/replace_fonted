@@ -251,7 +251,7 @@ class DomainOperations
     private function autoPurchaseFailed(Domain $domain, Registrar $registrar, string $what, Throwable $e, bool $alert = true): array
     {
         $error = mb_substr($e->getMessage(), 0, 500);
-        $domain->forceFill(['sync_error' => now()->format('Y-m-d H:i')." auto {$what}: {$error}"])->save();
+        $domain->forceFill(['sync_error' => now('Asia/Kolkata')->format('Y-m-d H:i')." auto {$what}: {$error}"])->save();
         $this->raiseManualTask($domain, "Automatic {$what} at {$registrar->label()} failed: complete it by hand");
         Audit::log('domain.auto_purchase_failed', $domain, ['action' => $what, 'registrar' => $registrar->module, 'error' => $error]);
         report($e);
@@ -318,7 +318,7 @@ class DomainOperations
     public function raiseManualTask(Domain $domain, string $what): void
     {
         $lines = array_filter(explode("\n", (string) $domain->manual_task), fn ($line) => $line !== '' && ! str_ends_with($line, ' '.$what));
-        $lines[] = now()->format('Y-m-d H:i').' '.$what;
+        $lines[] = now('Asia/Kolkata')->format('Y-m-d H:i').' '.$what;
         $domain->forceFill(['manual_task' => implode("\n", array_slice($lines, -20)), 'manual_task_at' => now()])->save();
         Audit::log('domain.manual_task', $domain, ['task' => $what]);
     }
@@ -440,7 +440,7 @@ class DomainOperations
         try {
             $call($this->driver($registrar), $registrar);
         } catch (RegistrarException $e) {
-            $domain->forceFill(['sync_error' => now()->format('Y-m-d H:i')." {$action}: {$e->getMessage()}"])->save();
+            $domain->forceFill(['sync_error' => now('Asia/Kolkata')->format('Y-m-d H:i')." {$action}: {$e->getMessage()}"])->save();
             Audit::log('domain.registrar_failed', $domain, ['action' => $action, 'registrar' => $registrar->module, 'error' => $e->getMessage()]);
             report($e);
             $onFailure && $onFailure();
