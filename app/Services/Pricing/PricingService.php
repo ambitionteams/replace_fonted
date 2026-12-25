@@ -14,7 +14,7 @@ use NumberFormatter;
  */
 class PricingService
 {
-    public const CACHE_KEY = 'ambition.pricing.catalog';
+    public const CACHE_KEY = 'ambition.pricing.catalog.v2';
 
     private ?array $catalog = null;
 

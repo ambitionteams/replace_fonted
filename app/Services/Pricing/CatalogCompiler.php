@@ -6,6 +6,7 @@ use App\Enums\BillingCycle;
 use App\Models\Currency;
 use App\Models\DomainTld;
 use App\Models\HostingPlan;
+use App\Models\Service;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
 
@@ -32,7 +33,41 @@ class CatalogCompiler
     {
         $catalog = $this->fromDatabase() ?? $this->fromConfig();
 
-        return $this->fillMissingCurrencies($catalog);
+        return $this->fillMissingCurrencies($this->fillStandardCycles($catalog));
+    }
+
+    /** Hosting and VPS plans are sold for 1, 3, 6 and 12 months (owner 2026-12-25). */
+    public const STANDARD_CYCLES = ['monthly', 'quarterly', 'semiannually', 'annually'];
+
+    public static function sellsStandardCycles(?string $group): bool
+    {
+        return in_array($group, [...Service::HOSTING_GROUPS, ...Service::VPS_GROUPS, 'vps-managed'], true);
+    }
+
+    /**
+     * A 3, 6 or 12 month term staff gave no price costs the monthly price x its months (no discount is made up). A price typed
+     * at Admin > Products & pricing wins. A plan without a monthly price keeps only the terms it has.
+     */
+    private function fillStandardCycles(array $catalog): array
+    {
+        foreach ($catalog['plans'] as $slug => $plan) {
+            $monthly = $plan['prices']['monthly'] ?? null;
+            if (! $monthly || ! self::sellsStandardCycles($plan['group'])) {
+                continue;
+            }
+            foreach (self::STANDARD_CYCLES as $cycle) {
+                $months = BillingCycle::from($cycle)->months();
+                $plan['prices'][$cycle] ??= array_map(fn (array $row) => [
+                    'price' => round($row['price'] * $months, 2),
+                    'renewal' => round($row['renewal'] * $months, 2),
+                    'list' => $row['list'] === null ? null : round($row['list'] * $months, 2),
+                    'setup' => $row['setup'],
+                ], $monthly);
+            }
+            $catalog['plans'][$slug]['prices'] = $this->sortCycles($plan['prices']);
+        }
+
+        return $catalog;
     }
 
     public function fromDatabase(): ?array

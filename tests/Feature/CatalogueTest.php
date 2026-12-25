@@ -54,6 +54,24 @@ class CatalogueTest extends TestCase
         $this->assertEquals(159, \App\Models\DomainTld::where('tld', 'shop')->first()->prices()->where('currency_code', 'INR')->value('register'));
     }
 
+    public function test_a_client_buys_three_months_and_a_typed_price_wins(): void
+    {
+        $pricing = app(PricingService::class);
+        $plan = \App\Models\HostingPlan::where('slug', 'shared-plus')->firstOrFail();
+        $monthly = $pricing->quote('shared-plus', 'monthly', 'INR')['price'];
+        $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'shared-plus', 'cycle' => 'monthly'])->assertRedirect();
+        $this->get(route('cart.index'))->assertOk()->assertSeeInOrder(['1 month', '3 months', '6 months', '12 months']);
+        $id = (string) array_key_first(session('cart.items'));
+        $this->post(route('cart.cycle', $id), ['cycle' => 'quarterly'])->assertSessionHasNoErrors();
+        $this->assertEquals($monthly * 3, app(\App\Services\Cart\Cart::class)->summary('INR')['total']);
+
+        $plan->prices()->create(['currency_code' => 'INR', 'billing_cycle' => 'quarterly', 'price' => 333, 'renewal_price' => 400]);
+        PricingService::flush();
+        $this->assertEquals([333, 400], [app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['price'], app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['renewal']]);
+        // Domains are sold by the year.
+        $this->assertSame([1, 2], array_slice(app(PricingService::class)->tldYears('in'), 0, 2));
+    }
+
     public function test_plans_carry_the_live_monthly_and_yearly_prices(): void
     {
         $pricing = app(PricingService::class);
@@ -62,6 +80,19 @@ class CatalogueTest extends TestCase
             $this->assertEquals($yearly, $pricing->quote($slug, 'annually', 'INR')['price'], $slug);
             $this->assertEquals($renewal, $pricing->quote($slug, 'annually', 'INR')['renewal'], $slug);
             $this->assertNotContains('triennially', $pricing->cycles($slug), $slug);
+        }
+        // Hosting and VPS: 1, 3, 6 and 12 months; a term without its own price costs the monthly price x months.
+        foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'] as $group) {
+            foreach ($pricing->plans($group) as $plan) {
+                $this->assertSame(['monthly', 'quarterly', 'semiannually', 'annually'], array_slice($pricing->cycles($plan['slug']), 0, 4), $plan['slug']);
+                foreach (['quarterly' => 3, 'semiannually' => 6] as $cycle => $months) {
+                    foreach (['INR', 'USD'] as $currency) {
+                        [$q, $m] = [$pricing->quote($plan['slug'], $cycle, $currency), $pricing->quote($plan['slug'], 'monthly', $currency)];
+                        $this->assertEqualsWithDelta($m['price'] * $months, $q['price'], 0.05);
+                        $this->assertEqualsWithDelta($m['renewal'] * $months, $q['renewal'], 0.05);
+                    }
+                }
+            }
         }
         $this->assertSame(['annually'], $pricing->cycles('workspace-business'));
         $this->assertEquals([1500, 2400], [$pricing->quote('workspace-business', 'annually', 'INR')['price'], $pricing->quote('workspace-business', 'annually', 'INR')['renewal']]);

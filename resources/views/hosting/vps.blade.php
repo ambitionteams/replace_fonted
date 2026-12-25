@@ -105,7 +105,7 @@
     @endif
     <div @class(['mx-auto max-w-7xl px-4 pb-10 md:pb-12', 'pt-10 md:pt-14' => $nextStep, 'pt-16 md:pt-20' => ! $nextStep])>
         <x-section-heading title="One platform. Four ways to cloud." :intro="count($vpsPlans).' Linux VPS plans in '.$locations->join(', ', ' and ').'. Compare clear specifications, switch the location where available, and pick your plan.'">
-            <x-slot:actions><x-cycle-toggle :cycles="['monthly', 'annually']" selected="monthly" name="vps-cycle" class="bg-paper" /></x-slot:actions>
+            <x-slot:actions><x-cycle-toggle :cycles="\App\Services\Pricing\CatalogCompiler::STANDARD_CYCLES" selected="monthly" name="vps-cycle" class="bg-paper" /></x-slot:actions>
         </x-section-heading>
     </div>
 
@@ -153,7 +153,7 @@
     <span id="managed" class="block scroll-mt-20" aria-hidden="true"></span>
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading id="panel-title" :title="$copy['panel_addon']['title']" :intro="$copy['panel_addon']['intro']">
-            <x-slot:actions><x-cycle-toggle :cycles="['monthly', 'annually']" selected="monthly" name="vps-managed-cycle" class="bg-paper" /></x-slot:actions>
+            <x-slot:actions><x-cycle-toggle :cycles="\App\Services\Pricing\CatalogCompiler::STANDARD_CYCLES" selected="monthly" name="vps-managed-cycle" class="bg-paper" /></x-slot:actions>
         </x-section-heading>
         <div class="mt-12 grid gap-6 lg:grid-cols-3">
             @foreach ($pricing->plans('vps-managed') as $plan)

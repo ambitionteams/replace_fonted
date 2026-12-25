@@ -51,7 +51,7 @@
                     <td class="min-w-40 tabular-nums">
                         @if ($first)
                             <span class="font-semibold text-ink"><x-money :amount="$first->price / $units" :currency="$code" /></span><span class="text-sm">/{{ $perYear ? 'yr' : 'mo' }}</span>
-                            <span class="block text-xs">{{ $rows->count() }} billing {{ \Illuminate\Support\Str::plural('cycle', $rows->count()) }}</span>
+                            <span class="block text-xs">{{ $n = max($rows->count(), count(app(\App\Services\Pricing\PricingService::class)->cycles($plan->slug))) }} billing {{ \Illuminate\Support\Str::plural('cycle', $n) }}</span>
                         @else
                             <x-ui.badge variant="warning" icon="triangle-alert">No {{ $code }} price</x-ui.badge>
                         @endif
