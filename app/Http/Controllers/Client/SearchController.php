@@ -19,7 +19,7 @@ class SearchController extends Controller
         if (mb_strlen($q) >= 2) {
             $results['services'] = ClientSearch::services($user->services(), $q, $user)->latest()->take(10)->get();
             $results['domains'] = ClientSearch::domains($user->domains(), $q)->orderBy('name')->take(10)->get();
-            $results['invoices'] = ClientSearch::invoices($user->invoices()->billable(), $q)->latest('id')->take(10)->get();
+            $results['invoices'] = ClientSearch::invoices($user->invoices()->where('type', '!=', 'mass_pay'), $q)->latest('id')->take(10)->get();
             $results['tickets'] = ClientSearch::tickets($user->tickets(), $q)->latest('last_reply_at')->take(10)->get();
         }
 

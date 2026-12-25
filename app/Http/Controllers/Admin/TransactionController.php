@@ -97,7 +97,7 @@ class TransactionController extends Controller
         $like = '%'.addcslashes($q, '%_\\').'%';
         $users = $q !== '' ? User::query()->search($q)->select('id') : null;
         $invoices = $q !== '' ? Invoice::query()->select('id')->where(fn ($w) => $w->where('number', 'like', $like)
-            ->when(preg_match('/^(?:[PC]-?)?0*(\d+)$/i', $q, $m), fn ($x) => $x->orWhere('id', (int) $m[1]))) : null;
+            ->when(Invoice::idFromNumber($q), fn ($x, $id) => $x->orWhere('id', $id))) : null;
 
         $payments = DB::table('payments')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
             ->selectRaw("'invoice' as kind, payments.id as row_id, payments.created_at, invoices.user_id, payments.invoice_id, payments.gateway as method, payments.gateway_payment_id as reference, payments.amount, payments.currency, payments.status, 'in' as direction, NULL as staff_id, NULL as note, NULL as source")

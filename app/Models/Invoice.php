@@ -90,7 +90,7 @@ class Invoice extends Model
         return max(0.0, round((float) $this->total - $this->refundedTotal(), 2));
     }
 
-    /** Real GST invoices only: leaves out "mass_pay" combined payments, which would count their invoices twice. */
+    /** Real GST invoices only: leaves out "mass_pay" combined payments (they would count their invoices twice) and wallet "topup" invoices (an advance, not a sale). */
     public function scopeBillable(Builder $query): Builder
     {
         return $query->where('type', 'tax');
@@ -99,6 +99,38 @@ class Invoice extends Model
     public function isMassPay(): bool
     {
         return $this->type === 'mass_pay';
+    }
+
+    /** Funds a client added to the wallet (owner 2026-12-25): paid at once, no GST, never a sale (left out of billable()). */
+    public function isTopUp(): bool
+    {
+        return $this->type === 'topup';
+    }
+
+    /** The wallet line of a top-up invoice: method, transaction ID and time of the payment. */
+    public function topUp(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(WalletTransaction::class)->where('source', 'topup');
+    }
+
+    /** The id in "W-000123", "Proforma P-000042", "C-12" or plain "42"; null when the text is not such a number. */
+    public static function idFromNumber(string $q): ?int
+    {
+        return preg_match('/^(?:proforma\s*|combined payment\s*|wallet invoice\s*)?#?\s*(?:[pcw]-?)?0*(\d{1,9})$/i', trim($q), $m) ? (int) $m[1] : null;
+    }
+
+    /** Invoices whose payment (online, bank, WHMCS or wallet funds) has this transaction ID. */
+    public function scopeOrPaidWith(Builder $query, string $reference): Builder
+    {
+        $reference = trim($reference);
+        if (mb_strlen($reference) < 6) {
+            return $query;
+        }
+        $like = '%'.addcslashes($reference, '%_\\').'%';
+
+        return $query->orWhereIn('id', Payment::query()->select('invoice_id')->where('status', 'captured')->where(fn ($w) => $w->where('gateway_payment_id', 'like', $like)
+            ->orWhere('payload->transaction_id', 'like', $like)->orWhere('payload->reference', 'like', $like)))
+            ->orWhereIn('id', WalletTransaction::query()->select('invoice_id')->whereNotNull('invoice_id')->where('source', 'topup')->where('reference', 'like', $like));
     }
 
     public function isPaid(): bool
@@ -114,6 +146,9 @@ class Invoice extends Model
     {
         if ($this->isMassPay()) {
             return 'Combined payment C-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
+        }
+        if ($this->isTopUp()) {
+            return 'Wallet invoice W-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
         }
         if ($this->number === null && $this->legacy_whmcs_invoice_id) {
             return (string) $this->legacy_whmcs_invoice_id;

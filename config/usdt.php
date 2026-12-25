@@ -9,7 +9,7 @@ return [
     'valid_minutes' => 60,      // shown to the client
     'late_hours' => 24,         // a transfer with the exact amount is still matched this long after that
     'max_open' => 5,            // open requests per client
-    'min_amount' => 5,          // default, changed in the admin
+    'min_amount' => 1,          // default, changed in the admin
     'max_amount' => 100000,
     'timeout' => 10,
 

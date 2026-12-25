@@ -34,7 +34,7 @@ class InvoiceController extends Controller
 
         return view('dashboard.invoices.index', [
             'q' => $q,
-            'invoices' => ClientSearch::invoices($request->user()->invoices()->where(fn ($w) => $w->billable()->orWhere('status', 'unpaid')), $q)
+            'invoices' => ClientSearch::invoices($request->user()->invoices()->where(fn ($w) => $w->billable()->orWhere('type', 'topup')->orWhere('status', 'unpaid')), $q)
                 ->latest('id')->paginate(20)->withQueryString(),
         ]);
     }
@@ -42,7 +42,7 @@ class InvoiceController extends Controller
     public function show(Invoice $invoice): View
     {
         $this->own($invoice);
-        $invoice->load('items', 'payments', 'creditNotes');
+        $invoice->load('items', 'payments', 'topUp', 'creditNotes');
 
         return view('dashboard.invoices.show', [
             'invoice' => $invoice,

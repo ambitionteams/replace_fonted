@@ -86,6 +86,7 @@
     <div class="mt-6 flex flex-wrap justify-between gap-6">
         <div class="max-w-md text-sm">
             @if ($words)<p><span class="text-ink-soft">Amount in words:</span> <span class="font-semibold text-ink">{{ $words }}</span></p>@endif
+            @if ($invoice->isTopUp())<p class="mt-2">Funds added to the wallet, ready to pay orders and renewals.</p>@endif
             @if ($invoice->tax_type === 'export')
                 <p class="mt-2">Supply meant for export of services under LUT without payment of integrated tax.@if (config('billing.lut_arn')) LUT ARN {{ config('billing.lut_arn') }}.@endif</p>
             @endif
@@ -108,9 +109,19 @@
             <h2 id="h-payments" class="text-sm font-semibold text-ink-soft">Payments</h2>
             <ul class="mt-2 space-y-1 text-sm">
                 @foreach ($captured as $payment)
-                    <li class="flex flex-wrap justify-between gap-3"><span>{{ $payment->updated_at->timezone('Asia/Kolkata')->format('j M Y, g:i a') }} · {{ $payment->methodLabel() }}@if ($payment->reference() !== '') · {{ $payment->reference() }}@endif</span><x-money :amount="$payment->amount" :currency="$payment->currency" class="font-semibold text-ink" /></li>
+                    <li class="flex flex-wrap justify-between gap-3"><span class="min-w-0 break-all">{{ $payment->updated_at->timezone('Asia/Kolkata')->format('j M Y, g:i a') }} · {{ $payment->methodLabel() }}@if ($payment->reference() !== '') · {{ $payment->reference() }}@endif</span><x-money :amount="$payment->amount" :currency="$payment->currency" class="font-semibold text-ink" /></li>
                 @endforeach
             </ul>
+        </section>
+    @endif
+
+    @if ($t = $invoice->topUp)
+        <section class="mt-8 border-t border-line-sky pt-6" aria-labelledby="h-payments">
+            <h2 id="h-payments" class="text-sm font-semibold text-ink-soft">Payment</h2>
+            <dl class="mt-2 grid gap-x-6 gap-y-3 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+                <dt>Paid by</dt><dd class="text-ink">{{ \App\Models\WalletTransaction::METHODS[$t->method] ?? 'Payment' }}, {{ $t->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }} IST</dd>
+                <dt>Transaction ID</dt><dd class="min-w-0"><x-copy :value="$t->reference" /></dd>
+            </dl>
         </section>
     @endif
 

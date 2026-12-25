@@ -87,11 +87,12 @@
                     <span class="font-semibold text-ink">{{ $t->label() }}</span>
                     @if ($t->invoice)
                         <a href="{{ route('dashboard.invoices.show', $t->invoice) }}" class="block text-sm font-semibold text-cobalt hover:underline">{{ $t->invoice->displayNumber() }}</a>
-                    @elseif ($t->method)
+                    @endif
+                    @if ($t->source === 'topup' && $t->method)
                         <span class="block text-sm">{{ \App\Models\WalletTransaction::METHODS[$t->method] ?? $t->method }}</span>
                     @endif
                 </td>
-                <td class="break-all font-mono text-xs">{{ $t->source === 'topup' ? $t->reference : '' }}</td>
+                <td class="min-w-48">@if ($t->source === 'topup' && $t->reference)<x-copy :value="$t->reference" class="text-xs" />@endif</td>
                 <td @class(['num whitespace-nowrap font-semibold', 'text-emerald-strong' => $t->type === 'credit', 'text-ink' => $t->type === 'debit'])>{{ $t->type === 'credit' ? '+' : '−' }}<x-money :amount="$t->amount" :currency="$t->currency" /></td>
                 <td class="num whitespace-nowrap"><x-money :amount="$t->balance_after" :currency="$t->currency" /></td>
             </tr>

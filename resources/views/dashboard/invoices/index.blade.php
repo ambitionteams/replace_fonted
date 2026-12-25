@@ -1,14 +1,14 @@
 @extends('layouts.client', ['title' => 'Invoices'])
 
 @section('client')
-<x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="GST tax invoices for every payment. Open one to print it or save it as a PDF.">
+<x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="An invoice for every payment and for funds added to your wallet. Open one to print it or save it as a PDF.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="wallet" :href="route('dashboard.wallet')">Wallet</x-ui.button>
     </x-slot:actions>
 </x-ui.page-header>
 
 @if ($invoices->total() > 0 || $q !== '')
-    <x-ui.list-search label="Search your invoices" placeholder="Invoice number, amount or domain" :count="$invoices->total()" />
+    <x-ui.list-search label="Search your invoices" placeholder="Invoice number, transaction ID or amount" :count="$invoices->total()" />
 @endif
 
 <x-ui.table :empty="$invoices->isEmpty()" label="Your invoices" caption="Your invoices" class="[&_caption]:sr-only">

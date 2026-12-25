@@ -51,7 +51,7 @@
     @include('invoices.document')
 @endif
 
-@if (in_array($invoice->status, ['paid', 'partially_refunded'], true) && ! $invoice->isMassPay() && $invoice->refundableRemaining() > 0 && auth()->user()->hasPermission('invoices.refund'))
+@if (in_array($invoice->status, ['paid', 'partially_refunded'], true) && $invoice->type === 'tax' && $invoice->refundableRemaining() > 0 && auth()->user()->hasPermission('invoices.refund'))
     <x-ui.card as="section" class="mt-6 print:hidden" aria-labelledby="h-refund" :padding="false">
         <x-ui.card.header border>
             <x-ui.card.title id="h-refund" class="flex items-center gap-2"><x-lucide name="rotate-ccw" class="size-5 text-cobalt" />Issue refund &amp; GST credit note</x-ui.card.title>

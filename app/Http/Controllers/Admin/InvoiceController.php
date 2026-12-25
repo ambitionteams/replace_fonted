@@ -124,7 +124,7 @@ class InvoiceController extends Controller
 
     public function show(Invoice $invoice): View
     {
-        return view('admin.invoices.show', ['invoice' => $invoice->load('items', 'payments', 'user', 'creditNotes.issuedBy')]);
+        return view('admin.invoices.show', ['invoice' => $invoice->load('items', 'payments', 'user', 'topUp', 'creditNotes.issuedBy')]);
     }
 
     public function pdf(Invoice $invoice, InvoicePdf $pdf): Response
@@ -151,7 +151,7 @@ class InvoiceController extends Controller
 
     public function refund(Request $request, Invoice $invoice, RefundService $refunds): RedirectResponse
     {
-        abort_unless(in_array($invoice->status, ['paid', 'partially_refunded'], true) && ! $invoice->isMassPay(), 404);
+        abort_unless(in_array($invoice->status, ['paid', 'partially_refunded'], true) && $invoice->type === 'tax', 404);
 
         $data = $request->validateWithBag('refund', [
             'amount' => ['required', 'numeric', 'min:0.01'],
@@ -222,8 +222,8 @@ class InvoiceController extends Controller
         return Invoice::with('user')
             ->when($status === 'overdue', fn ($query) => $query->where('status', 'unpaid')->whereDate('due_at', '<', today()))
             ->when($status && $status !== 'overdue', fn ($query) => $query->where('status', $status))
-            // Search box: invoice number or ID, client email or name, or a line item (domain name, plan) like WHMCS.
-            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('id', ctype_digit($q) ? (int) $q : -1)
+            // Search box: invoice number or ID, transaction ID of its payment, client email or name, or a line item (domain name, plan) like WHMCS.
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('id', Invoice::idFromNumber($q) ?? -1)->orPaidWith($q)
                 ->orWhere('legacy_whmcs_invoice_id', ctype_digit($q) ? (int) $q : -1)
                 ->orWhereHas('user', fn ($u) => $u->where('email', 'like', "%{$q}%")->orWhere('name', 'like', "%{$q}%"))
                 ->orWhereHas('items', fn ($i) => $i->where('description', 'like', "%{$q}%"))))
@@ -244,12 +244,13 @@ class InvoiceController extends Controller
     private function summary(Request $request): array
     {
         $rows = $this->filteredQuery($request)->reorder()->setEagerLoads([])
-            ->selectRaw('currency, status, count(*) as n, sum(total) as amount')->groupBy('currency', 'status')->get();
+            ->selectRaw('currency, status, type, count(*) as n, sum(total) as amount')->groupBy('currency', 'status', 'type')->get();
+        $sales = $rows->where('type', '!=', 'topup'); // wallet funds are counted when they pay an invoice
 
         return [
             'count' => (int) $rows->sum('n'),
             'byStatus' => $rows->groupBy('status')->map(fn ($r) => (int) $r->sum('n'))->sortDesc()->all(),
-            'byCurrency' => $rows->groupBy('currency')->map(fn ($r) => [
+            'byCurrency' => $sales->groupBy('currency')->map(fn ($r) => [
                 'total' => round((float) $r->sum('amount'), 2),
                 'paid' => round((float) $r->where('status', 'paid')->sum('amount'), 2),
                 'unpaid' => round((float) $r->where('status', 'unpaid')->sum('amount'), 2),

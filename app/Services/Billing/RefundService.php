@@ -32,7 +32,7 @@ class RefundService
             /** @var Invoice $locked */
             $locked = Invoice::lockForUpdate()->with('user', 'creditNotes')->findOrFail($invoice->id);
 
-            if (! in_array($locked->status, ['paid', 'partially_refunded'], true) || $locked->isMassPay()) {
+            if (! in_array($locked->status, ['paid', 'partially_refunded'], true) || $locked->type !== 'tax') {
                 throw ValidationException::withMessages(['amount' => 'Only paid individual GST invoices can be refunded.']);
             }
 

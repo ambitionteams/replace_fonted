@@ -36,7 +36,7 @@ class InvoicePdf
 
     public function render(Invoice $invoice): string
     {
-        $invoice->loadMissing('items', 'payments', 'user', 'order');
+        $invoice->loadMissing('items', 'payments', 'user', 'order', 'topUp');
 
         $this->pages = [];
         $this->newPage();
@@ -210,6 +210,16 @@ class InvoicePdf
             $this->y += 14;
             foreach ($captured as $p) {
                 $line = strtoupper((string) $p->gateway).' · Ref '.($p->gateway_payment_id ?: $p->id).' · '.$this->money($p->amount, $p->currency).' · '.($p->created_at?->format('j M Y') ?? '');
+                $this->text(self::MARGIN_L, $this->y, $line, 9.0);
+                $this->y += 13;
+            }
+        }
+
+        if ($t = $invoice->topUp) {
+            $this->text(self::MARGIN_L, $this->y, 'PAYMENT RECEIVED', 8.5, true, [0.39, 0.45, 0.55]);
+            $this->text(self::MARGIN_L, $this->y + 14, (\App\Models\WalletTransaction::METHODS[$t->method] ?? 'Payment').' · '.$t->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i').' IST', 9.0);
+            $this->y += 27;
+            foreach ($this->wrap('Transaction ID: '.$t->reference, 100) as $line) {
                 $this->text(self::MARGIN_L, $this->y, $line, 9.0);
                 $this->y += 13;
             }

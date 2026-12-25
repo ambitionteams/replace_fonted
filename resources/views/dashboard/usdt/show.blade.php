@@ -19,8 +19,8 @@
         </x-ui.card.header>
         <x-ui.card.content><p class="text-sm">Transaction ID</p><x-copy :value="$payment->tx_hash" class="mt-1 text-sm" /></x-ui.card.content>
         <x-ui.card.footer>
-            @if ($payment->invoice)<x-ui.button variant="primary" :href="route('dashboard.invoices.show', $payment->invoice)">Open invoice</x-ui.button>@endif
-            <x-ui.button :variant="$payment->invoice ? 'outline' : 'primary'" icon="wallet" :href="route('dashboard.wallet')">Open wallet</x-ui.button>
+            @if ($payment->invoice)<x-ui.button variant="primary" :href="route('dashboard.invoices.show', $payment->invoice)">Open invoice</x-ui.button>@elseif ($topUp = $payment->user->walletTransactions()->where('source', 'topup')->where('reference', $payment->tx_hash)->first()?->invoice)<x-ui.button variant="primary" icon="receipt-indian-rupee" :href="route('dashboard.invoices.show', $topUp)">Open invoice</x-ui.button>@endif
+            <x-ui.button variant="outline" icon="wallet" :href="route('dashboard.wallet')">Open wallet</x-ui.button>
         </x-ui.card.footer>
     </x-ui.card>
 @elseif ($payment->status === 'rejected')

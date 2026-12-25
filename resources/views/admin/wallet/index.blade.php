@@ -165,7 +165,7 @@
             <td class="whitespace-nowrap">{{ $t->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}</td>
             <td class="min-w-44 max-w-[14rem]">@if ($t->user)<a href="{{ route('admin.clients.show', $t->user) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $t->user->name }}</a><span class="block truncate text-xs" title="{{ $t->user->email }}">{{ $t->user->email }}</span>@endif</td>
             <td><x-ui.badge :variant="$t->type === 'credit' ? 'success' : 'muted'">{{ $t->label() }}</x-ui.badge>@if ($t->method)<span class="mt-0.5 block text-xs">{{ \App\Models\WalletTransaction::METHODS[$t->method] ?? $t->method }}</span>@endif</td>
-            <td class="max-w-[16rem] text-sm"><span class="block truncate font-mono text-ink" title="{{ $t->reference }}">{{ $t->reference }}</span>@if ($t->note)<span class="block truncate text-xs" title="{{ $t->note }}">{{ $t->note }}</span>@endif</td>
+            <td class="min-w-56 max-w-[18rem] text-sm">@if ($t->reference)<x-copy :value="$t->reference" class="text-xs" />@endif @if ($t->note)<span class="block truncate text-xs" title="{{ $t->note }}">{{ $t->note }}</span>@endif</td>
             <td class="text-sm whitespace-nowrap">{{ $t->staff?->name ?? 'Client' }}</td>
             <td @class(['num whitespace-nowrap font-semibold', 'text-emerald-strong' => $t->type === 'credit', 'text-ink' => $t->type === 'debit'])>{{ $t->type === 'credit' ? '+' : '−' }}<x-money :amount="$t->amount" :currency="$t->currency" /></td>
             <td class="num whitespace-nowrap"><x-money :amount="$t->balance_after" :currency="$t->currency" /></td>

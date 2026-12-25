@@ -3,7 +3,7 @@
 @php $canManage = auth()->user()->hasPermission('invoices.manage'); @endphp
 
 @section('admin')
-<x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="Every GST invoice, paid or due. Open one to record an offline payment or cancel it.">
+<x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="Every invoice, paid or due, and one for each time wallet funds were added (W-…, not counted in the totals). Open one to record an offline payment or cancel it.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.invoices.export') }}" class="inline-flex">
             @foreach (request()->only(\App\Http\Controllers\Admin\InvoiceController::FILTERS) as $k => $v)
@@ -15,7 +15,7 @@
 </x-ui.page-header>
 
 @include('admin.partials.search', [
-    'placeholder' => 'Invoice number, client, or a domain / item on the invoice',
+    'placeholder' => 'Invoice number, transaction ID, client or domain',
     'selected' => ['per_page' => (string) $perPage],
     'filters' => [
         'status' => ['Status', ['' => 'All', 'unpaid' => 'Unpaid', 'overdue' => 'Overdue', 'paid' => 'Paid', 'partially_refunded' => 'Partially refunded', 'refunded' => 'Refunded', 'cancelled' => 'Cancelled', 'refund_due' => 'Refund due']],

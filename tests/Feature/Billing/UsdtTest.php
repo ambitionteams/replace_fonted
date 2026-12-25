@@ -98,6 +98,15 @@ class UsdtTest extends BillingTestCase
         $this->get(route('dashboard.usdt.show', $payment))->assertOk()->assertSee('Payment confirmed')->assertSee($hash);
     }
 
+    public function test_one_usdt_is_enough_unless_the_admin_says_otherwise(): void
+    {
+        SiteSetting::where('key', 'pg_usdt_min')->delete();
+        app(\App\Services\Brand\BrandService::class)->flush();
+        $this->actingAs($client = $this->client())->post(route('dashboard.usdt.store'), ['network' => 'bep20', 'amount' => '0.99'])->assertSessionHasErrors('amount');
+        $this->post(route('dashboard.usdt.store'), ['network' => 'bep20', 'amount' => '1'])->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(1.0, (float) UsdtPayment::where('user_id', $client->id)->sole()->amount, 0.01);
+    }
+
     public function test_the_payment_page_guides_the_client_and_offers_help(): void
     {
         config(['ambition.contact.whatsapp' => '910000000001']);

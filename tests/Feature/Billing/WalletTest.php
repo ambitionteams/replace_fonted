@@ -55,6 +55,51 @@ class WalletTest extends BillingTestCase
         $this->get(route('admin.wallet', ['q' => 'UPI-4455']))->assertOk()->assertSee('UPI-4455')->assertSee($client->email);
     }
 
+    public function test_every_top_up_has_an_invoice_with_the_full_transaction_id_and_no_sale(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $hash = '0x'.str_repeat('66fd65175e35514d', 4);
+        $client = User::factory()->billedIn('27')->create();
+        app(WalletService::class)->creditUsdt($client, 84.5, 'INR', $hash, '1.0046 USDT (BEP20)');
+        $invoice = $client->invoices()->sole();
+        $this->assertSame(['topup', 'paid', 'none', null, '84.50'], [$invoice->type, $invoice->status, $invoice->tax_type, $invoice->number, $invoice->total]);
+        $this->assertSame(0, $client->invoices()->billable()->count());
+        $this->assertDatabaseCount('payments', 0);
+        $this->assertSame('84.50', $client->fresh()->wallet_balance);
+        $number = sprintf('W-%06d', $invoice->id);
+
+        $this->actingAs($client);
+        foreach ([$hash, $number, "Wallet invoice {$number}", '84.50'] as $q) {
+            $this->get(route('dashboard.invoices', ['q' => $q]))->assertOk()->assertSee(route('dashboard.invoices.show', $invoice), false);
+        }
+        $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee($number)->assertSee($hash)->assertSee('1.0046 USDT (BEP20)')->assertDontSee('Tax invoice');
+        $this->assertStringContainsString($hash, $this->get(route('dashboard.invoices.pdf', $invoice))->assertOk()->getContent());
+        $this->get(route('dashboard.wallet', ['q' => $number]))->assertOk()->assertSee($hash);
+
+        $other = User::factory()->billedIn('27')->create();
+        $this->actingAs($other)->get(route('dashboard.invoices.show', $invoice))->assertNotFound();
+        $this->get(route('dashboard.invoices', ['q' => $hash]))->assertOk()->assertSee('No invoice matches');
+
+        // Staff: the whole ID in Transactions with its invoice, found from Invoices, not refundable as a sale. A staff note stays internal.
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.transactions', ['q' => $number]))->assertOk()->assertSee($hash.'</span>', false)->assertSee(route('admin.invoices.show', $invoice), false);
+        $this->get(route('admin.invoices', ['q' => $hash]))->assertOk()->assertSee($number);
+        $this->get(route('admin.invoices.show', $invoice))->assertOk()->assertSee($hash)->assertDontSee('Issue refund');
+        $this->post(route('admin.invoices.refund', $invoice), ['amount' => 1, 'method' => 'wallet', 'reason' => 'x'])->assertNotFound();
+        app(WalletService::class)->topUp($other, $admin, 100, 'INR', 'upi', 'UTR778899', 'private remark');
+        $this->actingAs($other)->get(route('dashboard.invoices.show', $other->invoices()->sole()))->assertOk()->assertSee('UTR778899')->assertDontSee('private remark');
+
+        // An older top-up without an invoice gets one, dated as the top-up, and only once.
+        $line = WalletTransaction::where('user_id', $other->id)->sole();
+        $other->invoices()->delete();
+        $line->forceFill(['invoice_id' => null, 'created_at' => now()->subDays(5)])->save();
+        $migration = require database_path('migrations/2026_12_25_000003_invoice_wallet_top_ups.php');
+        $migration->up();
+        $migration->up();
+        $this->assertTrue($other->invoices()->sole()->paid_at->isSameDay(now()->subDays(5)));
+        $this->assertSame('100.00', $other->fresh()->wallet_balance);
+    }
+
     public function test_client_wallet_page_shows_balance_ledger_and_whatsapp_add_funds(): void
     {
         config(['ambition.contact.sales_whatsapp' => '+91 86909 09188']);
@@ -77,7 +122,7 @@ class WalletTest extends BillingTestCase
         $this->get(route('checkout'))->assertOk()->assertSee('value="wallet"', false)->assertSee('₹10,000.00');
         $this->post(route('checkout.store'), ['gateway' => 'wallet', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertRedirect();
 
-        $invoice = Invoice::sole();
+        $invoice = Invoice::billable()->sole();
         $this->assertSame('paid', $invoice->status);
         $this->assertEquals($total, (float) $invoice->total);
         $this->assertEquals(0.0, $invoice->taxTotal()); // and no GST on the invoice
@@ -95,7 +140,7 @@ class WalletTest extends BillingTestCase
 
         $this->get(route('checkout'))->assertOk()->assertSee('Not enough balance');
         $this->post(route('checkout.store'), ['gateway' => 'wallet', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasErrors('gateway');
-        $this->assertSame(0, Invoice::count());
+        $this->assertSame(0, Invoice::billable()->count());
         $this->assertEquals(100.0, (float) $client->fresh()->wallet_balance);
     }
 
@@ -136,7 +181,7 @@ class WalletTest extends BillingTestCase
         // An invoice paid by bank transfer with its reference.
         $this->withPlanInCart($client);
         $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertOk();
-        $invoice = Invoice::sole();
+        $invoice = Invoice::billable()->sole();
         $this->actingAs($staff);
 
         // The same transaction ID cannot pay the invoice too (one payment counted once), in any letter case.

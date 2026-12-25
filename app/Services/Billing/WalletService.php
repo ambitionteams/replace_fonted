@@ -163,6 +163,25 @@ class WalletService
         $invoice->order?->update(['total' => $price]);
     }
 
+    /**
+     * Every top-up gets its own paid invoice "W-000123" (owner 2026-12-25), so its transaction ID can be found from Invoices too.
+     * No GST, no financial-year number and no `payments` row: the wallet line is the payment.
+     */
+    public function invoiceTopUp(WalletTransaction $line): Invoice
+    {
+        $invoice = new Invoice([
+            'user_id' => $line->user_id, 'status' => 'paid', 'type' => 'topup', 'currency' => $line->currency, 'tax_type' => 'none', 'tax_rate' => 0,
+            'subtotal' => $line->amount, 'total' => $line->amount, 'billing' => $line->user->billingSnapshot(), 'due_at' => $line->created_at, 'paid_at' => $line->created_at,
+        ]);
+        $invoice->forceFill(['created_at' => $line->created_at])->save();
+        // Notes typed by staff stay internal; the USDT note is only the amount and network.
+        $invoice->items()->create(['kind' => 'wallet_topup', 'amount' => $line->amount, 'description' => 'Wallet funds added: '
+            .($line->method === 'usdt' && $line->note ? $line->note : (WalletTransaction::METHODS[$line->method] ?? 'Payment received'))]);
+        $line->update(['invoice_id' => $invoice->id]);
+
+        return $invoice;
+    }
+
     private function write(User $client, string $type, string $source, float $amount, string $currency, array $attrs): WalletTransaction
     {
         $amount = round($amount, 2);
@@ -191,6 +210,9 @@ class WalletService
                 'user_id' => $user->id, 'type' => $type, 'source' => $source, 'amount' => $amount,
                 'currency' => $currency, 'balance_after' => $after,
             ]);
+            if ($source === 'topup') {
+                $this->invoiceTopUp($line);
+            }
             Audit::log("wallet.{$source}", $user, array_filter([
                 'type' => $type, 'amount' => $amount, 'currency' => $currency, 'balance' => $after, 'reference' => $line->reference,
                 'method' => $line->method, 'note' => $line->note, 'transaction' => $line->id,

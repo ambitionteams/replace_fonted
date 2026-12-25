@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\User;
 use App\Models\WalletTransaction;
@@ -26,11 +27,12 @@ final class ClientSearch
             ->orWhereIn('department', self::keys((array) config('ambition.contact.departments'), $q)));
     }
 
-    /** Invoice number as printed, amount, status, or a product / domain on the invoice. */
+    /** Invoice number as printed, transaction ID, amount, status, or a product / domain on the invoice. */
     public static function invoices(Builder|Relation $query, string $q): Builder|Relation
     {
         return $q === '' ? $query : $query->where(function ($w) use ($q) {
             self::invoiceNumber($w, $q);
+            $w->orPaidWith($q);
             $w->orWhereHas('items', fn ($i) => $i->where('description', 'like', self::like($q)));
             if (in_array($status = strtolower($q), ['paid', 'unpaid', 'cancelled', 'refunded'], true)) {
                 $w->orWhere('status', $status);
@@ -88,8 +90,8 @@ final class ClientSearch
     private static function invoiceNumber(Builder|Relation $query, string $q): void
     {
         $query->where('number', 'like', self::like($q));
-        if (preg_match('/^(?:proforma\s*|combined payment\s*)?#?\s*(?:[pc]-)?0*(\d{1,9})$/i', $q, $m)) {
-            $query->orWhere('id', (int) $m[1])->orWhere('legacy_whmcs_invoice_id', (int) $m[1]);
+        if ($id = Invoice::idFromNumber($q)) {
+            $query->orWhere('id', $id)->orWhere('legacy_whmcs_invoice_id', $id);
         }
     }
 
