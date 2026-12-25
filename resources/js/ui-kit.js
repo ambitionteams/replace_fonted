@@ -10,6 +10,7 @@
  *  form submit                   the x-ui.button that submitted a POST form turns busy (no double orders/payments)
  *  [data-sidebar]                admin/client shell: mobile off-canvas ([data-sidebar-open|close], overlay, Esc) and the
  *                                desktop icon rail ([data-sidebar-toggle], saved in localStorage 'ah_sidebar')
+ *  table.ui-table                fits its card without a sideways scroll: tighter, then rows of labelled fields
  *  [data-command-search]         "/" or Ctrl/Cmd+K focuses the shell search
  *  [data-staff-alerts]           admin bell: dismiss one alert or all (localStorage), badge + sidebar count follow
  *  [data-auto-from="id"]          admin pricing: an empty USD / EUR box shows the default-currency box (#id) times
@@ -281,7 +282,81 @@ function initRegistrarPanels() {
     });
 }
 
+/**
+ * Tables never need a sideways scroll (owner 2026-12-25). A .ui-table wider than its card first gets tighter (data-fit="snug", then "tight");
+ * when that is not enough each row opens into labelled fields that wrap (data-fit="rows", labels from the column heads).
+ * Runs again when the card changes width (window, browser zoom, sidebar, a tab that opens). Without JS the card scrolls.
+ */
+function initTableFit() {
+    const label = (th) => {
+        const copy = th.cloneNode(true);
+        copy.querySelectorAll('.sr-only, input, svg').forEach((n) => n.remove());
+        return copy.textContent.trim().replace(/\s+/g, ' ');
+    };
+    const prepare = (table) => {
+        const heads = [...(table.tHead?.rows[table.tHead.rows.length - 1]?.cells ?? [])].flatMap((th) => Array(th.colSpan).fill(label(th)));
+        [...table.tBodies, ...(table.tFoot ? [table.tFoot] : [])].flatMap((b) => [...b.rows]).forEach((row) => {
+            let col = 0;
+            [...row.cells].forEach((cell) => {
+                const text = cell.textContent.trim();
+                const box = cell.querySelector('input[type=checkbox]');
+                if (heads[col] && cell.colSpan === 1) cell.dataset.label = heads[col];
+                cell.toggleAttribute('data-check', Boolean(box) && ! text && ! heads[col]);
+                cell.toggleAttribute('data-blank', ! text && ! cell.querySelector('input, select, textarea, button, a, svg, img'));
+                cell.toggleAttribute('data-wide', cell.colSpan === 1 && (text.replace(/\s+/g, ' ').length > 44 || Boolean(cell.querySelector('form input:not([type=hidden], [type=checkbox])'))));
+                cell.toggleAttribute('data-full', cell.colSpan > 1);
+                col += cell.colSpan;
+            });
+            row.toggleAttribute('data-checkable', Boolean(row.querySelector(':scope > [data-check]')));
+        });
+    };
+    const roles = (table, on) => {
+        const set = (els, role) => [...els].forEach((el) => (on ? el.setAttribute('role', role) : el.removeAttribute('role')));
+        set([table], 'table'); // display: grid drops the table meaning for screen readers
+        set(table.querySelectorAll('thead, tbody, tfoot'), 'rowgroup');
+        set(table.rows, 'row');
+        set(table.querySelectorAll('thead th'), 'columnheader');
+        set(table.querySelectorAll('tbody th'), 'rowheader');
+        set(table.querySelectorAll('td'), 'cell');
+    };
+    const fit = (wrap, table) => {
+        const room = wrap.clientWidth;
+        if (! room) return;
+        const wide = () => table.offsetWidth > wrap.clientWidth + 1;
+        const before = table.dataset.fit;
+        delete table.dataset.fit;
+        if (wide()) table.dataset.fit = 'snug';
+        if (wide()) table.dataset.fit = 'tight';
+        if (wide()) {
+            prepare(table);
+            table.dataset.fit = 'rows';
+            // A field wider than its column (price boxes, a group of buttons) takes two columns, then the whole row.
+            ['data-wide', 'data-full'].forEach((size) => {
+                [...table.querySelectorAll('td')].filter((cell) => cell.scrollWidth > cell.clientWidth + 1).forEach((cell) => cell.setAttribute(size, ''));
+            });
+        }
+        if ((before === 'rows') !== (table.dataset.fit === 'rows')) roles(table, table.dataset.fit === 'rows');
+    };
+    const pairs = [...document.querySelectorAll('table.ui-table')].map((table) => [table.parentElement, table]);
+    if (! pairs.length) return;
+    const widths = new WeakMap();
+    const observer = new ResizeObserver((entries) => entries.forEach(({ target }) => {
+        if (widths.get(target) === target.clientWidth) return;
+        widths.set(target, target.clientWidth);
+        pairs.filter(([wrap]) => wrap === target).forEach(([wrap, table]) => fit(wrap, table));
+    }));
+    pairs.forEach(([wrap, table]) => {
+        widths.set(wrap, wrap.clientWidth);
+        fit(wrap, table);
+        observer.observe(wrap);
+        // Rows that arrive later (live checks, "add row"): measure once more.
+        new MutationObserver(() => requestAnimationFrame(() => fit(wrap, table))).observe(table, { childList: true, subtree: true });
+    });
+    document.fonts?.ready.then(() => pairs.forEach(([wrap, table]) => fit(wrap, table)));
+}
+
 export function initUiKit() {
+    initTableFit();
     initRegistrarPanels();
     initStaffAlerts();
     initAddRow();

@@ -596,6 +596,37 @@
     .adm [data-slot='button'].border-line-strong { box-shadow: inset 0 -1px 0 rgb(15 23 42 / .04), 0 1px 2px rgb(15 23 42 / .05); }
 }
 
+/* Tables that do not fit (initTableFit in ui-kit.js). Outside the layers on purpose: it overrides width and nowrap utilities on cells. */
+.ui-table[data-fit] { min-width: 0; }
+.ui-table[data-fit] :is(th, td) { min-width: 0; padding-inline: 0.5rem; }
+.ui-table[data-fit] th { white-space: normal; }
+.ui-table[data-fit]:not([data-fit='snug']) td:not(.num) { white-space: normal; }
+.ui-table:is([data-fit='snug'], [data-fit='tight']) td[class*='max-w-'] { max-width: 11rem; }
+.ui-table[data-fit='rows'], .ui-table[data-fit='rows'] :is(tbody, tfoot) { display: block; }
+.ui-table[data-fit='rows'] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* "Select all" in the head stays usable. */
+.ui-table[data-fit='rows'] thead:has(input) { display: block; position: static; width: auto; height: auto; clip-path: none; }
+.ui-table[data-fit='rows'] thead:has(input) tr { display: block; }
+.ui-table[data-fit='rows'] thead:has(input) th { display: none; }
+.ui-table[data-fit='rows'] thead th:has(input) { display: flex; align-items: center; gap: 0.75rem; width: auto; padding: 0 1rem; }
+.ui-table[data-fit='rows'] thead th:has(input)::after { content: 'Select all on this page'; }
+.ui-table[data-fit='rows'] :is(tbody, tfoot) tr {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.25rem), 1fr));
+    gap: 0.625rem 0.75rem; align-items: start; padding: 0.875rem 1rem;
+}
+.ui-table[data-fit='rows'] tr[data-checkable] { position: relative; padding-left: 2.75rem; }
+.ui-table[data-fit='rows'] td { width: auto; max-width: none; padding: 0; text-align: left; overflow-wrap: anywhere; }
+.ui-table[data-fit='rows'] td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 0.125rem; font-size: 0.75rem; font-weight: 500; color: var(--color-ink-soft); }
+.ui-table[data-fit='rows'] tbody th { grid-column: 1 / -1; position: static; height: auto; padding: 0; background: none; font-size: 0.9375rem; }
+.ui-table[data-fit='rows'] td > .flex { flex-wrap: wrap; }
+.ui-table[data-fit='rows'] td .truncate { white-space: normal; }
+.ui-table[data-fit='rows'] td[data-check] { position: absolute; left: 1rem; top: 0.875rem; }
+.ui-table[data-fit='rows'] td[data-blank] { display: none; }
+.ui-table[data-fit='rows'] td[data-wide] { grid-column: span 2; }
+.ui-table[data-fit='rows'] td[data-full] { grid-column: 1 / -1; }
+@media (max-width: 480px) { .ui-table[data-fit='rows'] :is(tbody, tfoot) tr { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 359px) { .ui-table[data-fit='rows'] td[data-wide] { grid-column: 1 / -1; } }
+
 /* Printing an invoice: only the document, on plain white. */
 @media print {
     @page { margin: 14mm; }

@@ -66,7 +66,7 @@
     </section>
 
     <div class="overflow-x-auto">
-        <table class="mt-6 w-full min-w-[30rem] overflow-hidden rounded-lg text-left text-sm">
+        <table class="mt-6 w-full sm:min-w-[30rem] overflow-hidden rounded-lg text-left text-sm">
             <caption class="sr-only">Invoice items</caption>
             <thead class="border-b border-line-sky bg-ice text-xs text-ink-strong print:bg-paper">
                 <tr><th scope="col" class="py-2.5 pl-3 pr-3 font-semibold">#</th><th scope="col" class="py-2.5 pr-3 font-semibold">Description</th><th scope="col" class="py-2.5 pr-3 text-right font-semibold">{{ $invoice->withoutTax() ? 'Amount' : 'Taxable value' }}</th></tr>
