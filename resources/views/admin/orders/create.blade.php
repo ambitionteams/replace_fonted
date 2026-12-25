@@ -10,7 +10,7 @@
 
 @section('admin')
 <x-ui.page-header icon="shopping-cart" tone="cobalt" title="Add new order" :breadcrumb="[['Orders', route('admin.orders')], ['Add new order']]"
-    description="Place an order for a client, like WHMCS Add New Order. Prices, promo codes and GST are worked out exactly as at checkout; the currency follows the client's billing country." />
+    description="Place an order for a client, like WHMCS Add New Order. Prices, promo codes and GST are worked out exactly as at checkout; the currency starts from the client's billing country." />
 
 <section class="card p-6" aria-labelledby="h-client">
     <h2 id="h-client" class="flex items-center gap-3 font-display text-lg font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-cobalt-tint text-sm font-bold text-cobalt" aria-hidden="true">1</span>Client</h2>
@@ -126,7 +126,7 @@
                     <select id="f-currency" name="currency" class="field h-9.5 py-1.5 text-sm">
                         @foreach ($currencies as $code)<option value="{{ $code }}" @selected(old('currency', $currency) === $code)>{{ $code }}</option>@endforeach
                     </select>
-                    <p class="field-hint">Indian clients are always billed in INR.</p>
+                    <p class="field-hint">Indian clients pay GST in any currency; clients abroad cannot be billed in INR.</p>
                 </div>
             @endif
         </div>

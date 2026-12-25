@@ -7,7 +7,7 @@
 |   India, same state as us  -> CGST 9% + SGST 9%
 |   India, another state     -> IGST 18%
 |   Outside India            -> export of services, zero-rated (0%), billed in USD (EUR when the client chose euros)
-| Invoices are billed in INR for Indian addresses, always. Elsewhere in USD by default, or in another active foreign
+| Invoices are billed in INR for Indian addresses, or in the currency the client chose (GST stays). Elsewhere in USD by default, or in another active foreign
 | currency (EUR) when the client picked it in the switcher (zero-rating needs foreign-currency payment).
 | currency_by_country is also the first-visit display default: India -> INR, everywhere else -> USD (never EUR).
 */

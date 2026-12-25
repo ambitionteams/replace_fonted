@@ -127,17 +127,22 @@ class CurrencyTest extends BillingTestCase
         $this->assertSame(['USD', 'export'], [Invoice::sole()->currency, Invoice::sole()->tax_type]);
     }
 
-    public function test_an_indian_address_is_always_billed_in_inr_with_gst(): void
+    public function test_an_indian_client_can_pay_in_usd_and_still_pays_gst(): void
     {
-        $this->withUnencryptedCookie('ah_currency', 'EUR');
+        $this->withUnencryptedCookie('ah_currency', 'USD');
         $this->withPlanInCart(User::factory()->billedIn('07')->create());
+        $usd = app(PricingService::class)->quote('shared-plus', 'annually', 'USD')['price'];
 
-        $this->get(route('checkout'))->assertOk()->assertSee('Billed in INR');
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
+        $this->get(route('checkout'))->assertOk()->assertSee('Pay in')->assertSee('IGST 18%')->assertDontSee('Billed in INR')
+            ->assertSee('name="billed_in" value="USD"', false);
+        // The currency was switched in another tab meanwhile: the client is billed what the page showed.
+        $this->withUnencryptedCookie('ah_currency', 'INR');
+        $this->post(route('checkout.store'), ['billed_in' => 'USD', 'gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasNoErrors();
 
         $invoice = Invoice::sole();
-        $this->assertSame(['INR', 'inter'], [$invoice->currency, $invoice->tax_type]);
-        $this->assertGreaterThan(0, (float) $invoice->igst);
+        $this->assertSame(['USD', 'inter'], [$invoice->currency, $invoice->tax_type]);
+        $this->assertEqualsWithDelta($usd * 0.18, (float) $invoice->igst, 0.01);
+        $this->assertEqualsWithDelta($usd * 1.18, (float) $invoice->total, 0.01);
         $this->assertArrayNotHasKey('stripe', app(GatewayManager::class)->forCurrency('INR'));
     }
 
@@ -145,8 +150,9 @@ class CurrencyTest extends BillingTestCase
     {
         $tax = app(TaxCalculator::class);
 
-        $this->assertSame('INR', $tax->currencyFor('IN', 'EUR'));
-        $this->assertSame('INR', $tax->currencyFor(null, 'USD'));
+        $this->assertSame('INR', $tax->currencyFor('IN'));
+        $this->assertSame('USD', $tax->currencyFor('IN', 'usd'));
+        $this->assertSame('INR', $tax->currencyFor('IN', 'XXX'));
         $this->assertSame('USD', $tax->currencyFor('DE'));
         $this->assertSame('USD', $tax->currencyFor('DE', 'INR'));
         $this->assertSame('EUR', $tax->currencyFor('DE', 'eur'));

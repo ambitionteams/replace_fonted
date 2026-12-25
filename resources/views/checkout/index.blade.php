@@ -3,7 +3,7 @@
 @php $pricing = app(\App\Services\Pricing\PricingService::class); @endphp
 
 @section('content')
-<section class="bg-cloud px-4 py-10 sm:py-14">
+<section class="bg-cloud px-4 py-10 sm:py-14" data-reload-on-currency>
     <div class="mx-auto max-w-6xl">
         <x-checkout-steps current="review" />
         <h1 class="mt-6 text-3xl font-bold tracking-tight sm:text-4xl">Review and pay</h1>
@@ -17,11 +17,23 @@
 
         <form method="POST" action="{{ route('checkout.store') }}" class="group/pay mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]" novalidate>
             @csrf
+            <input type="hidden" name="billed_in" value="{{ $currency }}">
             <div class="space-y-6">
                 <section class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)]" aria-labelledby="h-items">
                     <h2 id="h-items" class="font-display text-xl font-semibold text-ink">Your order</h2>
                     @if ($currencySwitched)
-                        <x-ui.alert variant="info" class="mt-3">Billed in {{ $currency }} because your billing address is {{ $user->isIndian() ? 'in India' : 'outside India' }}.</x-ui.alert>
+                        <x-ui.alert variant="info" class="mt-3">Billed in {{ $currency }} because your billing address is outside India.</x-ui.alert>
+                    @endif
+                    @if ($user->isIndian() && count($pricing->currencies()) > 1)
+                        {{-- An Indian client may pay in any active currency; GST follows the address (owner 2026-12-25). --}}
+                        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+                            <span id="pay-in" class="text-sm font-semibold text-ink">Pay in</span>
+                            <div class="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="pay-in">
+                                @foreach ($pricing->currencies() as $code => $c)
+                                    <a href="{{ route('currency.switch', $code) }}" role="radio" aria-checked="{{ $code === $currency ? 'true' : 'false' }}" tabindex="{{ $code === $currency ? '0' : '-1' }}" aria-label="{{ $c['name'] }}" data-currency-option="{{ $code }}" class="inline-flex h-9.5 items-center rounded-lg border border-line-strong bg-paper px-3.5 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-cobalt/60 hover:text-cobalt aria-checked:border-cobalt aria-checked:bg-cobalt-tint aria-checked:text-cobalt aria-checked:ring-1 aria-checked:ring-cobalt">{{ $c['symbol'] }} {{ $code }}</a>
+                                @endforeach
+                            </div>
+                        </div>
                     @endif
                     <ul class="mt-4 divide-y divide-line-sky">
                         @foreach ($lines as $line)

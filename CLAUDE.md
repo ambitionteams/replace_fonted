@@ -49,7 +49,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   inodes, backups, security, …; labels/icons in `ambition.resource_labels`) and `free_domain` (e.g. `.in`). Offers and
   discount badges are derived, never typed: `PricingService::cycleSavings($group)`, `cheapestPlan()`, `cheapestPlanWithFreeDomain()`.
 - Currency switcher: INR ₹ (default) / USD $ / EUR €. First visit: India → INR, every other country → USD (EUR only by choice);
-  billing: India always INR + GST, abroad USD, or EUR when the client chose EUR (0% export, Stripe). Choice persists in `localStorage` + the unencrypted `ah_currency`
+  billing: India INR by default, or USD / EUR when the client chooses it at checkout (GST always stays, owner 2026-12-25), abroad USD, or EUR when the client chose EUR (0% export, Stripe). Choice persists in `localStorage` + the unencrypted `ah_currency`
   cookie, which `ResolveCurrency` middleware reads (cookie > session > default) and mirrors into the session.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
 - Prices displayed with `.price` (tabular numerals). The cart always recalculates from `PricingService`; never trust a posted amount.
@@ -71,7 +71,7 @@ nullable `legacy_whmcs_*` column used by that importer.
 ## 4a. Billing rules (Phase 4)
 
 - Every invoice amount comes from `PricingService` via `BillingService`; never from the request. Tax only from `TaxCalculator`.
-- Billing currency follows the billing country (INR in India, USD elsewhere), not the header switcher.
+- Billing currency: `TaxCalculator::currencyFor()`. Tax follows the billing address, never the currency. India: the currency the client chose (default INR); abroad: USD or EUR, never INR. Checkout bills the currency the page showed (`billed_in`); renewals stay in the currency of the purchase.
 - An invoice is paid only through `BillingService::markPaid()` (idempotent, checks amount + currency, assigns the FY number).
   Gateways verify signatures; webhooks live under `/webhooks/*` (CSRF-exempt). `TestGateway` must never work in production.
 - Client-area controllers call `$this->own($record)` before touching a record (another account's id → 404).

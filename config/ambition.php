@@ -592,7 +592,7 @@ return [
                 ['How many client sites can I host?', 'Each plan includes a set number of cPanel accounts (20, 40, 80 or 160). You can buy more accounts up to the total shown on the plan, or move to a bigger plan.'],
                 ['Are resources really separate for each account?', 'Yes. Every cPanel account has its own CPU and memory allocation, so a traffic spike on one client site does not slow down the rest.'],
                 ['Can you move my existing client sites?', 'Yes. Migrations are free: share your current host details and our team moves the sites and email with no downtime.'],
-                ['Can I pay in USD or EUR?', 'Yes. Choose your currency at the top of the page; Indian customers are billed in INR.'],
+                ['Can I pay in USD or EUR?', 'Yes. Choose your currency at the top of the page or at checkout.'],
             ],
         ],
         // /agent-hosting (live: ambitionhost.in/agent-hosting). Self-managed VPS sized for AI agent and workflow tools.

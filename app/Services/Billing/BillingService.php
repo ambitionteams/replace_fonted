@@ -33,7 +33,7 @@ class BillingService
     public function __construct(private readonly PricingService $pricing, private readonly TaxCalculator $tax) {}
 
     /**
-     * Currency an account is billed in: INR for Indian addresses; elsewhere USD, or another foreign currency
+     * Currency an account is billed in: INR for Indian addresses (or the currency they chose); elsewhere USD, or another foreign currency
      * (EUR) when the client chose it in the switcher ($preferred). See TaxCalculator::currencyFor().
      */
     public function currencyFor(User $user, ?string $preferred = null): string

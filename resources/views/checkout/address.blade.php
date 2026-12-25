@@ -9,7 +9,7 @@
                 <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt ring-1 ring-inset ring-cobalt/10" aria-hidden="true"><x-lucide name="receipt-text" class="size-5.5" /></span>
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Billing address</h1>
-                    <p class="mt-1.5">Printed on your GST invoice. Your country sets the billing currency (rupees in India; US dollars elsewhere, or euros if you chose EUR) and your state decides how GST is split.</p>
+                    <p class="mt-1.5">Printed on your GST invoice. Your address decides the tax. You can choose the currency you pay in on the next page.</p>
                 </div>
             </div>
             <form method="POST" action="{{ route('checkout.address') }}" novalidate>

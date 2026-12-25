@@ -21,10 +21,11 @@ class TaxCalculator
 
     /**
      * Billing currency for a country.
-     *   India                -> INR, always (GST invoice), whatever the switcher shows.
+     *   India                -> INR by default, or any active currency the client chose (owner 2026-12-25). GST follows the
+     *                           address, not the currency, so it is charged on a USD invoice too.
      *   Outside India        -> the visitor's chosen currency ($preferred, e.g. EUR from the switcher) when it is an
      *                           active foreign currency, else billing.currency_by_country['*'] (USD).
-     * A foreign currency keeps the sale a zero-rated export (it needs payment in convertible foreign exchange).
+     * Outside India a foreign currency keeps the sale a zero-rated export (it needs payment in convertible foreign exchange).
      */
     public function currencyFor(?string $country, ?string $preferred = null): string
     {
@@ -32,14 +33,15 @@ class TaxCalculator
         $country = strtoupper((string) $country ?: 'IN');
         $code = $map[$country] ?? $map['*'];
 
-        if (! isset($map[$country]) && $preferred !== null && in_array(strtoupper($preferred), $this->foreignCurrencies(), true)) {
+        $allowed = isset($map[$country]) ? array_keys($this->pricing->currencies()) : $this->foreignCurrencies();
+        if ($preferred !== null && in_array(strtoupper($preferred), $allowed, true)) {
             $code = strtoupper($preferred);
         }
 
         return $this->pricing->isCurrency($code) ? $code : $this->pricing->defaultCurrency();
     }
 
-    /** The currency Indian customers are billed in (INR): the only one that carries GST. */
+    /** The currency Indian customers are billed in unless they choose another one (INR). */
     public function domesticCurrency(): string
     {
         return (string) (config('billing.currency_by_country')['IN'] ?? $this->pricing->defaultCurrency());

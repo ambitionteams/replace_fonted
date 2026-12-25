@@ -90,7 +90,7 @@ return [
                 ['h', 'Tax'],
                 ['ul', [
                     'Tax follows your billing address and is shown at checkout before you pay.',
-                    'Billing address in India: billed in INR. Outside India: billed in USD or EUR.',
+                    'Billing address in India: pay in INR, USD or EUR, as you choose at checkout. Outside India: USD or EUR.',
                     'Add your tax registration number in Account profile so it is printed on your invoices. It must match your billing state.',
                 ]],
                 ['h', 'Renewals'],

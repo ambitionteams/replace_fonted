@@ -89,7 +89,7 @@ Status key: **Done** = built and tested · **In progress** = being built on this
 | B1 | Session cart with prices recalculated on every view; domain pairing; managed add-on needs a VPS | Done |
 | B2 | Sign-up (personal / business + GSTIN), email code before checkout, address at checkout | Done |
 | B3 | GST engine: CGST+SGST in-state, IGST inter-state, 0% export for non-INR; FY-numbered tax invoices | Done |
-| B4 | Billing currency: India always INR; outside India USD, or EUR if the client chose EUR | In progress |
+| B4 | Billing currency: India INR, or USD / EUR when the client chooses it (GST stays); outside India USD, or EUR if the client chose EUR | In progress |
 | B5 | Gateways: Razorpay (INR), Stripe (USD, EUR), test gateway (never in production); verified webhooks | Done |
 | B6 | Wallet / credit balance: staff top-up with a unique transaction ID, pay invoices from the wallet | Done |
 | B7 | Renewal invoices, overdue suspension, prorated upgrade and downgrade, "Pay all" mass-pay invoice | Done |
