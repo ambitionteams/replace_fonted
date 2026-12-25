@@ -190,6 +190,17 @@ class UsdtTest extends BillingTestCase
         $this->post(route('admin.gateways.test', 'usdt'))->assertSessionHas('status');
     }
 
+    public function test_the_setup_command_saves_checked_addresses_and_switches_usdt_on(): void
+    {
+        SiteSetting::where('key', 'like', 'pg_usdt_%')->delete();
+        app(BrandService::class)->flush();
+        $this->artisan('usdt:setup', ['addresses' => [self::TRON, '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1Beaed']])->assertFailed();
+        $this->assertFalse(app(\App\Services\Usdt\UsdtSettings::class)->enabled());
+        $this->artisan('usdt:setup', ['addresses' => [self::TRON, self::BSC]])->assertSuccessful();
+        $this->assertTrue(app(\App\Services\Usdt\UsdtSettings::class)->enabled());
+        $this->assertSame(['trc20' => self::TRON, 'bep20' => self::BSC], app(\App\Services\Usdt\UsdtSettings::class)->addresses());
+    }
+
     public function test_a_currency_without_a_card_gateway_offers_the_sales_team(): void
     {
         config(['billing.payments.test_mode' => false, 'ambition.contact.sales_whatsapp' => '910000000000']);
