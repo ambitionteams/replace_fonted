@@ -209,7 +209,7 @@ return [
     'groups' => [
         'unlimited' => ['name' => 'Unlimited Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.unlimited', 'legacy_path' => '/unlimited-hosting'],
         'shared' => ['name' => 'Premium Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.shared', 'legacy_path' => '/shared-hosting'],
-        'wordpress' => ['name' => 'WordPress Hosting', 'per' => 'month', 'default_cycle' => 'triennially', 'route' => 'hosting.wordpress', 'legacy_path' => '/wordpress-hosting'],
+        'wordpress' => ['name' => 'WordPress Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.wordpress', 'legacy_path' => '/wordpress-hosting'],
         'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.cloud', 'legacy_path' => '/cloud-hosting'],
         'vps' => ['name' => 'Self-Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'anchor' => 'plans', 'legacy_path' => '/vps-hosting'],
         'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.managed-vps', 'legacy_path' => '/managed-vps'],
@@ -303,7 +303,6 @@ return [
                 'rates' => [
                     'monthly' => ['INR' => [179, 279], 'USD' => [3.49, 5.49]],
                     'annually' => ['INR' => [119, 229], 'USD' => [2.49, 4.49]],
-                    'triennially' => ['INR' => [89, 179], 'USD' => [1.79, 3.49]],
                 ],
             ],
             [
@@ -317,7 +316,6 @@ return [
                 'rates' => [
                     'monthly' => ['INR' => [299, 429], 'USD' => [5.99, 8.49]],
                     'annually' => ['INR' => [199, 349], 'USD' => [3.99, 6.99]],
-                    'triennially' => ['INR' => [149, 299], 'USD' => [2.99, 5.99]],
                 ],
             ],
             [
@@ -331,7 +329,6 @@ return [
                 'rates' => [
                     'monthly' => ['INR' => [499, 699], 'USD' => [9.99, 13.99]],
                     'annually' => ['INR' => [349, 549], 'USD' => [6.99, 10.99]],
-                    'triennially' => ['INR' => [249, 449], 'USD' => [4.99, 8.99]],
                 ],
             ],
         ],

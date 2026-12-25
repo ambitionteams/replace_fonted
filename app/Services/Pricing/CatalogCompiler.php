@@ -64,7 +64,8 @@ class CatalogCompiler
                     'setup' => $row['setup'],
                 ], $monthly);
             }
-            $catalog['plans'][$slug]['prices'] = $this->sortCycles($plan['prices']);
+            // Only these four are sold; a client on an older 24 / 36 month term keeps renewing at the service's own amount.
+            $catalog['plans'][$slug]['prices'] = $this->sortCycles(array_intersect_key($plan['prices'], array_flip(self::STANDARD_CYCLES)));
         }
 
         return $catalog;

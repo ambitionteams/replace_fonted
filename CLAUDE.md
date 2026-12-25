@@ -54,7 +54,7 @@ nullable `legacy_whmcs_*` column used by that importer.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
 - Prices displayed with `.price` (tabular numerals). The cart always recalculates from `PricingService`; never trust a posted amount.
 - Admin price boxes: staff type the default currency only; other-currency boxes show the converted figure (`data-auto-from`) and stay empty = auto. A multi-year domain costs the first-year price x years.
-- **Billing periods (owner 2026-12-25):** every hosting and VPS plan is sold for 1, 3, 6 and 12 months (`CatalogCompiler::STANDARD_CYCLES`); a term without its own price row costs the monthly price x months, a price typed in the admin wins. Domains: years, as ticked per extension.
+- **Billing periods (owner 2026-12-25):** every hosting and VPS plan is sold for 1, 3, 6 and 12 months and nothing longer, WordPress too (`CatalogCompiler::STANDARD_CYCLES`); a term without its own price row costs the monthly price x months, a price typed in the admin wins. Domains: years, as ticked per extension.
 - Promo codes are evaluated only by `Promotions::evaluate()` on priced lines (cart, checkout, and again under a lock in
   `BillingService::placeOrder()`); the discount is a negative `discount` invoice item, so GST is charged on the discounted amount.
 

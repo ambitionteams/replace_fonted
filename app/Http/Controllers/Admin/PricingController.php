@@ -58,7 +58,10 @@ class PricingController extends Controller
         $group = config("ambition_pricing.groups.{$plan->group}") ?? ['name' => ucfirst($plan->group)];
         $perYear = ($group['per'] ?? 'month') === 'year';
         $used = $plan->prices->map(fn ($r) => $r->billing_cycle->value)->unique()->all();
-        $wanted = $perYear ? ['annually', 'biennially', 'triennially'] : ['monthly', 'quarterly', 'semiannually', 'annually', 'triennially'];
+        $wanted = $perYear ? ['annually', 'biennially', 'triennially'] : ['monthly', 'quarterly', 'semiannually', 'annually'];
+        if (CatalogCompiler::sellsStandardCycles($plan->group)) {
+            $used = []; // only the four terms are sold; an older price row stays in the database, unused
+        }
         $kind = $this->kind($plan->group);
 
         return view('admin.pricing.edit', [

@@ -68,6 +68,14 @@ class CatalogueTest extends TestCase
         $plan->prices()->create(['currency_code' => 'INR', 'billing_cycle' => 'quarterly', 'price' => 333, 'renewal_price' => 400]);
         PricingService::flush();
         $this->assertEquals([333, 400], [app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['price'], app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['renewal']]);
+        // An older 36 month price row is not sold any more (WordPress had one).
+        $wp = \App\Models\HostingPlan::where('slug', 'wp-starter')->firstOrFail();
+        $wp->update(['default_cycle' => 'triennially']);
+        $wp->prices()->create(['currency_code' => 'INR', 'billing_cycle' => 'triennially', 'price' => 3204, 'renewal_price' => 6444]);
+        PricingService::flush();
+        $this->assertNotContains('triennially', app(PricingService::class)->cycles('wp-starter'));
+        $this->assertSame('annually', app(PricingService::class)->defaultCycle('wp-starter'));
+        $this->get(route('hosting.wordpress'))->assertOk()->assertDontSee('36 months')->assertSee('6 months');
         // Domains are sold by the year.
         $this->assertSame([1, 2], array_slice(app(PricingService::class)->tldYears('in'), 0, 2));
     }
@@ -84,7 +92,7 @@ class CatalogueTest extends TestCase
         // Hosting and VPS: 1, 3, 6 and 12 months; a term without its own price costs the monthly price x months.
         foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'] as $group) {
             foreach ($pricing->plans($group) as $plan) {
-                $this->assertSame(['monthly', 'quarterly', 'semiannually', 'annually'], array_slice($pricing->cycles($plan['slug']), 0, 4), $plan['slug']);
+                $this->assertSame(['monthly', 'quarterly', 'semiannually', 'annually'], $pricing->cycles($plan['slug']), $plan['slug']);
                 foreach (['quarterly' => 3, 'semiannually' => 6] as $cycle => $months) {
                     foreach (['INR', 'USD'] as $currency) {
                         [$q, $m] = [$pricing->quote($plan['slug'], $cycle, $currency), $pricing->quote($plan['slug'], 'monthly', $currency)];
