@@ -64,7 +64,8 @@
             <x-form.field name="name" label="Name" autocomplete="off" required />
             <x-form.field name="email" label="Email" type="email" autocomplete="off" required />
             <x-ui.field name="staff_role_id" id="f-staff-role" label="Role" type="select" :options="$roles->pluck('name', 'id')->all()" />
-            <x-form.field name="password" label="Password (optional)" type="password" autocomplete="new-password" hint="Leave empty to email them a link to set their own." />
+            <x-form.field name="password" label="Password (optional)" type="password" autocomplete="new-password" hint="Leave empty: we email them how to choose their own." aria-describedby="f-password-rules" />
+            <x-password-checklist for="f-password" class="sm:col-span-2" />
         </div>
         <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line-sky pt-4">
             <p class="text-xs text-ink-soft">They sign in at the staff login{{ config('admin.require_two_factor') ? ' and must turn on two-factor sign-in first' : '' }}.</p>

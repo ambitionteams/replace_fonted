@@ -228,7 +228,7 @@
                                 <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-violet-tint text-violet"><x-lucide name="globe" class="size-6" /></span>
                                 <div class="min-w-0 flex-1">
                                     <h2 id="pair-domain" class="text-xl font-bold">Add a domain to your hosting</h2>
-                                    <p class="mt-1 text-sm">Search for a name and add it in one click. .in from <x-tld-price tld="in" class="font-semibold text-ink" />, .com from <x-tld-price tld="com" class="font-semibold text-ink" />. Already own one? Enter it at checkout.</p>
+                                    <p class="mt-1 text-sm">Search for a name and add it in one click. .in from <x-tld-price tld="in" class="font-semibold text-ink" />, .com from <x-tld-price tld="com" class="font-semibold text-ink" />. Hosting needs a primary domain: already own one? Enter it at checkout.</p>
                                 </div>
                             </div>
                             <x-domain-search id="cart-domain" class="mt-5" />

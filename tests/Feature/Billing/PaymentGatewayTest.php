@@ -25,7 +25,7 @@ class PaymentGatewayTest extends BillingTestCase
         $this->withPlanInCart(User::factory()->billedIn()->create());
 
         $this->get(route('checkout'))->assertSee('Razorpay')->assertSee('UPI, RuPay, cards');
-        $this->post(route('checkout.store'), ['gateway' => 'razorpay', 'terms' => '1'])
+        $this->post(route('checkout.store'), ['gateway' => 'razorpay', 'terms' => '1', 'plan_domain' => $this->planDomains()])
             ->assertOk()->assertSee('checkout.razorpay.com', false)->assertSee('order_TEST1');
 
         Http::assertSent(fn ($r) => $r->url() === 'https://api.razorpay.com/v1/orders'
@@ -49,7 +49,7 @@ class PaymentGatewayTest extends BillingTestCase
         ])->assertSessionHas('status');
 
         $this->assertTrue($invoice->fresh()->isPaid());
-        $this->assertSame('active', Service::sole()->status);
+        $this->assertSame('pending', Service::sole()->status); // paid hosting waits for its control panel account
         $this->assertSame(['captured'], Payment::pluck('status')->all()); // the attempt was completed, not duplicated
     }
 
@@ -95,7 +95,7 @@ class PaymentGatewayTest extends BillingTestCase
             'api.stripe.com/v1/checkout/sessions' => Http::response(['id' => 'cs_test_1', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1']),
         ]);
         $this->withPlanInCart(User::factory()->billedAbroad()->create());
-        $this->post(route('checkout.store'), ['gateway' => 'stripe', 'terms' => '1'])->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_1');
+        $this->post(route('checkout.store'), ['gateway' => 'stripe', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_1');
         $invoice = Invoice::sole();
         $cents = (int) round((float) $invoice->total * 100);
         Http::assertSent(fn ($r) => str_contains($r->body(), 'line_items%5B0%5D%5Bprice_data%5D%5Bunit_amount%5D='.$cents));
@@ -127,7 +127,7 @@ class PaymentGatewayTest extends BillingTestCase
         Http::fake(['api.razorpay.com/*' => Http::response(['error' => 'down'], 503)]);
         $this->withPlanInCart(User::factory()->billedIn()->create());
 
-        $this->post(route('checkout.store'), ['gateway' => 'razorpay', 'terms' => '1'])->assertSessionHas('error');
+        $this->post(route('checkout.store'), ['gateway' => 'razorpay', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHas('error');
 
         $invoice = Invoice::sole();
         $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee('Pay now')->assertSee('Razorpay');

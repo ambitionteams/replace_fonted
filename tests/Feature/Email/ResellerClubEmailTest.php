@@ -125,7 +125,7 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->get(route('cart.index'))->assertSee('Number of mailboxes');
 
         $this->get(route('checkout'))->assertSee('Email setup')->assertSee('Recovery email');
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasErrors("plan_domain.{$line}");
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => []])->assertSessionHasErrors("plan_domain.{$line}");
         $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => [$line => 'myshop.in'],
             'email_setup' => [$line => ['username' => 'bad name!', 'first_name' => 'A', 'last_name' => 'B', 'alternate_email' => 'a@myshop.in']]])
             ->assertSessionHasErrors(["email_setup.{$line}.username"]);

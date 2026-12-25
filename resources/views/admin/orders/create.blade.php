@@ -81,7 +81,7 @@
                     </select>
                     @if ($err("products.$i.cycle"))<p class="field-error">{{ $err("products.$i.cycle") }}</p>@endif
                 </div>
-                <x-form.field name="products[{{ $i }}][domain]" id="p{{ $i }}-domain" label="Domain / hostname" placeholder="clientsite.in" />
+                <x-form.field name="products[{{ $i }}][domain]" id="p{{ $i }}-domain" label="Primary domain / hostname" placeholder="clientsite.in" hint="Needed for hosting" />
                 <x-form.field name="products[{{ $i }}][override]" id="p{{ $i }}-override" label="Price override ({{ $currency }})" type="number" step="0.01" min="0" inputmode="decimal" hint="Optional" />
             </fieldset>
         @endfor

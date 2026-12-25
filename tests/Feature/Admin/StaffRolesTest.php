@@ -133,7 +133,7 @@ class StaffRolesTest extends BillingTestCase
     {
         $client = User::factory()->billedIn()->create();
         $this->withPlanInCart($client);
-        $this->actingAs($client)->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->actingAs($client)->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
         $invoice = Invoice::latest('id')->firstOrFail();
         $this->actingAs($this->member('sales'));
 

@@ -65,6 +65,8 @@ class OrderManager
                 }
                 if (! $this->provisioner->create($service)) {
                     $notes[] = 'Service #'.$service->id.': '.$service->fresh()->provisioning_error;
+                } elseif ($service->isHosting() && $service->fresh()->status === 'pending') {
+                    $notes[] = 'Service #'.$service->id.': this plan has no automatic set-up, so no account was made. Create it on the server, then save the server, username and status Active under Product details (or set the plan to Automatic and press Create account).';
                 }
             } elseif ($item->kind === 'new_domain' && ($domain = Domain::find($item->domain_id)) && $domain->status === 'pending') {
                 [, $message] = $this->domains->activate($domain, $meta['action'] ?? 'register', (int) ($meta['years'] ?? 1));
@@ -166,10 +168,10 @@ class OrderManager
         $payment = $input['payment'] ?? 'invoice';
         if ($payment === 'wallet') {
             $discount = $promo ? app(Promotions::class)->evaluate($promo, $lines, $currency, $client)['discount'] : 0.0;
-            $total = $this->tax->compute(round(array_sum(array_column($lines, 'amount')) - $discount, 2), $this->tax->regimeFor($client))['total'];
+            $total = round(array_sum(array_column($lines, 'amount')) - $discount, 2); // wallet price: no GST on top
             if (! $this->wallet->canPay($client, $total, $currency)) {
                 throw ValidationException::withMessages(['payment' => 'The client\'s wallet balance is not enough for this order ('
-                    .$this->pricing->format($total, $currency, 2).' incl. tax). Add funds first or raise an invoice.']);
+                    .$this->pricing->format($total, $currency, 2).'). Add funds first or raise an invoice.']);
             }
         }
 
@@ -240,10 +242,13 @@ class OrderManager
                 continue;
             }
             $raw[$id] = ['type' => 'plan', 'slug' => $p['slug'], 'cycle' => $cycle];
+            if (blank($p['domain'] ?? null) && Service::groupNeedsDomain($plan['group'] ?? null)) {
+                $errors["products.$i.domain"] = 'Enter the primary domain: the hosting account is created for it.';
+            }
             if (filled($p['domain'] ?? null)) {
                 $name = DomainAvailability::normalise((string) $p['domain']);
                 if (! $name || ! str_contains($name, '.')) {
-                    $errors["products.$i.domain"] = 'Enter a domain like clientsite.in, or leave it empty.';
+                    $errors["products.$i.domain"] = 'Enter a domain like clientsite.in.';
                 } else {
                     $planDomains[$id] = $name;
                 }

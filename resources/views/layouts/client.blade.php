@@ -118,10 +118,16 @@
                     <p class="mt-2 text-sm">Support PIN</p>
                     <p class="price font-display text-2xl font-bold tracking-widest text-ink">{{ $user->support_pin }}</p>
                     <p class="mt-2 text-sm">Tell this PIN to our team on call or WhatsApp so we can verify you.</p>
-                    <a href="{{ route('dashboard.account') }}#support-pin" class="mt-2 inline-block text-sm font-semibold text-cobalt hover:underline">Regenerate PIN</a>
+                    <button type="button" data-dialog-open="regen-pin" class="mt-2 inline-block text-sm font-semibold text-cobalt hover:underline">Regenerate PIN</button>
                 </div>
             </div>
         @endif
+
+        {{-- Opened from the key menu above on every page, and from the button on the account page. --}}
+        <x-ui.dialog.confirm id="regen-pin" :title="$user->support_pin ? 'Create a new support PIN?' : 'Create a support PIN?'" :action="route('dashboard.account.pin')"
+                             :variant="$user->support_pin ? 'destructive' : 'primary'" icon="refresh-cw" :confirm="$user->support_pin ? 'Regenerate PIN' : 'Create PIN'">
+            @if ($user->support_pin)The old PIN stops working straight away. Use the new one the next time you call or message us.@else We'll create a PIN you can quote on call or WhatsApp so our team can verify you.@endif
+        </x-ui.dialog.confirm>
 
         <div id="client-notifications" popover class="dropdown" aria-label="Notifications">
             <p class="px-2.5 pb-2 pt-1.5 font-display text-base font-semibold text-ink">Notifications</p>

@@ -81,8 +81,18 @@ nullable `legacy_whmcs_*` column used by that importer.
   `markPaid(..., 'wallet', 'WALLET-{line id}')` in one transaction, so GST stays on the invoice. One currency per wallet.
 - **Management plans need a VPS:** `vps-managed` is an add-on (cPanel & WHM + server team), never a server. `Cart::needsServer()`
   blocks checkout until the cart has a `vps` plan or the client already owns a VPS service.
+- **Paying from the wallet costs the price only, no 18% on top (owner 2026-12-25):** Razorpay and the other gateways charge price + GST; the wallet charges the pre-tax price
+  (`WalletService::priceOf()`). The invoice stays a GST invoice: `applyWalletPrice()` adds a negative `discount` line (meta `wallet_price`) so the GST sits inside the amount
+  (`TaxCalculator::inclusive()`). Applies to checkout, invoice page, Pay all, staff orders and MCP; never compare a wallet balance with `invoice.total`.
+- **Hosting needs a primary domain, and is Active only with an account (owner 2026-12-25):** hosting plans (`Service::groupNeedsDomain()`) cannot be ordered without a domain (checkout and staff orders,
+  no two plans on one domain). After payment they stay `pending` until `Provisioner` has created the control panel account (built = server_id AND username) or staff press Mark active;
+  the term (`next_due_at`) starts then. The login card shows the nameservers of that server (`Service::panelNameservers()`).
+- **Indian address (owner 2026-12-25):** State, then a city list of that state (or own text), then PIN; the PIN must belong to the state (`IndianAddress::pinError()`, data in `config/india.php`), phones via `PhoneNumber`.
+- **Purchase mails (owner 2026-12-25):** `PaymentReceipt` on every paid invoice (`SendPaymentReceipt`, not for Pay all wrappers, zero totals or WHMCS-owned invoices), `DomainPurchased` when a domain becomes active,
+  `HostingReady` when the account exists (never the password). `App\Mail\Concerns\HasTitle` sets the headline; in a mail text `Item | amount` lines become an items table.
+- **Account passwords** everywhere: `App\Support\PasswordRules::account()` (12+, letters + numbers) with `<x-password-checklist for="field-id">` beside the box.
 - **Sign-up** is short: account type (personal / business + company + GSTIN or VAT/tax ID), name, email, phone with country code
-  (`config/dial_codes.php`), password (8+, letters + numbers). The address is asked at checkout. A 6-digit email code
+  (`config/dial_codes.php`), password (12+, letters + numbers). The address is asked at checkout. A 6-digit email code
   (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
   Staff never need it, and admins can switch it off at `/{admin}/settings#email-code` (`App\Support\EmailVerification`, keep off until SMTP works).
 - **Emails have no links (owner, 2026-12-12):** never put a URL, `route()` or `url()` in a mail view or template; say where to go in

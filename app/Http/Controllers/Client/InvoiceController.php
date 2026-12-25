@@ -42,7 +42,8 @@ class InvoiceController extends Controller
         return view('dashboard.invoices.show', [
             'invoice' => $invoice,
             'gateways' => $invoice->status === 'unpaid' ? $this->gateways->forCurrency($invoice->currency) : [],
-            'walletCanPay' => $invoice->status === 'unpaid' && app(WalletService::class)->canPay($invoice->user, (float) $invoice->total, $invoice->currency),
+            'walletPrice' => $walletPrice = $invoice->status === 'unpaid' ? app(WalletService::class)->priceOf($invoice) : 0.0,
+            'walletCanPay' => $invoice->status === 'unpaid' && app(WalletService::class)->canPay($invoice->user, $walletPrice, $invoice->currency),
         ]);
     }
 
@@ -96,7 +97,7 @@ class InvoiceController extends Controller
 
         if ($data['gateway'] === 'wallet') {
             $wallet = app(WalletService::class);
-            if (! $wallet->canPay($request->user(), (float) $invoice->total, $invoice->currency)) {
+            if (! $wallet->canPay($request->user(), $wallet->priceOf($invoice), $invoice->currency)) {
                 return back()->withErrors(['gateway' => 'Your wallet balance is not enough for this invoice.']);
             }
             $wallet->payInvoice($invoice);

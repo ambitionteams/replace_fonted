@@ -1,6 +1,7 @@
 {{--
     Name, contact and billing address, as a GST invoice needs them (BillingDetailsRequest validates).
-    Indian addresses choose a GST state; elsewhere a free-text region. ui.js shows the right one ([data-country]).
+    Indian addresses choose a GST state, then a city of that state (or type one), and the PIN code must be in that state;
+    elsewhere a free-text region. ui.js shows the right one ([data-country]).
 --}}
 @props(['user' => null])
 @php
@@ -25,9 +26,6 @@
 
     <x-form.field name="address_line1" label="Address" :value="$user?->address_line1" autocomplete="address-line1" placeholder="Building, street" class="sm:col-span-2" required />
     <x-form.field name="address_line2" label="Address line 2 (optional)" :value="$user?->address_line2" autocomplete="address-line2" placeholder="Area, landmark" class="sm:col-span-2" />
-    <x-form.field name="city" label="City" :value="$user?->city" autocomplete="address-level2" required />
-    <x-form.field name="postcode" label="PIN / postal code" :value="$user?->postcode" autocomplete="postal-code" inputmode="text" maxlength="12" required />
-
     <div data-for-country="IN" @if ($country !== 'IN') hidden @endif>
         <label for="f-state" class="field-label">State <span class="font-normal text-ink-soft">(decides CGST + SGST or IGST)</span></label>
         <select id="f-state" name="state" autocomplete="address-level1" class="field" @error('state') aria-invalid="true" aria-describedby="f-state-error" @enderror @disabled($country !== 'IN')>
@@ -42,9 +40,21 @@
         <x-form.field name="region" label="State / region" :value="$region" autocomplete="address-level1" :disabled="$country === 'IN'" />
         @error('state')<p class="field-error">{{ $message }}</p>@enderror
     </div>
+    <div class="grid content-start gap-2" data-city>
+        {{-- With JS and an Indian state this list shows first; "not in the list" opens the text box. Without JS: the box only. --}}
+        <div data-city-pick hidden>
+            <label for="f-city-pick" class="field-label">City</label>
+            <select id="f-city-pick" class="field"></select>
+        </div>
+        <div data-city-type>
+            <x-form.field name="city" label="City" :value="$user?->city" autocomplete="address-level2" maxlength="80" required />
+        </div>
+    </div>
+    <x-form.field name="postcode" label="PIN / postal code" :value="$user?->postcode" autocomplete="postal-code" inputmode="text" maxlength="12" data-pin required />
 
     <div data-for-country="IN" @if ($country !== 'IN') hidden @endif>
         <x-form.field name="gstin" label="GSTIN (optional)" :value="$user?->gstin" placeholder="27ABCDE1234F1Z5" maxlength="15" autocapitalize="characters" class="[&_input]:uppercase"
                       hint="Add it to claim input tax credit. It must match the state above." :disabled="$country !== 'IN'" />
     </div>
+    <script type="application/json" data-india-address>{!! json_encode(\App\Support\IndianAddress::forForm(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 </div>

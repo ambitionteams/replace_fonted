@@ -65,7 +65,7 @@ class RegistrarPolicyTest extends BillingTestCase
 
         $user = User::factory()->billedIn('29')->create();
         $this->actingAs($user)->post(route('cart.add'), ['type' => 'domain', 'domain' => 'myshop.in', 'action' => 'register']);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasNoErrors();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasNoErrors();
         $this->post(route('invoices.test.complete', Invoice::latest('id')->first()), ['outcome' => 'success']);
 
         Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'namecheap'));

@@ -153,7 +153,7 @@ class SalesReport
                     self::money($row['upgrade_revenue']), self::money($row['total'])];
             }
             if ($data['totals']['discounts'] != 0) {
-                $out[] = [$code, 'Discount', '', 'Promo codes', '', '', '', '', '', '', self::money($data['totals']['discounts'])];
+                $out[] = [$code, 'Discount', '', 'Promo codes and wallet price', '', '', '', '', '', '', self::money($data['totals']['discounts'])];
             }
             if ($data['rows']) {
                 $t = $data['totals'];

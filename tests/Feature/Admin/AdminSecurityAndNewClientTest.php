@@ -78,9 +78,9 @@ class AdminSecurityAndNewClientTest extends BillingTestCase
         $this->assertTrue(AuditLog::where('action', 'client.created')->exists());
 
         // Without "then": the new client's page; a typed password works for login.
-        $this->post(route('admin.clients.store'), array_merge($address, ['email' => 'ravi@example.in', 'name' => 'Ravi', 'password' => 'Welcome123']))
+        $this->post(route('admin.clients.store'), array_merge($address, ['email' => 'ravi@example.in', 'name' => 'Ravi', 'password' => 'Welcome12345']))
             ->assertRedirect(route('admin.clients.show', User::where('email', 'ravi@example.in')->value('id')));
-        $this->assertTrue(Hash::check('Welcome123', User::where('email', 'ravi@example.in')->value('password')));
+        $this->assertTrue(Hash::check('Welcome12345', User::where('email', 'ravi@example.in')->value('password')));
 
         // A support-only role cannot add clients.
         $support = User::factory()->create(['role' => 'support', 'staff_role_id' => StaffRole::where('slug', 'support')->value('id')]);

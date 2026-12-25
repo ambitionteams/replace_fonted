@@ -69,7 +69,7 @@ class CheckoutTest extends BillingTestCase
             ->assertSee('CGST 9%')->assertSee('SGST 9%')
             ->assertSee('Test mode');
 
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => []])
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])
             ->assertOk()->assertSee('Simulate a successful payment');
 
         $invoice = Invoice::sole();
@@ -89,8 +89,9 @@ class CheckoutTest extends BillingTestCase
         $start = now()->month >= 4 ? now()->year : now()->year - 1;
         $this->assertSame('AH/'.$start.'-'.substr((string) ($start + 1), 2).'/00001', $invoice->number);
         $service = Service::sole();
-        $this->assertSame('active', $service->status);
-        $this->assertTrue($service->next_due_at->isSameDay(now()->addYear()));
+        // Paid hosting turns active, and its term starts, when the control panel account exists (OrderFlowTest).
+        $this->assertSame('pending', $service->status);
+        $this->assertSame('myshop.in', $service->domain);
         Event::assertDispatchedTimes(InvoicePaid::class, 1);
 
         $this->get(route('dashboard.invoices.show', $invoice))->assertOk()
@@ -102,7 +103,7 @@ class CheckoutTest extends BillingTestCase
     public function test_failed_test_payment_leaves_the_invoice_unpaid(): void
     {
         $this->withPlanInCart(User::factory()->billedIn('07')->create());
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
         $invoice = Invoice::sole();
 
         $this->post(route('invoices.test.complete', $invoice), ['outcome' => 'failure'])->assertSessionHas('error');
@@ -118,7 +119,7 @@ class CheckoutTest extends BillingTestCase
         $usd = app(PricingService::class)->quote('shared-plus', 'annually', 'USD');
 
         $this->get(route('checkout'))->assertOk()->assertSee('Billed in USD')->assertSee('IGST 0% (export of services)');
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
 
         $invoice = Invoice::sole();
         $this->assertSame(['USD', 'export'], [$invoice->currency, $invoice->tax_type]);
@@ -131,7 +132,7 @@ class CheckoutTest extends BillingTestCase
         $this->actingAs($user)->post(route('cart.add'), ['type' => 'domain', 'domain' => 'taken-name.in', 'action' => 'register']);
         Http::fake(['*' => Http::response(['objectClassName' => 'domain', 'ldhName' => 'taken-name.in'], 200)]);
 
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasErrors('cart');
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasErrors('cart');
         $this->assertSame(0, Invoice::count());
     }
 

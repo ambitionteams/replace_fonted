@@ -10,7 +10,6 @@ use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\View\View;
 use Throwable;
 
@@ -64,7 +63,7 @@ class PasswordResetController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'code' => ['required', 'string', 'max:10'],
-            'password' => ['required', 'confirmed', PasswordRule::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', \App\Support\PasswordRules::account()],
         ]);
         $user = User::where('email', strtolower(trim($data['email'])))->first();
         $error = $user && ! $user->isClosed()

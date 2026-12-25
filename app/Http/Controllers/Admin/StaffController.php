@@ -33,7 +33,7 @@ class StaffController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'max:190'],
             'staff_role_id' => ['required', 'integer', 'exists:staff_roles,id'],
-            'password' => ['nullable', 'string', 'min:10', 'max:120'],
+            'password' => ['nullable', 'string', 'max:120', \App\Support\PasswordRules::account()],
         ]);
         $email = strtolower(trim($data['email']));
         $password = $data['password'] ?? null;

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\BillingDetailsRequest;
+use App\Models\Service;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\TaxCalculator;
 use App\Services\Billing\WalletService;
@@ -52,7 +53,15 @@ class CheckoutController extends Controller
         $summary = $this->cart->summary($currency, $user);
         $lines = $summary['lines'];
         $totals = $this->tax->compute($summary['total'], $this->tax->regimeFor($user));
+        $walletTotals = $this->tax->inclusive($summary['total'], $this->tax->regimeFor($user)); // no GST on top (owner 2026-12-25)
         $domainsInCart = array_column(array_filter($lines, fn ($l) => $l['type'] === 'domain'), 'domain');
+
+        // Each hosting plan starts with its own domain from this order; more plans than domains leaves the rest empty.
+        $hostingIds = array_column(array_filter($lines, fn ($l) => $l['type'] === 'plan' && Service::groupNeedsDomain($l['group'] ?? null)), 'id');
+        $hostingDomains = [];
+        foreach ($hostingIds as $i => $id) {
+            $hostingDomains[$id] = $domainsInCart[$i] ?? null;
+        }
 
         return view('checkout.index', [
             'user' => $user,
@@ -65,7 +74,10 @@ class CheckoutController extends Controller
             'totals' => $totals,
             'taxLines' => TaxCalculator::lines($totals),
             'gateways' => $this->gateways->forCurrency($currency),
-            'walletCanPay' => $this->wallet->canPay($user, $totals['total'], $currency),
+            'walletTotals' => $walletTotals,
+            'walletTaxLines' => TaxCalculator::lines($walletTotals),
+            'walletCanPay' => $this->wallet->canPay($user, $walletTotals['total'], $currency),
+            'hostingDomains' => $hostingDomains,
             'suggestedDomain' => $domainsInCart[0] ?? null,
             'currencySwitched' => $currency !== $this->pricing->currency(),
         ]);
@@ -124,11 +136,9 @@ class CheckoutController extends Controller
             throw ValidationException::withMessages(['cart' => ["{$promo->code}: {$error} We removed it from your cart."]]);
         }
 
-        // Wallet: checked before the order is placed (GST included), then charged once the invoice exists.
+        // Wallet: the price without GST on top, checked before the order is placed, then charged once the invoice exists.
         if ($data['gateway'] === 'wallet') {
-            $summary = $this->cart->summary($currency, $user);
-            $total = $this->tax->compute($summary['total'], $this->tax->regimeFor($user))['total'];
-            if (! $this->wallet->canPay($user, $total, $currency)) {
+            if (! $this->wallet->canPay($user, (float) $this->cart->summary($currency, $user)['total'], $currency)) {
                 throw ValidationException::withMessages(['gateway' => 'Your wallet balance is not enough for this order. Pay online, or ask our sales team to add funds.']);
             }
         }
@@ -166,21 +176,30 @@ class CheckoutController extends Controller
         return redirect()->route('dashboard.invoices.show', $invoice)->with('status', 'Paid from your wallet. Thank you, your order is being set up.');
     }
 
-    /** @return array<string,string> cart line id => normalised domain for each hosting plan that named one */
+    /** @return array<string,string> cart line id => normalised domain. Hosting and email need one; other plans may name one. */
     private function planDomains(array $lines, array $input): array
     {
-        $out = [];
+        $out = $hosting = [];
         foreach ($lines as $line) {
             $raw = trim((string) ($input[$line['id']] ?? ''));
             if ($line['type'] === 'plan' && ($line['seats'] ?? false) && $raw === '') {
                 throw ValidationException::withMessages(["plan_domain.{$line['id']}" => 'Enter the domain your email will use, like yourbusiness.in.']);
+            }
+            if ($line['type'] === 'plan' && $raw === '' && Service::groupNeedsDomain($line['group'] ?? null)) {
+                throw ValidationException::withMessages(["plan_domain.{$line['id']}" => 'Enter the primary domain for this hosting. Your control panel account is created for it.']);
             }
             if ($line['type'] !== 'plan' || $raw === '') {
                 continue;
             }
             $domain = DomainAvailability::normalise($raw);
             if (! $domain || ! str_contains($domain, '.')) {
-                throw ValidationException::withMessages(["plan_domain.{$line['id']}" => 'Enter a domain like yourbusiness.in, or leave it empty.']);
+                throw ValidationException::withMessages(["plan_domain.{$line['id']}" => 'Enter a domain like yourbusiness.in.']);
+            }
+            if (Service::groupNeedsDomain($line['group'] ?? null)) {
+                if (isset($hosting[$domain])) {
+                    throw ValidationException::withMessages(["plan_domain.{$line['id']}" => "{$domain} is already used for another hosting plan in this order. Each plan needs its own domain."]);
+                }
+                $hosting[$domain] = true;
             }
             $out[$line['id']] = $domain;
         }

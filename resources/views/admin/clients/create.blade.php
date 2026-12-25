@@ -28,7 +28,8 @@
             <div class="grid gap-5 sm:grid-cols-2">
                 <x-form.field name="email" id="c-email" label="Login email" type="email" autocomplete="off" required />
                 <x-form.field name="password" id="c-password" label="Password (optional)" type="password" autocomplete="new-password"
-                              hint="Leave empty: the client sets their own with &quot;Forgot password&quot; on the login page." />
+                              :hint="'Leave empty: the client sets their own with Forgot password on the login page.'" aria-describedby="c-password-rules" />
+                <x-password-checklist for="c-password" class="sm:col-span-2" />
             </div>
         </div>
     </x-ui.card>

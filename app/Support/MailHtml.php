@@ -8,7 +8,9 @@ namespace App\Support;
  * separate HTML view per mail. Inline styles only (email clients drop <style>); light theme colours.
  *
  * The text layout conventions it understands, block by block (blocks are separated by a blank line):
- *  - a line that is only a 4–8 digit code          -> a large code box, easy to select and copy
+ *  - a line that is only a 4–8 digit code          -> the code, large and centred (one piece of text, so Gmail and phones
+ *                                                     recognise it and offer their own "Copy code")
+ *  - lines that all look like "Item | amount"        -> an items table with the amount on the right
  *  - lines that all start with "- "                -> a list
  *  - lines that all look like "Label: value"       -> a details table
  *  - a block starting with "--", or a short last block ending with the brand ("Regards,\nBrand") -> the signature
@@ -24,6 +26,8 @@ class MailHtml
     private const BODY = '#475569';
 
     private const COBALT = '#2563EB';
+
+    private const GREEN = '#047857';
 
     private const LINE = '#DBEAFE';
 
@@ -50,7 +54,8 @@ class MailHtml
         return preg_replace('/\n{3,}/', "\n\n", implode("\n", $lines)) ?? $text;
     }
 
-    public static function fromText(string $text, string $subject = ''): string
+    /** $title: the headline above the text (a mailable sets it with the X-Mail-Title header, see FormatOutgoingEmail). */
+    public static function fromText(string $text, string $subject = '', string $title = ''): string
     {
         $brand = (string) config('ambition.brand');
         $blocks = preg_split('/\n\s*\n/', trim(str_replace("\r\n", "\n", $text))) ?: [];
@@ -71,7 +76,7 @@ class MailHtml
             $html .= self::block($lines, $i === 0);
         }
 
-        return self::layout($html, $signature ?: $brand, $subject);
+        return self::layout($html, $signature ?: $brand, $subject, $title);
     }
 
     /** @param  list<string>  $lines */
@@ -80,10 +85,9 @@ class MailHtml
         $e = fn (string $s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
 
         if (count($lines) === 1 && preg_match('/^\s*(\d{4,8})\s*$/', $lines[0], $m)) {
-            return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td align="center" '
-                .'style="background:'.self::TINT.';border:2px dashed '.self::COBALT.';border-radius:14px;padding:20px 12px">'
-                .'<div style="font-family:\'SFMono-Regular\',Consolas,\'Liberation Mono\',Menlo,monospace;font-size:34px;line-height:40px;font-weight:700;letter-spacing:8px;color:'.self::INK.';-webkit-user-select:all;user-select:all">'.$e($m[1]).'</div>'
-                .'<div style="margin-top:8px;font-size:12px;color:'.self::BODY.'">Tap and hold, or double-click, to copy the code</div>'
+            return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px"><tr><td align="center" '
+                .'style="background:'.self::TINT.';border-radius:12px;padding:22px 12px">'
+                .'<div style="font-family:'.self::FONT.';font-size:36px;line-height:42px;font-weight:600;letter-spacing:8px;color:'.self::INK.';-webkit-user-select:all;user-select:all">'.$e($m[1]).'</div>'
                 .'</td></tr></table>';
         }
 
@@ -97,6 +101,18 @@ class MailHtml
             return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px">'.$items.'</table>';
         }
 
+        if (count(array_filter($lines, fn ($l) => preg_match('/\S \| \S/u', $l))) === count($lines)) {
+            $rows = '';
+            foreach ($lines as $n => $l) {
+                $cut = strrpos($l, ' | ');
+                $border = $n ? 'border-top:1px solid '.self::LINE.';' : '';
+                $rows .= '<tr><td style="'.$border.'padding:12px 14px;font-size:15px;line-height:22px;color:'.self::INK.'">'.$e(trim(substr($l, 0, $cut))).'</td>'
+                    .'<td align="right" valign="top" style="'.$border.'padding:12px 14px;font-size:15px;line-height:22px;font-weight:600;white-space:nowrap;color:'.self::INK.'">'.$e(trim(substr($l, $cut + 3))).'</td></tr>';
+            }
+
+            return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid '.self::LINE.';border-radius:10px;border-collapse:separate">'.$rows.'</table>';
+        }
+
         $pairs = [];
         foreach ($lines as $l) {
             if (! preg_match('/^([A-Za-z][^:]{0,34}):\s+(\S.*)$/u', $l, $m) || str_contains($m[1], '.')) {
@@ -108,9 +124,16 @@ class MailHtml
         if ($pairs && (count($pairs) > 1 || mb_strlen($pairs[0][1]) < 60)) {
             $rows = '';
             foreach ($pairs as $n => [$label, $value]) {
+                $good = $label === 'Status' && in_array(strtolower($value), ['paid', 'active'], true);
+                if ($label === 'Total' || str_starts_with($label, 'Total ')) {
+                    $rows .= '<tr style="background:'.self::TINT.'"><td style="padding:12px 14px;font-size:16px;font-weight:700;color:'.self::INK.'">'.$e($label).'</td>'
+                        .'<td style="padding:12px 14px;font-size:16px;font-weight:700;color:'.self::INK.'">'.$e($value).'</td></tr>';
+
+                    continue;
+                }
                 $rows .= '<tr style="background:'.($n % 2 ? '#FFFFFF' : self::CLOUD).'">'
                     .'<td style="padding:10px 14px;font-size:14px;color:'.self::BODY.';width:40%">'.$e($label).'</td>'
-                    .'<td style="padding:10px 14px;font-size:14px;font-weight:600;color:'.self::INK.'">'.$e($value).'</td></tr>';
+                    .'<td style="padding:10px 14px;font-size:14px;font-weight:600;color:'.($good ? self::GREEN : self::INK).'">'.$e($value).'</td></tr>';
             }
 
             return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid '.self::LINE.';border-radius:10px;border-collapse:separate;overflow:hidden">'.$rows.'</table>';
@@ -124,7 +147,21 @@ class MailHtml
         return '<p style="'.$style.'">'.$text.'</p>';
     }
 
-    private static function layout(string $content, string $signature, string $subject): string
+    /** The brand mark (four rising bars, like x-logo) built from table cells: mail clients block images and drop SVG. */
+    private static function mark(): string
+    {
+        if (config('ambition.logo_url')) {
+            return ''; // another company's brand: its name only
+        }
+        $bars = '';
+        foreach ([10, 15, 20, 25] as $height) {
+            $bars .= '<td valign="bottom" style="padding:0 2px 0 0"><div style="width:5px;height:'.$height.'px;background:'.self::COBALT.';border-radius:2px;font-size:0;line-height:0">&nbsp;</div></td>';
+        }
+
+        return '<td valign="bottom" style="padding:0 8px 0 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'.$bars.'</tr></table></td>';
+    }
+
+    private static function layout(string $content, string $signature, string $subject, string $title = ''): string
     {
         $e = fn (string $s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
         $brand = (string) config('ambition.brand');
@@ -137,9 +174,11 @@ class MailHtml
             .'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:'.self::CLOUD.'"><tr><td align="center" style="padding:28px 12px">'
             .'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">'
             // Header: brand name as text (no logo image, no link).
-            .'<tr><td style="padding:0 4px 14px;font-size:22px;font-weight:800;letter-spacing:-0.3px;color:'.self::INK.'">'.$e($brand).'</td></tr>'
+            .'<tr><td align="center" style="padding:0 4px 18px"><table role="presentation" cellpadding="0" cellspacing="0"><tr>'.self::mark()
+            .'<td valign="bottom" style="font-size:24px;line-height:25px;font-weight:800;letter-spacing:-0.3px;color:'.self::INK.'">'.$e($brand).'</td></tr></table></td></tr>'
             .'<tr><td style="height:4px;background:'.self::COBALT.';background-image:linear-gradient(90deg,#2563EB,#4F46E5,#7C3AED);border-radius:4px 4px 0 0;font-size:0;line-height:0">&nbsp;</td></tr>'
             .'<tr><td style="background:#FFFFFF;border:1px solid '.self::LINE.';border-top:0;border-radius:0 0 14px 14px;padding:30px 28px 24px">'
+            .($title !== '' ? '<h1 style="margin:0 0 22px;font-size:22px;line-height:30px;font-weight:700;text-align:center;color:'.self::INK.'">'.$e($title).'</h1>' : '')
             .$content
             .'<p style="margin:20px 0 0;padding-top:16px;border-top:1px solid '.self::LINE.';font-size:14px;line-height:22px;color:'.self::BODY.'">'.nl2br($e($signature)).'</p>'
             .'</td></tr>'

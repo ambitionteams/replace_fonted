@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasTitle;
 use App\Models\User;
 use App\Services\Auth\OneTimeCode;
 use Illuminate\Bus\Queueable;
@@ -12,7 +13,7 @@ use Illuminate\Mail\Mailables\Envelope;
 /** A 6-digit sign-in or transfer code (App\Services\Auth\OneTimeCode). The code is not in the subject, so logs never hold it. */
 class OneTimeCodeMail extends Mailable
 {
-    use Queueable;
+    use HasTitle, Queueable;
 
     public function __construct(public User $user, public string $code, public string $purpose, public array $context = []) {}
 
@@ -27,6 +28,17 @@ class OneTimeCodeMail extends Mailable
         };
 
         return new Envelope(subject: 'Your '.config('ambition.brand').' '.$what);
+    }
+
+    protected function title(): string
+    {
+        return match ($this->purpose) {
+            'login' => 'Please verify your login, '.$this->user->name,
+            'transfer_in' => 'Someone wants to move a service to you',
+            'password_reset' => 'Reset your password, '.$this->user->name,
+            'email_change' => 'Confirm your new email address',
+            default => 'Please verify it is you, '.$this->user->name,
+        };
     }
 
     public function content(): Content

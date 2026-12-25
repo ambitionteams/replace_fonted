@@ -172,7 +172,7 @@ class ClientTools
                 'inputSchema' => $obj([
                     'name' => $str('Full name.', 120), 'company' => $str('Company name (empty to remove).', 120), 'phone' => $str('With country code, e.g. +91 98765 43210.', 20),
                     'gstin' => $str('Indian GSTIN (India only).', 15), 'address_line1' => $str('Address line 1.', 190), 'address_line2' => $str('Address line 2.', 190),
-                    'city' => $str('City.', 80), 'state' => $str('State (India: the state code, e.g. MH) or region.', 80), 'postcode' => $str('PIN / postal code.', 12),
+                    'city' => $str('City.', 80), 'state' => $str('State (India: the 2-digit GST state code, e.g. 27 for Maharashtra) or region.', 80), 'postcode' => $str('PIN / postal code.', 12),
                     'country' => $str('2-letter country code, e.g. IN.', 2),
                 ], [])],
         ];
@@ -503,7 +503,7 @@ class ClientTools
             throw new ToolError('Too many payments from AI apps in the last hour. Please pay in the client area.');
         }
         $wallet = app(WalletService::class);
-        if (! $wallet->canPay($this->user, (float) $invoice->total, $invoice->currency)) {
+        if (! $wallet->canPay($this->user, $wallet->priceOf($invoice), $invoice->currency)) {
             throw new ToolError('Your wallet balance is not enough for this invoice. Pay it in the client area instead.');
         }
         RateLimiter::hit($key, 3600);

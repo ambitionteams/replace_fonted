@@ -74,19 +74,44 @@
             @else
                 <p class="mt-1 text-sm">See your {{ $panelLabel }} address, username and password to log in directly.</p>
             @endif
+            @if ($nameservers = $service->panelNameservers())
+                <div class="mt-4 border-t border-line-sky pt-4" data-panel-nameservers>
+                    <h3 class="flex items-center gap-2 text-sm font-semibold text-ink"><x-lucide name="network" class="size-4 text-cobalt" />Nameservers of this server</h3>
+                    <p class="mt-1 text-sm">Set these at your domain{{ $service->domain ? ' '.$service->domain : '' }} so your website and email open from this hosting.</p>
+                    <ul class="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                        @foreach ($nameservers as $ns)<li class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><x-copy :value="$ns" /></li>@endforeach
+                    </ul>
+                </div>
+            @endif
         </section>
         <details class="mb-6 rounded-xl border border-line-sky bg-paper px-5 py-4 shadow-[var(--shadow-card)] sm:px-6" id="panel-password" @if ($errors->panelPassword->any()) open @endif>
             <summary class="flex cursor-pointer items-center gap-2 font-semibold text-ink"><x-lucide name="key-round" class="size-4 text-cobalt" />Change {{ $panelLabel }} password</summary>
             <p class="mt-2 text-sm">Only needed to log in directly at <span class="font-mono font-semibold text-ink">{{ $service->server->hostname }}:{{ $directPort }}</span> or from FTP and other apps. The one-click login above never needs it.</p>
             <form method="POST" action="{{ route('dashboard.services.panel-password', $service) }}" class="mt-4 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2" novalidate>
                 @csrf
-                <x-form.field name="password" id="panel-pass" type="password" label="New password" bag="panelPassword" autocomplete="new-password" required aria-describedby="panel-pass-rule" />
+                <x-form.field name="password" id="panel-pass" type="password" label="New password" bag="panelPassword" autocomplete="new-password" required aria-describedby="panel-pass-rules" />
                 <x-form.field name="password_confirmation" id="panel-pass-confirm" type="password" label="Type it again" bag="panelPassword" autocomplete="new-password" required />
-                <p id="panel-pass-rule" class="text-sm sm:col-span-2">12 or more characters with upper and lower case letters and a number. No spaces or quotes.</p>
+                <div class="sm:col-span-2"><x-password-checklist for="panel-pass" mixed /><p class="mt-1.5 text-sm">No spaces or quotes.</p></div>
                 <div class="sm:col-span-2"><x-ui.button variant="primary" icon="check">Change password</x-ui.button></div>
             </form>
         </details>
     @endif
+@endif
+
+{{-- ============================== HOSTING STILL BEING SET UP ============================== --}}
+@if ($service->isHosting() && ! $panelLabel && ! $service->hasServerLogin() && ! $service->hasVpsControl() && ! $service->legacy_whmcs_service_id && in_array($service->status, ['pending', 'active'], true))
+    <x-ui.alert variant="info" icon="timer-reset" class="mb-6" data-hosting-setup>
+        @if ($service->status === 'pending' && $service->openInvoice('new_service'))
+            <p class="font-semibold text-ink">Waiting for payment</p>
+            <p>Once the invoice is paid we create your control panel{{ $service->domain ? ' for '.$service->domain : '' }}, and your login details and nameservers show here.</p>
+        @elseif (! $service->domain)
+            <p class="font-semibold text-ink">We need your primary domain</p>
+            <p>Your control panel is created for one main domain. <a href="{{ route('dashboard.tickets.create', ['service' => $service->id]) }}" class="font-semibold text-cobalt hover:underline">Tell us which domain to use</a> and we set it up.</p>
+        @else
+            <p class="font-semibold text-ink">We are setting up your control panel</p>
+            <p>The account for {{ $service->domain }} is being created. Your username, password and nameservers show on this page as soon as it is ready, and we email you. Nothing for you to do.</p>
+        @endif
+    </x-ui.alert>
 @endif
 
 {{-- ============================== SERVER LOGIN (VPS handed over by staff) ============================== --}}
@@ -349,7 +374,7 @@
                 <div class="flex justify-between gap-3"><dt>Ordered</dt><dd class="font-semibold text-ink">{{ $service->created_at->format('j M Y') }}</dd></div>
             </dl>
             @unless ($service->hasPanel() || $service->hasServerLogin())
-                <p class="mt-4 text-sm">{{ $service->isServer() ? 'Your server login details arrive in a support ticket when the server is set up.' : 'Control panel and server login details are emailed to you when the service is set up.' }}</p>
+                <p class="mt-4 text-sm">{{ $service->isServer() ? 'Your server login details arrive in a support ticket when the server is set up.' : 'Your login details show on this page when the service is set up.' }}</p>
             @endunless
         </x-ui.card>
     </aside>

@@ -29,7 +29,7 @@ class ClientIdentityTest extends TestCase
 
         $this->post(route('register.store'), [
             'account_type' => 'personal', 'name' => 'Priya Shah', 'email' => 'priya@example.in', 'phone_country' => 'IN',
-            'phone' => '98200 11111', 'password' => 'monsoon26', 'password_confirmation' => 'monsoon26',
+            'phone' => '98200 11111', 'password' => 'monsoon26rain', 'password_confirmation' => 'monsoon26rain',
         ])->assertRedirect(route('verify-email'));
 
         $user = User::where('email', 'priya@example.in')->sole();

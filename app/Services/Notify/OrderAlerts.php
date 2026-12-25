@@ -127,7 +127,7 @@ class OrderAlerts
         return $q->where(fn ($w) => $w->where('services.status', 'pending')
             ->orWhere(fn ($x) => $x->where('services.status', 'active')->where(fn ($y) => $y->whereNotNull('services.provisioning_error')
                 ->when(config('notify.vps_needs_node', true), fn ($z) => $z->orWhere(fn ($v) => $v
-                    ->whereIn('services.group', Service::SERVER_GROUPS)->whereNull('services.vps_node_id'))))));
+                    ->whereIn('services.group', Service::SERVER_GROUPS)->whereNull('services.vps_node_id')->whereNull('services.server_id'))))));
     }
 
     /** Plain data about an order for Telegram, mail and the dashboard. No secrets. */
@@ -150,8 +150,8 @@ class OrderAlerts
         $pendingServices = $this->pendingServices(Service::where('order_id', $order->id))->orderBy('id')
             ->get(['id', 'plan_slug', 'group', 'domain', 'status', 'provisioning_error', 'vps_node_id'])
             ->map(fn (Service $s) => ($serviceLines->get($s->id)?->description ?? $s->plan_slug).': '.match (true) {
-                $s->status === 'pending' => 'waiting to be set up',
                 filled($s->provisioning_error) => 'setup failed ('.Str::limit((string) $s->provisioning_error, 120).')',
+                $s->status === 'pending' => 'waiting to be set up',
                 default => 'server not linked to a VPS node yet',
             })->all();
 

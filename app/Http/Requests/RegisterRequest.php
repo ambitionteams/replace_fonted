@@ -3,9 +3,10 @@
 namespace App\Http\Requests;
 
 use App\Rules\Gstin;
+use App\Rules\PhoneNumber;
+use App\Support\PasswordRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 /**
  * Short sign-up: account type (personal / business), name, email, phone with country code, password.
@@ -42,8 +43,8 @@ class RegisterRequest extends FormRequest
             'phone_country' => ['required', Rule::in([...array_keys(config('dial_codes')), 'OTHER'])],
             'phone' => $this->input('phone_country') === 'OTHER'
                 ? ['required', 'string', 'regex:/^\+[1-9][0-9 ()-]{6,19}$/']
-                : ['required', 'string', 'regex:/^[0-9][0-9 ()-]{5,17}$/'],
-            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+                : ($india ? ['required', 'string', new PhoneNumber(true)] : ['required', 'string', 'regex:/^[0-9][0-9 ()-]{5,17}$/']),
+            'password' => ['required', 'confirmed', PasswordRules::account()],
         ];
     }
 

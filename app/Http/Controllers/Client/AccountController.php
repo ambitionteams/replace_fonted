@@ -5,9 +5,9 @@ namespace App\Http\Controllers\Client;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AccountRequest;
 use App\Support\Audit;
+use App\Support\PasswordRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /** Profile, billing address (used on future invoices only) and password. */
@@ -38,7 +38,7 @@ class AccountController extends Controller
     {
         $data = $request->validateWithBag('password', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', PasswordRules::account()],
         ]);
         $request->user()->update(['password' => $data['password']]);
 

@@ -76,7 +76,7 @@ class WinBackAndFraudTest extends BillingTestCase
     {
         $user = User::factory()->billedIn()->create(['email' => 'buyer@yopmail.com', 'created_at' => now()->subYear()]);
         $this->withPlanInCart($user);
-        $this->withHeader('CF-IPCountry', 'NG')->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->withHeader('CF-IPCountry', 'NG')->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
 
         $order = Order::sole();
         $this->assertSame([70, 'high', 'NG'], [$order->risk_score, $order->riskLevel(), $order->ip_country]);

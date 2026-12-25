@@ -3,9 +3,10 @@
 @php
     $staff = auth()->user();
     $billing = $staff->hasPermission('services.manage');
-    $isVps = $service->isServer() || ($automation['module'] ?? null) === \App\Services\Provisioning\Provisioner::VPS_MODULE;
+    $isPanelPlan = in_array($automation['module'] ?? null, ['cpanel', 'directadmin'], true) || ($service->isHosting() && $service->server_id && ! $service->hasVpsControl());
+    $isVps = (! $isPanelPlan && $service->isServer()) || ($automation['module'] ?? null) === \App\Services\Provisioning\Provisioner::VPS_MODULE;
     $isEmailProduct = \App\Services\Email\EmailProvisioner::handles($automation['module'] ?? null);
-    $built = $isEmailProduct ? (filled($service->provider_order_id) && $service->status === 'active') : ($isVps ? filled($service->vm_id) : (bool) $service->server_id);
+    $built = $isEmailProduct ? (filled($service->provider_order_id) && $service->status === 'active') : ($isVps ? filled($service->vm_id) : ($service->server_id && filled($service->username)));
     // A live service brought over from WHMCS was bought / built there: never offer to buy or build it again.
     $imported = $service->legacy_whmcs_service_id && $service->status !== 'pending';
     $canProvision = $automation && ! $built && ! $imported && in_array($service->status, ['active', 'pending'], true);
@@ -296,7 +297,9 @@
                 @endforeach
             </ol>
             @if ($billing && ! $automation && ! $built)
-                <x-ui.alert variant="info">This plan has no provisioning module. Set one at Pricing, or build it by hand{{ $isVps ? ' and link the VM below' : '' }}.</x-ui.alert>
+                <x-ui.alert variant="info">This plan has no automatic set-up. Set it to Automatic with a server and package under Products & pricing, or build it by hand{{ $isVps ? ' and link the VM below' : ' and save the server, username and password under Product details' }}.</x-ui.alert>
+            @elseif ($billing && $canProvision && $service->isHosting() && $service->status === 'active')
+                <x-ui.alert variant="warning">No control panel account exists for this service, so the client cannot see any login details. {{ $service->domain ? 'Press Create account to make it now.' : 'Add the primary domain under Product details, then press Create account.' }}</x-ui.alert>
             @endif
 
             @if ($isVps && $nodes->isNotEmpty())

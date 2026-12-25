@@ -20,9 +20,10 @@
 </x-ui.page-header>
 
 @if ($invoice->status === 'unpaid')
-    <x-ui.card as="section" class="print:hidden" aria-labelledby="h-pay">
+    @php $walletSaves = round((float) $invoice->total - $walletPrice, 2) > 0; @endphp
+    <x-ui.card as="section" class="group/pay print:hidden" aria-labelledby="h-pay">
         <x-ui.card.header border>
-            <x-ui.card.title id="h-pay">Pay <x-money :amount="$invoice->total" :currency="$invoice->currency" /></x-ui.card.title>
+            <x-ui.card.title id="h-pay">Pay <span @class(['group-has-[[value=wallet]:checked]/pay:hidden' => $walletSaves])><x-money :amount="$invoice->total" :currency="$invoice->currency" /></span>@if ($walletSaves)<span class="hidden group-has-[[value=wallet]:checked]/pay:inline"><x-money :amount="$walletPrice" :currency="$invoice->currency" /></span>@endif</x-ui.card.title>
             <x-ui.card.description>Due {{ $invoice->due_at->format('j M Y') }}. Services start as soon as payment clears.</x-ui.card.description>
             <x-ui.card.action><x-ui.badge variant="success" icon="shield-check">Secure payment</x-ui.badge></x-ui.card.action>
         </x-ui.card.header>
@@ -36,13 +37,13 @@
                             @foreach ($gateways as $key => $gateway)
                                 <x-ui.radio variant="card" name="gateway" :value="$key" :id="'gw-'.$key" :label="$gateway->label()" :description="$gateway->methods()" :checked="$loop->first" />
                             @endforeach
-                            <x-wallet-option :can-pay="$walletCanPay" :checked="! $gateways" />
+                            <x-wallet-option :can-pay="$walletCanPay" :price="$walletPrice" :currency="$invoice->currency" :no-tax="$walletSaves" :checked="! $gateways" />
                         </div>
                     </fieldset>
                     @error('gateway')<p class="mt-3 flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
                 </x-ui.card.content>
                 <x-ui.card.footer class="justify-between">
-                    <p class="text-sm">Total to pay <x-money :amount="$invoice->total" :currency="$invoice->currency" class="font-semibold text-ink" /></p>
+                    <p class="text-sm">Total to pay <span @class(['group-has-[[value=wallet]:checked]/pay:hidden' => $walletSaves])><x-money :amount="$invoice->total" :currency="$invoice->currency" class="font-semibold text-ink" /></span>@if ($walletSaves)<span class="hidden group-has-[[value=wallet]:checked]/pay:inline"><x-money :amount="$walletPrice" :currency="$invoice->currency" class="font-semibold text-ink" /> from your wallet, no GST added on top</span>@endif</p>
                     <x-ui.button variant="primary" size="lg" icon="lock">Pay now</x-ui.button>
                 </x-ui.card.footer>
             </form>

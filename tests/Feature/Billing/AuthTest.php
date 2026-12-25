@@ -14,7 +14,7 @@ class AuthTest extends BillingTestCase
         return $overrides + [
             'account_type' => 'personal', 'name' => 'Priya Shah', 'email' => 'Priya@Example.in',
             'phone_country' => 'IN', 'phone' => '98200 11111',
-            'password' => 'monsoon26', 'password_confirmation' => 'monsoon26',
+            'password' => 'monsoon26rain', 'password_confirmation' => 'monsoon26rain',
         ];
     }
 
@@ -148,19 +148,19 @@ class AuthTest extends BillingTestCase
         $this->get(route('password.reset'))->assertOk()->assertSee('Choose a new password')->assertSee('reset@example.in');
 
         $wrong = $code === '000000' ? '111111' : '000000';
-        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $wrong, 'password' => 'newpass2026', 'password_confirmation' => 'newpass2026'])
+        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $wrong, 'password' => 'newpass2026ab', 'password_confirmation' => 'newpass2026ab'])
             ->assertSessionHasErrors('code');
-        $this->assertFalse(Hash::check('newpass2026', $user->fresh()->password));
-        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $code, 'password' => 'newpass2026', 'password_confirmation' => 'newpass2026'])
+        $this->assertFalse(Hash::check('newpass2026ab', $user->fresh()->password));
+        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $code, 'password' => 'newpass2026ab', 'password_confirmation' => 'newpass2026ab'])
             ->assertRedirect(route('login'));
-        $this->assertTrue(Hash::check('newpass2026', $user->fresh()->password));
+        $this->assertTrue(Hash::check('newpass2026ab', $user->fresh()->password));
         // The code is used up.
-        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $code, 'password' => 'other2026xx', 'password_confirmation' => 'other2026xx'])
+        $this->post(route('password.update'), ['email' => 'reset@example.in', 'code' => $code, 'password' => 'other2026xxyy', 'password_confirmation' => 'other2026xxyy'])
             ->assertSessionHasErrors('code');
 
         // An expired code and an email with no account get the same answer (it never tells whether an account exists).
         $real = session('errors')->first('code');
-        $this->post(route('password.update'), ['email' => 'nobody@example.in', 'code' => '123456', 'password' => 'other2026xx', 'password_confirmation' => 'other2026xx'])
+        $this->post(route('password.update'), ['email' => 'nobody@example.in', 'code' => '123456', 'password' => 'other2026xxyy', 'password_confirmation' => 'other2026xxyy'])
             ->assertSessionHasErrors('code');
         $this->assertSame($real, session('errors')->first('code'));
         $this->assertSame(6, strlen((string) $code));

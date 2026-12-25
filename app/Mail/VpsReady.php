@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Concerns\HasTitle;
 use App\Models\Service;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -15,13 +16,18 @@ use Illuminate\Mail\Mailables\Envelope;
  */
 class VpsReady extends Mailable
 {
-    use Queueable;
+    use HasTitle, Queueable;
 
     public function __construct(public Service $service) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(subject: 'Your server is ready: '.($this->service->domain ?: $this->service->name()));
+    }
+
+    protected function title(): string
+    {
+        return 'Your server is ready';
     }
 
     public function content(): Content

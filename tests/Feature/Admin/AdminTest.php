@@ -62,7 +62,7 @@ class AdminTest extends BillingTestCase
         $admin = $this->staff();
         $client = User::factory()->billedIn()->create();
         $this->withPlanInCart($client);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
         app(TicketService::class)->open($client, 'support', 'Help', 'Please help');
         Server::create(['name' => 'Web 1', 'module' => 'cpanel', 'hostname' => 'web1.example.net', 'username' => 'root', 'credentials' => 'x']);
 
@@ -209,11 +209,11 @@ class AdminTest extends BillingTestCase
         Mail::assertSent(TicketReplied::class, fn ($m) => $m->hasTo($client->email));
 
         $this->withPlanInCart($client);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
         $invoice = Invoice::latest('id')->first();
         $this->actingAs($admin)->post(route('admin.invoices.paid', $invoice), ['method' => 'bank', 'reference' => 'UTR123456'])->assertRedirect();
         $this->assertSame('paid', $invoice->fresh()->status);
-        $this->assertSame('active', Service::first()->status);
+        $this->assertSame('pending', Service::first()->status); // hosting waits for its control panel account
         $this->assertSame('manual', $invoice->payments()->first()->gateway);
 
         $this->get(route('admin.invoices.show', $invoice))->assertOk()->assertSee('Tax invoice');

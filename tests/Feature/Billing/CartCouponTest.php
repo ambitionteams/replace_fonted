@@ -75,7 +75,7 @@ class CartCouponTest extends BillingTestCase
         $this->get(route('cart.index'))->assertSee('SAVE10: 10% off')->assertSee('Promo SAVE10');
         $this->get(route('checkout'))->assertOk()->assertSee('Promo SAVE10');
 
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => []])->assertOk();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertOk();
 
         $invoice = Invoice::sole();
         $net = round($price - $discount, 2);
@@ -126,7 +126,7 @@ class CartCouponTest extends BillingTestCase
         $this->post(route('cart.promo'), ['code' => 'SAVE10'])->assertSessionHasNoErrors();
         $coupon->update(['expires_at' => now()->subMinute()]);
 
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasErrors('cart');
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasErrors('cart');
         $this->assertSame(0, Invoice::count());
         $this->assertNull(session('cart.promo'));
     }
@@ -136,7 +136,7 @@ class CartCouponTest extends BillingTestCase
         $this->coupon(['code' => 'WELCOME', 'once_per_client' => true]);
         $user = $this->withPlanInCart(User::factory()->billedIn('27')->create());
         $this->post(route('cart.promo'), ['code' => 'welcome'])->assertSessionHasNoErrors();
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertOk();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertOk();
 
         $this->withPlanInCart($user);
         $this->post(route('cart.promo'), ['code' => 'welcome'])->assertSessionHasErrors(['code' => 'You have already used this code.']);
@@ -153,7 +153,7 @@ class CartCouponTest extends BillingTestCase
 
         $user = User::factory()->billedIn('27')->create();
         $this->actingAs($user)->get(route('checkout'))->assertRedirect(route('cart.index'));
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertRedirect(route('cart.index'));
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertRedirect(route('cart.index'));
         $this->assertSame(0, Invoice::count());
 
         // With a VPS in the same order the notice goes and checkout opens.

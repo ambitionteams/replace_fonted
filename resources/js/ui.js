@@ -171,6 +171,88 @@ function initForms() {
     });
 }
 
+/** Indian address: the city list follows the state (or type your own), and the PIN code is checked against the state. */
+function initIndianAddress() {
+    document.querySelectorAll('[data-india-address]').forEach((el) => {
+        const { cities, pins, states } = JSON.parse(el.textContent);
+        const form = el.closest('form');
+        const country = form.querySelector('[data-country]');
+        const state = form.querySelector('[name=state]');
+        const input = form.querySelector('[name=city]');
+        const pin = form.querySelector('[data-pin]');
+        const pickBox = form.querySelector('[data-city-pick]');
+        const pick = pickBox.querySelector('select');
+        const typeBox = form.querySelector('[data-city-type]');
+        const OTHER = '__other';
+        const listed = () => (country.value === 'IN' ? cities[state.value] ?? [] : []);
+
+        // A server-side error on the city must stay visible when the text box is hidden.
+        const cityError = typeBox.querySelector('#f-city-error');
+        if (cityError) typeBox.parentElement.append(cityError);
+
+        const fill = () => {
+            const list = listed();
+            pickBox.hidden = list.length === 0;
+            const own = input.value.trim();
+            const match = list.find((c) => c.toLowerCase() === own.toLowerCase());
+            pick.replaceChildren(new Option('Choose your city', ''), ...list.map((c) => new Option(c, c)), new Option('My city is not in this list', OTHER));
+            pick.value = match ?? (own ? OTHER : '');
+            typeBox.hidden = list.length > 0 && pick.value !== OTHER;
+        };
+        pick.addEventListener('change', () => {
+            input.value = pick.value === OTHER ? '' : pick.value;
+            typeBox.hidden = pick.value !== OTHER;
+            if (pick.value === OTHER) input.focus();
+        });
+
+        const note = document.createElement('p');
+        note.className = 'field-error';
+        note.hidden = true;
+        note.setAttribute('role', 'status');
+        pin.closest('[data-slot=field]').append(note);
+        const serverError = pin.closest('[data-slot=field]').querySelector('#f-postcode-error');
+        const recheck = () => { serverError?.remove(); check(); }; // the server's message is about the old values
+        const check = () => {
+            const code = pin.value.replace(/\s/g, '');
+            const ok = country.value !== 'IN' || !state.value || state.value === '97' || !/^[1-8]\d{5}$/.test(code);
+            const allowed = pins[code.slice(0, 2)] ?? [];
+            note.hidden = ok || allowed.includes(state.value);
+            if (note.hidden) return;
+            note.textContent = allowed.length
+                ? `This PIN code is in ${allowed.slice(0, 3).map((c) => states[c]).join(' or ')}, not ${states[state.value]}.`
+                : 'This PIN code does not exist. Check the number.';
+        };
+        state.addEventListener('change', () => { input.value = ''; fill(); recheck(); });
+        country.addEventListener('change', () => { fill(); recheck(); });
+        pin.addEventListener('input', recheck);
+        fill();
+        check();
+    });
+}
+
+/** Password rules: each one turns from a cross to a tick as the person types (x-password-checklist). The server checks the same rules. */
+function initPasswordChecklists() {
+    document.querySelectorAll('[data-password-checklist]').forEach((list) => {
+        const input = document.getElementById(list.dataset.passwordChecklist);
+        if (!input) return;
+        const tests = {
+            letter: (v) => /\p{L}/u.test(v),
+            lower: (v) => /\p{Ll}/u.test(v),
+            upper: (v) => /\p{Lu}/u.test(v),
+            number: (v) => /\p{N}/u.test(v),
+            length: (v) => [...v].length >= Number(list.dataset.min),
+        };
+        const sync = () => list.querySelectorAll('[data-rule]').forEach((row) => {
+            const ok = tests[row.dataset.rule](input.value);
+            row.toggleAttribute('data-ok', ok);
+            row.querySelector('[data-rule-state]').textContent = ok ? ', done' : ', not yet';
+        });
+        input.addEventListener('input', sync);
+        input.addEventListener('change', sync); // password managers
+        sync();
+    });
+}
+
 /** Razorpay Standard Checkout. The verified callback form is posted by the handler. */
 function initRazorpay() {
     const root = document.querySelector('[data-razorpay]');
@@ -571,6 +653,8 @@ export function initUi() {
     initServerTerminal();
     initPlanSetup();
     initForms();
+    initPasswordChecklists();
+    initIndianAddress();
     initRazorpay();
     initSpecsSync();
     initTabs();

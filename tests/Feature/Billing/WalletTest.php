@@ -8,7 +8,7 @@ use App\Models\WalletTransaction;
 use App\Services\Billing\WalletService;
 use App\Services\Pricing\PricingService;
 
-/** Wallet: staff add funds with a transaction ID (no GST), clients pay checkout and invoices from it (GST on the invoice). */
+/** Wallet: staff add funds with a transaction ID (no GST), clients pay checkout and invoices from it (the price only: GST is inside it). */
 class WalletTest extends BillingTestCase
 {
     private function staff(string $role = 'billing'): User
@@ -63,24 +63,25 @@ class WalletTest extends BillingTestCase
 
         $this->actingAs($client)->get(route('dashboard.wallet'))->assertOk()
             ->assertSee('Available balance')->assertSee('₹2,500.00')->assertSee('UTR123456')
-            ->assertSee('https://wa.me/918690909188?text=', false)->assertSee('Adding funds carries no GST');
+            ->assertSee('https://wa.me/918690909188?text=', false)->assertSee('No GST is added on top');
     }
 
-    public function test_checkout_pays_from_the_wallet_with_gst_on_the_invoice(): void
+    public function test_checkout_pays_only_the_price_from_the_wallet_with_the_gst_inside_the_invoice(): void
     {
         $client = User::factory()->billedIn('27')->create();
         $this->fund($client, 10000);
         $this->withPlanInCart($client);
         $price = app(PricingService::class)->quote('shared-plus', 'annually', 'INR')['price'];
-        $total = round($price * 1.18, 2);
+        $total = round($price, 2); // no 18% on top (owner 2026-12-25)
 
         $this->get(route('checkout'))->assertOk()->assertSee('value="wallet"', false)->assertSee('₹10,000.00');
-        $this->post(route('checkout.store'), ['gateway' => 'wallet', 'terms' => '1'])->assertRedirect();
+        $this->post(route('checkout.store'), ['gateway' => 'wallet', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertRedirect();
 
         $invoice = Invoice::sole();
         $this->assertSame('paid', $invoice->status);
         $this->assertEquals($total, (float) $invoice->total);
-        $this->assertEquals(round($price * 0.09, 2), (float) $invoice->cgst);
+        $this->assertEqualsWithDelta($price / 1.18 * 0.09, (float) $invoice->cgst, 0.01);
+        $this->assertEqualsWithDelta($total, (float) $invoice->subtotal + (float) $invoice->cgst + (float) $invoice->sgst, 0.001);
         $this->assertSame('wallet', $invoice->payments()->value('gateway'));
         $this->assertEquals(round(10000 - $total, 2), (float) $client->fresh()->wallet_balance);
         $this->assertSame($invoice->id, WalletTransaction::where('type', 'debit')->sole()->invoice_id);
@@ -93,7 +94,7 @@ class WalletTest extends BillingTestCase
         $this->withPlanInCart($client);
 
         $this->get(route('checkout'))->assertOk()->assertSee('Not enough balance');
-        $this->post(route('checkout.store'), ['gateway' => 'wallet', 'terms' => '1'])->assertSessionHasErrors('gateway');
+        $this->post(route('checkout.store'), ['gateway' => 'wallet', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasErrors('gateway');
         $this->assertSame(0, Invoice::count());
         $this->assertEquals(100.0, (float) $client->fresh()->wallet_balance);
     }
@@ -102,11 +103,11 @@ class WalletTest extends BillingTestCase
     {
         $client = User::factory()->billedIn('27')->create();
         $this->withPlanInCart($client);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertOk();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertOk();
         $invoice = Invoice::sole();
 
         $this->post(route('invoices.pay', $invoice), ['gateway' => 'wallet'])->assertSessionHasErrors('gateway');
-        $this->fund($client, (float) $invoice->total);
+        $this->fund($client, (float) $invoice->subtotal);
 
         $this->get(route('dashboard.invoices.show', $invoice))->assertSee('value="wallet"', false);
         $this->post(route('invoices.pay', $invoice), ['gateway' => 'wallet'])->assertRedirect(route('dashboard.invoices.show', $invoice));
@@ -134,7 +135,7 @@ class WalletTest extends BillingTestCase
 
         // An invoice paid by bank transfer with its reference.
         $this->withPlanInCart($client);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertOk();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertOk();
         $invoice = Invoice::sole();
         $this->actingAs($staff);
 

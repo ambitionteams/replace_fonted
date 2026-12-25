@@ -144,6 +144,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/services/{service}/downgrade', [Client\ServiceController::class, 'downgrade'])->name('services.downgrade');
         Route::post('/services/{service}/sso', [Client\ServiceController::class, 'sso'])->middleware('throttle:10,1,services.sso')->name('services.sso');
         Route::post('/services/{service}/panel-password', [Client\ServiceController::class, 'panelPassword'])->middleware('throttle:5,10,services.panel-password')->name('services.panel-password');
+        // The login page exists only as a POST answer: opening its address again goes back to the service.
+        Route::get('/services/{service}/panel-login', fn (string $service) => redirect()->route('dashboard.services.show', $service))->name('services.panel-login.back');
         Route::post('/services/{service}/panel-login', [Client\ServiceController::class, 'panelLogin'])->middleware('throttle:10,1,services.panel-login')->name('services.panel-login');
         Route::post('/services/{service}/email-admin', [Client\ServiceController::class, 'emailAdmin'])->middleware('throttle:10,1,services.email-admin')->name('services.email-admin');
         Route::post('/services/{service}/email-password', [Client\ServiceController::class, 'emailPassword'])->middleware('throttle:10,1,services.email-password')->name('services.email-password');

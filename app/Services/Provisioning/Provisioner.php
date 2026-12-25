@@ -9,6 +9,8 @@ use App\Services\Provisioning\Drivers\CpanelDriver;
 use App\Services\Provisioning\Drivers\DirectAdminDriver;
 use App\Services\Email\EmailProviderException;
 use App\Services\Email\EmailProvisioner;
+use App\Enums\BillingCycle;
+use App\Mail\HostingReady;
 use App\Mail\VpsReady;
 use App\Services\Virtualization\VirtualizationException;
 use App\Services\Virtualization\VpsManager;
@@ -69,18 +71,24 @@ class Provisioner
         if ($auto['module'] === self::VPS_MODULE) {
             return $this->createVps($service, $auto['package']);
         }
-        if ($service->server_id) {
+        // Built already: a server AND a username. Staff may have only chosen the server, then the account is still missing.
+        if ($service->server_id && filled($service->username)) {
+            $this->activate($service);
+
             return true;
         }
         if (! $service->domain) {
             return $this->fail($service, 'create', 'The order has no domain name for the hosting account.', pending: true);
         }
 
-        $server = $this->pickServer($auto['module'], $auto['server_id'] ?? null);
+        $chosen = $service->server_id ?: ($auto['server_id'] ?? null);
+        $server = $this->pickServer($auto['module'], $chosen);
         if (! $server) {
-            return $this->fail($service, 'create', ! empty($auto['server_id'])
+            return $this->fail($service, 'create', $service->server_id
+                ? 'The server chosen for this service is switched off, full or not a '.$auto['module'].' server. Choose another one under Product details, then retry.'
+                : ($chosen
                 ? 'The server assigned to this plan is switched off, full or not a '.$auto['module'].' server. Change it under Products & pricing (the plan Set-up tab), then retry.'
-                : "No active {$auto['module']} server with free capacity.", pending: true);
+                : "No active {$auto['module']} server with free capacity."), pending: true);
         }
 
         $username = $this->username($service->domain, $server);
@@ -90,11 +98,17 @@ class Provisioner
             $this->driver($server)->createAccount($service, $auto['package'], $username, $password, $service->user->email);
         } catch (ProvisioningException $e) {
             return $this->fail($service, 'create', $e->getMessage(), pending: true);
+        } catch (Throwable $e) {
+            // Anything unexpected must show on the service too, not only in the failed jobs table.
+            report($e);
+
+            return $this->fail($service, 'create', 'Unexpected error ('.class_basename($e).'). Check that the server is reachable, then retry.', pending: true);
         }
 
         $service->forceFill(['server_id' => $server->id, 'username' => $username, 'password' => $password, 'provisioning_error' => null])->save();
         $this->activate($service);
         Audit::log('service.provisioned', $service, ['server' => $server->name, 'username' => $username]);
+        $this->hostingReady($service);
 
         return true;
     }
@@ -126,11 +140,29 @@ class Provisioner
         return true;
     }
 
-    /** A paid service whose account now exists: active from today unless billing already dated it. */
+    /** A paid service whose account now exists: active, with its term from today, unless billing already dated it. */
     private function activate(Service $service): void
     {
         if ($service->status === 'pending') {
-            $service->forceFill(['status' => 'active', 'activated_at' => $service->activated_at ?? now()])->save();
+            $cycle = BillingCycle::tryFrom((string) $service->cycle);
+            $service->forceFill([
+                'status' => 'active',
+                'activated_at' => $service->activated_at ?? now(),
+                'next_due_at' => $service->next_due_at ?? ($cycle ? now()->addMonthsNoOverflow($cycle->months()) : null),
+            ])->save();
+        }
+    }
+
+    /** "Your hosting is ready" for the client: domain, username and nameservers, never the password. */
+    public function hostingReady(Service $service): void
+    {
+        if (! $service->isHosting() || ! $service->hasPanel() || $service->legacy_whmcs_service_id) {
+            return;
+        }
+        try {
+            Mail::to($service->user->email)->send(new HostingReady($service->load('server')));
+        } catch (Throwable $e) {
+            report($e);
         }
     }
 

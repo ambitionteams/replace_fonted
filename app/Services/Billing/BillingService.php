@@ -491,7 +491,9 @@ class BillingService
             ),
             // A VPS / server plan without automation stays pending after payment (owner 2026-12-14): staff build it and
             // activate it with the login details (Admin\ServiceController::loginDetails); billing starts that day.
-            'new_service' => ($s = Service::find($item->service_id)) && $s->status === 'pending'
+            // Web hosting stays pending too until its control panel account exists (owner 2026-12-25): Provisioner::create()
+            // activates it a moment later on an automatic plan, staff do on a manual one.
+            'new_service' => ($s = Service::find($item->service_id)) && $s->status === 'pending' && ! $s->isHosting()
                 && ! ($s->isServer() && ! app(\App\Services\Provisioning\Provisioner::class)->automation($s)) && $s->update([
                 'status' => 'active',
                 'activated_at' => now(),

@@ -2,6 +2,7 @@
 
 namespace App\Services\Registrars;
 
+use App\Mail\DomainPurchased;
 use App\Models\Domain;
 use App\Models\DomainTld;
 use App\Models\Registrar;
@@ -9,6 +10,7 @@ use App\Services\Brand\BrandService;
 use App\Services\Notify\DomainTeamAlerts;
 use App\Support\Audit;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
@@ -213,6 +215,7 @@ class DomainOperations
             'pending_since' => null,
             'sync_error' => null,
         ])->save();
+        $this->purchaseMail($domain, 'register', $years);
         Audit::log('domain.auto_purchased', $domain, ['registrar' => $registrar->module, 'years' => $years, 'nameservers' => $nameservers]);
 
         return [true, 'Your domain is registered and active.'];
@@ -261,6 +264,7 @@ class DomainOperations
     public function markActive(Domain $domain, ?Registrar $registrar, CarbonInterface $expiresAt): void
     {
         $was = $domain->pending_action;
+        $years = max(1, (int) ($domain->pending_years ?: 1));
         $domain->forceFill([
             'status' => 'active',
             'registrar_id' => $registrar?->id,
@@ -271,9 +275,25 @@ class DomainOperations
             'pending_since' => null,
             'sync_error' => null,
         ])->save();
+        if (in_array($was, ['register', 'transfer'], true)) {
+            $this->purchaseMail($domain, $was, $years);
+        }
         Audit::log('domain.marked_active', $domain, [
             'registrar' => $registrar?->module, 'expires_at' => $expiresAt->toDateString(), 'was' => $was,
         ]);
+    }
+
+    /** "Your domain purchase has been successful" to the client, once the paid domain is really active. Not for WHMCS rows. */
+    private function purchaseMail(Domain $domain, string $action, int $years): void
+    {
+        if (! $domain->user?->email || $domain->legacy_whmcs_domain_id) {
+            return;
+        }
+        try {
+            Mail::to($domain->user->email)->queue(new DomainPurchased($domain, $action, $years));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 
     /** Staff renewed at the registrar by hand: extends the expiry by the paid years (or sets the date staff confirmed). */

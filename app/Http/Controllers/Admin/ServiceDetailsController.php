@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\BillingCycle;
 use App\Http\Controllers\Controller;
 use App\Models\HostingPlan;
 use App\Models\Server;
@@ -60,9 +61,11 @@ class ServiceDetailsController extends Controller
             'ip_address' => $data['ip_address'] ?? null,
             'status' => $data['status'],
         ]);
+        $goesLive = $service->isDirty('status') && $service->getOriginal('status') === 'pending' && $data['status'] === 'active';
         if ($service->isDirty('status')) {
             $service->forceFill(match ($data['status']) {
-                'active' => ['suspended_at' => null, 'suspension_reason' => null, 'activated_at' => $service->activated_at ?? now()],
+                'active' => ['suspended_at' => null, 'suspension_reason' => null, 'activated_at' => $service->activated_at ?? now()]
+                    + ($goesLive && ! $service->next_due_at && ($cycle = BillingCycle::tryFrom((string) $service->cycle)) ? ['next_due_at' => now()->addMonthsNoOverflow($cycle->months())] : []),
                 'suspended' => ['suspended_at' => $service->suspended_at ?? now(), 'suspension_reason' => $service->suspension_reason ?: 'Set by staff'],
                 'terminated', 'cancelled' => ['terminated_at' => $service->terminated_at ?? now()],
                 default => [],
@@ -87,6 +90,9 @@ class ServiceDetailsController extends Controller
         $notes = [$changed || $passwordChanged ? 'Service #'.$service->id.' saved.' : 'Nothing changed in the record.'];
         $errors = [];
         $service->load('server');
+        if ($goesLive) {
+            $provisioner->hostingReady($service);
+        }
         if ($pushPackage) {
             try {
                 $provisioner->driver($service->server)->changePackage($service, $data['server_package']);

@@ -15,7 +15,7 @@
             </x-ui.alert>
         @endif
 
-        <form method="POST" action="{{ route('checkout.store') }}" class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]" novalidate>
+        <form method="POST" action="{{ route('checkout.store') }}" class="group/pay mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]" novalidate>
             @csrf
             <div class="space-y-6">
                 <section class="rounded-xl border border-line-sky bg-paper p-6 shadow-[var(--shadow-card)]" aria-labelledby="h-items">
@@ -63,6 +63,10 @@
                                                           autocomplete="email" hint="Used to reset the admin password. Use an address that is not on this domain." />
                                         </div>
                                     </fieldset>
+                                @elseif ($line['type'] === 'plan' && \App\Models\Service::groupNeedsDomain($line['group'] ?? null))
+                                    <x-form.field :name="'plan_domain['.$line['id'].']'" :id="'pd-'.$line['id']" label="Primary domain for this hosting" :value="$hostingDomains[$line['id']] ?? null" required
+                                                  placeholder="yourbusiness.in" autocomplete="off" spellcheck="false" class="mt-3 max-w-md"
+                                                  hint="Your control panel is created for this domain. Use one from this order or one you already own." />
                                 @elseif ($line['type'] === 'plan')
                                     <x-form.field :name="'plan_domain['.$line['id'].']'" :id="'pd-'.$line['id']" label="Domain for this plan (optional)" :value="$suggestedDomain"
                                                   placeholder="yourbusiness.in" autocomplete="off" spellcheck="false" class="mt-3 max-w-sm" />
@@ -94,7 +98,7 @@
                                     <span><span class="block font-semibold text-ink">{{ $gateway->label() }}</span><span class="block text-sm">{{ $gateway->methods() }}</span></span>
                                 </label>
                             @endforeach
-                            <x-wallet-option :can-pay="$walletCanPay" :checked="old('gateway', $gateways ? array_key_first($gateways) : 'wallet') === 'wallet'" />
+                            <x-wallet-option :can-pay="$walletCanPay" :price="$walletTotals['total']" :currency="$currency" :no-tax="$walletTotals['tax'] > 0" :checked="old('gateway', $gateways ? array_key_first($gateways) : 'wallet') === 'wallet'" />
                         </fieldset>
                         @error('gateway')<p class="field-error">{{ $message }}</p>@enderror
                         @if (isset($gateways['test']))
@@ -115,12 +119,23 @@
                             <div class="flex justify-between gap-4"><dt>Items</dt><dd class="text-ink"><x-money :amount="$subtotal" :currency="$currency" /></dd></div>
                             <div class="flex justify-between gap-4 text-emerald-strong"><dt>Promo {{ $promo->code }}</dt><dd>&minus;<x-money :amount="$discount" :currency="$currency" /></dd></div>
                         @endif
+                    </dl>
+                    {{-- Paying online: price + GST. Paying from the wallet: the price only. The chosen payment method shows its own totals. --}}
+                    <dl @class(['mt-2.5 space-y-2.5 text-sm', 'group-has-[[value=wallet]:checked]/pay:hidden' => $walletTotals['tax'] > 0]) data-totals="online">
                         <div class="flex justify-between gap-4"><dt>Subtotal</dt><dd class="text-ink"><x-money :amount="$totals['subtotal']" :currency="$currency" /></dd></div>
                         @foreach ($taxLines as [$label, $amount])
                             <div class="flex justify-between gap-4"><dt>{{ $label }}</dt><dd class="text-ink"><x-money :amount="$amount" :currency="$currency" /></dd></div>
                         @endforeach
                         <div class="flex justify-between gap-4 border-t border-line-sky pt-3 text-lg font-bold text-ink"><dt>Total</dt><dd><x-money :amount="$totals['total']" :currency="$currency" /></dd></div>
                     </dl>
+                    @if ($walletTotals['tax'] > 0)
+                        <dl class="mt-2.5 hidden space-y-2.5 text-sm group-has-[[value=wallet]:checked]/pay:block" data-totals="wallet">
+                            <div class="flex justify-between gap-4"><dt>Subtotal</dt><dd class="text-ink"><x-money :amount="$walletTotals['total']" :currency="$currency" /></dd></div>
+                            <div class="flex justify-between gap-4 text-emerald-strong"><dt>Extra GST</dt><dd class="font-semibold">None</dd></div>
+                            <div class="flex justify-between gap-4 border-t border-line-sky pt-3 text-lg font-bold text-ink"><dt>Total from wallet</dt><dd><x-money :amount="$walletTotals['total']" :currency="$currency" /></dd></div>
+                            <div class="text-xs"><dt class="sr-only">GST</dt><dd>Your invoice shows the GST inside this price: @foreach ($walletTaxLines as [$label, $amount]){{ $label }} <x-money :amount="$amount" :currency="$currency" />{{ $loop->last ? '.' : ', ' }}@endforeach</dd></div>
+                        </dl>
+                    @endif
                     @if ($promo && $promoError)
                         <p class="mt-3 text-sm font-medium text-amber-strong">{{ $promo->code }}: {{ $promoError }} It won't be applied. <a href="{{ route('cart.index') }}" class="underline underline-offset-2">Change it in your cart</a>.</p>
                     @endif

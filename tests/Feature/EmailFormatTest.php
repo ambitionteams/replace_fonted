@@ -74,7 +74,7 @@ class EmailFormatTest extends TestCase
         EmailVerification::set(false);
         $this->post(route('register.store'), [
             'account_type' => 'personal', 'name' => 'Ravi Kumar', 'email' => 'ravi@example.in', 'phone_country' => 'IN', 'phone' => '98200 11111',
-            'password' => 'monsoon26', 'password_confirmation' => 'monsoon26',
+            'password' => 'monsoon26rain', 'password_confirmation' => 'monsoon26rain',
         ])->assertRedirect();
         $this->assertAuthenticated();
         Mail::assertSent(WelcomeMail::class, fn ($m) => $m->hasTo('ravi@example.in') && str_contains($m->mailBody, 'Hi Ravi Kumar'));

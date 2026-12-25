@@ -40,8 +40,9 @@
                 <x-ui.card.content class="pt-6">
                     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
                         <x-ui.field name="current_password" label="Current password" type="password" autocomplete="current-password" bag="password" required class="sm:col-span-2 sm:max-w-[calc(50%-0.625rem)]" />
-                        <x-ui.field name="password" label="New password" type="password" autocomplete="new-password" bag="password" id="f-new-password" hint="10+ characters, letters and numbers." required />
+                        <x-ui.field name="password" label="New password" type="password" autocomplete="new-password" bag="password" id="f-new-password" aria-describedby="f-new-password-rules" required />
                         <x-ui.field name="password_confirmation" label="Confirm new password" type="password" autocomplete="new-password" bag="password" required />
+                        <x-password-checklist for="f-new-password" class="sm:col-span-2" />
                     </div>
                 </x-ui.card.content>
                 <x-ui.card.footer class="justify-end">
@@ -86,8 +87,4 @@
     </aside>
 </div>
 
-<x-ui.dialog.confirm id="regen-pin" :title="$user->support_pin ? 'Create a new support PIN?' : 'Create a support PIN?'" :action="route('dashboard.account.pin')"
-                     :variant="$user->support_pin ? 'destructive' : 'primary'" icon="refresh-cw" :confirm="$user->support_pin ? 'Regenerate PIN' : 'Create PIN'">
-    @if ($user->support_pin)The old PIN stops working straight away. Use the new one the next time you call or message us.@else We'll create a PIN you can quote on call or WhatsApp so our team can verify you.@endif
-</x-ui.dialog.confirm>
 @endsection

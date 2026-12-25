@@ -106,7 +106,7 @@ class CurrencyTest extends BillingTestCase
         $eur = app(PricingService::class)->quote('shared-plus', 'annually', 'EUR');
 
         $this->get(route('checkout'))->assertOk()->assertSee('IGST 0% (export of services)')->assertSee('Stripe');
-        $this->post(route('checkout.store'), ['gateway' => 'stripe', 'terms' => '1'])
+        $this->post(route('checkout.store'), ['gateway' => 'stripe', 'terms' => '1', 'plan_domain' => $this->planDomains()])
             ->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_1');
 
         $invoice = Invoice::sole();
@@ -122,7 +122,7 @@ class CurrencyTest extends BillingTestCase
         $this->withPlanInCart(User::factory()->billedAbroad('FR')->create());
 
         $this->get(route('checkout'))->assertOk()->assertSee('Billed in USD');
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
 
         $this->assertSame(['USD', 'export'], [Invoice::sole()->currency, Invoice::sole()->tax_type]);
     }
@@ -133,7 +133,7 @@ class CurrencyTest extends BillingTestCase
         $this->withPlanInCart(User::factory()->billedIn('07')->create());
 
         $this->get(route('checkout'))->assertOk()->assertSee('Billed in INR');
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
 
         $invoice = Invoice::sole();
         $this->assertSame(['INR', 'inter'], [$invoice->currency, $invoice->tax_type]);

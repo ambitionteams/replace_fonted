@@ -14,7 +14,9 @@
     $error = $errors->getBag($bag)->first($key);
     $described = $error ? $id.'-error' : ($hint ? $id.'-hint' : null);
     $current = $type === 'password' ? null : old($key, $value);
-    $control = $attributes->except('class')->merge(array_filter([
+    // An aria-describedby from the page (e.g. the password rules) is kept next to our own hint or error.
+    $described = trim($attributes->get('aria-describedby', '').' '.$described) ?: null;
+    $control = $attributes->except(['class', 'aria-describedby'])->merge(array_filter([
         'id' => $id, 'name' => $name, 'aria-invalid' => $error ? 'true' : null, 'aria-describedby' => $described,
         'required' => $required ?: null, 'placeholder' => $placeholder,
     ], fn ($v) => $v !== null))->class($inputClass);

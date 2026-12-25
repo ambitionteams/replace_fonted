@@ -47,7 +47,7 @@ class DomainBuyingAndHostingTest extends BillingTestCase
     private function buyDomain(User $user): Domain
     {
         $this->actingAs($user)->post(route('cart.add'), ['type' => 'domain', 'domain' => 'myshop.in', 'action' => 'register']);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasNoErrors();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasNoErrors();
         $this->post(route('invoices.test.complete', Invoice::latest('id')->first()), ['outcome' => 'success']);
 
         return Domain::sole();

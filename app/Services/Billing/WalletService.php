@@ -15,17 +15,33 @@ use RuntimeException;
 /**
  * Client wallet (WHMCS "credit balance"). Funds come in only through staff (`/admin/clients/{user}`) after the sales team
  * has received the money, always with the payment's transaction ID; a top-up is an advance, not a sale, so it carries no
- * GST. GST is charged on the invoice the wallet later pays. Every change locks the user row and writes a ledger line
+ * GST. Paying from the wallet costs the price before tax (owner 2026-12-25): a ₹675 domain takes ₹675, never ₹675 + 18%.
+ * The tax invoice stays complete: its GST is then inside the amount paid (applyWalletPrice()). Every change locks the user row and writes a ledger line
  * with the balance after it, so the balance always equals the sum of the ledger.
  */
 class WalletService
 {
-    public function __construct(private readonly BillingService $billing) {}
+    public function __construct(private readonly BillingService $billing, private readonly TaxCalculator $tax) {}
 
     /** True when the wallet holds at least $amount in $currency. */
     public function canPay(User $user, float $amount, string $currency): bool
     {
         return $amount > 0 && $user->wallet_currency === strtoupper($currency) && round((float) $user->wallet_balance - $amount, 2) >= 0;
+    }
+
+    /** What $invoice costs from the wallet: the amount before tax (a combined payment: the sum of its invoices). */
+    public function priceOf(Invoice $invoice): float
+    {
+        if (! $invoice->isMassPay()) {
+            return $invoice->taxTotal() > 0 ? round((float) $invoice->subtotal, 2) : round((float) $invoice->total, 2);
+        }
+        $sum = 0.0;
+        foreach ($invoice->items as $item) {
+            $inner = Invoice::find($item->meta['invoice_id'] ?? 0);
+            $sum += $inner && $inner->status === 'unpaid' ? $this->priceOf($inner) : (float) $item->amount;
+        }
+
+        return round($sum, 2);
     }
 
     /**
@@ -90,7 +106,7 @@ class WalletService
 
     /**
      * Pays an unpaid invoice in full from the wallet: debit + BillingService::markPaid() in one transaction, so the
-     * debit rolls back if the invoice cannot be marked paid. The invoice keeps its GST; the payment gateway is "wallet".
+     * debit rolls back if the invoice cannot be marked paid. The invoice is first moved to its wallet price.
      */
     public function payInvoice(Invoice $invoice): Invoice
     {
@@ -99,6 +115,7 @@ class WalletService
             if ($invoice->status !== 'unpaid') {
                 throw ValidationException::withMessages(['gateway' => 'This invoice is not waiting for payment.']);
             }
+            $this->applyWalletPrice($invoice);
             $total = (float) $invoice->total;
             $line = $this->write($invoice->user, 'debit', 'invoice', $total, $invoice->currency, ['invoice_id' => $invoice->id, 'note' => 'Invoice '.$invoice->displayNumber()]);
 
@@ -111,6 +128,39 @@ class WalletService
 
             return $paid;
         });
+    }
+
+    /**
+     * Rewrites an unpaid invoice so its total is the wallet price with GST inside it: ₹675 + 18% becomes ₹572.03 + ₹102.97.
+     * The difference is a negative "discount" line, so the lines still add up to the taxable value. Runs inside payInvoice().
+     */
+    private function applyWalletPrice(Invoice $invoice): void
+    {
+        if ($invoice->isMassPay()) {
+            foreach ($invoice->items as $item) {
+                $inner = Invoice::lockForUpdate()->find($item->meta['invoice_id'] ?? 0);
+                if ($inner && $inner->status === 'unpaid' && ! $inner->isMassPay()) {
+                    $this->applyWalletPrice($inner);
+                    $item->update(['amount' => $inner->total]);
+                }
+            }
+            $sum = round((float) $invoice->items->sum('amount'), 2);
+            $invoice->update(['subtotal' => $sum, 'total' => $sum]);
+
+            return;
+        }
+        if ($invoice->taxTotal() <= 0) {
+            return; // export or untaxed: the price is the same either way
+        }
+        $price = $this->priceOf($invoice);
+        $t = $this->tax->inclusive($price, ['type' => $invoice->tax_type, 'rate' => (float) $invoice->tax_rate, 'place_of_supply' => (string) $invoice->place_of_supply]);
+        $invoice->items()->create([
+            'kind' => 'discount', 'sac' => config('billing.sac'), 'amount' => -round($price - $t['subtotal'], 2),
+            'description' => 'Wallet price: GST is included in the amount', 'meta' => ['wallet_price' => true],
+        ]);
+        $invoice->update(['subtotal' => $t['subtotal'], 'cgst' => $t['cgst'], 'sgst' => $t['sgst'], 'igst' => $t['igst'], 'total' => $t['total']]);
+        $invoice->unsetRelation('items');
+        $invoice->order?->update(['total' => $t['total']]);
     }
 
     private function write(User $client, string $type, string $source, float $amount, string $currency, array $attrs): WalletTransaction

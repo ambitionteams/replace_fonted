@@ -163,7 +163,7 @@ class DomainBlueprintTest extends BillingTestCase
     private function buyDomain(User $user): Domain
     {
         $this->actingAs($user)->post(route('cart.add'), ['type' => 'domain', 'domain' => 'myshop.in', 'action' => 'register']);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasNoErrors();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasNoErrors();
         $this->post(route('invoices.test.complete', Invoice::latest('id')->first()), ['outcome' => 'success']);
 
         return Domain::sole();
@@ -237,7 +237,7 @@ class DomainBlueprintTest extends BillingTestCase
 
         $this->actingAs(User::factory()->billedIn('29')->create())
             ->post(route('cart.add'), ['type' => 'domain', 'domain' => 'mybrand.in', 'action' => 'transfer', 'epp_code' => 'Ab3#xYz9!']);
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasNoErrors();
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasNoErrors();
         $this->post(route('invoices.test.complete', Invoice::latest('id')->first()), ['outcome' => 'success']);
 
         Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'namecheap'));

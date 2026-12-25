@@ -35,4 +35,12 @@ abstract class TestCase extends BaseTestCase
     {
         app(\App\Services\Dns\NsLookup::class)->answer = collect($domain->expectedNameservers())->map(fn ($n) => strtolower(rtrim($n, '.')))->sort()->values()->all();
     }
+
+    /** The primary domains the checkout asks for: one per hosting / email plan in the session cart. @return array<string, string> */
+    protected function planDomains(string $first = 'myshop.in'): array
+    {
+        $ids = collect(session('cart.items', []))->filter(fn ($i) => ($i['type'] ?? null) === 'plan')->keys();
+
+        return $ids->mapWithKeys(fn ($id, $n) => [(string) $id => $n ? "site{$n}-".$first : $first])->all();
+    }
 }

@@ -48,7 +48,7 @@ class OrderAlertsTest extends BillingTestCase
     private function order(bool $withDomain = false, bool $pay = true): Order
     {
         $user = $this->withPlanInCart(User::factory()->billedIn('29')->create(['name' => 'Asha <Rao>']));
-        $planDomain = [];
+        $planDomain = $this->planDomains('ownsite.in');
         if ($withDomain) {
             $this->post(route('cart.add'), ['type' => 'domain', 'domain' => 'myshop.in', 'action' => 'register']);
             $planDomain = [collect(session('cart.items'))->search(fn ($item) => ($item['type'] ?? null) === 'plan') => 'myshop.in'];
@@ -137,7 +137,7 @@ class OrderAlertsTest extends BillingTestCase
         $this->artisan('orders:remind-pending')->assertSuccessful();
         $this->assertSame($afterPayment + 2, $sent());
 
-        $service->forceFill(['provisioning_error' => null])->save(); // staff fixed it: active
+        $service->forceFill(['provisioning_error' => null, 'status' => 'active'])->save(); // staff fixed it: active
         $this->travel(40)->minutes();
         $this->artisan('orders:remind-pending')->assertSuccessful();
         $this->assertSame($afterPayment + 2, $sent(), 'stops once everything is active');

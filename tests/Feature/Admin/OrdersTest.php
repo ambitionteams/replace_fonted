@@ -247,7 +247,7 @@ class OrdersTest extends BillingTestCase
 
         $this->actingAs($this->admin())->post(route('admin.orders.store'), [
             'user_id' => $client->id,
-            'products' => [['slug' => 'shared-plus', 'cycle' => 'annually']],
+            'products' => [['slug' => 'shared-plus', 'cycle' => 'annually', 'domain' => 'clientsite.in']],
             'promo_code' => 'SAVE10', 'payment' => 'invoice',
         ])->assertSessionHasNoErrors();
 
@@ -271,7 +271,7 @@ class OrdersTest extends BillingTestCase
 
         $this->actingAs($this->admin())->post(route('admin.orders.store'), [
             'user_id' => $client->id,
-            'products' => [['slug' => 'shared-plus', 'cycle' => 'annually', 'override' => '999']],
+            'products' => [['slug' => 'shared-plus', 'cycle' => 'annually', 'domain' => 'clientsite.in', 'override' => '999']],
             'payment' => 'invoice',
         ])->assertSessionHasNoErrors();
 
@@ -289,6 +289,7 @@ class OrdersTest extends BillingTestCase
     {
         $client = User::factory()->billedIn()->create();
         $admin = $this->admin();
+        $quote = $this->pricing()->quote('shared-plus', 'annually', 'INR');
         app(WalletService::class)->topUp($client, $admin, 50000, 'INR', 'upi', 'UTR-ORDER-1');
 
         $this->actingAs($admin)->post(route('admin.orders.store'), [
@@ -302,12 +303,19 @@ class OrdersTest extends BillingTestCase
         $this->assertTrue($invoice->payments()->where('gateway', 'wallet')->where('status', 'captured')->exists());
         $this->assertEquals(round(50000 - (float) $invoice->total, 2), (float) $client->fresh()->wallet_balance);
         $this->assertSame('active', $invoice->order->fresh()->status); // accepted
-        $this->assertSame('active', Service::first()->status);
+        // The plan has no automatic set-up: hosting waits for its account, and staff are told what to do.
+        $this->assertSame('pending', Service::first()->status);
+        $this->assertEquals((float) $quote['price'] + (float) $quote['setup'], (float) $invoice->total); // wallet: no GST on top
+
+        // Hosting without a primary domain is refused.
+        $this->post(route('admin.orders.store'), [
+            'user_id' => $client->id, 'products' => [['slug' => 'shared-plus', 'cycle' => 'annually']], 'payment' => 'invoice',
+        ])->assertSessionHasErrors('products.0.domain');
 
         // Not enough in the wallet: refused before anything is created.
         $poor = User::factory()->billedIn()->create();
         $this->post(route('admin.orders.store'), [
-            'user_id' => $poor->id, 'products' => [['slug' => 'shared-plus', 'cycle' => 'annually']], 'payment' => 'wallet',
+            'user_id' => $poor->id, 'products' => [['slug' => 'shared-plus', 'cycle' => 'annually', 'domain' => 'clientsite.in']], 'payment' => 'wallet',
         ])->assertSessionHasErrors('payment');
         $this->assertSame(0, Order::where('user_id', $poor->id)->count());
     }
@@ -317,7 +325,7 @@ class OrdersTest extends BillingTestCase
         $client = User::factory()->billedIn()->create();
         $role = StaffRole::create(['slug' => 'order-desk', 'name' => 'Order desk', 'permissions' => ['orders.view', 'orders.manage', 'clients.view']]);
         $desk = User::factory()->create(['role' => 'staff', 'staff_role_id' => $role->id]);
-        $line = ['user_id' => $client->id, 'products' => [['slug' => 'shared-plus', 'cycle' => 'annually']]];
+        $line = ['user_id' => $client->id, 'products' => [['slug' => 'shared-plus', 'cycle' => 'annually', 'domain' => 'clientsite.in']]];
 
         $this->actingAs($desk)->post(route('admin.orders.store'), $line + ['payment' => 'paid', 'method' => 'bank', 'reference' => 'UTR1'])->assertForbidden();
 

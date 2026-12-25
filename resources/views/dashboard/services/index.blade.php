@@ -34,7 +34,7 @@
                         <p class="mt-0.5 truncate text-sm">{{ $service->domain ?: 'No domain set' }} · billed every {{ $service->cycleLabel() }}</p>
                         @if ($plan && $plan['specs'])
                             <p class="mt-2 flex flex-wrap gap-1.5">
-                                @foreach (array_slice(array_values($plan['specs']), 0, 4) as $spec)<x-ui.badge variant="muted">{{ $spec }}</x-ui.badge>@endforeach
+                                @foreach (array_slice($plan['specs'], 0, 4, true) as $key => $spec)<x-ui.badge variant="muted">{{ $spec }} <span class="font-normal">{{ strtolower(config('ambition.spec_labels')[$key] ?? $key) }}</span></x-ui.badge>@endforeach
                             </p>
                         @endif
                     </div>

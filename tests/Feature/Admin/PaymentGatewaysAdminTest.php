@@ -144,7 +144,7 @@ class PaymentGatewaysAdminTest extends BillingTestCase
 
         $client = User::factory()->billedAbroad()->create();
         $this->withPlanInCart($client);
-        $this->post(route('checkout.store'), ['gateway' => 'dodo', 'terms' => '1'])
+        $this->post(route('checkout.store'), ['gateway' => 'dodo', 'terms' => '1', 'plan_domain' => $this->planDomains()])
             ->assertRedirect('https://checkout.dodopayments.com/session/cks_dodo_123');
 
         $invoice = Invoice::sole();
@@ -186,7 +186,7 @@ class PaymentGatewaysAdminTest extends BillingTestCase
         $this->call('POST', route('webhooks.dodo'), [], [], [], $validHeaders, $payload)->assertOk();
 
         $this->assertTrue($invoice->fresh()->isPaid());
-        $this->assertSame('active', Service::sole()->status);
+        $this->assertSame('pending', Service::sole()->status); // paid hosting waits for its control panel account
         $this->assertSame(1, Payment::where(['gateway' => 'dodo', 'status' => 'captured'])->count());
     }
 
@@ -205,7 +205,7 @@ class PaymentGatewaysAdminTest extends BillingTestCase
 
         $client = User::factory()->billedIn()->create();
         $this->withPlanInCart($client);
-        $this->post(route('checkout.store'), ['gateway' => 'dodo', 'terms' => '1'])
+        $this->post(route('checkout.store'), ['gateway' => 'dodo', 'terms' => '1', 'plan_domain' => $this->planDomains()])
             ->assertRedirect('https://test.checkout.dodopayments.com/cks_ret_1');
 
         $invoice = Invoice::sole();
@@ -244,7 +244,7 @@ class PaymentGatewaysAdminTest extends BillingTestCase
 
         $this->get(route('checkout'))->assertOk()->assertSee('NEFT / IMPS / UPI Transfer');
 
-        $response = $this->post(route('checkout.store'), ['gateway' => 'offline', 'terms' => '1']);
+        $response = $this->post(route('checkout.store'), ['gateway' => 'offline', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
         $invoice = Invoice::sole();
 
         $response->assertRedirect(route('dashboard.invoices.show', $invoice));

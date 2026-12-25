@@ -45,6 +45,28 @@ class Service extends Model
     /** Groups listed under "VPS & Cloud Servers" in the client area. */
     public const SERVER_GROUPS = ['vps', 'agent', 'cloud'];
 
+    /**
+     * Web hosting: one control panel account (cPanel / DirectAdmin) for one primary domain. The order must name that
+     * domain, and the service turns active only when the account exists (owner 2026-12-25).
+     */
+    public const HOSTING_GROUPS = ['shared', 'unlimited', 'wordpress', 'cloud', 'agency', 'reseller'];
+
+    public static function groupNeedsDomain(?string $group): bool
+    {
+        return in_array($group, self::HOSTING_GROUPS, true);
+    }
+
+    public function isHosting(): bool
+    {
+        return self::groupNeedsDomain($this->group);
+    }
+
+    /** Nameservers of the server this account is on (Admin > Servers), else our default ones. @return list<string> */
+    public function panelNameservers(): array
+    {
+        return array_values(array_filter((array) ($this->server?->nameservers ?: config('billing.nameservers'))));
+    }
+
     /** Groups whose plans are a VPS (a management plan, group vps-managed, can run on any of them). */
     public const VPS_GROUPS = ['vps', 'agent'];
 

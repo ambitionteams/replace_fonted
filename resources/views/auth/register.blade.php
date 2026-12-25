@@ -52,8 +52,9 @@
         </div>
 
         <div class="grid items-start gap-5 sm:grid-cols-2">
-            <x-ui.field name="password" label="Create a password" type="password" autocomplete="new-password" hint="8+ characters, letters and numbers." required />
+            <x-ui.field name="password" label="Create a password" type="password" autocomplete="new-password" aria-describedby="f-password-rules" required />
             <x-ui.field name="password_confirmation" label="Confirm password" type="password" autocomplete="new-password" required />
+            <x-password-checklist for="f-password" class="sm:col-span-2" />
         </div>
 
         <x-ui.button variant="primary" size="lg" icon="user-round-plus" class="w-full">Create account</x-ui.button>

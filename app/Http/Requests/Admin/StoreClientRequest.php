@@ -3,8 +3,8 @@
 namespace App\Http\Requests\Admin;
 
 use App\Http\Requests\BillingDetailsRequest;
+use App\Support\PasswordRules;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 /**
  * "Add new client" in the admin (owner 2026-12-16): the billing address a GST invoice needs (BillingDetailsRequest)
@@ -26,7 +26,7 @@ class StoreClientRequest extends BillingDetailsRequest
         ]) + [
             'account_type' => ['required', Rule::in(['personal', 'business'])],
             'email' => ['required', 'string', 'email', 'max:190', 'unique:users,email'],
-            'password' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
+            'password' => ['nullable', 'string', PasswordRules::account()],
             'welcome' => ['boolean'],
             'then' => ['nullable', Rule::in(['order'])],
         ];

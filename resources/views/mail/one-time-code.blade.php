@@ -1,6 +1,6 @@
+@if ($purpose === 'transfer_in')
 Hello {{ $user->name }},
 
-@if ($purpose === 'transfer_in')
 {{ $context['from'] ?? 'Another client' }} wants to move this into your {{ config('ambition.brand') }} account:
 
 {{ $context['label'] ?? '' }}
@@ -13,11 +13,13 @@ The code works for {{ $ttl }} minutes. When they enter it, the service or domain
 
 If you do not know this person or do not want it, ignore this email: nothing moves without this code. Our team will never ask you for it.
 @else
-Your {{ config('ambition.brand') }} {{ $what }} code is:
+Here is your {{ config('ambition.brand') }} {{ $what }} code:
 
 {{ $code }}
 
-The code works for {{ $ttl }} minutes. Never share it with anyone: our team will never ask you for it.
+This code is valid for {{ $ttl }} minutes and can only be used once.
+
+Please don't share this code with anyone: we will never ask for it on the phone or by email.
 
 @if ($purpose === 'password_reset')
 Enter it on the "Choose a new password" page. If you did not ask to reset your password, ignore this email: your password stays the same.

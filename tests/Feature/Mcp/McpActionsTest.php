@@ -21,7 +21,7 @@ class McpActionsTest extends BillingTestCase
 {
     private function client(): User
     {
-        return User::factory()->billedIn('29')->create(['role' => 'client']);
+        return User::factory()->billedIn('29')->create(['city' => 'Mysuru', 'postcode' => '570001', 'role' => 'client']);
     }
 
     private function tokenFor(User $user, array $scopes = []): string
@@ -153,9 +153,9 @@ class McpActionsTest extends BillingTestCase
 
         $token = $this->tokenFor($user, ['details']);
         $this->assertTrue($this->tool($token, 'update_billing_details', ['postcode' => 'abc'])['isError']); // same rules as the account page
-        $result = $this->tool($token, 'update_billing_details', ['city' => 'Pune', 'email' => 'thief@example.com']);
+        $result = $this->tool($token, 'update_billing_details', ['city' => 'Hassan', 'email' => 'thief@example.com']);
         $this->assertFalse($result['isError'], json_encode($result));
-        $this->assertSame('Pune', $user->fresh()->city);
+        $this->assertSame('Hassan', $user->fresh()->city);
         $this->assertSame($email, $user->fresh()->email);
     }
 

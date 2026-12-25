@@ -63,7 +63,7 @@ class LogSentEmail
     private function redact(string $subject, string $body): string
     {
         $lower = strtolower($subject);
-        if (str_contains($lower, 'verification code') || str_contains($lower, 'login code') || str_contains($lower, 'otp')) {
+        if (str_contains($lower, ' code') || str_contains($lower, 'otp')) { // every one-time code: sign-up, login, transfer, password reset
             return (string) preg_replace('/\b\d{6}\b/', '[redacted]', $body);
         }
         if (str_contains($lower, 'password')) {

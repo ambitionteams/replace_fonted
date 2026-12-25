@@ -27,8 +27,11 @@ class FormatOutgoingEmail
         if ($text === '') {
             return;
         }
+        // The headline of the HTML part travels as a header from the mailable (App\Mail\Concerns\HasTitle), never to the recipient.
+        $title = (string) ($message->getHeaders()->get('X-Mail-Title')?->getBody() ?? '');
+        $message->getHeaders()->remove('X-Mail-Title');
         $text = MailHtml::stripUrls($text);
         $message->text($text, 'utf-8');
-        $message->html(MailHtml::fromText($text, (string) $message->getSubject()), 'utf-8');
+        $message->html(MailHtml::fromText($text, (string) $message->getSubject(), MailHtml::stripUrls($title)), 'utf-8');
     }
 }

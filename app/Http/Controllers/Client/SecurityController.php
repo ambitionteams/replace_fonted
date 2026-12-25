@@ -106,7 +106,7 @@ class SecurityController extends Controller
     {
         $data = $request->validateWithBag('password', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'confirmed', \Illuminate\Validation\Rules\Password::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', \App\Support\PasswordRules::account()],
         ]);
         $request->user()->update(['password' => $data['password']]);
         Audit::log('account.password_changed', $request->user());
