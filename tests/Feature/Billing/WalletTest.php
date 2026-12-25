@@ -8,7 +8,7 @@ use App\Models\WalletTransaction;
 use App\Services\Billing\WalletService;
 use App\Services\Pricing\PricingService;
 
-/** Wallet: staff add funds with a transaction ID (no GST), clients pay checkout and invoices from it (the price only: GST is inside it). */
+/** Wallet: staff add funds with a transaction ID (no GST), clients pay checkout and invoices from it (the price only, no GST on the invoice). */
 class WalletTest extends BillingTestCase
 {
     private function staff(string $role = 'billing'): User
@@ -66,7 +66,7 @@ class WalletTest extends BillingTestCase
             ->assertSee('https://wa.me/918690909188?text=', false)->assertSee('No GST is added on top');
     }
 
-    public function test_checkout_pays_only_the_price_from_the_wallet_with_the_gst_inside_the_invoice(): void
+    public function test_checkout_pays_only_the_price_from_the_wallet_without_gst(): void
     {
         $client = User::factory()->billedIn('27')->create();
         $this->fund($client, 10000);
@@ -80,7 +80,7 @@ class WalletTest extends BillingTestCase
         $invoice = Invoice::sole();
         $this->assertSame('paid', $invoice->status);
         $this->assertEquals($total, (float) $invoice->total);
-        $this->assertEqualsWithDelta($price / 1.18 * 0.09, (float) $invoice->cgst, 0.01);
+        $this->assertEquals(0.0, $invoice->taxTotal()); // and no GST on the invoice
         $this->assertEqualsWithDelta($total, (float) $invoice->subtotal + (float) $invoice->cgst + (float) $invoice->sgst, 0.001);
         $this->assertSame('wallet', $invoice->payments()->value('gateway'));
         $this->assertEquals(round(10000 - $total, 2), (float) $client->fresh()->wallet_balance);

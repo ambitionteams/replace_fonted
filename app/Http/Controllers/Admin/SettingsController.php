@@ -27,6 +27,7 @@ class SettingsController extends Controller
             'alerts' => app(\App\Services\Notify\NotifySettings::class)->form(), // order alerts (token never included)
             'smtp' => app(\App\Services\Mail\MailSettings::class)->form(), // outgoing email (password never included)
             'emailVerification' => \App\Support\EmailVerification::required(),
+            'nextOrderNumber' => \App\Support\OrderNumber::preview(),
             'mcp' => [
                 'enabled' => \App\Support\Mcp::enabled(),
                 'actions' => \App\Support\Mcp::actionsEnabled(),
@@ -86,6 +87,24 @@ class SettingsController extends Controller
         Audit::log('settings.mcp_revoke_all', null, ['tokens' => $count]);
 
         return redirect()->to(route('admin.settings').'#mcp')->with('status', "Disconnected {$count} AI connections. Clients must connect again.");
+    }
+
+    /** The number the next order starts from, with or without text in front (owner 2026-12-25). Older orders keep theirs. */
+    public function orderNumber(Request $request): RedirectResponse
+    {
+        $data = validator(['order_number' => trim((string) (is_string($request->input('order_number')) ? $request->input('order_number') : ''))], [
+            'order_number' => ['required', 'regex:'.\App\Support\OrderNumber::PATTERN, 'not_regex:/\d{10,}$/', \Illuminate\Validation\Rule::unique('orders', 'number')],
+        ], [
+            'order_number.required' => 'Enter a number, or text and a number, like AH-1001.',
+            'order_number.regex' => 'Use up to 20 letters, digits, - _ / . or #, without spaces. Example: AH-1001.',
+            'order_number.not_regex' => 'The number at the end can have at most 9 digits.',
+            'order_number.unique' => 'An order already has this number. Choose another start.',
+        ])->validateWithBag('orderNumber');
+        $from = \App\Support\OrderNumber::preview();
+        $next = \App\Support\OrderNumber::set($data['order_number']);
+        Audit::log('settings.order_number', null, ['from' => $from, 'to' => $next]);
+
+        return redirect()->to(route('admin.settings').'#order-number')->with('status', 'Saved. The next order gets the number '.$next.'.');
     }
 
     /** Sign-up email code on/off (keep it off until SMTP is set up). */

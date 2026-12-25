@@ -217,7 +217,7 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         HostingPlan::where('slug', 'shared-plus')->update(['server_module' => 'cpanel', 'server_package' => 'ah_business']);
         $empty = Server::create(['name' => 'Empty', 'module' => 'cpanel', 'hostname' => 'web1.example.net', 'username' => 'root', 'credentials' => 'T1', 'is_active' => true]);
         $pinned = Server::create(['name' => 'Pinned', 'module' => 'cpanel', 'hostname' => 'web2.example.net', 'username' => 'root', 'credentials' => 'T2', 'is_active' => true]);
-        Http::fake(['*/json-api/createacct*' => Http::response(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => []]), '*' => Http::response('', 404)]);
+        Http::fake(['*/json-api/createacct*' => Http::response(['metadata' => ['result' => 1, 'reason' => 'OK'], 'data' => []]), '*/domain/myshop.in' => Http::response(['ldhName' => 'myshop.in']), '*' => Http::response('', 404)]);
 
         // Admin assigns the server on the plan page (Products & pricing > plan > Set-up).
         $plan = HostingPlan::where('slug', 'shared-plus')->firstOrFail();
@@ -271,11 +271,11 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         // Weak, mismatched or username-containing passwords are refused before WHM is called.
         $this->post(route('dashboard.services.panel-password', $service), ['password' => 'short', 'password_confirmation' => 'short'])
             ->assertSessionHasErrors('password', null, 'panelPassword');
-        $this->post(route('dashboard.services.panel-password', $service), ['password' => 'Myshop12345678', 'password_confirmation' => 'Myshop12345678'])
+        $this->post(route('dashboard.services.panel-password', $service), ['password' => 'Myshop#12345678', 'password_confirmation' => 'Myshop#12345678'])
             ->assertSessionHasErrors('password', null, 'panelPassword');
         Http::assertNothingSent();
 
-        $new = 'BlueRiver2026Sun';
+        $new = 'BlueRiver#2026Sun';
         $this->post(route('dashboard.services.panel-password', $service), ['password' => $new, 'password_confirmation' => $new])
             ->assertSessionHas('status')->assertSessionMissing('_old_input.password');
 

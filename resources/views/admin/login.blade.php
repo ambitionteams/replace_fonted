@@ -68,10 +68,7 @@
                             <x-lucide name="key-round" class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-soft" />
                             <input id="s-password" name="password" type="password" autocomplete="current-password" required class="h-10.5 w-full min-w-0 rounded-lg border border-input bg-paper px-9 text-sm text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 aria-invalid:border-danger aria-invalid:ring-[3px] aria-invalid:ring-danger/15"
                                    @error('password') aria-invalid="true" aria-describedby="s-password-error" @enderror>
-                            <button type="button" data-reveal="s-password" aria-label="Show password" aria-pressed="false"
-                                    class="absolute right-1 top-1/2 grid size-8.5 -translate-y-1/2 place-items-center rounded-md text-ink-soft hover:bg-ice hover:text-ink focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30">
-                                <x-lucide name="eye" class="size-4" />
-                            </button>
+                            <x-password-reveal for="s-password" />
                         </div>
                         @error('password')<p id="s-password-error" class="mt-2 flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
                     </div>
@@ -89,14 +86,5 @@
         <p class="text-center text-sm">&copy; {{ date('Y') }} {{ config('ambition.legal_name') ?: config('ambition.brand') }}. Need access? Ask an admin to give your account a staff role.</p>
     </section>
 </main>
-<script>
-    document.querySelectorAll('[data-reveal]').forEach((b) => b.addEventListener('click', () => {
-        const input = document.getElementById(b.dataset.reveal);
-        const show = input.type === 'password';
-        input.type = show ? 'text' : 'password';
-        b.setAttribute('aria-pressed', String(show));
-        b.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-    }));
-</script>
 </body>
 </html>

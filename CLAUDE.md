@@ -78,23 +78,30 @@ nullable `legacy_whmcs_*` column used by that importer.
   with `balance_after` + `Audit::log`). Funds come in only through billing staff at `/admin/clients/{user}#wallet` after the sales team
   takes payment (WhatsApp / UPI / bank); a top-up **requires a transaction ID, unique across top-ups**, and carries **no GST** (an advance,
   not a sale). Clients pay checkout or an unpaid invoice with `gateway=wallet` (full amount only); `payInvoice()` debits and calls
-  `markPaid(..., 'wallet', 'WALLET-{line id}')` in one transaction, so GST stays on the invoice. One currency per wallet.
+  `markPaid(..., 'wallet', 'WALLET-{line id}')` in one transaction, in one step with the wallet price below. One currency per wallet.
 - **Management plans need a VPS:** `vps-managed` is an add-on (cPanel & WHM + server team), never a server. `Cart::needsServer()`
   blocks checkout until the cart has a `vps` plan or the client already owns a VPS service.
 - **Paying from the wallet costs the price only, no 18% on top (owner 2026-12-25):** Razorpay and the other gateways charge price + GST; the wallet charges the pre-tax price
-  (`WalletService::priceOf()`). The invoice stays a GST invoice: `applyWalletPrice()` adds a negative `discount` line (meta `wallet_price`) so the GST sits inside the amount
-  (`TaxCalculator::inclusive()`). Applies to checkout, invoice page, Pay all, staff orders and MCP; never compare a wallet balance with `invoice.total`.
+  (`WalletService::priceOf()`). An invoice paid from the wallet shows that full price and **no GST at all** (`applyWalletPrice()`: `tax_type = none`, taxes 0; `Invoice::withoutTax()` prints it as
+  "Invoice" with Subtotal / Total / Paid from wallet); one paid through a gateway or bank keeps its GST lines. Applies to checkout, invoice page, Pay all, staff orders and MCP; never compare a wallet balance with `invoice.total`.
 - **Hosting needs a primary domain, and is Active only with an account (owner 2026-12-25):** hosting plans (`Service::groupNeedsDomain()`) cannot be ordered without a domain (checkout and staff orders,
   no two plans on one domain). After payment they stay `pending` until `Provisioner` has created the control panel account (built = server_id AND username) or staff press Mark active;
   the term (`next_due_at`) starts then. The login card shows the nameservers of that server (`Service::panelNameservers()`).
 - **Indian address (owner 2026-12-25):** State, then a city list of that state (or own text), then PIN; the PIN must belong to the state (`IndianAddress::pinError()`, data in `config/india.php`), phones via `PhoneNumber`.
 - **Purchase mails (owner 2026-12-25):** `PaymentReceipt` on every paid invoice (`SendPaymentReceipt`, not for Pay all wrappers, zero totals or WHMCS-owned invoices), `DomainPurchased` when a domain becomes active,
   `HostingReady` when the account exists (never the password). `App\Mail\Concerns\HasTitle` sets the headline; in a mail text `Item | amount` lines become an items table.
+- **Cancel order (owner 2026-12-25):** `OrderManager::cancel()` cancels the order **and its live services** (client sees Cancelled, no renewals); the dialog asks what happens on the server: suspend (default, files kept),
+  delete (`services.manage`) or leave. Registered domains stay unless ticked; paid invoices stay paid; live items of an open WHMCS are cancelled in WHMCS. Set back to pending unsuspends them.
+- **Set-up right after payment (owner 2026-12-25):** `ProvisionRightAfterPayment` creates the cPanel / DirectAdmin account in the paying request, after the page is sent; the queued `ProvisionPaidInvoice` is the second try
+  (`Provisioner::create()` holds a lock per service). A paid order turns Active by itself when everything in it is delivered (`Order::settle()`); domains bought by hand keep it open.
+- **Primary domain check (owner 2026-12-25):** only `App\Services\Domains\PrimaryDomain` (checkout + staff orders): no subdomain, IP, bare ending or our own domain, not hosted here already, not on another account, and registered unless bought in the same order.
+- **Mail greetings** are `Dear {name},` only, never the company name.
+- **Order numbers (owner 2026-12-25):** only `App\Support\OrderNumber::take()`: short and in sequence from Settings > Order number (`1001` or `AH-1001`); older orders keep theirs.
 - **Copy buttons:** always `<x-copy :value>` (value + icon) or `<x-copy-button :value>`; `copyText()` in `ui.js` falls back when the browser has no clipboard API, and the icon turns into a tick.
 - **Clock times** people read are shown in IST: `->timezone('Asia/Kolkata')->format('… H:i')` (the app clock and the database stay UTC).
-- **Account passwords** everywhere: `App\Support\PasswordRules::account()` (12+, letters + numbers) with `<x-password-checklist for="field-id">` beside the box.
+- **Account passwords** everywhere: `App\Support\PasswordRules::account()` (owner 2026-12-25, confirmed for everywhere a password is created: Alphabet, Number, Special character, Minimum 12 characters), also for the hosting panel password, always with `<x-password-checklist for="field-id">` beside the box. `x-ui.input type="password"` adds the show / hide eye (`x-password-reveal`) by itself.
 - **Sign-up** is short: account type (personal / business + company + GSTIN or VAT/tax ID), name, email, phone with country code
-  (`config/dial_codes.php`), password (12+, letters + numbers). The address is asked at checkout. A 6-digit email code
+  (`config/dial_codes.php`), password (`PasswordRules`). The address is asked at checkout. A 6-digit email code
   (`EmailCode`: hashed, 15 min, 5 tries, resend once a minute) must be entered before checkout (`email.code` middleware).
   Staff never need it, and admins can switch it off at `/{admin}/settings#email-code` (`App\Support\EmailVerification`, keep off until SMTP works).
 - **Emails have no links (owner, 2026-12-12):** never put a URL, `route()` or `url()` in a mail view or template; say where to go in

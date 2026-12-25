@@ -45,6 +45,15 @@ class Domain extends Model
         'epp_sent_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::updated(function (self $record) {
+            if ($record->wasChanged('status') && $record->status === 'active') {
+                Order::settle($record->order_id);
+            }
+        });
+    }
+
     /** Rule 2: the day the client may ask for the EPP code (config registrars.epp_lock_days after the purchase). */
     public function eppAvailableFrom(): CarbonInterface
     {

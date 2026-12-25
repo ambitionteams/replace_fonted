@@ -31,6 +31,15 @@ class Service extends Model
         'quantity' => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        static::updated(function (self $record) {
+            if ($record->wasChanged('status') && $record->status === 'active') {
+                Order::settle($record->order_id);
+            }
+        });
+    }
+
     public function server(): BelongsTo
     {
         return $this->belongsTo(Server::class);

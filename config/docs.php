@@ -31,7 +31,7 @@ return [
                 ['h', 'Sign up'],
                 ['steps', [
                     'Choose Personal or Business. A business account adds your company name and, if you have one, your tax registration number.',
-                    'Enter your name, email, mobile number with country code and a password (at least 12 characters, with letters and numbers; each rule is ticked as you type).',
+                    'Enter your name, email, mobile number with country code and a password (at least 12 characters, with a letter, a number and a special character; each rule is ticked as you type).',
                     'We email you a 6-digit code. Enter it to confirm your email. The code works for 15 minutes; you can ask for a new one after a minute.',
                 ]],
                 ['note', 'Your billing address is asked only once, at your first checkout. It decides the tax on your invoices.'],

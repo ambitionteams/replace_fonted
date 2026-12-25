@@ -15,6 +15,8 @@ use App\Mail\VpsReady;
 use App\Services\Virtualization\VirtualizationException;
 use App\Services\Virtualization\VpsManager;
 use App\Support\Audit;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -56,6 +58,24 @@ class Provisioner
      * staff retry from /admin/services ("Retry provisioning"). Success activates it.
      */
     public function create(Service $service): bool
+    {
+        // The request that took the payment, the queue and staff may all ask for the same account: one at a time, on fresh data.
+        $lock = Cache::lock('provision-service:'.$service->id, 180);
+        try {
+            $lock->block(45);
+        } catch (LockTimeoutException) {
+            return true; // still being created by the other one, which records its own result
+        }
+        try {
+            $service->refresh();
+
+            return $this->createNow($service);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function createNow(Service $service): bool
     {
         $auto = $this->automation($service);
         if (! $auto || in_array($service->status, ['terminated', 'cancelled'], true)) {

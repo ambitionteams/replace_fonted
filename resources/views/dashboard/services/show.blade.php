@@ -91,7 +91,7 @@
                 @csrf
                 <x-form.field name="password" id="panel-pass" type="password" label="New password" bag="panelPassword" autocomplete="new-password" required aria-describedby="panel-pass-rules" />
                 <x-form.field name="password_confirmation" id="panel-pass-confirm" type="password" label="Type it again" bag="panelPassword" autocomplete="new-password" required />
-                <div class="sm:col-span-2"><x-password-checklist for="panel-pass" mixed /><p class="mt-1.5 text-sm">No spaces or quotes.</p></div>
+                <div class="sm:col-span-2"><x-password-checklist for="panel-pass" /><p class="mt-1.5 text-sm">No spaces or quotes.</p></div>
                 <div class="sm:col-span-2"><x-ui.button variant="primary" icon="check">Change password</x-ui.button></div>
             </form>
         </details>
@@ -112,6 +112,19 @@
             <p>The account for {{ $service->domain }} is being created. Your username, password and nameservers show on this page as soon as it is ready, and we email you. Nothing for you to do.</p>
         @endif
     </x-ui.alert>
+    {{-- An automatic plan is ready within seconds: the page opens again by itself until the login shows (3 minutes at most). --}}
+    @if ($service->status === 'pending' && $service->domain && ! $service->provisioning_error && ! $service->openInvoice('new_service') && request()->isMethod('GET')
+        && app(\App\Services\Provisioning\Provisioner::class)->automation($service))
+        @push('scripts')
+            <script data-setup-refresh>
+                (function () {
+                    const key = 'setup-{{ $service->id }}', first = Number(sessionStorage.getItem(key)) || Date.now();
+                    sessionStorage.setItem(key, first);
+                    if (Date.now() - first < 180000) setTimeout(() => location.reload(), 5000);
+                })();
+            </script>
+        @endpush
+    @endif
 @endif
 
 {{-- ============================== SERVER LOGIN (VPS handed over by staff) ============================== --}}

@@ -243,6 +243,7 @@ return [
         'admin.settings.admin-path' => 'settings.admin_path',
         'admin.settings.alerts*' => 'settings.notifications',
         'admin.settings.email-code' => 'settings.notifications',
+        'admin.settings.order-number' => 'settings.brand',    // the number new orders start from (owner 2026-12-25)
         'admin.settings.mcp*' => 'settings.brand',            // client MCP emergency switch + disconnect all (owner 2026-12-18)
         'admin.settings.other-dashboards' => 'settings.brand', // top bar Switch menu (other admin dashboards, e.g. SaluteHost)
         'admin.settings.smtp*' => 'settings.notifications', // outgoing email account (Settings > Outgoing email)

@@ -36,6 +36,10 @@
             'cancel' => 'Cancel orders',
             'fraud' => 'Mark as fraud',
         ],
+        'ask' => [
+            'cancel' => 'Cancel the ticked orders? Their active services are cancelled too and the accounts are suspended on the server (files kept).',
+            'fraud' => 'Mark the ticked orders as fraud? Their active services are cancelled too and the accounts are suspended on the server (files kept).',
+        ],
         'paginator' => $orders,
         'noun' => 'orders',
         'selectAllId' => 'orders-select-all',

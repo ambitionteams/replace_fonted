@@ -4,6 +4,7 @@
     $staff = auth()->user();
     $sections = array_filter([
         'brand' => $staff->can('settings.brand') ? ['Brand', 'palette'] : null,
+        'order-number' => $staff->can('settings.brand') ? ['Order number', 'shopping-cart'] : null,
         'admin-url' => $staff->can('settings.admin_path') ? ['Admin URL', 'link'] : null,
         'smtp' => isset($smtp) && $staff->can('settings.notifications') ? ['Outgoing email', 'send'] : null,
         'order-alerts' => isset($alerts) && $staff->can('settings.notifications') ? ['Order alerts', 'bell'] : null,
@@ -79,6 +80,22 @@
                     @error('admin_path')<p id="s-admin-path-error" class="flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@else<p id="s-admin-path-hint" class="text-sm">3 to 40 lowercase letters, numbers and dashes. Staff login: <span class="break-all font-mono text-xs text-ink">{{ rtrim(url('/'), '/') }}/{{ $values['admin_path'] }}/login</span></p>@enderror
                 </div>
                 <x-ui.card.footer><x-ui.button variant="outline" icon="link">Change admin URL</x-ui.button></x-ui.card.footer>
+            </x-ui.card>
+        </form>
+        @endcan
+
+        @can('settings.brand')
+        <form id="order-number" method="POST" action="{{ route('admin.settings.order-number') }}" class="scroll-mt-24" novalidate>
+            @csrf @method('PUT')
+            <x-ui.card :padding="false">
+                <x-ui.card.header border>
+                    <x-ui.card.title>Order number</x-ui.card.title>
+                    <x-ui.card.description>New orders are numbered from here, one after the other. Type only a number (1001) or text and a number (AH-1001, then AH-1002). Orders already placed keep their number.</x-ui.card.description>
+                </x-ui.card.header>
+                <x-ui.card.content class="pt-6">
+                    <x-form.field name="order_number" id="s-order-number" label="Next order number" :value="old('order_number', $nextOrderNumber)" bag="orderNumber" maxlength="20" autocomplete="off" spellcheck="false" required class="max-w-xs" hint="Letters, digits, - _ / . and #, up to 20 characters." />
+                </x-ui.card.content>
+                <x-ui.card.footer><x-ui.button variant="outline" icon="check">Save order number</x-ui.button></x-ui.card.footer>
             </x-ui.card>
         </form>
         @endcan

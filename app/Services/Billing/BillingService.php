@@ -77,7 +77,7 @@ class BillingService
 
             $order = Order::create([
                 'user_id' => $user->id,
-                'number' => 'O-'.now()->format('ymd').'-'.Str::upper(Str::random(6)),
+                'number' => \App\Support\OrderNumber::take(),
                 'currency' => $currency,
                 'promo_code_id' => $promo?->id,
                 'status' => 'pending',

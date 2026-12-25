@@ -82,6 +82,27 @@ class Order extends Model
         return in_array($this->status, self::FILTERS['pending'], true) ? 'pending' : $this->status;
     }
 
+    /**
+     * A paid order turns active by itself once everything in it is delivered (owner 2026-12-25): no service or domain is pending and
+     * every live service has its account, server or mailbox. Called when a service or domain becomes active.
+     */
+    public static function settle(?int $id): void
+    {
+        $order = $id ? self::find($id) : null;
+        if (! $order || $order->status !== 'paid' || $order->legacy_whmcs_order_id) {
+            return;
+        }
+        $services = $order->services()->whereNotIn('status', ['cancelled', 'terminated'])->get();
+        $domains = $order->domains()->whereNotIn('status', ['cancelled', 'expired'])->get();
+        $built = fn (Service $s) => ($s->server_id && filled($s->username)) || $s->vm_id || $s->provider_order_id || $s->hasServerLogin();
+        if ($services->concat($domains)->isEmpty() || $domains->contains(fn ($d) => $d->status !== 'active')
+            || $services->contains(fn (Service $s) => $s->status === 'pending' || ! $built($s))) {
+            return;
+        }
+        $order->forceFill(['status' => 'active', 'accepted_at' => now()])->save();
+        \App\Support\Audit::log('order.completed', $order, ['number' => $order->number]);
+    }
+
     /** The first (tax) invoice: the one the order raised. */
     public function firstInvoice(): ?Invoice
     {

@@ -45,7 +45,7 @@ class InvoicePdf
         $sellerGstin = (string) config('ambition.gstin', '');
         $sellerState = (string) config('billing.seller_state', '');
         $states = (array) config('billing.states', []);
-        $title = ! $invoice->isPaid() ? 'PROFORMA INVOICE' : ($sellerGstin !== '' ? 'TAX INVOICE' : 'INVOICE');
+        $title = ! $invoice->isPaid() ? 'PROFORMA INVOICE' : ($sellerGstin !== '' && ! $invoice->withoutTax() ? 'TAX INVOICE' : 'INVOICE');
 
         // Header: Left seller identity, Right invoice block
         $this->text(self::MARGIN_L, $this->y, (string) (config('ambition.legal_name') ?: config('ambition.brand', 'AmbitionHost')), 15, true, [0.06, 0.09, 0.16]);
@@ -80,12 +80,14 @@ class InvoicePdf
             $this->text(self::MARGIN_R, $rightY, 'Due: '.$invoice->due_at->format('j M Y'), 9.5, false, [0.28, 0.33, 0.41], 'right');
             $rightY += 13;
         }
-        if ($invoice->place_of_supply) {
+        if ($invoice->place_of_supply && ! $invoice->withoutTax()) {
             $this->text(self::MARGIN_R, $rightY, 'Place of supply: '.$invoice->place_of_supply, 9.5, false, [0.28, 0.33, 0.41], 'right');
             $rightY += 13;
         }
-        $this->text(self::MARGIN_R, $rightY, 'Reverse charge: No', 9.5, false, [0.28, 0.33, 0.41], 'right');
-        $rightY += 13;
+        if (! $invoice->withoutTax()) {
+            $this->text(self::MARGIN_R, $rightY, 'Reverse charge: No', 9.5, false, [0.28, 0.33, 0.41], 'right');
+            $rightY += 13;
+        }
 
         $this->y = max($leftY, $rightY) + 10;
         $this->rule(self::MARGIN_L, $this->y, self::MARGIN_R);
@@ -131,14 +133,14 @@ class InvoicePdf
         }
 
         $this->y += 12;
-        $this->drawTableHeader();
+        $this->drawTableHeader($invoice);
 
         foreach ($invoice->billedItems() as $idx => $item) {
             $descLines = $this->wrap($item->publicDescription(), 72);
             $rowHeight = max(20.0, count($descLines) * 13.0 + 8.0);
             if ($this->y + $rowHeight > 740) {
                 $this->newPage();
-                $this->drawTableHeader();
+                $this->drawTableHeader($invoice);
             }
 
             $this->text(self::MARGIN_L + 6, $this->y + 13, (string) ($idx + 1), 9.5);
@@ -173,7 +175,7 @@ class InvoicePdf
 
         $labelX = 370.0;
         $totY = $this->y;
-        $this->text($labelX, $totY, 'Taxable value', 9.5);
+        $this->text($labelX, $totY, $invoice->withoutTax() ? 'Subtotal' : 'Taxable value', 9.5);
         $this->text(self::MARGIN_R - 6, $totY, $this->money($invoice->subtotal, $invoice->currency), 9.5, false, [0.06, 0.09, 0.16], 'right');
         $totY += 16;
 
@@ -188,6 +190,13 @@ class InvoicePdf
         $this->text($labelX, $totY, 'TOTAL', 11, true, [0.06, 0.09, 0.16]);
         $this->text(self::MARGIN_R - 6, $totY, $this->money($invoice->total, $invoice->currency), 11, true, [0.15, 0.39, 0.92], 'right');
         $totY += 18;
+
+        $fromWallet = (float) $invoice->payments->where('status', 'captured')->where('gateway', 'wallet')->sum('amount');
+        if ($fromWallet > 0) {
+            $this->text($labelX, $totY, 'Paid from wallet', 9.5, true, [0.02, 0.47, 0.34]);
+            $this->text(self::MARGIN_R - 6, $totY, $this->money($fromWallet, $invoice->currency), 9.5, true, [0.02, 0.47, 0.34], 'right');
+            $totY += 16;
+        }
 
         $this->y = max($summaryY, $totY) + 12;
 
@@ -223,12 +232,12 @@ class InvoicePdf
         $this->y = 48.0;
     }
 
-    private function drawTableHeader(): void
+    private function drawTableHeader(Invoice $invoice): void
     {
         $this->rect(self::MARGIN_L, $this->y, self::MARGIN_R - self::MARGIN_L, 22, [0.95, 0.97, 1.0]);
         $this->text(self::MARGIN_L + 6, $this->y + 15, '#', 9, true, [0.06, 0.09, 0.16]);
         $this->text(self::MARGIN_L + 32, $this->y + 15, 'Description', 9, true, [0.06, 0.09, 0.16]);
-        $this->text(self::MARGIN_R - 6, $this->y + 15, 'Taxable value', 9, true, [0.06, 0.09, 0.16], 'right');
+        $this->text(self::MARGIN_R - 6, $this->y + 15, $invoice->withoutTax() ? 'Amount' : 'Taxable value', 9, true, [0.06, 0.09, 0.16], 'right');
         $this->y += 22;
         $this->rule(self::MARGIN_L, $this->y, self::MARGIN_R);
     }

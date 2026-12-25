@@ -36,7 +36,7 @@
                     <li class="flex items-start gap-3"><span class="grid size-8 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide :name="$icon" class="size-4" /></span><span class="pt-1.5">{{ $text }}</span></li>
                 @endforeach
             </ol>
-            <x-ui.alert icon="info">No GST is added on top when you add funds or pay with your wallet: you pay the price shown. Your invoice shows the GST inside it.</x-ui.alert>
+            <x-ui.alert icon="info">No GST is added on top when you add funds or pay with your wallet: you pay the price shown, and that is the amount on your invoice.</x-ui.alert>
         </x-ui.card.content>
         <x-ui.card.footer>
             @if ($whatsappUrl)

@@ -133,6 +133,12 @@ class Invoice extends Model
         return round((float) $this->cgst + (float) $this->sgst + (float) $this->igst, 2);
     }
 
+    /** No GST on it: paid from the wallet (or a combined payment). It is printed as a plain invoice, not a tax invoice. */
+    public function withoutTax(): bool
+    {
+        return $this->tax_type === 'none';
+    }
+
     /** @return list<array{0: string, 1: float}> tax lines to print, e.g. [['CGST 9%', 22.5], ['SGST 9%', 22.5]] */
     public function taxLines(): array
     {

@@ -40,6 +40,7 @@ class OrderAlertsTest extends BillingTestCase
             'api.telegram.org/*' => fn () => $this->telegramDown
                 ? Http::response(['ok' => false, 'description' => 'Bad Request: chat not found'], 400)
                 : Http::response(['ok' => true, 'result' => ['message_id' => 1]]),
+            '*/domain/ownsite*' => Http::response(['ldhName' => 'ownsite.in']), // each client owns theirs already
             '*' => Http::response('', 404),
         ]);
     }
@@ -48,7 +49,7 @@ class OrderAlertsTest extends BillingTestCase
     private function order(bool $withDomain = false, bool $pay = true): Order
     {
         $user = $this->withPlanInCart(User::factory()->billedIn('29')->create(['name' => 'Asha <Rao>']));
-        $planDomain = $this->planDomains('ownsite.in');
+        $planDomain = $this->planDomains('ownsite'.(Order::count() ?: '').'.in');
         if ($withDomain) {
             $this->post(route('cart.add'), ['type' => 'domain', 'domain' => 'myshop.in', 'action' => 'register']);
             $planDomain = [collect(session('cart.items'))->search(fn ($item) => ($item['type'] ?? null) === 'plan') => 'myshop.in'];

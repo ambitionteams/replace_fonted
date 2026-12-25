@@ -7,6 +7,11 @@
     $payment = $order->paymentStatus();
     $renewals = $firstInvoice?->items->where('kind', 'renew_domain') ?? collect();
     $bulkDomains = $staff->hasPermission('domains.manage') && $order->domains->isNotEmpty();
+    // Live items the cancel dialog asks about. Orders of a WHMCS that is still open are cancelled there.
+    $fromWhmcs = $order->legacy_whmcs_order_id && ! \App\Support\WhmcsSync::closed();
+    $live = $fromWhmcs ? collect() : $order->services->whereIn('status', ['active', 'suspended']);
+    $liveDomains = $fromWhmcs ? collect() : $order->domains->where('status', 'active');
+    $closed = in_array($status, ['cancelled', 'fraud'], true);
     $fmt = fn ($at) => $at ? \Illuminate\Support\Carbon::parse($at)->timezone('Asia/Kolkata')->format('j M Y, H:i') : '–';
 @endphp
 
@@ -32,7 +37,10 @@
                         <x-ui.dropdown.item icon="ban" data-dialog-open="order-cancel">Cancel order…</x-ui.dropdown.item>
                         <x-ui.dropdown.item icon="shield-alert" variant="destructive" data-dialog-open="order-fraud">Mark as fraud…</x-ui.dropdown.item>
                     @endif
-                    @if (in_array($status, ['cancelled', 'fraud'], true))
+                    @if ($closed && $live->isNotEmpty())
+                        <x-ui.dropdown.item icon="ban" data-dialog-open="order-cancel">Cancel its active services…</x-ui.dropdown.item>
+                    @endif
+                    @if ($closed)
                         <x-ui.dropdown.item icon="trash-2" variant="destructive" data-dialog-open="order-delete">Delete order…</x-ui.dropdown.item>
                     @endif
                 </x-ui.dropdown>
@@ -49,13 +57,23 @@
     @if ($status === 'pending')
         <x-ui.alert variant="info" class="mb-6">Accept runs the automation for paid items: hosting accounts and VPS are created, domains go to the domain team (or are bought at once when the TLD has auto-purchase on).</x-ui.alert>
     @endif
-    @if (in_array($status, ['pending', 'active'], true))
-        <x-ui.dialog.confirm id="order-cancel" :title="'Cancel order '.$order->number.'?'" :action="route('admin.orders.status', $order)" confirm="Cancel order" cancel="Keep order">
+    @if ($closed && $live->isNotEmpty())
+        <x-ui.alert variant="warning" title="This order is cancelled, but {{ $live->count() }} {{ \Illuminate\Support\Str::plural('service', $live->count()) }} in it {{ $live->count() === 1 ? 'is' : 'are' }} still active" class="mb-6">
+            The client still sees {{ $live->map(fn ($s) => $s->name().($s->domain ? ' ('.$s->domain.')' : ''))->implode(', ') }} as active.
+            <x-ui.button type="button" variant="outline" size="sm" icon="ban" class="mt-3" data-dialog-open="order-cancel">Cancel its active services</x-ui.button>
+        </x-ui.alert>
+    @endif
+    @if (! $closed || $live->isNotEmpty())
+        <x-ui.dialog.confirm id="order-cancel" :title="$closed ? 'Cancel the active services of '.$order->number.'?' : 'Cancel order '.$order->number.'?'" :action="route('admin.orders.status', $order)" confirm="{{ $closed ? 'Cancel services' : 'Cancel order' }}" cancel="Keep">
             Unpaid invoices and items not set up yet are cancelled.
-            <x-slot:fields><input type="hidden" name="action" value="cancel"></x-slot:fields>
+            @include('admin.orders.cancel-fields', ['key' => 'cancel'])
+            <x-slot:fields><input type="hidden" name="action" value="{{ $status === 'fraud' ? 'fraud' : 'cancel' }}"></x-slot:fields>
         </x-ui.dialog.confirm>
+    @endif
+    @if (! $closed)
         <x-ui.dialog.confirm id="order-fraud" :title="'Mark order '.$order->number.' as fraud?'" :action="route('admin.orders.status', $order)" confirm="Mark as fraud" icon="shield-alert">
             It is cancelled like a normal cancellation.
+            @include('admin.orders.cancel-fields', ['key' => 'fraud'])
             <x-slot:fields><input type="hidden" name="action" value="fraud"></x-slot:fields>
         </x-ui.dialog.confirm>
     @endif

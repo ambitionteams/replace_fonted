@@ -5,7 +5,8 @@
     $sellerState = config('billing.seller_state');
     $states = config('billing.states');
     $wasPaid = $invoice->isPaid() || in_array($invoice->status, ['partially_refunded', 'refunded'], true);
-    $title = ! $wasPaid ? 'Proforma invoice' : ($sellerGstin ? 'Tax invoice' : 'Invoice');
+    $title = ! $wasPaid ? 'Proforma invoice' : ($sellerGstin && ! $invoice->withoutTax() ? 'Tax invoice' : 'Invoice');
+    $fromWallet = (float) $invoice->payments->where('status', 'captured')->where('gateway', 'wallet')->sum('amount');
     $words = null;
     if (class_exists(\NumberFormatter::class)) {
         $f = new \NumberFormatter($invoice->currency === 'INR' ? 'en_IN' : 'en_US', \NumberFormatter::SPELLOUT);
@@ -37,8 +38,10 @@
             <dl class="mt-3 space-y-0.5 text-sm sm:ml-auto sm:w-fit">
                 <div><dt class="inline">Issued</dt> <dd class="inline font-semibold text-ink">{{ ($invoice->paid_at ?? $invoice->created_at)->format('j M Y') }}</dd></div>
                 @if (! $wasPaid)<div><dt class="inline">Due</dt> <dd class="inline font-semibold text-ink">{{ $invoice->due_at->format('j M Y') }}</dd></div>@endif
+                @unless ($invoice->withoutTax())
                 <div><dt class="inline">Place of supply</dt> <dd class="inline font-semibold text-ink">{{ $invoice->place_of_supply }}</dd></div>
                 <div><dt class="inline">Reverse charge</dt> <dd class="inline font-semibold text-ink">No</dd></div>
+                @endunless
             </dl>
         </div>
     </header>
@@ -66,7 +69,7 @@
         <table class="mt-6 w-full min-w-[30rem] overflow-hidden rounded-lg text-left text-sm">
             <caption class="sr-only">Invoice items</caption>
             <thead class="border-b border-line-sky bg-ice text-xs text-ink-strong print:bg-paper">
-                <tr><th scope="col" class="py-2.5 pl-3 pr-3 font-semibold">#</th><th scope="col" class="py-2.5 pr-3 font-semibold">Description</th><th scope="col" class="py-2.5 pr-3 text-right font-semibold">Taxable value</th></tr>
+                <tr><th scope="col" class="py-2.5 pl-3 pr-3 font-semibold">#</th><th scope="col" class="py-2.5 pr-3 font-semibold">Description</th><th scope="col" class="py-2.5 pr-3 text-right font-semibold">{{ $invoice->withoutTax() ? 'Amount' : 'Taxable value' }}</th></tr>
             </thead>
             <tbody>
                 @foreach ($invoice->billedItems() as $item)
@@ -88,11 +91,14 @@
             @endif
         </div>
         <dl class="price w-full max-w-xs space-y-2 rounded-lg border border-line-sky bg-ice/60 p-4 text-sm print:border-0 print:bg-paper print:p-0">
-            <div class="flex justify-between gap-4"><dt>Taxable value</dt><dd class="text-ink"><x-money :amount="$invoice->subtotal" :currency="$invoice->currency" /></dd></div>
+            <div class="flex justify-between gap-4"><dt>{{ $invoice->withoutTax() ? 'Subtotal' : 'Taxable value' }}</dt><dd class="text-ink"><x-money :amount="$invoice->subtotal" :currency="$invoice->currency" /></dd></div>
             @foreach ($invoice->taxLines() as [$label, $amount])
                 <div class="flex justify-between gap-4"><dt>{{ $label }}</dt><dd class="text-ink"><x-money :amount="$amount" :currency="$invoice->currency" /></dd></div>
             @endforeach
             <div class="flex justify-between gap-4 border-t border-line-sky pt-2 text-base font-bold text-ink"><dt>Total</dt><dd><x-money :amount="$invoice->total" :currency="$invoice->currency" /></dd></div>
+            @if ($fromWallet > 0)
+                <div class="flex justify-between gap-4 font-semibold text-emerald-strong"><dt>Paid from wallet</dt><dd><x-money :amount="$fromWallet" :currency="$invoice->currency" /></dd></div>
+            @endif
         </dl>
     </div>
 

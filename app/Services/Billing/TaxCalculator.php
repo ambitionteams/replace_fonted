@@ -97,20 +97,6 @@ class TaxCalculator
         return $regime + compact('subtotal', 'cgst', 'sgst', 'igst', 'tax') + ['total' => round($subtotal + $tax, 2)];
     }
 
-    /**
-     * The breakdown of a price that already contains the tax (wallet payments, owner 2026-12-25): $total is exactly what
-     * the client pays, and the taxable value + tax inside it add up to it.
-     *
-     * @return array{type: string, rate: float, place_of_supply: string, subtotal: float, cgst: float, sgst: float, igst: float, tax: float, total: float}
-     */
-    public function inclusive(float $total, array $regime): array
-    {
-        $total = round($total, 2);
-        $t = $this->compute($regime['type'] === 'export' ? $total : $total / (1 + $regime['rate'] / 100), $regime);
-
-        return array_merge($t, ['subtotal' => round($total - $t['tax'], 2), 'total' => $total]);
-    }
-
     /** Printable tax lines for a computed breakdown (checkout summary). */
     public static function lines(array $t): array
     {

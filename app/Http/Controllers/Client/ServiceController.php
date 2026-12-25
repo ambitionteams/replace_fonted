@@ -11,9 +11,9 @@ use App\Services\Provisioning\Provisioner;
 use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\ServerDriver;
 use App\Support\Audit;
+use App\Support\PasswordRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /** Hosting services: specs, renewal, prorated upgrade, downgrade at renewal and control panel single sign-on. */
@@ -151,7 +151,7 @@ class ServiceController extends Controller
         $this->own($service);
         abort_unless($service->status === 'active' && $service->hasPanel(), 404);
         $password = $request->validateWithBag('panelPassword', [
-            'password' => ['required', 'confirmed', 'max:64', Password::min(12)->letters()->mixedCase()->numbers(),
+            'password' => ['required', 'confirmed', 'max:64', PasswordRules::account(),
                 'not_regex:/[\s"\'\\\\]/'],
         ], [
             'password.not_regex' => 'Leave out spaces, quotes and backslashes.',

@@ -15,10 +15,12 @@ use App\Services\Billing\WalletService;
 use App\Services\Cart\Cart;
 use App\Services\Cart\Promotions;
 use App\Services\Domains\DomainAvailability;
+use App\Services\Domains\PrimaryDomain;
 use App\Services\Pricing\PricingService;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
+use App\Support\WhmcsSync;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -85,49 +87,148 @@ class OrderManager
         return [true, $notes];
     }
 
-    /** Cancel (or mark fraud): cancels unpaid invoices and the services / domains not set up yet. Active items stay. */
-    public function cancel(Order $order, string $status = 'cancelled'): void
+    /** What cancelling an order does with a hosting account or VPS that is already running. */
+    public const SERVER_ACTIONS = ['suspend', 'terminate', 'keep'];
+
+    /**
+     * Cancel (or mark fraud): the order, its unpaid invoices and everything in it, live services included (owner 2026-12-25), so
+     * the client no longer sees them as active and no renewal is billed. $server says what happens on the server: suspend (files
+     * stay), terminate (account and files deleted) or keep. A server that refuses is reported in the notes; the service is
+     * cancelled here all the same. A registered domain stays the client's unless $cancelDomains (nothing is undone at the registrar).
+     * Orders of a WHMCS that is still open only lose their pending items: WHMCS decides about the live ones.
+     *
+     * @return list<string> notes for staff
+     */
+    public function cancel(Order $order, string $status = 'cancelled', string $server = 'suspend', bool $cancelDomains = false): array
     {
         $status = $status === 'fraud' ? 'fraud' : 'cancelled';
         DB::transaction(function () use ($order, $status) {
-            $unpaid = $order->invoices()->where('status', 'unpaid')->pluck('id');
-            Invoice::whereKey($unpaid)->update(['status' => 'cancelled']);
-            // Open "Pay all" payments that include one of them are out of date.
-            foreach ($unpaid as $id) {
-                Invoice::where('type', 'mass_pay')->where('status', 'unpaid')
-                    ->whereHas('items', fn ($q) => $q->where('kind', 'invoice_payment')->where('meta->invoice_id', $id))
-                    ->update(['status' => 'cancelled']);
-            }
+            $this->cancelInvoices($order->invoices()->where('status', 'unpaid')->pluck('id')->all());
             $order->services()->where('status', 'pending')->update(['status' => 'cancelled']);
             $order->domains()->where('status', 'pending')->update([
                 'status' => 'cancelled', 'pending_action' => null, 'pending_years' => null, 'pending_since' => null,
             ]);
             $order->forceFill(['status' => $status])->save();
         });
-        Audit::log($status === 'fraud' ? 'order.fraud' : 'order.cancelled', $order, ['number' => $order->number, 'invoices_cancelled' => $order->invoices()->where('status', 'cancelled')->count()]);
+
+        $notes = [];
+        $live = $order->services()->whereIn('status', ['active', 'suspended'])->get();
+        $liveDomains = $order->domains()->where('status', 'active')->get();
+        if ($order->legacy_whmcs_order_id && ! WhmcsSync::closed()) {
+            if ($live->isNotEmpty() || $liveDomains->isNotEmpty()) {
+                $notes[] = 'Its live services and domains come from WHMCS: cancel them in WHMCS, the live sync brings the change here.';
+            }
+        } else {
+            foreach ($live as $service) {
+                array_push($notes, ...$this->cancelService($service, $order, $status, $server));
+            }
+            foreach ($liveDomains as $domain) {
+                if ($cancelDomains) {
+                    $domain->forceFill(['status' => 'cancelled', 'pending_action' => null, 'pending_years' => null, 'pending_since' => null])->save();
+                    Audit::log('domain.cancelled', $domain, ['order' => $order->number]);
+                    $notes[] = $domain->name.' is cancelled here (it stays registered at the registrar).';
+                } else {
+                    $notes[] = $domain->name.' is registered and stays active.';
+                }
+            }
+        }
+        if ($order->invoices()->billable()->where('status', 'paid')->exists()) {
+            $notes[] = 'The paid invoice stays paid: refund it from the invoice page if the money goes back.';
+        }
+        Audit::log($status === 'fraud' ? 'order.fraud' : 'order.cancelled', $order, ['number' => $order->number, 'server' => $live->isNotEmpty() ? $server : null,
+            'invoices_cancelled' => $order->invoices()->where('status', 'cancelled')->count(), 'notes' => $notes]);
+
+        return $notes;
+    }
+
+    /** One live service of a cancelled order. @return list<string> */
+    private function cancelService(Service $service, Order $order, string $status, string $server): array
+    {
+        $old = $service->status;
+        $label = $service->name().($service->domain ? ' ('.$service->domain.')' : '');
+        $built = $service->vm_id || $service->provider_order_id || ($service->server_id && $service->username);
+        $ok = match ($server) {
+            'terminate' => $this->provisioner->terminate($service),
+            'suspend' => $this->provisioner->suspend($service, $status === 'fraud' ? 'Order marked as fraud' : 'Order cancelled'),
+            default => true,
+        };
+        if ($service->status !== 'terminated') {
+            $service->forceFill(['status' => 'cancelled', 'terminated_at' => $service->terminated_at ?? now()])->save();
+        }
+        foreach (['renew_service', 'upgrade_service'] as $kind) {
+            $open = $service->openInvoice($kind);
+            if ($open && $open->items()->count() === 1) {
+                $this->cancelInvoices([$open->id]);
+            }
+        }
+        Audit::log('service.cancelled', $service, ['from' => $old, 'reason' => 'Order '.$order->number, 'server' => $built ? $server : null, 'server_ok' => $ok]);
+
+        if (! $ok) {
+            return [$label.' is cancelled here, but the server refused to '.$server.' the account: '.$service->provisioning_error.' Do it on the server.'];
+        }
+
+        return [$label.' is cancelled'.match (true) {
+            ! $built => '.',
+            $server === 'terminate' => ' and its account is deleted from the server.',
+            $server === 'suspend' => ' and its account is suspended on the server (files kept).',
+            default => '. The account on the server still runs.',
+        }];
+    }
+
+    /** Cancels unpaid invoices and any open "Pay all" payment that includes one of them. @param list<int> $ids */
+    private function cancelInvoices(array $ids): void
+    {
+        Invoice::whereKey($ids)->where('status', 'unpaid')->update(['status' => 'cancelled']);
+        foreach ($ids as $id) {
+            Invoice::where('type', 'mass_pay')->where('status', 'unpaid')
+                ->whereHas('items', fn ($q) => $q->where('kind', 'invoice_payment')->where('meta->invoice_id', $id))
+                ->update(['status' => 'cancelled']);
+        }
     }
 
     /**
      * Back to pending. A cancelled / fraud order gets its never-paid invoice and its cancelled items back, except
-     * domains someone else holds or ordered since.
+     * domains someone else holds or ordered since. A service whose account still exists on the server runs again.
+     *
+     * @return list<string> notes for staff
      */
-    public function setPending(Order $order): void
+    public function setPending(Order $order): array
     {
-        DB::transaction(function () use ($order) {
+        $built = collect();
+        $whmcs = $order->legacy_whmcs_order_id && ! WhmcsSync::closed(); // WHMCS decides about its live services
+        DB::transaction(function () use ($order, &$built, $whmcs) {
             if (in_array($order->status, ['cancelled', 'fraud'], true)) {
                 $order->invoices()->billable()->where('status', 'cancelled')->whereDoesntHave('payments', fn ($q) => $q->where('status', 'captured'))
                     ->update(['status' => 'unpaid']);
-                $order->services()->where('status', 'cancelled')->whereNull('server_id')->whereNull('vm_id')->update(['status' => 'pending']);
+                foreach ($order->services()->where('status', 'cancelled')->get() as $service) {
+                    if (! $service->server_id && ! $service->vm_id && ! $service->provider_order_id) {
+                        $service->forceFill(['status' => 'pending', 'terminated_at' => null])->save();
+                    } elseif (! $whmcs) {
+                        $service->forceFill(['status' => $service->suspended_at ? 'suspended' : 'active', 'terminated_at' => null])->save();
+                        $built->push($service);
+                    }
+                }
                 foreach ($order->domains()->where('status', 'cancelled')->get() as $domain) {
                     if (! $this->billing->liveDomainExists($domain->name)) {
-                        $domain->update(['status' => 'pending']);
+                        $domain->update(['status' => $domain->registered_at ? 'active' : 'pending']);
                     }
                 }
             }
             $paid = $order->invoices()->billable()->where('status', 'paid')->exists();
             $order->forceFill(['status' => $paid ? 'paid' : 'pending', 'accepted_at' => null, 'accepted_by_id' => null])->save();
         });
-        Audit::log('order.pending', $order, ['number' => $order->number]);
+        $notes = [];
+        foreach ($built as $service) {
+            $notes[] = $this->provisioner->unsuspend($service)
+                ? $service->name().' is active again.'
+                : $service->name().' is still suspended: '.$service->provisioning_error;
+        }
+        if ($built->isNotEmpty() && $order->fresh()->status === 'active') {
+            $order->refresh()->forceFill(['status' => 'paid', 'accepted_at' => null])->save(); // staff asked for pending: running services do not settle it
+        }
+        Audit::log('order.pending', $order, ['number' => $order->number, 'notes' => $notes]);
+
+        return $notes;
     }
 
     /** Deletes a cancelled / fraud order with its cancelled items and never-paid invoices. Paid invoices are kept (tax records). */
@@ -251,6 +352,12 @@ class OrderManager
                     $errors["products.$i.domain"] = 'Enter a domain like clientsite.in.';
                 } else {
                     $planDomains[$id] = $name;
+                    if (Service::groupNeedsDomain($plan['group'] ?? null)) {
+                        $ordered = array_map(fn ($d) => DomainAvailability::normalise((string) ($d['name'] ?? '')), $input['domains'] ?? []);
+                        if ($error = app(PrimaryDomain::class)->error($name, $client, array_filter($ordered))) {
+                            $errors["products.$i.domain"] = $error;
+                        }
+                    }
                 }
             }
             $overrideFor[$id] = $p['override'] ?? null;

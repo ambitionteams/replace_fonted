@@ -458,6 +458,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
         Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
         Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
+        Route::put('/settings/order-number', [Admin\SettingsController::class, 'orderNumber'])->name('settings.order-number');
         Route::put('/settings/mcp', [Admin\SettingsController::class, 'mcp'])->name('settings.mcp');
         Route::post('/settings/mcp/revoke-all', [Admin\SettingsController::class, 'mcpRevokeAll'])->middleware('throttle:5,1,admin.settings.mcp.revoke')->name('settings.mcp.revoke');
         Route::put('/settings/other-dashboards', [Admin\SettingsController::class, 'otherDashboards'])->name('settings.other-dashboards');

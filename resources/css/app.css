@@ -602,3 +602,6 @@
     body { background: #fff; }
     .card { box-shadow: none; }
 }
+
+/* Our own eye shows / hides a password; Edge adds a second one. */
+input::-ms-reveal { display: none; }

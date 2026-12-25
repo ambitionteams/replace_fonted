@@ -9,6 +9,7 @@ use App\Services\Billing\TaxCalculator;
 use App\Services\Billing\WalletService;
 use App\Services\Cart\Cart;
 use App\Services\Domains\DomainAvailability;
+use App\Services\Domains\PrimaryDomain;
 use App\Services\Payments\GatewayManager;
 use App\Services\Pricing\PricingService;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +54,7 @@ class CheckoutController extends Controller
         $summary = $this->cart->summary($currency, $user);
         $lines = $summary['lines'];
         $totals = $this->tax->compute($summary['total'], $this->tax->regimeFor($user));
-        $walletTotals = $this->tax->inclusive($summary['total'], $this->tax->regimeFor($user)); // no GST on top (owner 2026-12-25)
+        $walletPrice = round($summary['total'], 2); // from the wallet: the price only, no GST (owner 2026-12-25)
         $domainsInCart = array_column(array_filter($lines, fn ($l) => $l['type'] === 'domain'), 'domain');
 
         // Each hosting plan starts with its own domain from this order; more plans than domains leaves the rest empty.
@@ -74,9 +75,8 @@ class CheckoutController extends Controller
             'totals' => $totals,
             'taxLines' => TaxCalculator::lines($totals),
             'gateways' => $this->gateways->forCurrency($currency),
-            'walletTotals' => $walletTotals,
-            'walletTaxLines' => TaxCalculator::lines($walletTotals),
-            'walletCanPay' => $this->wallet->canPay($user, $walletTotals['total'], $currency),
+            'walletPrice' => $walletPrice,
+            'walletCanPay' => $this->wallet->canPay($user, $walletPrice, $currency),
             'hostingDomains' => $hostingDomains,
             'suggestedDomain' => $domainsInCart[0] ?? null,
             'currencySwitched' => $currency !== $this->pricing->currency(),
@@ -118,7 +118,7 @@ class CheckoutController extends Controller
             'terms.accepted' => 'Please accept the terms of service and refund policy.',
         ]);
 
-        $planDomains = $this->planDomains($lines, $data['plan_domain'] ?? []);
+        $planDomains = $this->planDomains($lines, $data['plan_domain'] ?? [], $user);
         $emailSetup = $this->emailSetup($lines, $data['email_setup'] ?? [], $planDomains);
         $this->ensureDomainsCanBeOrdered($lines, $availability);
 
@@ -177,8 +177,9 @@ class CheckoutController extends Controller
     }
 
     /** @return array<string,string> cart line id => normalised domain. Hosting and email need one; other plans may name one. */
-    private function planDomains(array $lines, array $input): array
+    private function planDomains(array $lines, array $input, \App\Models\User $user): array
     {
+        $ordered = array_column(array_filter($lines, fn ($l) => $l['type'] === 'domain'), 'domain');
         $out = $hosting = [];
         foreach ($lines as $line) {
             $raw = trim((string) ($input[$line['id']] ?? ''));
@@ -198,6 +199,9 @@ class CheckoutController extends Controller
             if (Service::groupNeedsDomain($line['group'] ?? null)) {
                 if (isset($hosting[$domain])) {
                     throw ValidationException::withMessages(["plan_domain.{$line['id']}" => "{$domain} is already used for another hosting plan in this order. Each plan needs its own domain."]);
+                }
+                if ($error = app(PrimaryDomain::class)->error($domain, $user, $ordered)) {
+                    throw ValidationException::withMessages(["plan_domain.{$line['id']}" => $error]);
                 }
                 $hosting[$domain] = true;
             }

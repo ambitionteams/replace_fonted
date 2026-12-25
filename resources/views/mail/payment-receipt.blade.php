@@ -1,9 +1,8 @@
 @php
     $money = fn ($amount) => app(\App\Services\Pricing\PricingService::class)->format((float) $amount, $invoice->currency, 2).' '.$invoice->currency;
     $name = $invoice->billing['name'] ?? $invoice->user->name;
-    $company = $invoice->billing['company'] ?? null;
 @endphp
-Dear {{ $name }}{{ $company ? ' ('.$company.')' : '' }},
+Dear {{ $name }},
 
 This is a payment receipt for invoice {{ $invoice->displayNumber() }}, paid on {{ ($invoice->paid_at ?? now())->format('l, j F Y') }}.
 

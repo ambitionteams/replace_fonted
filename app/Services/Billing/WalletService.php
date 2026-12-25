@@ -16,12 +16,12 @@ use RuntimeException;
  * Client wallet (WHMCS "credit balance"). Funds come in only through staff (`/admin/clients/{user}`) after the sales team
  * has received the money, always with the payment's transaction ID; a top-up is an advance, not a sale, so it carries no
  * GST. Paying from the wallet costs the price before tax (owner 2026-12-25): a ₹675 domain takes ₹675, never ₹675 + 18%.
- * The tax invoice stays complete: its GST is then inside the amount paid (applyWalletPrice()). Every change locks the user row and writes a ledger line
+ * The invoice then shows that price and no GST at all (applyWalletPrice(), tax_type none). Every change locks the user row and writes a ledger line
  * with the balance after it, so the balance always equals the sum of the ledger.
  */
 class WalletService
 {
-    public function __construct(private readonly BillingService $billing, private readonly TaxCalculator $tax) {}
+    public function __construct(private readonly BillingService $billing) {}
 
     /** True when the wallet holds at least $amount in $currency. */
     public function canPay(User $user, float $amount, string $currency): bool
@@ -131,8 +131,8 @@ class WalletService
     }
 
     /**
-     * Rewrites an unpaid invoice so its total is the wallet price with GST inside it: ₹675 + 18% becomes ₹572.03 + ₹102.97.
-     * The difference is a negative "discount" line, so the lines still add up to the taxable value. Runs inside payInvoice().
+     * Takes the GST off an unpaid invoice that is being paid from the wallet: ₹675 + 18% becomes ₹675, printed without any GST
+     * (owner 2026-12-25). Invoices paid through a gateway or by bank keep theirs. Runs inside payInvoice().
      */
     private function applyWalletPrice(Invoice $invoice): void
     {
@@ -153,14 +153,8 @@ class WalletService
             return; // export or untaxed: the price is the same either way
         }
         $price = $this->priceOf($invoice);
-        $t = $this->tax->inclusive($price, ['type' => $invoice->tax_type, 'rate' => (float) $invoice->tax_rate, 'place_of_supply' => (string) $invoice->place_of_supply]);
-        $invoice->items()->create([
-            'kind' => 'discount', 'sac' => config('billing.sac'), 'amount' => -round($price - $t['subtotal'], 2),
-            'description' => 'Wallet price: GST is included in the amount', 'meta' => ['wallet_price' => true],
-        ]);
-        $invoice->update(['subtotal' => $t['subtotal'], 'cgst' => $t['cgst'], 'sgst' => $t['sgst'], 'igst' => $t['igst'], 'total' => $t['total']]);
-        $invoice->unsetRelation('items');
-        $invoice->order?->update(['total' => $t['total']]);
+        $invoice->update(['subtotal' => $price, 'cgst' => 0, 'sgst' => 0, 'igst' => 0, 'tax_type' => 'none', 'tax_rate' => 0, 'total' => $price]);
+        $invoice->order?->update(['total' => $price]);
     }
 
     private function write(User $client, string $type, string $source, float $amount, string $currency, array $attrs): WalletTransaction

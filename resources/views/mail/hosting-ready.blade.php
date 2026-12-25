@@ -1,4 +1,4 @@
-Dear {{ $service->user->name }}{{ $service->user->company ? ' ('.$service->user->company.')' : '' }},
+Dear {{ $service->user->name }},
 
 Your hosting account has been created and is active. The details are below:
 

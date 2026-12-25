@@ -102,7 +102,8 @@ class OrdersTest extends BillingTestCase
         $bob = User::factory()->billedIn()->create(['name' => 'Bob Shah', 'email' => 'bob@example.in']);
         $a = $this->checkoutOrder($alice, false, 'alicesite.in');
         $b = $this->checkoutOrder($bob, false, 'bobsite.in');
-        $b->update(['status' => 'fraud']);
+        $a->update(['number' => 'AH-7001']);
+        $b->update(['number' => 'AH-7002', 'status' => 'fraud']);
 
         $admin = $this->admin();
         $this->actingAs($admin)->get(route('admin.orders'))->assertOk()->assertSee($a->number)->assertSee($b->number);

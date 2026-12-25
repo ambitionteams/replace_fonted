@@ -98,13 +98,16 @@ class OrderController extends Controller
         $orders = Order::whereIn('id', $data['ids'])->get();
         $okCount = 0;
         $failCount = 0;
+        $refused = '';
 
         foreach ($orders as $order) {
             if ($data['bulk_action'] === 'accept') {
                 [$ok] = $this->orders->accept($order, $request->user());
                 $ok ? $okCount++ : $failCount++;
             } else {
-                $this->orders->cancel($order, $data['bulk_action']);
+                foreach ($this->orders->cancel($order, $data['bulk_action']) as $note) {
+                    $refused .= str_contains($note, 'the server refused') ? ' '.$note : '';
+                }
                 $okCount++;
             }
         }
@@ -121,7 +124,7 @@ class OrderController extends Controller
             $msg .= " {$failCount} could not be accepted (unpaid or provisioning failed).";
         }
 
-        return back()->with($okCount > 0 ? 'status' : 'error', $msg);
+        return back()->with($okCount > 0 ? 'status' : 'error', $msg.$refused);
     }
 
     private function filteredQuery(Request $request): Builder
@@ -170,7 +173,15 @@ class OrderController extends Controller
     /** Accept / cancel / fraud / pending. */
     public function status(Request $request, Order $order): RedirectResponse
     {
-        $action = $request->validate(['action' => ['required', Rule::in(['accept', 'cancel', 'fraud', 'pending'])]])['action'];
+        $data = $request->validate([
+            'action' => ['required', Rule::in(['accept', 'cancel', 'fraud', 'pending'])],
+            'server' => ['nullable', Rule::in(OrderManager::SERVER_ACTIONS)],
+            'cancel_domains' => ['boolean'],
+        ]);
+        $action = $data['action'];
+        $server = $data['server'] ?? 'suspend';
+        // Deleting accounts for good needs the same right as Terminate on the service page.
+        abort_if($server === 'terminate' && ! $request->user()->hasPermission('services.manage'), 403);
 
         switch ($action) {
             case 'accept':
@@ -180,14 +191,13 @@ class OrderController extends Controller
                     ? 'Order '.$order->number.' accepted.'.($notes ? ' '.implode(' ', $notes) : ' Everything paid is set up.')
                     : implode(' ', $notes));
             case 'pending':
-                $this->orders->setPending($order);
+                $notes = $this->orders->setPending($order);
 
-                return back()->with('status', 'Order '.$order->number.' is pending again.');
+                return back()->with('status', trim('Order '.$order->number.' is pending again. '.implode(' ', $notes)));
             default:
-                $this->orders->cancel($order, $action);
+                $notes = $this->orders->cancel($order, $action, $server, $request->boolean('cancel_domains'));
 
-                return back()->with('status', 'Order '.$order->number.($action === 'fraud' ? ' marked as fraud.' : ' cancelled.')
-                    .' Unpaid invoices and items not set up yet are cancelled; active services are not terminated.');
+                return back()->with('status', trim('Order '.$order->number.($action === 'fraud' ? ' marked as fraud. ' : ' cancelled. ').implode(' ', $notes)));
         }
     }
 

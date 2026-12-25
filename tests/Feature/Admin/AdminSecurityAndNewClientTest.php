@@ -41,15 +41,15 @@ class AdminSecurityAndNewClientTest extends BillingTestCase
         $this->get(route('admin.security'))->assertSee('Turn on');
 
         // Password change, audited.
-        $this->put(route('admin.security.password'), ['current_password' => 'nope', 'password' => 'NewSecret123', 'password_confirmation' => 'NewSecret123'])
+        $this->put(route('admin.security.password'), ['current_password' => 'nope', 'password' => 'NewSecret#123', 'password_confirmation' => 'NewSecret#123'])
             ->assertSessionHasErrors('current_password', null, 'password');
-        $this->put(route('admin.security.password'), ['current_password' => 'Secret12345', 'password' => 'NewSecret123', 'password_confirmation' => 'NewSecret123'])
+        $this->put(route('admin.security.password'), ['current_password' => 'Secret12345', 'password' => 'NewSecret#123', 'password_confirmation' => 'NewSecret#123'])
             ->assertRedirect(route('admin.security'));
-        $this->assertTrue(Hash::check('NewSecret123', $admin->fresh()->password));
+        $this->assertTrue(Hash::check('NewSecret#123', $admin->fresh()->password));
         $this->assertTrue(AuditLog::where('action', 'account.password_changed')->exists());
 
         // The client area keeps its own page.
-        $this->put(route('dashboard.security.email'), ['enabled' => '0', 'current_password' => 'NewSecret123'])->assertRedirect(route('dashboard.security'));
+        $this->put(route('dashboard.security.email'), ['enabled' => '0', 'current_password' => 'NewSecret#123'])->assertRedirect(route('dashboard.security'));
     }
 
     public function test_billing_staff_add_a_new_client_and_go_on_to_an_order(): void
@@ -78,9 +78,9 @@ class AdminSecurityAndNewClientTest extends BillingTestCase
         $this->assertTrue(AuditLog::where('action', 'client.created')->exists());
 
         // Without "then": the new client's page; a typed password works for login.
-        $this->post(route('admin.clients.store'), array_merge($address, ['email' => 'ravi@example.in', 'name' => 'Ravi', 'password' => 'Welcome12345']))
+        $this->post(route('admin.clients.store'), array_merge($address, ['email' => 'ravi@example.in', 'name' => 'Ravi', 'password' => 'Welcome#12345']))
             ->assertRedirect(route('admin.clients.show', User::where('email', 'ravi@example.in')->value('id')));
-        $this->assertTrue(Hash::check('Welcome12345', User::where('email', 'ravi@example.in')->value('password')));
+        $this->assertTrue(Hash::check('Welcome#12345', User::where('email', 'ravi@example.in')->value('password')));
 
         // A support-only role cannot add clients.
         $support = User::factory()->create(['role' => 'support', 'staff_role_id' => StaffRole::where('slug', 'support')->value('id')]);

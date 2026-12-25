@@ -210,7 +210,7 @@
         <x-ui.card as="section" id="wallet" class="scroll-mt-24" aria-labelledby="h-wallet" :padding="false">
             <x-ui.card.header border>
                 <x-ui.card.title id="h-wallet" class="flex items-center gap-2"><x-lucide name="wallet" class="size-5 text-cobalt" />Wallet</x-ui.card.title>
-                <x-ui.card.description>No GST on wallet funds: GST is charged on the invoice the wallet pays.</x-ui.card.description>
+                <x-ui.card.description>No GST on wallet funds, and none on an invoice paid from the wallet: the client pays the price only.</x-ui.card.description>
             </x-ui.card.header>
             <div class="px-6 pt-5">
                 <p class="price font-display text-3xl font-bold text-ink"><x-money :amount="$client->wallet_balance" :currency="$walletCurrency" /></p>

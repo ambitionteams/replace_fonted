@@ -1,13 +1,11 @@
 {{--
-    The password rules with a live tick or cross while the person types (resources/js/ui.js, initPasswordChecklists).
-    Same rules as App\Support\PasswordRules; `mixed` adds upper + lower case (hosting panel passwords).
+    The four password rules (owner 2026-12-25), shown wherever a password is created, each with a live tick or cross while the
+    person types (resources/js/ui.js, initPasswordChecklists). Same rules as App\Support\PasswordRules.
     <x-password-checklist for="f-password" /> next to <x-ui.field name="password" aria-describedby="f-password-rules" />
 --}}
-@props(['for', 'mixed' => false])
+@props(['for'])
 @php
-    $rules = $mixed
-        ? ['lower' => 'A small letter', 'upper' => 'A capital letter', 'number' => 'A number', 'length' => \App\Support\PasswordRules::MIN.' characters or more']
-        : ['letter' => 'A letter', 'number' => 'A number', 'length' => \App\Support\PasswordRules::MIN.' characters or more'];
+    $rules = ['letter' => 'Alphabet', 'number' => 'Number', 'symbol' => 'Special character', 'length' => 'Minimum '.\App\Support\PasswordRules::MIN.' characters'];
 @endphp
 <div id="{{ $for }}-rules" {{ $attributes->class('text-sm') }} data-password-checklist="{{ $for }}" data-min="{{ \App\Support\PasswordRules::MIN }}">
     <p class="sr-only">Your password needs:</p>

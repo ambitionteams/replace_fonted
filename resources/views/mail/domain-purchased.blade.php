@@ -1,7 +1,7 @@
 @php
     $money = app(\App\Services\Pricing\PricingService::class)->format((float) ($domain->first_payment_amount ?? $domain->recurring_amount), $domain->currency, 2).' '.$domain->currency;
 @endphp
-Dear {{ $domain->user->name }}{{ $domain->user->company ? ' ('.$domain->user->company.')' : '' }},
+Dear {{ $domain->user->name }},
 
 @if ($action === 'transfer')
 This message is to confirm that your domain transfer has been successful. The details are below:

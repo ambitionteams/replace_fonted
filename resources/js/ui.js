@@ -230,6 +230,21 @@ function initIndianAddress() {
     });
 }
 
+/** The eye in a password box (x-password-reveal). The box is a password box again before the form is sent. */
+function initPasswordReveal() {
+    document.querySelectorAll('[data-reveal]').forEach((button) => {
+        const input = document.getElementById(button.dataset.reveal);
+        if (!input) return;
+        const set = (show) => {
+            input.type = show ? 'text' : 'password';
+            button.setAttribute('aria-pressed', String(show));
+            button.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+        };
+        button.addEventListener('click', () => set(input.type === 'password'));
+        input.form?.addEventListener('submit', () => set(false));
+    });
+}
+
 /** Password rules: each one turns from a cross to a tick as the person types (x-password-checklist). The server checks the same rules. */
 function initPasswordChecklists() {
     document.querySelectorAll('[data-password-checklist]').forEach((list) => {
@@ -237,9 +252,8 @@ function initPasswordChecklists() {
         if (!input) return;
         const tests = {
             letter: (v) => /\p{L}/u.test(v),
-            lower: (v) => /\p{Ll}/u.test(v),
-            upper: (v) => /\p{Lu}/u.test(v),
             number: (v) => /\p{N}/u.test(v),
+            symbol: (v) => /[\p{Z}\p{S}\p{P}]/u.test(v),
             length: (v) => [...v].length >= Number(list.dataset.min),
         };
         const sync = () => list.querySelectorAll('[data-rule]').forEach((row) => {
@@ -676,6 +690,7 @@ export function initUi() {
     initServerTerminal();
     initPlanSetup();
     initForms();
+    initPasswordReveal();
     initPasswordChecklists();
     initIndianAddress();
     initRazorpay();
