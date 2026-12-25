@@ -103,6 +103,21 @@ class Order extends Model
         \App\Support\Audit::log('order.completed', $order, ['number' => $order->number]);
     }
 
+    /**
+     * The other way round (owner 2026-12-25): when staff cancel the last thing in an order (hosting, VPS, email or domain), the order is cancelled too,
+     * with its unpaid invoice. Imported orders follow WHMCS.
+     */
+    public static function closeIfDead(?int $id): void
+    {
+        $order = $id ? self::find($id) : null;
+        if (! $order || $order->legacy_whmcs_order_id || in_array($order->status, ['cancelled', 'fraud'], true)
+            || $order->services()->whereNotIn('status', ['cancelled', 'terminated'])->exists()
+            || $order->domains()->whereNotIn('status', ['cancelled', 'expired'])->exists()) {
+            return;
+        }
+        app(\App\Services\Orders\OrderManager::class)->cancel($order);
+    }
+
     /** The first (tax) invoice: the one the order raised. */
     public function firstInvoice(): ?Invoice
     {

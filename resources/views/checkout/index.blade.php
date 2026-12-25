@@ -66,7 +66,7 @@
                                 @elseif ($line['type'] === 'plan' && \App\Models\Service::groupNeedsDomain($line['group'] ?? null))
                                     <x-form.field :name="'plan_domain['.$line['id'].']'" :id="'pd-'.$line['id']" label="Primary domain for this hosting" :value="$hostingDomains[$line['id']] ?? null" required
                                                   placeholder="yourbusiness.in" autocomplete="off" spellcheck="false" class="mt-3 max-w-md"
-                                                  hint="Your control panel is created for this domain. Use a main domain from this order or one you already own, not a subdomain like blog.yourbusiness.in." />
+                                                  hint="Your control panel is created for this domain. Enter a main domain, not a subdomain like blog.yourbusiness.in. It need not be registered yet: your account is created now, and you can register the domain later." />
                                 @elseif ($line['type'] === 'plan')
                                     <x-form.field :name="'plan_domain['.$line['id'].']'" :id="'pd-'.$line['id']" label="Domain for this plan (optional)" :value="$suggestedDomain"
                                                   placeholder="yourbusiness.in" autocomplete="off" spellcheck="false" class="mt-3 max-w-sm" />

@@ -6,6 +6,7 @@ use App\Console\Commands\Concerns\RecordsHeartbeat;
 use App\Mail\InvoiceReminder;
 use App\Models\Domain;
 use App\Models\Invoice;
+use App\Models\Order;
 use App\Models\Service;
 use App\Services\Notify\OverdueAlerts;
 use App\Services\Provisioning\Provisioner;
@@ -60,6 +61,7 @@ class ProcessOverdue extends Command
                             $invoice->update(['status' => 'cancelled']);
                             Service::whereIn('id', $invoice->items->where('kind', 'new_service')->pluck('service_id'))->where('status', 'pending')->update(['status' => 'cancelled']);
                             Domain::whereIn('id', $invoice->items->where('kind', 'new_domain')->pluck('domain_id'))->where('status', 'pending')->update(['status' => 'cancelled']);
+                            Order::closeIfDead($invoice->order_id);
                             Audit::log('invoice.cancelled_unpaid', $invoice);
                         }
                     }

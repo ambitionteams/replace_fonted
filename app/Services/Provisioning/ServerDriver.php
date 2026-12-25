@@ -39,6 +39,9 @@ interface ServerDriver
     /** The panel's default nameservers (what new accounts are told to use). @return list<string> */
     public function nameservers(): array;
 
+    /** The account that holds $domain on this panel (main, addon or alias), or null. Answers within seconds or throws. */
+    public function domainOwner(string $domain): ?string;
+
     public const SSO_TARGETS = ['panel', 'webmail'];
 
     /** One-time URL that logs the client straight into their control panel ("panel") or webmail ("webmail"). */

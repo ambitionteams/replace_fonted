@@ -179,7 +179,6 @@ class CheckoutController extends Controller
     /** @return array<string,string> cart line id => normalised domain. Hosting and email need one; other plans may name one. */
     private function planDomains(array $lines, array $input, \App\Models\User $user): array
     {
-        $ordered = array_column(array_filter($lines, fn ($l) => $l['type'] === 'domain'), 'domain');
         $out = $hosting = [];
         foreach ($lines as $line) {
             $raw = trim((string) ($input[$line['id']] ?? ''));
@@ -200,7 +199,7 @@ class CheckoutController extends Controller
                 if (isset($hosting[$domain])) {
                     throw ValidationException::withMessages(["plan_domain.{$line['id']}" => "{$domain} is already used for another hosting plan in this order. Each plan needs its own domain."]);
                 }
-                if ($error = app(PrimaryDomain::class)->error($domain, $user, $ordered)) {
+                if ($error = app(PrimaryDomain::class)->error($domain, $user)) {
                     throw ValidationException::withMessages(["plan_domain.{$line['id']}" => $error]);
                 }
                 $hosting[$domain] = true;

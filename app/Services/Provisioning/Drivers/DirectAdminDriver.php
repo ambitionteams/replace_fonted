@@ -82,6 +82,23 @@ class DirectAdminDriver implements ServerDriver
     }
 
     /** DirectAdmin's user list has no suspended flag, so only the total is known. */
+    public function domainOwner(string $domain): ?string
+    {
+        // "shop.in=user&...": read from the raw list, because parse_str() would turn the dots into underscores.
+        $response = $this->http(6)->asForm()->post('/CMD_API_DOMAIN_OWNERS');
+        if (! $response->successful()) {
+            throw new ProvisioningException("DirectAdmin answered HTTP {$response->status()} to CMD_API_DOMAIN_OWNERS.");
+        }
+        foreach (explode('&', trim($response->body())) as $pair) {
+            [$name, $user] = array_map('urldecode', explode('=', $pair, 2) + ['', '']);
+            if (strtolower($name) === $domain && $user !== '') {
+                return $user;
+            }
+        }
+
+        return null;
+    }
+
     public function accountStats(): array
     {
         $users = array_filter(array_map('strval', (array) ($this->post('CMD_API_SHOW_USERS')['list'] ?? [])));
@@ -131,11 +148,11 @@ class DirectAdminDriver implements ServerDriver
         return $data;
     }
 
-    private function http(): PendingRequest
+    private function http(int $timeout = 60): PendingRequest
     {
         return Http::baseUrl($this->server->baseUrl())
             ->withBasicAuth($this->server->username, (string) $this->server->credentials)
             ->withOptions(['verify' => $this->server->verify_tls])
-            ->timeout(60)->connectTimeout(10);
+            ->timeout($timeout)->connectTimeout(min(10, $timeout));
     }
 }

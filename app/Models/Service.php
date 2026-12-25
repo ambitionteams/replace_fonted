@@ -36,6 +36,8 @@ class Service extends Model
         static::updated(function (self $record) {
             if ($record->wasChanged('status') && $record->status === 'active') {
                 Order::settle($record->order_id);
+            } elseif ($record->wasChanged('status') && $record->status === 'cancelled') {
+                Order::closeIfDead($record->order_id);
             }
         });
     }

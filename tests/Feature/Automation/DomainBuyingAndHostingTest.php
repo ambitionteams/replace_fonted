@@ -237,7 +237,7 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         $service = Service::sole();
         $this->assertSame(['active', $pinned->id], [$service->status, $service->server_id]);
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'web2.example.net:2087/json-api/createacct'));
-        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'web1.example.net'));
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'web1.example.net:2087/json-api/createacct'));
 
         // A switched-off pinned server is not swapped for another one: the order waits with a clear reason.
         $pinned->update(['is_active' => false]);

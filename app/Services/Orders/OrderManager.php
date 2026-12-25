@@ -353,8 +353,7 @@ class OrderManager
                 } else {
                     $planDomains[$id] = $name;
                     if (Service::groupNeedsDomain($plan['group'] ?? null)) {
-                        $ordered = array_map(fn ($d) => DomainAvailability::normalise((string) ($d['name'] ?? '')), $input['domains'] ?? []);
-                        if ($error = app(PrimaryDomain::class)->error($name, $client, array_filter($ordered))) {
+                        if ($error = app(PrimaryDomain::class)->error($name, $client)) {
                             $errors["products.$i.domain"] = $error;
                         }
                     }

@@ -78,6 +78,11 @@ class CpanelDriver implements ServerDriver
         return array_values(array_unique($names));
     }
 
+    public function domainOwner(string $domain): ?string
+    {
+        return (string) ($this->call('getdomainowner', ['domain' => $domain], timeout: 6)['user'] ?? '') ?: null;
+    }
+
     public function accountStats(): array
     {
         $accounts = (array) ($this->call('listaccts', ['want' => 'user,suspended'])['acct'] ?? []);
@@ -128,12 +133,12 @@ class CpanelDriver implements ServerDriver
     }
 
     /** @return array<string, mixed> the "data" block */
-    private function call(string $function, array $params = [], bool $post = false): array
+    private function call(string $function, array $params = [], bool $post = false, int $timeout = 60): array
     {
         try {
             $response = $post
-                ? $this->http()->asForm()->post('/json-api/'.$function.'?api.version=1', $params)
-                : $this->http()->get('/json-api/'.$function, ['api.version' => 1] + $params);
+                ? $this->http($timeout)->asForm()->post('/json-api/'.$function.'?api.version=1', $params)
+                 : $this->http($timeout)->get('/json-api/'.$function, ['api.version' => 1] + $params);
         } catch (Throwable $e) {
             throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
         }
@@ -148,7 +153,7 @@ class CpanelDriver implements ServerDriver
         return (array) data_get($json, 'data', []);
     }
 
-    private function http(): PendingRequest
+    private function http(int $timeout = 60): PendingRequest
     {
         $http = Http::baseUrl($this->server->baseUrl());
         $http = $this->server->usesPassword()
@@ -156,6 +161,6 @@ class CpanelDriver implements ServerDriver
             : $http->withHeaders(['Authorization' => 'whm '.$this->server->username.':'.$this->server->credentials]);
 
         return $http->withOptions(['verify' => $this->server->verify_tls])
-            ->acceptJson()->timeout(60)->connectTimeout(10);
+            ->acceptJson()->timeout($timeout)->connectTimeout(min(10, $timeout));
     }
 }

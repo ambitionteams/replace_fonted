@@ -3,12 +3,17 @@
 namespace App\Services\Domains;
 
 use App\Models\Domain;
+use App\Models\Server;
 use App\Models\Service;
 use App\Models\User;
+use App\Services\Provisioning\Provisioner;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Checks the primary domain of a hosting order (owner 2026-12-25): a control panel account needs a real main domain, never a
- * subdomain, an IP address or a name nobody owns. Used by checkout and by staff orders.
+ * subdomain or an IP address, and one that is not on our hosting yet. It need not be registered: clients also build a site first and
+ * buy the name later (owner 2026-12-25). Used by checkout and by staff orders.
  */
 class PrimaryDomain
 {
@@ -18,7 +23,7 @@ class PrimaryDomain
     /** Endings sold like a TLD under a normal domain. */
     private const SHARED_ENDINGS = ['in.net', 'co.com', 'uk.com', 'us.com', 'eu.com', 'de.com', 'uk.net', 'gb.net', 'org.uk', 'me.uk'];
 
-    public function __construct(private readonly DomainAvailability $availability) {}
+    public function __construct(private readonly DomainAvailability $availability, private readonly Provisioner $provisioner) {}
 
     /** The domain a client can register for $name: blog.shop.co.in gives shop.co.in. Null when $name is only an ending or not a domain. */
     public function registrable(string $name): ?string
@@ -55,12 +60,10 @@ class PrimaryDomain
     }
 
     /**
-     * formError() plus: not on another hosting account with us, not on another client's account, and registered by someone
-     * unless it is in the same order ($ordered). An answer the registry does not give never blocks the order.
-     *
-     * @param  list<string>  $ordered  domains bought or transferred in the same order
+     * formError() plus: not on hosting with us already (our records, then the servers themselves, which also know addon domains and
+     * aliases) and not registered in another client's account. A server that does not answer never blocks the order.
      */
-    public function error(string $name, User $client, array $ordered = []): ?string
+    public function error(string $name, User $client): ?string
     {
         if ($error = $this->formError($name)) {
             return $error;
@@ -68,20 +71,33 @@ class PrimaryDomain
         $hosted = Service::where('domain', $name)->whereIn('group', Service::HOSTING_GROUPS)->where(fn ($q) => $q
             ->whereIn('status', ['active', 'suspended'])
             ->orWhere(fn ($p) => $p->where('status', 'pending')->whereIn('order_id', fn ($o) => $o->select('id')->from('orders')->whereIn('status', ['paid', 'active']))))->exists();
-        if ($hosted) {
-            return "{$name} already has a hosting plan with us. Use another domain, or upgrade the plan it is on.";
+        if ($hosted || $this->onAServer($name)) {
+            return "{$name} is already added in our hosting. Please contact our support team, or use a different main domain name.";
         }
-        if (in_array($name, $ordered, true)) {
-            return null;
-        }
-        $held = Domain::where('name', $name)->whereIn('status', ['active', 'pending'])->first(['id', 'user_id', 'status']);
-        if ($held && $held->status === 'active' && $held->user_id !== $client->id) {
-            return "{$name} is on another account with us. Use a domain you own.";
-        }
-        if (! $held && $this->availability->check($name)['status'] === DomainAvailability::STATUS_AVAILABLE) {
-            return "{$name} is not registered yet. Check the spelling, or add the domain to your order first.";
+        if (Domain::where('name', $name)->where('status', 'active')->where('user_id', '!=', $client->id)->exists()) {
+            return "{$name} is in another account with us. Please contact our support team, or use a different main domain name.";
         }
 
         return null;
+    }
+
+    /** True when a cPanel / DirectAdmin server holds the domain in any account, as main domain, addon or alias. */
+    private function onAServer(string $name): bool
+    {
+        $until = microtime(true) + 12; // slow or dead servers must not hold the checkout
+        foreach (Server::where('is_active', true)->get() as $server) {
+            if (microtime(true) > $until) {
+                break;
+            }
+            try {
+                if ($this->provisioner->driver($server)->domainOwner($name) !== null) {
+                    return true;
+                }
+            } catch (Throwable $e) {
+                Log::info('Domain check skipped a server.', ['server' => $server->id, 'error' => $e->getMessage()]);
+            }
+        }
+
+        return false;
     }
 }

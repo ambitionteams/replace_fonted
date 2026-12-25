@@ -159,6 +159,9 @@ class ServiceController extends Controller
             'unsuspend' => $provisioner->unsuspend($service),
             'terminate' => $provisioner->terminate($service),
         };
+        if ($ok && $data['action'] === 'terminate') {
+            \App\Models\Order::closeIfDead($service->order_id);
+        }
 
         return back()->with($ok ? 'status' : 'error', $ok
             ? 'Done: '.$data['action'].' for service #'.$service->id.'.'

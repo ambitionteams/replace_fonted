@@ -341,7 +341,7 @@ class OrderFlowTest extends BillingTestCase
         $this->app->forgetInstance(\App\Services\Cart\Cart::class);
         $this->withPlanInCart($other);
         foreach (['blog.shop.in' => 'use shop.in', 'a.b.shop.co.in' => 'use shop.co.in', 'my.shop.com.au' => 'use shop.com.au', 'co.in' => 'full domain', '192.168.1.1' => 'full domain', 'shop' => 'like yourbusiness.in',
-            'myshop.in' => 'already has a hosting plan', 'theirs.in' => 'another account', 'ambitionhost.com' => 'our own domain'] as $bad => $why) {
+            'myshop.in' => 'already added in our hosting. Please contact our support team', 'theirs.in' => 'in another account', 'ambitionhost.com' => 'our own domain'] as $bad => $why) {
             $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => [$this->planLine() => $bad]])
                 ->assertSessionHasErrors('plan_domain.'.$this->planLine());
             $this->assertStringContainsString($why, session('errors')->first('plan_domain.'.$this->planLine()), $bad);
@@ -350,14 +350,53 @@ class OrderFlowTest extends BillingTestCase
         foreach (['shop.in', 'shop.co.in', 'shop.com', 'shop.co.uk', 'my-shop.org'] as $good) {
             $this->assertNull($check->formError($good), $good);
         }
-        // A name nobody has registered is refused, unless it is bought in the same order.
-        $this->mock(\App\Services\Domains\DomainAvailability::class, function ($m) {
-            $m->shouldReceive('split')->andReturnUsing(fn ($d) => explode('.', $d, 2));
-            $m->shouldReceive('check')->andReturn(['status' => 'available']);
-        });
+        // A name nobody has registered yet is fine: the client builds first and buys the domain later.
+        $this->assertNull($check->error('notboughtyet.in', $other));
+        Http::assertNotSent(fn ($r) => str_contains($r->url(), '/domain/notboughtyet.in'));
+    }
+
+    public function test_a_domain_that_is_an_addon_on_one_of_our_servers_is_refused_and_a_dead_server_never_blocks(): void
+    {
+        $this->server();
+        Server::create(['name' => 'DA', 'module' => 'directadmin', 'hostname' => 'da.example.net', 'username' => 'admin', 'credentials' => 'K', 'is_active' => true]);
+        Server::create(['name' => 'Dead', 'module' => 'cpanel', 'hostname' => 'dead.example.net', 'username' => 'root', 'credentials' => 'K', 'is_active' => true]);
+        Http::fake([
+            '*/json-api/getdomainowner*domain=addon.in*' => Http::response(['metadata' => ['result' => 1], 'data' => ['user' => 'someone']]),
+            'web1.example.net:2087/*' => Http::response(['metadata' => ['result' => 1], 'data' => ['user' => null]]),
+            'da.example.net:2222/*' => Http::response('pointer.co.in=bob&other.com=amy'),
+            '*' => Http::response('', 500),
+        ]);
+        $client = User::factory()->billedIn('27')->create();
         $check = app(\App\Services\Domains\PrimaryDomain::class);
-        $this->assertStringContainsString('not registered yet', $check->error('typooo.in', $other));
-        $this->assertNull($check->error('typooo.in', $other, ['typooo.in']));
+        $this->assertStringContainsString('addon.in is already added in our hosting', $check->error('addon.in', $client));
+        $this->assertStringContainsString('already added', $check->error('pointer.co.in', $client));
+        $this->assertNull($check->error('free.in', $client));
+    }
+
+    public function test_cancelling_the_last_item_cancels_the_order_for_any_product(): void
+    {
+        $staff = User::factory()->create(['role' => 'admin']);
+        config(['admin.require_two_factor' => false]);
+        $make = function (string $group, string $slug) {
+            $user = User::factory()->billedIn('27')->create();
+            $order = \App\Models\Order::create(['user_id' => $user->id, 'number' => strtoupper($slug), 'status' => 'active', 'currency' => 'INR', 'total' => 100]);
+            Service::create(['user_id' => $user->id, 'order_id' => $order->id, 'plan_slug' => $slug, 'group' => $group, 'cycle' => 'monthly', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 100]);
+
+            return $order;
+        };
+        foreach (['vps' => 'vps-x', 'email' => 'email-x', 'vps-managed' => 'managed-x'] as $group => $slug) {
+            // From the order: the service follows.
+            $order = $make($group, $slug.'-a');
+            $this->actingAs($staff)->post(route('admin.orders.status', $order), ['action' => 'cancel'])->assertSessionHas('status');
+            $this->assertSame(['cancelled', 'cancelled'], [$order->fresh()->status, $order->services()->sole()->status], $group);
+            // From the service: the order follows, once nothing in it is left.
+            $order = $make($group, $slug.'-b');
+            $domain = \App\Models\Domain::create(['user_id' => $order->user_id, 'order_id' => $order->id, 'name' => $slug.'.in', 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 799]);
+            $this->post(route('admin.services.cancel', $order->services()->sole()))->assertSessionHas('status');
+            $this->assertSame('active', $order->fresh()->status, $group);
+            $domain->update(['status' => 'cancelled']);
+            $this->assertSame('cancelled', $order->fresh()->status, $group);
+        }
     }
 
     public function test_mail_greetings_name_the_person_only(): void
