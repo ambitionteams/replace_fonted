@@ -32,8 +32,8 @@
 
 /*
 | Live prices (https://www.ambitionhost.in, read 2026-12-06). Every product the live site sells is listed here with its
-| live name and its live monthly and yearly price: yearly is 12 x monthly everywhere except Business Email (40% off the
-| first year) and the managed VPS plans (their own yearly totals). There is no 3-year term on the live site.
+| live name and its live monthly and yearly price: yearly is 12 x monthly on every plan (owner 2026-12-26: no plan has a
+| discount for paying longer; CatalogCompiler works out every longer term). There is no 3-year term on the live site.
 | $live(monthly, yearly total = 12 x monthly, yearly renewal total = yearly total) returns per-month rates for the seeder.
 */
 $live = function (float $monthly, ?float $yearly = null, ?float $yearlyRenewal = null): array {
@@ -203,7 +203,6 @@ return [
     /*
     | Product groups.
     |   route        named route of the group's public page (PricingService::groupUrl())
-    |   anchor       optional #fragment when several groups share one page (cloud lives on /hosting/vps)
     |   legacy_path  old URL, 301-redirected to the new page
     */
     'groups' => [
@@ -211,11 +210,11 @@ return [
         'shared' => ['name' => 'Premium Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.shared', 'legacy_path' => '/shared-hosting'],
         'wordpress' => ['name' => 'WordPress Hosting', 'per' => 'month', 'default_cycle' => 'annually', 'route' => 'hosting.wordpress', 'legacy_path' => '/wordpress-hosting'],
         'cloud' => ['name' => 'Cloud Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.cloud', 'legacy_path' => '/cloud-hosting'],
-        'vps' => ['name' => 'Self-Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'anchor' => 'plans', 'legacy_path' => '/vps-hosting'],
+        'vps' => ['name' => 'Self-Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'legacy_path' => '/vps-hosting'],
         'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.managed-vps', 'legacy_path' => '/managed-vps'],
         'agent' => ['name' => 'AI Agent VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agent'],
         'agency' => ['name' => 'Agency Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agency', 'legacy_path' => '/agency.php'],
-        'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/business-email'],
+        'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/email'],
         'workspace' => ['name' => 'Business Gmail', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'email.workspace'],
     ],
 
@@ -374,21 +373,21 @@ return [
                 'tagline' => 'Setup and support by our server team, on any VPS.',
                 'specs' => [],
                 'features' => ['Control panel (cPanel & WHM)', 'LiteSpeed', 'Server team support', 'Complete setup', 'Valid on all VPS'],
-                'rates' => $live(1500, 17988),
+                'rates' => $live(1500),
             ],
             [
                 'slug' => 'managed-standard', 'name' => 'Standard Managed', 'featured' => true,
                 'tagline' => 'Adds Imunify360 security and Softaculous installers.',
                 'specs' => [],
                 'features' => ['Control panel (cPanel & WHM)', 'LiteSpeed', 'Imunify360', 'Softaculous', 'Server team support', 'Complete setup', 'Valid on all VPS'],
-                'rates' => $live(2000, 25188),
+                'rates' => $live(2000),
             ],
             [
                 'slug' => 'managed-advanced', 'name' => 'Advanced Managed', 'featured' => false,
                 'tagline' => 'CloudLinux, weekly reports and 50 GB of free backup.',
                 'specs' => [],
                 'features' => ['Control panel (cPanel & WHM)', 'LiteSpeed', 'Imunify360', 'Softaculous', 'CloudLinux OS', 'Weekly report', 'Complete setup', 'Server team support', '50 GB free backup', 'Valid on all VPS'],
-                'rates' => $live(3000, 35988),
+                'rates' => $live(3000),
             ],
         ],
 
@@ -412,28 +411,28 @@ return [
             ['agency-enterprise', 'Enterprise', 160, 2000, 2000, '4 cores / 8 GB', 18600, false],
         ]),
 
-        // Live: https://www.ambitionhost.in/business-email.php. Per mailbox; yearly is 40% off the first year, then 12 x monthly.
+        // Live: https://www.ambitionhost.in/business-email.php. Per mailbox; yearly = 12 x monthly (owner 2026-12-26: no discounts).
         'email' => [
             [
                 'slug' => 'email-starter', 'name' => 'Starter', 'featured' => false,
                 'tagline' => 'A professional mailbox on your own domain.',
                 'specs' => ['storage' => '5 GB / mailbox', 'sending' => '50 / hour, 300 / day', 'webmail' => 'Webmail + iOS & Android'],
                 'features' => ['Calendar & contacts', 'Advanced anti-spam', 'Auto reply & forwarding', 'Email encryption', 'Custom DKIM', 'IMAP / POP3', 'Catch-all account', '1 external forwarder', '1 alias / mailbox', 'Free setup'],
-                'list' => ['INR' => 99], 'rates' => $live(99, 713, 1188),
+                'rates' => $live(99),
             ],
             [
                 'slug' => 'email-professional', 'name' => 'Professional', 'featured' => true,
                 'tagline' => 'More space, templates and read receipts for a growing team.',
                 'specs' => ['storage' => '10 GB / mailbox', 'sending' => '200 / hour, 500 / day', 'webmail' => 'Webmail + iOS & Android'],
                 'features' => ['Everything in Starter', 'Advanced anti-virus & anti-spam', 'Multi-account support', 'Read receipts (up to 10)', 'Templates & contact groups', 'Block sender & allowlist', '3 external forwarders', '10 aliases / mailbox'],
-                'list' => ['INR' => 199], 'rates' => $live(199, 1433, 2388),
+                'rates' => $live(199),
             ],
             [
                 'slug' => 'email-enterprise', 'name' => 'Enterprise', 'featured' => false,
                 'tagline' => 'Large mailboxes, send later and two-factor sign-in.',
                 'specs' => ['storage' => '50 GB / mailbox', 'sending' => '300 / hour, 1,000 / day', 'webmail' => 'Webmail + iOS & Android'],
                 'features' => ['Everything in Professional', 'Unlimited read receipts & templates', 'Send later & priority inbox', 'Grammar & spell check', 'Follow-up reminders', 'Send as alias & undo send', 'Two-factor authentication'],
-                'list' => ['INR' => 299], 'rates' => $live(299, 2153, 3588),
+                'rates' => $live(299),
             ],
         ],
 
@@ -444,7 +443,6 @@ return [
                 'tagline' => 'Professional Gmail on your domain, with Meet, Drive and Docs.',
                 'specs' => ['storage' => '30 GB cloud storage', 'apps' => 'Gmail, Meet, Drive, Docs, Sheets, Slides'],
                 'features' => ['Professional Gmail for your domain', 'Google Meet video meetings', 'Google Calendar & schedule sharing', 'Docs, Sheets, Slides & Forms', 'Google Keep & Chat', 'Mobile & desktop access', 'Basic security and admin controls'],
-                'list' => ['INR' => 2400],
                 'rates' => ['annually' => ['INR' => [1500, 2400]]],
             ],
         ],

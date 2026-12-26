@@ -16,6 +16,12 @@ class DomainController extends Controller
         return view('pages.domains', ['tlds' => $pricing->tlds()]);
     }
 
+    /** The price list of every extension on its own address (it is also a section of the domain page). */
+    public function pricing(PricingService $pricing): View
+    {
+        return view('pages.domain-pricing', ['tlds' => $pricing->tlds()]);
+    }
+
     /**
      * GET /domains/check?domain=example.in   -> that domain first, then the same name on the other featured TLDs
      * GET /domains/check?domain=example      -> the name across featured TLDs (checked concurrently)

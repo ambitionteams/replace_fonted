@@ -34,7 +34,7 @@
                                             <p class="font-display text-base font-semibold text-ink">Not sure which plan fits?</p>
                                             <p class="mt-2">Tell us about your site and traffic. An engineer replies within one working day.</p>
                                         </div>
-                                        <a href="{{ route('contact') }}" class="btn-soft py-2 text-sm">Talk to sales</a>
+                                        <a href="{{ route('sales') }}" class="btn-soft py-2 text-sm">Talk to sales</a>
                                     </div>
                                 </div>
                             </div>

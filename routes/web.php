@@ -27,18 +27,19 @@ Route::view('/', 'home')->name('home');
 
 // Hosting products: one dedicated page each. Group → route mapping lives in config/ambition_pricing.php.
 Route::view('/hosting/unlimited', 'hosting.unlimited')->name('hosting.unlimited');
-Route::view('/hosting/shared', 'hosting.shared')->name('hosting.shared');            // "Premium Hosting"
+Route::view('/hosting/premium', 'hosting.shared')->name('hosting.shared');            // "Premium Hosting"
 Route::view('/hosting/cloud', 'hosting.cloud')->name('hosting.cloud');
 Route::view('/hosting/wordpress', 'hosting.wordpress')->name('hosting.wordpress');
-Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // 39 self-managed VPS plans (#plans) + managed tab (#managed)
+Route::view('/hosting/vps', 'hosting.vps')->name('hosting.vps');            // self-managed VPS plans
 Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.managed-vps');
 // AI Hosting is retired (owner, 2026-12-12): the old URL 301s to the AI Agent VPS page.
 Route::get('/ai-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.ai-hosting');
 Route::get('/agent-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.agent-hosting'); // live ambitionhost.in URL (owner 2026-12-18: page now /ai-vps)
 Route::view('/ai-vps', 'hosting.agent-vps')->name('hosting.agent'); // AI Agent VPS (nav: AI VPS)
 Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency'); // Agency hosting (owner, 2026-12-10; was retired, now sold again)
-Route::view('/email', 'products.email')->name('email');
-Route::view('/email/google-workspace', 'products.workspace')->name('email.workspace');
+// Addresses follow the page names (owner 2026-12-26); the earlier ones 301 (ambition.live_redirects, legacy_path).
+Route::view('/business-email', 'products.email')->name('email');
+Route::view('/business-gmail', 'products.workspace')->name('email.workspace');
 Route::view('/offers', 'pages.offers')->name('offers');
 Route::view('/sales', 'pages.sales')->name('sales');
 
@@ -51,12 +52,13 @@ foreach (config('ambition_pricing.groups') as $group => $meta) {
 }
 
 // URLs of the live WHMCS-era site (ambitionhost.in/*.php, /user/*) → 301 to the matching page here (config: ambition.live_redirects).
-foreach (config('ambition.live_redirects') as $i => [$path, $route, $anchor]) {
-    Route::get($path, fn () => redirect(route($route).($anchor ? "#{$anchor}" : ''), 301))->name("legacy.live.{$i}");
+foreach (config('ambition.live_redirects') as $i => [$path, $route]) {
+    Route::get($path, fn () => redirect()->route($route, [], 301))->name("legacy.live.{$i}");
 }
 
 // Domains (native availability + transfers, no WHMCS)
 Route::get('/domains', [DomainController::class, 'index'])->name('domains.index');
+Route::get('/domains/pricing', [DomainController::class, 'pricing'])->name('domains.pricing');
 Route::view('/domains/transfer', 'pages.domain-transfer')->name('domains.transfer');
 Route::get('/domains/check', [DomainController::class, 'check'])->middleware('throttle:30,1,domains.check')->name('domains.check');
 

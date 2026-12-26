@@ -41,7 +41,7 @@ class CartCouponTest extends BillingTestCase
         $this->get(route('cart.index'))->assertOk()
             ->assertSee('Your cart is empty')
             ->assertSee(route('hosting.unlimited'), false)
-            ->assertSee(route('hosting.vps').'#plans', false)
+            ->assertSee('href="'.route('hosting.vps').'"', false)
             ->assertSee('data-domain-search', false);
     }
 
@@ -54,10 +54,9 @@ class CartCouponTest extends BillingTestCase
         $this->assertSame('annually', session('cart.items')[$id]['cycle']);
         $this->get(route('cart.index'))->assertSee(app(PricingService::class)->format(2388, 'INR', 2)); // live yearly Plus
 
-        // Business Email yearly is 40% off the first year on the live site: the cart shows the saving.
+        // Business Email yearly = 12 x monthly, no saving shown (owner 2026-12-26).
         $this->post(route('cart.add'), ['type' => 'plan', 'slug' => 'email-starter', 'cycle' => 'annually']);
-        $quote = app(PricingService::class)->quote('email-starter', 'annually', 'INR');
-        $this->get(route('cart.index'))->assertSee('You save')->assertSee(app(PricingService::class)->format($quote['list'] - $quote['price'], 'INR', 2));
+        $this->get(route('cart.index'))->assertDontSee('You save')->assertSee(app(PricingService::class)->format(1188, 'INR', 2));
 
         $this->post(route('cart.cycle', $id), ['cycle' => 'triennially'])->assertSessionHasErrors('cycle');
         $this->post(route('cart.cycle', 'not-a-line'), ['cycle' => 'annually'])->assertSessionHasErrors('cycle');

@@ -34,7 +34,7 @@
 <head>
     @include('layouts.partials.head')
 </head>
-<body class="min-h-screen bg-paper font-sans text-ink-soft">
+<body data-clean-url class="min-h-screen bg-paper font-sans text-ink-soft">
     @include('partials.impersonation-bar')
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-cobalt focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
 
@@ -45,7 +45,7 @@
         $comBest = collect($domainOffers['com_bulk'] ?? [])->min(fn ($tier) => $tier[1]);
     @endphp
     @if (! empty($offerBar['text']) && $comBest && ! empty($domainOffers['in_first_year']))
-        <a href="{{ route('offers') }}#special-offers" class="grad-move group relative block px-4 py-2 text-center text-sm font-medium text-paper print:hidden">
+        <a href="{{ route('offers') }}" class="grad-move group relative block px-4 py-2 text-center text-sm font-medium text-paper print:hidden">
             <span aria-hidden="true">🚀</span>
             {{-- Offer prices follow the currency switcher (converted from the INR offer in config). --}}
             @php
@@ -84,7 +84,7 @@
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Transfer a domain</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Move it here with zero downtime. One year added.</span>
                                     </a></li>
-                                    <li><a href="{{ route('domains.index') }}#pricing" class="group block rounded-lg p-3.5 transition-colors hover:bg-cloud">
+                                    <li><a href="{{ route('domains.pricing') }}" class="group block rounded-lg p-3.5 transition-colors hover:bg-cloud">
                                         <span class="font-display text-base font-semibold text-ink group-hover:text-cobalt">Domain pricing</span>
                                         <span class="mt-1 block text-sm font-normal text-ink-soft">Registration, renewal and transfer prices for every extension.</span>
                                     </a></li>
@@ -142,7 +142,7 @@
                             <ul class="grid gap-0.5 pb-3 pl-12">
                                 <li><a href="{{ route('domains.index') }}" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Search for a domain</a></li>
                                 <li><a href="{{ route('domains.transfer') }}" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Transfer a domain</a></li>
-                                <li><a href="{{ route('domains.index') }}#pricing" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Domain pricing</a></li>
+                                <li><a href="{{ route('domains.pricing') }}" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Domain pricing</a></li>
                                 <li><a href="{{ route('offers') }}" class="flex min-h-11 items-center rounded-lg px-2.5 font-semibold text-ink-strong hover:bg-cloud hover:text-cobalt">Domain offers</a></li>
                             </ul>
                         </details>
@@ -198,7 +198,7 @@
             ['Hosting', 'server', 'var(--color-cobalt)', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'])
                 ->map(fn ($g) => [$pricing->group($g)['name'], $pricing->groupUrl($g)])->all()],
             ['Domains & Email', 'globe', 'var(--color-violet)', [
-                ['Domain search', route('domains.index')], ['Domain pricing', route('domains.index').'#pricing'],
+                ['Domain search', route('domains.index')], ['Domain pricing', route('domains.pricing')],
                 ['Domain transfer', route('domains.transfer')], ['Domain offers', route('offers')],
                 ['Business Email', route('email')], ['Business Gmail', route('email.workspace')],
             ]],

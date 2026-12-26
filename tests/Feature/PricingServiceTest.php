@@ -35,9 +35,9 @@ class PricingServiceTest extends TestCase
         $this->assertSame(0, $quote['savings_percent']);
 
         $email = $this->pricing()->quote('email-starter', 'annually', 'INR');
-        $this->assertEquals(713, $email['price']);           // live: 40% off the first year
+        $this->assertEquals(1188, $email['price']);          // 99 x 12: no plan has a discount (owner 2026-12-26)
         $this->assertEquals(1188, $email['renewal']);
-        $this->assertGreaterThan(0, $email['savings_percent']);
+        $this->assertSame([0, null], [$email['savings_percent'], $email['list']]);
     }
 
     public function test_every_plan_and_tld_has_a_price_in_every_currency(): void
@@ -68,8 +68,8 @@ class PricingServiceTest extends TestCase
 
         HostingPlanPrice::query()
             ->whereHas('plan', fn ($q) => $q->where('slug', 'shared-starter'))
-            ->where(['currency_code' => 'INR', 'billing_cycle' => 'annually'])
-            ->first()->update(['price' => 45 * 12]);
+            ->where(['currency_code' => 'INR', 'billing_cycle' => 'monthly'])
+            ->first()->update(['price' => 45, 'renewal_price' => 45]);
 
         $this->assertEquals(45, $this->pricing()->quote('shared-starter', 'annually', 'INR')['per_unit']);
     }

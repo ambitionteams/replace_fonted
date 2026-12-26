@@ -1,7 +1,7 @@
 {{--
     Cloud Pro pricing card: spec-first. Key resources as chips at the top, the price in a tinted panel, features in
     two columns. Same props and data contracts as the default plan-card (PricingService, <x-price all-cycles>,
-    data-cycle-text savings, <x-add-to-cart>), so every product page and the cycle toggle keep working.
+    data-cycle-text, <x-add-to-cart>), so every product page and the cycle toggle keep working.
 --}}
 @props([
     'plan',
@@ -18,11 +18,6 @@
     ['suffix' => $suffix, 'billed' => $billed] = $pricing->cycleTexts($slug);
     if ($perYear) {
         $suffix = array_map(fn () => $unit, $suffix);
-    }
-    $savings = [];
-    foreach ($pricing->cycles($slug) as $c) {
-        $pct = $pricing->quote($slug, $c)['savings_percent'] ?? 0;
-        $savings[$c] = $pct > 0 ? "Save {$pct}%" : '';
     }
     $labels = config('ambition.spec_labels');
     $resourceLabels = config('ambition.resource_labels');
@@ -55,11 +50,7 @@
     </div>
 
     <div class="border-y border-line-sky bg-cloud-deep px-6 py-5">
-        <div class="flex min-h-6 items-center gap-3 text-sm">
-            <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'list_per_unit' : 'list'" all-cycles class="text-ink-soft line-through decoration-1" />
-            <span class="badge-save" data-cycle-text='@json($savings)' @if (! ($savings[$cycle] ?? '')) hidden @endif>{{ $savings[$cycle] ?? '' }}</span>
-        </div>
-        <p class="mt-1 flex items-baseline gap-1">
+        <p class="flex items-baseline gap-1">
             <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'per_unit' : 'price'" all-cycles class="font-display text-4xl font-bold tracking-tight text-ink" />
             <span class="font-semibold text-ink-soft" data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? $unit }}</span>
         </p>

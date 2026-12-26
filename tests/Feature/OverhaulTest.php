@@ -50,14 +50,12 @@ class OverhaulTest extends TestCase
             ->assertSee('Imunify360');
     }
 
-    public function test_cycle_toggle_shows_savings_derived_from_prices(): void
+    public function test_no_plan_group_shows_a_saving_for_a_longer_term(): void
     {
-        // Live prices: hosting yearly = 12 x monthly (no badge); Business Email yearly is 40% off the first year.
-        $this->assertArrayNotHasKey('annually', app(PricingService::class)->cycleSavings('shared'));
-        $savings = app(PricingService::class)->cycleSavings('email');
-
-        $this->assertArrayHasKey('annually', $savings);
-        $this->get('/email')->assertSee('save up to '.$savings['annually'].'%');
+        foreach (array_keys(config('ambition_pricing.groups')) as $group) {
+            $this->assertSame([], app(PricingService::class)->cycleSavings($group), $group); // owner 2026-12-26: no discounts
+        }
+        $this->get('/business-email')->assertOk()->assertDontSee('save up to');
     }
 
     public function test_free_domain_offer_points_at_a_plan_that_includes_one(): void

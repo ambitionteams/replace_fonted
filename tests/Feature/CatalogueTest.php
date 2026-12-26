@@ -18,7 +18,7 @@ class CatalogueTest extends TestCase
         $this->seed(PricingSeeder::class);
     }
 
-    /** [slug, monthly, yearly total, yearly renewal total] exactly as https://www.ambitionhost.in lists them (2026-12-06). */
+    /** [slug, monthly, yearly total, yearly renewal total] yearly is always 12 x monthly (owner 2026-12-26). */
     public static function livePrices(): array
     {
         return [
@@ -27,8 +27,8 @@ class CatalogueTest extends TestCase
             ['cloud-power', 249, 2988, 2988], ['cloud-ultra', 375, 4500, 4500],
             ['vps-dev-usa-spark', 428, 5136, 5136], ['vps-dev-in-spark', 522, 6264, 6264], ['vps-biz-in-edge', 1249, 14988, 14988],
             ['vps-ca-maple', 599, 7188, 7188], ['vps-eu-std-essential', 891, 10692, 10692], ['vps-eu-pro-infinity', 14439, 173268, 173268], ['vps-bizssd-usa-core', 825, 9900, 9900],
-            ['managed-basic', 1500, 17988, 17988], ['managed-standard', 2000, 25188, 25188], ['managed-advanced', 3000, 35988, 35988],
-            ['email-starter', 99, 713, 1188], ['email-professional', 199, 1433, 2388], ['email-enterprise', 299, 2153, 3588],
+            ['managed-basic', 1500, 18000, 18000], ['managed-standard', 2000, 24000, 24000], ['managed-advanced', 3000, 36000, 36000],
+            ['email-starter', 99, 1188, 1188], ['email-professional', 199, 2388, 2388], ['email-enterprise', 299, 3588, 3588],
         ];
     }
 
@@ -54,7 +54,7 @@ class CatalogueTest extends TestCase
         $this->assertEquals(159, \App\Models\DomainTld::where('tld', 'shop')->first()->prices()->where('currency_code', 'INR')->value('register'));
     }
 
-    public function test_a_client_buys_three_months_and_a_typed_price_wins(): void
+    public function test_a_client_buys_three_months_and_a_left_over_term_price_is_ignored(): void
     {
         $pricing = app(PricingService::class);
         $plan = \App\Models\HostingPlan::where('slug', 'shared-plus')->firstOrFail();
@@ -67,7 +67,7 @@ class CatalogueTest extends TestCase
 
         $plan->prices()->create(['currency_code' => 'INR', 'billing_cycle' => 'quarterly', 'price' => 333, 'renewal_price' => 400]);
         PricingService::flush();
-        $this->assertEquals([333, 400], [app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['price'], app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['renewal']]);
+        $this->assertEquals([$monthly * 3, $monthly * 3], [app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['price'], app(PricingService::class)->quote('shared-plus', 'quarterly', 'INR')['renewal']]);
         // An older 36 month price row is not sold any more (WordPress had one).
         $wp = \App\Models\HostingPlan::where('slug', 'wp-starter')->firstOrFail();
         $wp->update(['default_cycle' => 'triennially']);
@@ -89,21 +89,64 @@ class CatalogueTest extends TestCase
             $this->assertEquals($renewal, $pricing->quote($slug, 'annually', 'INR')['renewal'], $slug);
             $this->assertNotContains('triennially', $pricing->cycles($slug), $slug);
         }
-        // Hosting and VPS: 1, 3, 6 and 12 months; a term without its own price costs the monthly price x months.
+        // Hosting and VPS: 1, 3, 6 and 12 months; every term costs the monthly price x months.
         foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'] as $group) {
             foreach ($pricing->plans($group) as $plan) {
                 $this->assertSame(['monthly', 'quarterly', 'semiannually', 'annually'], $pricing->cycles($plan['slug']), $plan['slug']);
-                foreach (['quarterly' => 3, 'semiannually' => 6] as $cycle => $months) {
+                foreach (['quarterly' => 3, 'semiannually' => 6, 'annually' => 12] as $cycle => $months) {
                     foreach (['INR', 'USD'] as $currency) {
                         [$q, $m] = [$pricing->quote($plan['slug'], $cycle, $currency), $pricing->quote($plan['slug'], 'monthly', $currency)];
-                        $this->assertEqualsWithDelta($m['price'] * $months, $q['price'], 0.05);
-                        $this->assertEqualsWithDelta($m['renewal'] * $months, $q['renewal'], 0.05);
+                        $this->assertEqualsWithDelta($m['price'] * $months, $q['price'], 0.001);
+                        $this->assertEqualsWithDelta($m['renewal'] * $months, $q['renewal'], 0.001);
+                        $this->assertNull($q['list'], $plan['slug']);
                     }
                 }
             }
         }
         $this->assertSame(['annually'], $pricing->cycles('workspace-business'));
         $this->assertEquals([1500, 2400], [$pricing->quote('workspace-business', 'annually', 'INR')['price'], $pricing->quote('workspace-business', 'annually', 'INR')['renewal']]);
+    }
+
+    /** Owner 2026-12-26: an address says what the page is, and no menu or product link carries a # part. */
+    public function test_page_addresses_match_their_names_and_old_ones_redirect(): void
+    {
+        $pages = ['unlimited' => '/hosting/unlimited', 'shared' => '/hosting/premium', 'wordpress' => '/hosting/wordpress', 'cloud' => '/hosting/cloud', 'vps' => '/hosting/vps',
+            'vps-managed' => '/hosting/managed-vps', 'agent' => '/ai-vps', 'agency' => '/hosting/agency', 'email' => '/business-email', 'workspace' => '/business-gmail'];
+        $this->assertSame(array_keys(config('ambition_pricing.groups')), array_keys($pages));
+        foreach ($pages as $group => $path) {
+            $this->assertSame(url($path), app(PricingService::class)->groupUrl($group));
+            $plan = array_values(app(PricingService::class)->plans($group))[0];
+            $this->get($path)->assertOk()->assertSee($plan['name']); // the page really sells that group
+        }
+        foreach (['/hosting/shared' => '/hosting/premium', '/shared-hosting' => '/hosting/premium', '/email' => '/business-email', '/email/google-workspace' => '/business-gmail', '/pricings.php' => '/domains/pricing'] as $old => $new) {
+            $this->get($old)->assertStatus(301)->assertRedirect(url($new));
+        }
+        $this->get('/domains/pricing')->assertOk()->assertSee('data-tld-row="com"', false);
+        preg_match('/<header.*?<\/header>/s', $this->get('/')->getContent(), $header);
+        $this->assertNotEmpty($header);
+        $this->assertDoesNotMatchRegularExpression('/href="[^"]+#[^"]*"/', $header[0]);
+    }
+
+    /** Owner 2026-12-26: 12 months of a 2,000 plan showed 25,188 on the live site, from an old yearly price row. */
+    public function test_an_old_yearly_row_or_list_price_never_shows_and_staff_type_only_the_monthly_price(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        $plan = \App\Models\HostingPlan::where('slug', 'managed-standard')->firstOrFail();
+        $plan->prices()->updateOrCreate(['currency_code' => 'INR', 'billing_cycle' => 'annually'], ['price' => 25188, 'renewal_price' => 25188]);
+        $mail = \App\Models\HostingPlan::where('slug', 'email-starter')->firstOrFail();
+        $mail->prices()->updateOrCreate(['currency_code' => 'INR', 'billing_cycle' => 'annually'], ['price' => 713, 'renewal_price' => 1188, 'list_price' => 1188]);
+        PricingService::flush();
+        $this->assertEquals(24000, app(PricingService::class)->quote('managed-standard', 'annually', 'INR')['price']);
+        $this->assertEquals(1188, app(PricingService::class)->quote('email-starter', 'annually', 'INR')['price']);
+        $this->get(route('hosting.managed-vps'))->assertOk()->assertDontSee('25,188')->assertDontSee('line-through');
+        $this->get(route('email'))->assertOk()->assertDontSee('line-through')->assertDontSee('save up to');
+
+        $this->actingAs(\App\Models\User::factory()->create(['role' => 'admin']));
+        $this->get(route('admin.pricing.plan', $plan))->assertOk()->assertSee('prices[INR][monthly][price]', false)->assertDontSee('prices[INR][annually]', false);
+        $this->put(route('admin.pricing.plan.update', $plan), ['name' => 'Standard Managed', 'is_active' => '1',
+            'prices' => ['INR' => ['monthly' => ['price' => '2500'], 'annually' => ['price' => '1']]]])->assertSessionHasNoErrors();
+        PricingService::flush();
+        $this->assertEquals(30000, app(PricingService::class)->quote('managed-standard', 'annually', 'INR')['price']);
     }
 
     public function test_the_live_lineup_has_every_plan(): void
@@ -136,7 +179,7 @@ class CatalogueTest extends TestCase
             ->assertDontSee('WHM Reseller')->assertDontSee('Optimised VPS')->assertDontSee('SSL Certificates');
         $this->get('/hosting/reseller')->assertStatus(301)->assertRedirect(route('hosting.cloud'));
         $this->get('/agency.php')->assertStatus(301)->assertRedirect(route('hosting.agency'));
-        $this->get('/hosting/optimised-vps')->assertStatus(301)->assertRedirect(route('hosting.vps').'#plans');
+        $this->get('/hosting/optimised-vps')->assertStatus(301)->assertRedirect(route('hosting.vps'));
     }
     public function test_new_product_pages_render(): void
     {
@@ -151,8 +194,8 @@ class CatalogueTest extends TestCase
 
     public function test_live_site_php_urls_redirect_permanently(): void
     {
-        foreach (config('ambition.live_redirects') as [$path, $route, $anchor]) {
-            $this->get($path)->assertStatus(301)->assertRedirect(route($route).($anchor ? "#{$anchor}" : ''));
+        foreach (config('ambition.live_redirects') as [$path, $route]) {
+            $this->get($path)->assertStatus(301)->assertRedirect(route($route));
         }
     }
 

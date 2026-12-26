@@ -98,7 +98,7 @@
         <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
             @foreach ($tlds as $i => $tld)
                 <li>
-                    <a href="{{ route('domains.index') }}#pricing" class="tile group block p-4" style="--tile: {{ $tldColours[$i % count($tldColours)] }}">
+                    <a href="{{ route('domains.pricing') }}" class="tile group block p-4" style="--tile: {{ $tldColours[$i % count($tldColours)] }}">
                         <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
                         <span class="block font-display text-2xl font-bold text-(--tile)">.{{ $tld['tld'] }}</span>
                         <span class="mt-2 block text-sm text-ink-soft"><x-tld-price :tld="$tld['tld']" class="font-display text-lg font-bold text-ink" />/yr</span>

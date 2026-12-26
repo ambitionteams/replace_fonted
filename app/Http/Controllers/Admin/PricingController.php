@@ -59,8 +59,9 @@ class PricingController extends Controller
         $perYear = ($group['per'] ?? 'month') === 'year';
         $used = $plan->prices->map(fn ($r) => $r->billing_cycle->value)->unique()->all();
         $wanted = $perYear ? ['annually', 'biennially', 'triennially'] : ['monthly', 'quarterly', 'semiannually', 'annually'];
-        if (CatalogCompiler::sellsStandardCycles($plan->group)) {
-            $used = []; // only the four terms are sold; an older price row stays in the database, unused
+        $terms = CatalogCompiler::fixedTerms($plan->group);
+        if ($terms) {
+            $used = $wanted = ['monthly']; // the only price typed: every longer term is monthly x months (owner 2026-12-26)
         }
         $kind = $this->kind($plan->group);
 
@@ -68,7 +69,7 @@ class PricingController extends Controller
             'plan' => $plan,
             'group' => $group,
             'perYear' => $perYear,
-            'autoCycles' => CatalogCompiler::sellsStandardCycles($plan->group) ? array_diff(CatalogCompiler::STANDARD_CYCLES, ['monthly']) : [],
+            'autoCycles' => array_map(fn ($c) => BillingCycle::from($c), array_values(array_diff($terms ?? [], ['monthly']))),
             'currencies' => Currency::orderByDesc('is_default')->orderBy('sort_order')->get(),
             'cycles' => array_values(array_filter(BillingCycle::cases(), fn ($c) => in_array($c->value, array_merge($used, $wanted), true))),
             'kind' => $kind,
@@ -242,7 +243,13 @@ class PricingController extends Controller
             throw ValidationException::withMessages(['server_package' => 'Choose the package new accounts are created with.']);
         }
         $codes = Currency::pluck('code')->all();
-        $cycles = array_column(BillingCycle::cases(), 'value');
+        // Every term is worked out from the monthly price, so it cannot be emptied (untick On sale to stop selling).
+        $main = Currency::where('is_default', true)->value('code');
+        if (CatalogCompiler::fixedTerms($plan->group) && isset($input['prices'][$main]) && blank($input['prices'][$main]['monthly']['price'] ?? null)) {
+            throw ValidationException::withMessages(['prices' => "Enter the monthly {$main} price of {$plan->name}. To stop selling it, untick On sale."]);
+        }
+        // Longer terms of a plan with fixed terms are never stored: they always follow the monthly price.
+        $cycles = CatalogCompiler::fixedTerms($plan->group) ? ['monthly'] : array_column(BillingCycle::cases(), 'value');
         $perYear = (config("ambition_pricing.groups.{$plan->group}.per") ?? 'month') === 'year';
 
         DB::transaction(function () use ($plan, $input, $active, $featured, $module, $package, $codes, $cycles, $perYear) {

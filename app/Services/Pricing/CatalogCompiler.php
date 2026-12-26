@@ -33,7 +33,8 @@ class CatalogCompiler
     {
         $catalog = $this->fromDatabase() ?? $this->fromConfig();
 
-        return $this->fillMissingCurrencies($this->fillStandardCycles($catalog));
+        // Currencies first: 12 months in USD is then exactly 12 x the monthly USD price shown.
+        return $this->fillStandardCycles($this->fillMissingCurrencies($catalog));
     }
 
     /** Hosting and VPS plans are sold for 1, 3, 6 and 12 months (owner 2026-12-25). */
@@ -44,33 +45,41 @@ class CatalogCompiler
         return in_array($group, [...Service::HOSTING_GROUPS, ...Service::VPS_GROUPS, 'vps-managed'], true);
     }
 
+    /** The terms a group is sold for when it has a monthly price (Business Email: ResellerClub sells 1 and 12 months). Null = its own price rows. */
+    public static function fixedTerms(?string $group): ?array
+    {
+        return self::sellsStandardCycles($group) ? self::STANDARD_CYCLES : ($group === 'email' ? ['monthly', 'annually'] : null);
+    }
+
     /**
-     * A 3, 6 or 12 month term staff gave no price costs the monthly price x its months (no discount is made up). A price typed
-     * at Admin > Products & pricing wins. A plan without a monthly price keeps only the terms it has.
+     * No plan has a discount for paying longer (owner 2026-12-26): every term costs the monthly price x its months, in the
+     * purchase and in the renewal, and nothing shows a crossed-out price. Price rows of longer terms and list prices still in
+     * the database are ignored. A plan without a monthly price (Google Workspace, sold per year) keeps its own rows.
      */
     private function fillStandardCycles(array $catalog): array
     {
         foreach ($catalog['plans'] as $slug => $plan) {
             $monthly = $plan['prices']['monthly'] ?? null;
-            if (! $monthly || ! self::sellsStandardCycles($plan['group'])) {
-                continue;
+            $terms = $monthly ? self::fixedTerms($plan['group']) : null;
+            if ($terms) {
+                $plan['prices'] = [];
+                foreach ($terms as $cycle) {
+                    $months = BillingCycle::from($cycle)->months();
+                    $plan['prices'][$cycle] = array_map(fn (array $row) => [
+                        'price' => round($row['price'] * $months, 2),
+                        'renewal' => round($row['renewal'] * $months, 2),
+                        'list' => null,
+                        'setup' => $row['setup'],
+                    ], $monthly);
+                }
             }
-            foreach (self::STANDARD_CYCLES as $cycle) {
-                $months = BillingCycle::from($cycle)->months();
-                $plan['prices'][$cycle] ??= array_map(fn (array $row) => [
-                    'price' => round($row['price'] * $months, 2),
-                    'renewal' => round($row['renewal'] * $months, 2),
-                    'list' => $row['list'] === null ? null : round($row['list'] * $months, 2),
-                    'setup' => $row['setup'],
-                ], $monthly);
-            }
-            // Only these four are sold; a client on an older 24 / 36 month term keeps renewing at the service's own amount.
-            $catalog['plans'][$slug]['prices'] = $this->sortCycles(array_intersect_key($plan['prices'], array_flip(self::STANDARD_CYCLES)));
+            $catalog['plans'][$slug]['prices'] = array_map(
+                fn (array $rows) => array_map(fn (array $row) => ['list' => null] + $row, $rows), $plan['prices'],
+            );
         }
 
         return $catalog;
     }
-
     public function fromDatabase(): ?array
     {
         try {

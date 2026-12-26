@@ -1,7 +1,7 @@
 {{--
-    Pricing card (kit card look). Price hierarchy: list price + savings badge, big price for the period, per-month line,
+    Pricing card (kit card look). Price hierarchy: big price for the period, per-month line,
     renewal line, then the add-to-cart button. Every amount is an <x-price all-cycles> that follows the surrounding
-    [data-cycle-scope] cycle toggle; the savings badge and suffixes switch through data-cycle-text (resources/js/currency.js).
+    [data-cycle-scope] cycle toggle; the suffixes switch through data-cycle-text (resources/js/currency.js).
 --}}
 @props([
     'plan',            // plan array from PricingService::plans()
@@ -21,11 +21,6 @@
     ['suffix' => $suffix, 'billed' => $billed] = $pricing->cycleTexts($slug);
     if ($perYear) {
         $suffix = array_map(fn () => $unit, $suffix);
-    }
-    $savings = [];
-    foreach ($pricing->cycles($slug) as $c) {
-        $pct = $pricing->quote($slug, $c)['savings_percent'] ?? 0;
-        $savings[$c] = $pct > 0 ? "Save {$pct}%" : '';
     }
     $labels = config('ambition.spec_labels');
     $resourceLabels = config('ambition.resource_labels');
@@ -53,11 +48,7 @@
         <h3 @class(['font-display font-semibold text-ink', 'text-xl' => ! $compact, 'text-lg' => $compact])>{{ $plan['name'] }}</h3>
         <p @class(['mt-1.5 leading-snug text-ink-soft', 'min-h-12 text-[0.9375rem]' => ! $compact, 'min-h-10 text-sm' => $compact])>{{ $plan['tagline'] }}</p>
 
-        <div @class(['flex min-h-6 flex-wrap items-center gap-2.5', 'mt-6' => ! $compact, 'mt-4' => $compact])>
-            <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'list_per_unit' : 'list'" all-cycles class="text-[0.9375rem] text-ink-soft line-through decoration-1" />
-            <x-ui.badge variant="success" :data-cycle-text="json_encode($savings)" :hidden="! ($savings[$cycle] ?? '')">{{ $savings[$cycle] ?? '' }}</x-ui.badge>
-        </div>
-        <p class="mt-1 flex flex-wrap items-baseline gap-x-1">
+        <p class="mt-5 flex flex-wrap items-baseline gap-x-1">
             <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'per_unit' : 'price'" all-cycles @class(['font-display font-bold leading-none tracking-tight text-ink', 'text-[2.75rem]' => ! $compact, 'text-[2.125rem]' => $compact]) />
             <span class="text-base font-semibold text-ink-soft" data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? $unit }}</span>
         </p>

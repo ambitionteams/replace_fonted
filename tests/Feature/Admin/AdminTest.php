@@ -124,23 +124,24 @@ class AdminTest extends BillingTestCase
         $tld = DomainTld::where('tld', 'in')->first();
 
         $this->actingAs($admin)->get(route('admin.pricing'))->assertOk()->assertSee('shared-plus')->assertSee(route('admin.pricing.plan', $plan), false);
-        $this->get(route('admin.pricing.plan', $plan))->assertOk()->assertSee('name="prices[INR][annually][price]" value="199"', false);
+        $this->get(route('admin.pricing.plan', $plan))->assertOk()->assertSee('name="prices[INR][monthly][price]" value="199"', false);
         $this->get(route('admin.pricing.domains'))->assertOk()->assertSee('.co.in');
 
         $this->post(route('admin.pricing.plans', 'shared'), ['plans' => [$plan->id => [
             'name' => 'Business Plus', 'tagline' => 'More sites', 'free_domain' => '.in', 'is_active' => '1', 'is_featured' => '1',
             'server_module' => 'cpanel', 'server_package' => 'ah_bizplus',
             'resources' => "cpu: 4 cores\nram: 6 GB DDR5",
-            'prices' => ['INR' => ['annually' => ['price' => '79', 'renewal' => '159'], 'monthly' => ['price' => '', 'renewal' => '']]],
+            'prices' => ['INR' => ['annually' => ['price' => '79', 'renewal' => '159'], 'monthly' => ['price' => '89', 'renewal' => '']]],
         ]]])->assertRedirect();
+        // The monthly price cannot be emptied: every longer term is worked out from it.
+        $this->post(route('admin.pricing.plans', 'shared'), ['plans' => [$plan->id => ['name' => 'X', 'prices' => ['INR' => ['monthly' => ['price' => '']]]]]])->assertSessionHasErrors('prices');
 
         $plan->refresh();
         $this->assertSame('Business Plus', $plan->name);
         $this->assertSame('ah_bizplus', $plan->server_package);
         $this->assertSame(['cpu' => '4 cores', 'ram' => '6 GB DDR5'], $plan->resources);
-        $this->assertEquals(79 * 12, (float) $plan->prices()->where(['currency_code' => 'INR', 'billing_cycle' => 'annually'])->value('price'));
-        $this->assertFalse($plan->prices()->where(['currency_code' => 'INR', 'billing_cycle' => 'monthly'])->exists());
-        $this->assertEquals(79.0, app(PricingService::class)->quote('shared-plus', 'annually', 'INR')['per_unit']);
+        $this->assertEquals(89, (float) $plan->prices()->where(['currency_code' => 'INR', 'billing_cycle' => 'monthly'])->value('price'));
+        $this->assertEquals(89.0, app(PricingService::class)->quote('shared-plus', 'annually', 'INR')['per_unit']);
 
         $this->post(route('admin.pricing.tlds'), ['tlds' => [$tld->id => ['is_active' => '1', 'prices' => ['INR' => ['register' => '449', 'renew' => '799', 'transfer' => '']]]]])->assertRedirect();
         $this->assertEquals(449.0, app(PricingService::class)->tldPrice('in', 'register', 'INR'));

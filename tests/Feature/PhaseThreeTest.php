@@ -22,10 +22,10 @@ class PhaseThreeTest extends TestCase
 
     public function test_dedicated_product_pages_render_their_signature_sections(): void
     {
-        $this->get('/hosting/shared')->assertOk()->assertSee('Built on the stack serious hosts use')->assertSee('Free migration in three steps');
+        $this->get('/hosting/premium')->assertOk()->assertSee('Built on the stack serious hosts use')->assertSee('Free migration in three steps');
         $this->get('/hosting/wordpress')->assertOk()->assertSee('LiteSpeed Cache, preconfigured')->assertSee('Staging with one-click push');
         $this->get('/hosting/vps')->assertOk()->assertSee('data-vps-picker', false)->assertSee('VPS specifications')->assertSee('data-vps-series', false)->assertSee('Titan');
-        $this->get('/email')->assertOk()->assertSee('data-mail-calc', false)->assertSee('_dmarc');
+        $this->get('/business-email')->assertOk()->assertSee('data-mail-calc', false)->assertSee('_dmarc');
         $this->get('/ssl')->assertStatus(301)->assertRedirect(route('home'));
     }
 
@@ -33,7 +33,7 @@ class PhaseThreeTest extends TestCase
     {
         $this->get('/shared-hosting')->assertStatus(301)->assertRedirect(route('hosting.shared'));
         $this->get('/cloud-hosting')->assertStatus(301)->assertRedirect(route('hosting.cloud'));
-        $this->get('/business-email')->assertStatus(301)->assertRedirect(route('email'));
+        $this->get('/email')->assertStatus(301)->assertRedirect(route('email'));
     }
 
     public function test_domain_transfer_requires_epp_and_stores_it_encrypted(): void
@@ -88,7 +88,7 @@ class PhaseThreeTest extends TestCase
     {
         $xml = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8')->getContent();
 
-        foreach (['/', '/hosting/shared', '/hosting/vps', '/ai-vps', '/email', '/domains', '/domains/transfer', '/contact', '/privacy'] as $path) {
+        foreach (['/', '/hosting/premium', '/hosting/vps', '/ai-vps', '/business-email', '/business-gmail', '/domains/pricing', '/domains', '/domains/transfer', '/contact', '/privacy'] as $path) {
             $this->assertStringContainsString('<loc>'.url($path).'</loc>', $xml, $path);
         }
         foreach (['/cart', '/login', '/dashboard', '/domains/check', '/shared-hosting', '/ai-hosting'] as $path) {
@@ -105,9 +105,9 @@ class PhaseThreeTest extends TestCase
 
     public function test_seo_meta_and_structured_data(): void
     {
-        $html = $this->get('/hosting/shared')->assertOk()->getContent();
+        $html = $this->get('/hosting/premium')->assertOk()->getContent();
 
-        $this->assertStringContainsString('<link rel="canonical" href="'.url('/hosting/shared').'">', $html);
+        $this->assertStringContainsString('<link rel="canonical" href="'.url('/hosting/premium').'">', $html);
         $this->assertStringContainsString('property="og:image" content="'.asset('images/og-default.png').'"', $html);
         $this->assertStringContainsString('name="twitter:card" content="summary_large_image"', $html);
 

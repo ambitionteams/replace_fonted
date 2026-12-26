@@ -466,6 +466,13 @@ function initCarousels() {
  * visitor has already scrolled themselves.
  */
 function initAnchorSettle() {
+    // Website pages (body[data-clean-url]): the jump works, the address bar keeps no # part (owner 2026-12-26).
+    const clean = () => {
+        if (document.body.hasAttribute('data-clean-url') && location.hash) {
+            history.replaceState(history.state, '', location.pathname + location.search);
+        }
+    };
+    window.addEventListener('hashchange', clean);
     const id = decodeURIComponent(location.hash.slice(1));
     if (!id) return;
     let userScrolled = false;
@@ -474,6 +481,7 @@ function initAnchorSettle() {
     const settle = () => {
         const el = document.getElementById(id);
         if (el && !userScrolled) el.scrollIntoView({ block: 'start' });
+        clean();
     };
     const fonts = document.fonts?.ready ?? Promise.resolve();
     window.addEventListener('load', () => fonts.then(settle), { once: true });

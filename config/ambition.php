@@ -241,45 +241,48 @@ return [
     ],
 
     /*
-    | Copy for the product pages (/hosting/shared, /hosting/vps, /email, ...).
+    | Copy for the product pages (/hosting/premium, /hosting/vps, /business-email, ...).
     | Keys match config('ambition_pricing.groups'). Prices are NEVER here (PricingService).
     | 'compare' rows: [label, [value per plan, in the plan order of the group]]; true/false render as check/cross.
     */
     /*
     | Old URLs of the live WHMCS-era site, 301-redirected so bookmarks and search rankings carry over:
-    | [path, route name, #anchor or null]. Inbound only: nothing links to them.
+    | [path, route name]. Inbound only: nothing links to them.
     */
     'live_redirects' => [
-        ['/index.php', 'home', null],
-        ['/domains.php', 'domains.index', null],
-        ['/pricings.php', 'domains.index', 'pricing'],
-        ['/transfer.php', 'domains.transfer', null],
-        ['/shared-hosting.php', 'hosting.shared', null],
-        ['/unlimited-shared-hosting.php', 'hosting.unlimited', null],
-        ['/cloud-hosting.php', 'hosting.cloud', null],
-        ['/vps-hosting.php', 'hosting.vps', null],
-        ['/optimised-vps.php', 'hosting.vps', 'plans'],
-        ['/hosting/optimised-vps', 'hosting.vps', 'plans'],
-        ['/fully-managed-vps.php', 'hosting.managed-vps', null],
-        ['/agency.php', 'hosting.agency', null],
-        ['/hosting/reseller', 'hosting.cloud', null],
-        ['/ssl', 'home', null],
-        ['/ssl-certificates', 'home', null],
-        ['/reseller-hosting', 'hosting.cloud', null],
-        ['/business-email.php', 'email', null],
-        ['/gmail.php', 'email.workspace', null],
-        ['/offers.php', 'offers', null],
-        ['/about.php', 'about', null],
-        ['/support.php', 'contact', null],
-        ['/sales.php', 'sales', null],
-        ['/terms.php', 'legal.terms', null],
-        ['/privacy.php', 'legal.privacy', null],
-        ['/refund.php', 'legal.refund', null],
-        ['/refund', 'legal.refund', null],
-        ['/user/login', 'login', null],
-        ['/user/clientarea.php', 'dashboard', null],
-        ['/user/submitticket.php', 'dashboard.tickets.create', null],
-        ['/user/cart.php', 'cart.index', null],
+        // Our own earlier addresses, before they followed the page names (owner 2026-12-26).
+        ['/hosting/shared', 'hosting.shared'],
+        ['/email/google-workspace', 'email.workspace'],
+        ['/index.php', 'home'],
+        ['/domains.php', 'domains.index'],
+        ['/pricings.php', 'domains.pricing'],
+        ['/transfer.php', 'domains.transfer'],
+        ['/shared-hosting.php', 'hosting.shared'],
+        ['/unlimited-shared-hosting.php', 'hosting.unlimited'],
+        ['/cloud-hosting.php', 'hosting.cloud'],
+        ['/vps-hosting.php', 'hosting.vps'],
+        ['/optimised-vps.php', 'hosting.vps'],
+        ['/hosting/optimised-vps', 'hosting.vps'],
+        ['/fully-managed-vps.php', 'hosting.managed-vps'],
+        ['/agency.php', 'hosting.agency'],
+        ['/hosting/reseller', 'hosting.cloud'],
+        ['/ssl', 'home'],
+        ['/ssl-certificates', 'home'],
+        ['/reseller-hosting', 'hosting.cloud'],
+        ['/business-email.php', 'email'],
+        ['/gmail.php', 'email.workspace'],
+        ['/offers.php', 'offers'],
+        ['/about.php', 'about'],
+        ['/support.php', 'contact'],
+        ['/sales.php', 'sales'],
+        ['/terms.php', 'legal.terms'],
+        ['/privacy.php', 'legal.privacy'],
+        ['/refund.php', 'legal.refund'],
+        ['/refund', 'legal.refund'],
+        ['/user/login', 'login'],
+        ['/user/clientarea.php', 'dashboard'],
+        ['/user/submitticket.php', 'dashboard.tickets.create'],
+        ['/user/cart.php', 'cart.index'],
     ],
 
     'products' => [

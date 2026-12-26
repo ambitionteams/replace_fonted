@@ -46,15 +46,15 @@ nullable `legacy_whmcs_*` column used by that importer.
 - DB stores **cycle totals** (e.g. triennial ₹69/mo is stored as `price = 2484.00`); `PricingService::quote()` derives per-month figures.
   A currency with no explicit price row is auto-converted from the default currency with `currencies.exchange_rate`.
 - Plan technical data also lives on `hosting_plans`: `resources` (JSON: cpu, ram, storage, io, iops, ep, nproc, php_workers,
-  inodes, backups, security, …; labels/icons in `ambition.resource_labels`) and `free_domain` (e.g. `.in`). Offers and
-  discount badges are derived, never typed: `PricingService::cycleSavings($group)`, `cheapestPlan()`, `cheapestPlanWithFreeDomain()`.
+  inodes, backups, security, …; labels/icons in `ambition.resource_labels`) and `free_domain` (e.g. `.in`). Offers are
+  derived, never typed: `cheapestPlan()`, `cheapestPlanWithFreeDomain()`.
 - Currency switcher: INR ₹ (default) / USD $ / EUR €. First visit: India → INR, every other country → USD (EUR only by choice);
   billing: India INR by default, or USD / EUR when the client chooses it at checkout (GST always stays, owner 2026-12-25), abroad USD, or EUR when the client chose EUR (0% export, Stripe). Choice persists in `localStorage` + the unencrypted `ah_currency`
   cookie, which `ResolveCurrency` middleware reads (cookie > session > default) and mirrors into the session.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
 - Prices displayed with `.price` (tabular numerals). The cart always recalculates from `PricingService`; never trust a posted amount.
 - Admin price boxes: staff type the default currency only; other-currency boxes show the converted figure (`data-auto-from`) and stay empty = auto. A multi-year domain costs the first-year price x years.
-- **Billing periods (owner 2026-12-25):** every hosting and VPS plan is sold for 1, 3, 6 and 12 months and nothing longer, WordPress too (`CatalogCompiler::STANDARD_CYCLES`); a term without its own price row costs the monthly price x months, a price typed in the admin wins. Domains: years, as ticked per extension.
+- **Billing periods (owner 2026-12-25):** every hosting and VPS plan is sold for 1, 3, 6 and 12 months and nothing longer, WordPress too (`CatalogCompiler::STANDARD_CYCLES`); **no plan has a discount (owner 2026-12-26):** every term = monthly price x months (`CatalogCompiler::fixedTerms()`), staff type only the monthly price, older term rows and list prices are ignored, no crossed-out price or "Save %" on plans (coupons stay); Business Email 1 and 12 months, Google Workspace yearly only. Domains: years, as ticked per extension.
 - Promo codes are evaluated only by `Promotions::evaluate()` on priced lines (cart, checkout, and again under a lock in
   `BillingService::placeOrder()`); the discount is a negative `discount` invoice item, so GST is charged on the discounted amount.
 
@@ -63,7 +63,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 - All "Buy now" / "Order" buttons → `POST /cart/add` (`route('cart.add')`). Domain search → `GET /domains/check` (JSON, RDAP-based, concurrent).
 - Client login → `route('login')` (native Laravel auth); logged-in users → `route('dashboard')`.
 - No link may point to WHMCS (`my.ambitionhost.in`, `cart.php`, `clientarea.php`, …).
-- Link to a product group with `app(PricingService::class)->groupUrl('vps')` (route + anchor from the group's `route`/`anchor`
+- **Addresses follow the page name and have no `#` (owner 2026-12-26):** `/hosting/premium`, `/business-email`, `/business-gmail`, `/domains/pricing`; an address that changes gets a 301 in `ambition.live_redirects`. In-page jumps may use `href="#id"`; `body[data-clean-url]` + `initAnchorSettle()` take the # out of the address bar after the jump.
+- Link to a product group with `app(PricingService::class)->groupUrl('vps')` (the group's `route`
   in `config/ambition_pricing.php`), never a literal path. Old URLs live in `legacy_path` and 301 to the new page.
 - Sensitive cart data (EPP/auth codes) is stored encrypted (`Crypt`) and never echoed back to the page.
   `domains.epp_code` uses the `encrypted` cast, is `$hidden`, and is shown only in the response to an explicit POST.

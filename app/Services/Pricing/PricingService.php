@@ -92,7 +92,7 @@ class PricingService
         return array_values($plans);
     }
 
-    /** Public URL of a product group's page (route + optional #anchor from config). */
+    /** Public URL of a product group's page (route from config; never a # part, owner 2026-12-26). */
     public function groupUrl(string $group): ?string
     {
         $meta = $this->group($group);
@@ -100,7 +100,7 @@ class PricingService
             return null;
         }
 
-        return route($meta['route']).(empty($meta['anchor']) ? '' : '#'.$meta['anchor']);
+        return route($meta['route']);
     }
 
     /** Lowest and highest per-unit price in a group (current currency), for JSON-LD AggregateOffer. */

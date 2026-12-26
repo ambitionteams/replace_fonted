@@ -85,7 +85,7 @@
             <x-ui.card :padding="false">
                 <x-ui.card.header border>
                     <x-ui.card.title>Pricing</x-ui.card.title>
-                    <x-ui.card.description>Per {{ $unit }}, before tax. First = the first term, Renewal = every later term (empty renewal = same as first). Type only {{ $defaultCode }}: the grey {{ $currencies->where('is_default', false)->pluck('code')->implode(' / ') }} figures fill in by themselves with the <a href="{{ route('admin.pricing.domains') }}#currencies" class="font-semibold text-cobalt hover:underline">exchange rate</a> (type in a grey box only to fix a different price). {{ $autoCycles ? 'The 3, 6 and 12 month terms are always sold: left empty they cost the monthly price. Type a lower price there to give a discount.' : 'Leave a whole cycle empty not to sell it.' }}</x-ui.card.description>
+                    <x-ui.card.description>Per {{ $unit }}, before tax. First = the first term, Renewal = every later term (empty renewal = same as first). Type only {{ $defaultCode }}: the grey {{ $currencies->where('is_default', false)->pluck('code')->implode(' / ') }} figures fill in by themselves with the <a href="{{ route('admin.pricing.domains') }}#currencies" class="font-semibold text-cobalt hover:underline">exchange rate</a> (type in a grey box only to fix a different price). {{ $autoCycles ? 'Only the monthly price is typed: longer terms cost the monthly price x months.' : 'Leave a whole cycle empty not to sell it.' }}</x-ui.card.description>
                     @if ($currencies->count() > 1)<div class="mt-3"><x-ui.button type="button" size="sm" variant="outline" icon="refresh-cw" data-auto-clear>Make all {{ $currencies->where('is_default', false)->pluck('code')->implode(' / ') }} automatic</x-ui.button></div>@endif
                 </x-ui.card.header>
                 <div class="overflow-x-auto p-6">
@@ -102,8 +102,7 @@
                                 @php $units = $cycle->months() / ($perYear ? 12 : 1); @endphp
                                 <tr>
                                     <th scope="row" class="bg-transparent text-sm font-semibold text-ink">{{ ucfirst($cycle->value) }}<span class="block text-xs font-normal text-ink-soft">billed every {{ $cycle->label() }}</span></th>
-                                    @php $auto = in_array($cycle->value, $autoCycles, true); @endphp
-                                    @foreach ($currencies as $currency)
+                                                                        @foreach ($currencies as $currency)
                                         @php
                                             $row = $plan->prices->first(fn ($r) => $r->currency_code === $currency->code && $r->billing_cycle === $cycle);
                                             $name = "prices[{$currency->code}][{$cycle->value}]";
@@ -112,8 +111,8 @@
                                             <div class="flex gap-1.5">
                                                 @php $main = "price-{$defaultCode}-{$cycle->value}"; @endphp
                                                 @if ($currency->is_default)
-                                                    <input id="{{ $main }}-price" name="{{ $name }}[price]" value="{{ old("prices.{$currency->code}.{$cycle->value}.price", $row ? $fmt($row->price / $units) : '') }}" inputmode="decimal" placeholder="{{ $auto ? 'as monthly' : '—' }}" class="h-9 w-24 rounded-md border border-input bg-paper px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-ink-soft/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label="{{ $cycle->value }} {{ $currency->code }} first term per {{ $unit }}">
-                                                    <input id="{{ $main }}-renewal" name="{{ $name }}[renewal]" value="{{ old("prices.{$currency->code}.{$cycle->value}.renewal", $row ? $fmt($row->renewal_price / $units) : '') }}" inputmode="decimal" placeholder="{{ $auto ? 'as monthly' : 'same' }}" class="h-9 w-24 rounded-md border border-input bg-paper px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-ink-soft/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label="{{ $cycle->value }} {{ $currency->code }} renewal per {{ $unit }}">
+                                                    <input id="{{ $main }}-price" name="{{ $name }}[price]" value="{{ old("prices.{$currency->code}.{$cycle->value}.price", $row ? $fmt($row->price / $units) : '') }}" inputmode="decimal" placeholder="—" class="h-9 w-24 rounded-md border border-input bg-paper px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-ink-soft/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label="{{ $cycle->value }} {{ $currency->code }} first term per {{ $unit }}">
+                                                    <input id="{{ $main }}-renewal" name="{{ $name }}[renewal]" value="{{ old("prices.{$currency->code}.{$cycle->value}.renewal", $row ? $fmt($row->renewal_price / $units) : '') }}" inputmode="decimal" placeholder="same" class="h-9 w-24 rounded-md border border-input bg-paper px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-ink-soft/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label="{{ $cycle->value }} {{ $currency->code }} renewal per {{ $unit }}">
                                                 @else
                                                     <input name="{{ $name }}[price]" value="{{ old("prices.{$currency->code}.{$cycle->value}.price", $row ? $fmt($row->price / $units) : '') }}" inputmode="decimal" data-auto-from="{{ $main }}-price" data-rate="{{ (float) $currency->exchange_rate }}" class="h-9 w-24 rounded-md border border-input bg-ice/70 px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:italic placeholder:text-ink-soft focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label="{{ $cycle->value }} {{ $currency->code }} first term per {{ $unit }} (empty = converted from {{ $defaultCode }})">
                                                     <input name="{{ $name }}[renewal]" value="{{ old("prices.{$currency->code}.{$cycle->value}.renewal", $row ? $fmt($row->renewal_price / $units) : '') }}" inputmode="decimal" data-auto-from="{{ $main }}-renewal" data-auto-fallback="{{ $main }}-price" data-rate="{{ (float) $currency->exchange_rate }}" class="h-9 w-24 rounded-md border border-input bg-ice/70 px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:italic placeholder:text-ink-soft focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label="{{ $cycle->value }} {{ $currency->code }} renewal per {{ $unit }} (empty = converted from {{ $defaultCode }})">
@@ -125,6 +124,12 @@
                             @endforeach
                         </tbody>
                     </table>
+                    @php $first = $plan->prices->first(fn ($r) => $r->currency_code === $defaultCode && $r->billing_cycle->value === 'monthly'); @endphp
+                    @if ($autoCycles && $first)
+                        <p class="mt-4 text-sm" data-term-prices>On the site now:
+                            @foreach ($autoCycles as $term)<span class="font-semibold text-ink">{{ $term->label() }}</span> <x-money :amount="$first->price * $term->months()" :currency="$defaultCode" />{{ $loop->last ? '.' : ', ' }}@endforeach
+                        </p>
+                    @endif
                 </div>
             </x-ui.card>
         </x-ui.tabs.panel>
