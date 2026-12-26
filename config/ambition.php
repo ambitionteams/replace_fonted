@@ -12,6 +12,7 @@ return [
     'logo_url' => env('AMBITION_LOGO_URL'),
     'theme' => env('AMBITION_THEME', 'default'),   // slug of a theme in resources/themes or storage/app/themes (ThemeManager, /admin/themes)
     'domain' => 'ambitionhost.com',
+    'footer_note' => 'Passionate about hosting since 2018.', // last line of the footer, after the copyright (owner 2026-12-26)
     'legal_name' => env('AMBITION_LEGAL_NAME', 'AmbitionHost'),
     'address' => env('AMBITION_ADDRESS', 'India'),
     'gstin' => env('AMBITION_GSTIN', ''),

@@ -247,10 +247,6 @@
                     <a href="{{ route('home') }}" aria-label="{{ $brandName }} home"><x-logo /></a>
                     <p class="mt-4 text-[0.9375rem] leading-relaxed">{{ config('ambition.tagline') }}</p>
                     <x-status-indicator class="mt-5" />
-                    <div class="mt-6">
-                        <p class="text-sm font-semibold text-ink">We accept</p>
-                        <x-payment-badges class="mt-2.5" />
-                    </div>
                 </div>
 
                 <div class="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-4">
@@ -270,11 +266,8 @@
             </div>
 
             <div class="mt-12 flex flex-col gap-3 border-t border-paper/80 py-6 text-sm text-ink-strong md:flex-row md:items-center md:justify-between">
-                <p>&copy; {{ date('Y') }} {{ config('ambition.legal_name') }}.</p>
-                <p class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <span class="inline-flex items-center gap-1.5"><x-lucide name="globe" class="size-4 text-cobalt" />Servers in India, USA, Canada, Europe and Singapore</span>
-                    <span>Prices in {{ implode(' or ', array_keys($pricing->currencies())) }}. <x-tax-note class="font-semibold text-ink" /></span>
-                </p>
+                <p>&copy; {{ date('Y') }} {{ $brandName }}. All rights reserved. <span class="text-ink-soft max-sm:hidden" aria-hidden="true">|</span> <span class="max-sm:block">{{ config('ambition.footer_note') }}</span></p>
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2"><span>We Accept:</span><x-payment-logos /></div>
             </div>
         </div>
     </footer>
