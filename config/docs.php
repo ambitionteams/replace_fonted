@@ -364,7 +364,7 @@ return [
                     'For a website problem: when it started and any recent changes.',
                 ]],
                 ['h', 'Refunds and cancellation'],
-                ['p', 'Refunds are only for Shared and Cloud hosting, when a problem with our service is not resolved: within 7 days for new customers, within 30 days for existing customers. VPS, Agency hosting and domains are non-refundable once active. The full rules are on our refund policy page.'],
+                ['p', 'Refunds are only for yearly Shared and Cloud hosting plans, when a problem with our service is not resolved: within 7 days for new customers, within 30 days for existing customers. VPS, Agency hosting and domains are non-refundable once active. The full rules are on our refund policy page.'],
                 ['steps', [
                     'To cancel a service, open a support ticket.',
                     'Tell our team which service you want to cancel (for example: I want to cancel the hosting for mysite.com).',

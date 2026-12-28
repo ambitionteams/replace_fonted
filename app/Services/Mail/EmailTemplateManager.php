@@ -62,7 +62,7 @@ class EmailTemplateManager
             'name' => 'Domain expired (1 day after)',
             'category' => 'billing',
             'subject' => 'Your Domain Name is Expired - Please Renew at {{brand}}',
-            'body' => "Dear {{client_name}},\n\nYour domain name {{domain}} has expired. Please renew it at {{brand}} now.\n\nDomain: {{domain}}\nExpiry date: {{expiry_date}}\nStatus: Expired\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
+            'body' => "Dear {{client_name}},\n\nYour domain name {{domain}} has expired and will be deleted soon. Please renew it at {{brand}} now.\n\nDomain: {{domain}}\nExpiry date: {{expiry_date}}\nStatus: Expired, will be deleted soon\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
             'variables' => ['client_name', 'client_email', 'domain', 'expiry_date', 'when', 'support_email', 'sales_email', 'brand'],
         ],
         'domain_deletion' => [
@@ -83,7 +83,7 @@ class EmailTemplateManager
             'name' => 'Service expired (1 day after)',
             'category' => 'billing',
             'subject' => 'Your {{service}} is Expired - Please renew at {{brand}}',
-            'body' => "Dear {{client_name}},\n\nYour service {{service}} has expired and is going to be terminated. Please contact our sales team or support team to renew it.\n\nService: {{service}}\nDue date: {{expiry_date}}\nStatus: Expired\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
+            'body' => "Dear {{client_name}},\n\nYour service {{service}} has expired. It is going to be terminated and will be deleted soon. Please contact our sales team or support team to renew it.\n\nService: {{service}}\nDue date: {{expiry_date}}\nStatus: Expired\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
             'variables' => ['client_name', 'client_email', 'service', 'domain', 'expiry_date', 'when', 'support_email', 'sales_email', 'brand'],
         ],
         // Sent once when a client account is created, after the sign-up email code when that is on (WelcomeEmail).

@@ -92,7 +92,7 @@
     <li>If there is no issue from our end, a refund request is not accepted.</li>
     <li>Abuse or misuse has not occurred on your service (see Account Security and {{ $brand }} Systems, CPU, Bandwidth, and Disk Usage).</li>
     <li>You have not initiated a dispute or chargeback.</li>
-    <li>The refund applies to the base of the yearly billing cycle.</li>
+    <li>The refund applies only to yearly plans (the base hosting fee). Monthly, 3-month and 6-month plans are not refundable.</li>
 </ul>
 <p>Any violations of this agreement will waive your right to a refund.</p>
 
@@ -214,5 +214,5 @@
 <p><strong>Payments &amp; Billing</strong>: Services are billed in advance. Late payment may lead to suspension.</p>
 <p><strong>Prohibited Content</strong>: Illegal content, spamming tools, and high-risk financial schemes are not allowed.</p>
 <p><strong>Data &amp; Backups</strong>: You are responsible for your data. Our backups are a courtesy, not a guarantee.</p>
-<p><strong>Refunds</strong>: Shared &amp; Cloud Hosting only: 7 days for new customers, 30 days for existing customers, when a problem is not resolved.</p>
+<p><strong>Refunds</strong>: Shared &amp; Cloud Hosting yearly plans only: 7 days for new customers, 30 days for existing customers, when a problem is not resolved.</p>
 @endsection

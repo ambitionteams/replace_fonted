@@ -78,7 +78,7 @@ class ExpiryRemindersTest extends BillingTestCase
         $this->assertSame(0, Invoice::count());
         $this->assertSame([15, 7, 1, -1, -5], ExpiryReminder::orderBy('id')->pluck('stage')->all());
         $mails = Mail::queued(ExpiryReminderMail::class)->values();
-        foreach ([[0, 'in 15 days'], [1, 'in 7 days'], [2, 'tomorrow'], [3, 'has expired'], [4, 'will be deleted soon']] as [$i, $words]) {
+        foreach ([[0, 'in 15 days'], [1, 'in 7 days'], [2, 'tomorrow'], [3, 'has expired and will be deleted soon'], [4, 'will be deleted soon']] as [$i, $words]) {
             $this->assertTrue($mails[$i]->hasTo($user->email));
             $text = $mails[$i]->render();
             $this->assertStringContainsString("Dear {$user->name},", $text);
@@ -107,7 +107,7 @@ class ExpiryRemindersTest extends BillingTestCase
         $first = Mail::queued(ExpiryReminderMail::class)->first()->render();
         $this->assertStringContainsString('going to be terminated', $first);
         $this->assertStringContainsString($service->name(), $first);
-        $this->assertStringContainsString('has expired and is going to be terminated', Mail::queued(ExpiryReminderMail::class)->last()->render());
+        $this->assertStringContainsString('has expired. It is going to be terminated and will be deleted soon', Mail::queued(ExpiryReminderMail::class)->last()->render());
     }
 
     public function test_a_renewed_item_starts_again_and_a_missed_day_sends_only_the_latest_mail(): void

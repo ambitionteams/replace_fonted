@@ -18,7 +18,7 @@
     <li>Your account must not have been suspended or terminated for violating our Terms of Service.</li>
     <li>You must not have initiated a chargeback or dispute with your payment provider.</li>
     <li>Our support team must have had 1 free support resolution attempt.</li>
-    <li>The refund applies only to the base hosting fee for yearly billing cycles.</li>
+    <li>The refund applies only to yearly plans (the base hosting fee). Monthly, 3-month and 6-month plans are not refundable.</li>
 </ul>
 <p>Violating any part of our Terms of Service will automatically waive your right to a refund.</p>
 

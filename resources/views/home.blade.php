@@ -81,7 +81,7 @@
 
 {{-- ============================== PLANS (compact cards, coloured top strips) ============================== --}}
 <x-product.plans group="shared" title="Choose your hosting plan" compact
-    intro="Every hosting plan includes free SSL and free migration, and new customers get a 7-day refund on shared and cloud hosting if we cannot resolve a problem." />
+    intro="Every hosting plan includes free SSL and free migration, and new customers get a 7-day refund on yearly shared and cloud plans if we cannot resolve a problem." />
 
 {{-- ============================== DOMAINS: coloured TLD cards on a soft violet wash ============================== --}}
 <section class="relative overflow-hidden border-b border-line-sky bg-linear-to-br from-indigo-tint via-paper to-cyan-tint py-16 md:py-20" aria-labelledby="tld-title">
