@@ -243,6 +243,7 @@ return [
         'admin.settings' => ['settings.brand', 'settings.admin_path', 'settings.notifications', 'registrars.manage', 'servers.manage'],
         'admin.settings.update' => 'settings.brand',
         'admin.settings.admin-path' => 'settings.admin_path',
+        'admin.settings.captcha*' => 'settings.admin_path',   // login captcha keys + switch (owner 2026-12-28)
         'admin.settings.alerts*' => 'settings.notifications',
         'admin.settings.email-code' => 'settings.notifications',
         'admin.settings.order-number' => 'settings.brand',    // the number new orders start from (owner 2026-12-25)

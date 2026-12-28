@@ -76,6 +76,7 @@
                         <x-ui.checkbox name="remember" id="s-remember" label="Keep me signed in" />
                         <a href="{{ route('password.request') }}" class="text-sm font-semibold text-cobalt hover:underline">Forgot password?</a>
                     </div>
+                    <x-captcha />
                     <x-ui.button variant="primary" size="lg" icon-right="arrow-right" class="w-full">Sign in</x-ui.button>
                 </form>
 

@@ -468,6 +468,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/settings', [Admin\SettingsController::class, 'edit'])->name('settings');
         Route::put('/settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
         Route::put('/settings/admin-path', [Admin\SettingsController::class, 'updateAdminPath'])->middleware('throttle:10,1,admin.settings.admin-path')->name('settings.admin-path');
+        Route::put('/settings/captcha', [Admin\CaptchaController::class, 'update'])->name('settings.captcha');
+        Route::post('/settings/captcha/switch', [Admin\CaptchaController::class, 'toggle'])->middleware('throttle:10,1,admin.settings.captcha.toggle')->name('settings.captcha.toggle');
         Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
         Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
         Route::put('/settings/order-number', [Admin\SettingsController::class, 'orderNumber'])->name('settings.order-number');

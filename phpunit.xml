@@ -30,5 +30,6 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="DOMAIN_RDAP_BOOTSTRAP" value=""/>
+        <env name="ADMIN_REQUIRE_2FA" value="false"/>
     </php>
 </phpunit>

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\OneTimeCode;
 use App\Services\Auth\TwoFactor;
+use App\Services\Security\Captcha;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,6 +33,9 @@ class LoginController extends Controller
 
     /** Wrong two-step codes allowed per sign-in before it must start again. */
     public const MAX_CODE_FAILURES = 5;
+
+    /** Wrong app codes per account (over all sign-ins and IPs) before codes are refused for LOCK_SECONDS. */
+    public const MAX_ACCOUNT_CODE_FAILURES = 10;
 
     public function show(): View
     {
@@ -65,6 +69,7 @@ class LoginController extends Controller
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
+        app(Captcha::class)->check($request); // before the password, so a robot cannot even lock an email
         $credentials['email'] = strtolower(trim($credentials['email']));
 
         // Brute force from many IPs: the route throttle counts per IP, this counts per typed email. Keyed on the
@@ -178,7 +183,14 @@ class LoginController extends Controller
                 Audit::log('login.email_code_failed', $user, [], $user?->id);
                 throw ValidationException::withMessages(['code' => $error]);
             }
+        } elseif ($user && RateLimiter::tooManyAttempts('two-factor:'.$user->id, self::MAX_ACCOUNT_CODE_FAILURES)) {
+            // Someone who knows the password must not get endless tries by signing in again and again.
+            $request->session()->forget(self::CHALLENGE);
+            Audit::log('login.two_factor_locked', $user, [], $user->id);
+
+            return redirect()->route($pending['admin'] ?? false ? 'admin.login' : 'login')->with('error', 'Too many wrong codes for this account. Try again in 15 minutes.');
         } elseif (! $user || ! $twoFactor->verify($user, $data['code'])) {
+            RateLimiter::hit('two-factor:'.$user?->id, self::LOCK_SECONDS);
             Audit::log('login.two_factor_failed', $user, [], $user?->id);
             $failures = (int) ($pending['failures'] ?? 0) + 1;
             if ($failures >= self::MAX_CODE_FAILURES) {
@@ -190,6 +202,7 @@ class LoginController extends Controller
             throw ValidationException::withMessages(['code' => 'That code didn\'t work. Use the current code from your app, or a recovery code.']);
         }
 
+        RateLimiter::clear('two-factor:'.$user->id);
         $request->session()->forget(self::CHALLENGE);
 
         return $this->complete($request, $user, $pending['remember'], (bool) ($pending['admin'] ?? false));

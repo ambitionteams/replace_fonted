@@ -6,6 +6,7 @@
         'brand' => $staff->can('settings.brand') ? ['Brand', 'palette'] : null,
         'order-number' => $staff->can('settings.brand') ? ['Order number', 'shopping-cart'] : null,
         'admin-url' => $staff->can('settings.admin_path') ? ['Admin URL', 'link'] : null,
+        'captcha' => $staff->can('settings.admin_path') ? ['Login captcha', 'shield-check'] : null,
         'smtp' => isset($smtp) && $staff->can('settings.notifications') ? ['Outgoing email', 'send'] : null,
         'order-alerts' => isset($alerts) && $staff->can('settings.notifications') ? ['Order alerts', 'bell'] : null,
         'domain-search' => isset($domainSearch) && $staff->can('registrars.manage') ? ['Domain search', 'search'] : null,
@@ -98,6 +99,10 @@
                 <x-ui.card.footer><x-ui.button variant="outline" icon="check">Save order number</x-ui.button></x-ui.card.footer>
             </x-ui.card>
         </form>
+        @endcan
+
+        @can('settings.admin_path')
+            @include('admin.partials.captcha')
         @endcan
 
         @if (isset($smtp) && auth()->user()->can('settings.notifications'))

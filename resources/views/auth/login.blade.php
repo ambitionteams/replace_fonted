@@ -17,6 +17,7 @@
             @error('password')<p id="f-password-error" class="flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
         </div>
         <x-ui.checkbox name="remember" value="1" id="f-remember" label="Keep me logged in on this device" />
+        <x-captcha />
         <x-ui.button variant="primary" size="lg" icon="log-in" class="w-full">Log in</x-ui.button>
     </form>
 
