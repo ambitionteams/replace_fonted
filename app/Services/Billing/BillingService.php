@@ -171,6 +171,13 @@ class BillingService
         if ($open = $service->openInvoice('renew_service')) {
             return $open;
         }
+
+        return $this->raise($service->user, $service->currency, [$this->serviceRenewalLine($service)], dueAt: $service->next_due_at);
+    }
+
+    /** Invoice line that renews a service for one more term. */
+    private function serviceRenewalLine(Service $service): array
+    {
         // An unpaid upgrade was prorated to the term that is ending: it can no longer be paid (owner 2026-12-22).
         $service->openInvoice('upgrade_service')?->update(['status' => 'cancelled']);
         // A scheduled downgrade takes effect with this renewal, at the smaller plan's price.
@@ -187,12 +194,12 @@ class BillingService
             ? $service->name().' moving to '.($this->pricing->plan($downgrade)['name'] ?? $downgrade)
             : $service->name();
 
-        return $this->raise($service->user, $service->currency, [[
+        return [
             'kind' => 'renew_service', 'service_id' => $service->id, 'amount' => $amount,
             'description' => 'Renewal: '.$name.($service->domain ? ' for '.$service->domain : '')
                 .' ('.$from->format('j M Y').' to '.$from->copy()->addMonthsNoOverflow($months)->format('j M Y').')',
             'meta' => array_filter(['months' => $months, 'to_plan' => $downgrade]),
-        ]], dueAt: $service->next_due_at);
+        ];
     }
 
     /**
@@ -247,18 +254,64 @@ class BillingService
             $open->update(['status' => 'cancelled']);
             Audit::log('invoice.renewal_replaced', $open, ['domain' => $domain->name, 'years' => $years]);
         }
+
+        return $this->raise($domain->user, $domain->currency, [$this->domainRenewalLine($domain, $years)], dueAt: $domain->expires_at);
+    }
+
+    /** Invoice line that renews a domain for $years. */
+    private function domainRenewalLine(Domain $domain, int $years): array
+    {
         // WHMCS rule: the domain's own recurring amount (per year) wins; the TLD price is the fallback.
         $perYear = (float) $domain->recurring_amount > 0
             ? (float) $domain->recurring_amount
             : ($this->pricing->tldPrice($domain->tld, 'renew', $domain->currency) ?? 0.0);
         $amount = $perYear * $years;
 
-        return $this->raise($domain->user, $domain->currency, [[
+        return [
             'kind' => 'renew_domain', 'domain_id' => $domain->id, 'amount' => round($amount, 2),
             'description' => 'Domain renewal: '.$domain->name.' ('.$years.' '.Str::plural('year', $years)
                 .($domain->expires_at ? ', new expiry '.$domain->expiryAfterRenewal($years)->format('j M Y') : '').')',
             'meta' => ['years' => $years],
-        ]], dueAt: $domain->expires_at);
+        ];
+    }
+
+    /**
+     * An invoice staff make by hand for a client (owner 2026-12-28): renewals of the client's own services and domains
+     * (priced here, extended when it is paid) and free lines with an amount before tax. Tax as on every invoice.
+     *
+     * @param  iterable<Service>  $services
+     * @param  iterable<array{0: Domain, 1: int}>  $domains  domain and years
+     * @param  list<array{description: string, amount: float}>  $lines
+     */
+    public function staffInvoice(User $user, string $currency, iterable $services, iterable $domains, array $lines, CarbonInterface $dueAt): Invoice
+    {
+        return DB::transaction(function () use ($user, $currency, $services, $domains, $lines, $dueAt) {
+            User::whereKey($user->id)->lockForUpdate()->first(); // two clicks at once never invoice a renewal twice
+            $items = [];
+            foreach ($services as $service) {
+                $this->refuseOpen($service->name(), $service->openInvoice('renew_service'), $service->currency, $currency);
+                $items[] = $this->serviceRenewalLine($service);
+            }
+            foreach ($domains as [$domain, $years]) {
+                $this->refuseOpen($domain->name, $domain->openInvoice(), $domain->currency, $currency);
+                $items[] = $this->domainRenewalLine($domain, $years);
+            }
+            foreach ($lines as $line) {
+                $items[] = ['kind' => 'custom', 'description' => $line['description'], 'amount' => (float) $line['amount']];
+            }
+
+            return $this->raise($user, $currency, $items, dueAt: $dueAt);
+        });
+    }
+
+    private function refuseOpen(string $name, ?Invoice $open, string $itemCurrency, string $currency): void
+    {
+        if ($open) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['renew' => "{$name} already has an unpaid renewal invoice ({$open->displayNumber()}). Send that one, or cancel it first."]);
+        }
+        if ($itemCurrency !== $currency) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['currency' => "{$name} is billed in {$itemCurrency}. Choose {$itemCurrency}, or make a separate invoice for it."]);
+        }
     }
 
     /**

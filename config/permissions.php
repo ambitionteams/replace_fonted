@@ -151,6 +151,7 @@ return [
         'admin.clients.export' => 'clients.view',
         'admin.clients.emails.resend' => ['clients.edit', 'tickets.reply'],
         'admin.clients.show' => 'clients.view',
+        'admin.clients.log' => 'clients.view',
         'admin.clients.create' => ['clients.edit', 'orders.manage'],
         'admin.clients.store' => ['clients.edit', 'orders.manage'],
         'admin.clients.pin' => 'clients.view',
@@ -257,6 +258,7 @@ return [
         'admin.themes*' => 'themes.manage',
 
         'admin.audit' => 'audit.view',
+        'admin.activity' => 'audit.view',
         'admin.migrate*' => 'import.whmcs',
     ],
 

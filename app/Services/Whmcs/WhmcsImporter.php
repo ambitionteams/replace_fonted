@@ -21,6 +21,7 @@ use App\Rules\Gstin;
 use App\Services\Billing\TaxCalculator;
 use App\Services\Billing\WalletService;
 use App\Services\Pricing\PricingService;
+use App\Observers\ClientChangeObserver;
 use App\Support\Audit;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Carbon;
@@ -241,6 +242,7 @@ class WhmcsImporter
             DB::beginTransaction();
         }
         $status = $dryRun ? 'rolled_back' : 'completed';
+        ClientChangeObserver::$via = 'WHMCS';
         try {
             foreach ($steps as $step) {
                 $this->{$step}($chunk);
@@ -250,6 +252,7 @@ class WhmcsImporter
             $this->note('error', 'Stopped: '.$e->getMessage().' (earlier chunks are kept; fix the cause and run again, nothing will duplicate)');
             report($e);
         } finally {
+            ClientChangeObserver::$via = null;
             if ($dryRun) {
                 DB::rollBack();
             }

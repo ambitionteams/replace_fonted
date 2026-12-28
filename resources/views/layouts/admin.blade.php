@@ -50,6 +50,7 @@
             ['admin.settings', 'Brand & admin URL', 'palette', 'admin.settings*', ['settings.brand', 'settings.admin_path', 'settings.notifications'], null],
             ['admin.themes', 'Themes', 'layout-template', 'admin.themes*', ['themes.manage'], null],
             ['admin.migrate', 'WHMCS import', 'database', 'admin.migrate*', ['import.whmcs'], null],
+            ['admin.activity', 'Client log', 'history', 'admin.activity', ['audit.view'], null],
             ['admin.audit', 'Audit log', 'scroll-text', 'admin.audit*', ['audit.view'], null],
             ['admin.ui', 'UI kit', 'swatch-book', 'admin.ui', [], null],
         ],

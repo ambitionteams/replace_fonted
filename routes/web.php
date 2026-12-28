@@ -285,6 +285,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/clients', [Admin\ClientController::class, 'index'])->name('clients');
         Route::get('/clients/export', [Admin\ClientController::class, 'export'])->name('clients.export');
         Route::get('/clients/{user}', [Admin\ClientController::class, 'show'])->whereNumber('user')->name('clients.show');
+        Route::get('/clients/{user}/log', [Admin\ActivityLogController::class, 'client'])->whereNumber('user')->name('clients.log');
         Route::post('/clients/{user}/emails/{emailLog}/resend', [Admin\ClientController::class, 'resendEmail'])->whereNumber(['user', 'emailLog'])->middleware('throttle:20,1,admin.clients.emails.resend')->name('clients.emails.resend');
         Route::post('/clients/verify-pin', [Admin\ClientController::class, 'pin'])->middleware('throttle:20,1,admin.clients.pin')->name('clients.pin');
     });
@@ -335,6 +336,9 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/domains/{domain}/epp', [Admin\DomainController::class, 'epp'])->middleware('throttle:20,1,admin.domains.epp')->name('domains.epp');
         Route::get('/invoices', [Admin\InvoiceController::class, 'index'])->name('invoices');
         Route::get('/invoices/export', [Admin\InvoiceController::class, 'export'])->name('invoices.export');
+        Route::get('/invoices/create', [Admin\ManualInvoiceController::class, 'create'])->name('invoices.create');
+        Route::post('/invoices', [Admin\ManualInvoiceController::class, 'store'])->middleware('throttle:30,1,admin.invoices.store')->name('invoices.store');
+        Route::post('/invoices/{invoice}/email', [Admin\ManualInvoiceController::class, 'email'])->whereNumber('invoice')->middleware('throttle:20,1,admin.invoices.email')->name('invoices.email');
         Route::post('/invoices/bulk', [Admin\InvoiceController::class, 'bulk'])->middleware('throttle:30,1,admin.invoices.bulk')->name('invoices.bulk');
         Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
         Route::get('/invoices/{invoice}/pdf', [Admin\InvoiceController::class, 'pdf'])->whereNumber('invoice')->name('invoices.pdf');
@@ -516,6 +520,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/vps-nodes/services/{service}', [Admin\VpsNodeController::class, 'link'])->name('vps-nodes.link');
 
         Route::get('/audit', Admin\AuditController::class)->name('audit');
+        Route::get('/client-log', [Admin\ActivityLogController::class, 'index'])->name('activity');
 
         // Team: staff members and WHMCS-style roles (permission checklists, config/permissions.php: staff.manage).
         Route::prefix('staff')->name('staff')->group(function () {

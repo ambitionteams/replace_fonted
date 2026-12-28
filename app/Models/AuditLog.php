@@ -23,6 +23,12 @@ class AuditLog extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** The client whose log shows this line (App\Services\Audit\ActivityLog). */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'client_id');
+    }
+
     public function subject(): MorphTo
     {
         return $this->morphTo();

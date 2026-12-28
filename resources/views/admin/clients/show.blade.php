@@ -9,7 +9,6 @@
         'tickets' => ['Tickets', 'life-buoy', $tickets->total()],
         'emails' => ['Emails', 'mail', $emailLogs->total()],
         'transfers' => ['Transfers', 'arrow-right-left', $transfers->count()],
-        'activity' => ['Activity', 'history', $activityLogs->total()],
     ];
 @endphp
 
@@ -30,8 +29,10 @@
                 <x-ui.button variant="outline" icon="log-in">Log in as client</x-ui.button>
             </form>
         @endif
+        <x-ui.button variant="outline" icon="scroll-text" :href="route('admin.clients.log', $client)">Log</x-ui.button>
         @if ($staff->hasPermission('wallet.topup'))<x-ui.button variant="outline" icon="wallet" href="#wallet">Wallet</x-ui.button>@endif
         @if ($staff->hasPermission('tickets.reply') && $client->role === 'client')<x-ui.button variant="outline" icon="life-buoy" :href="route('admin.tickets.create', ['client' => $client->id])">Open ticket</x-ui.button>@endif
+        @if ($staff->hasPermission('invoices.manage') && $client->role === 'client')<x-ui.button variant="outline" icon="receipt-indian-rupee" :href="route('admin.invoices.create', ['client' => $client->id])">Create invoice</x-ui.button>@endif
         @if ($staff->hasPermission('orders.manage') && $client->role === 'client')
             <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create', ['client' => $client->id])">Add new order</x-ui.button>
         @endif
@@ -162,21 +163,6 @@
                     @endforeach
                 </x-ui.table>
                 @if ($staff->hasPermission('clients.view'))<x-ui.button variant="link" :href="route('admin.transfers', ['q' => $client->email])" class="mt-2">Full transfer log</x-ui.button>@endif
-            </x-ui.tabs.panel>
-
-            <x-ui.tabs.panel name="activity">
-                <x-ui.table label="Client activity log" :empty="$activityLogs->isEmpty()" empty-title="No activity recorded yet" empty-icon="history">
-                    <x-slot:head><th scope="col">Date</th><th scope="col">Action</th><th scope="col">Actor</th><th scope="col">IP</th></x-slot:head>
-                    @foreach ($activityLogs as $entry)
-                        <tr>
-                            <td class="whitespace-nowrap">{{ $entry->created_at?->timezone('Asia/Kolkata')?->format('j M Y, H:i') }}</td>
-                            <td class="font-mono text-xs text-ink">{{ $entry->action }}</td>
-                            <td class="whitespace-nowrap text-sm">{{ $entry->user?->name ?? 'System' }}</td>
-                            <td class="whitespace-nowrap font-mono text-xs">{{ $entry->ip ?? '—' }}</td>
-                        </tr>
-                    @endforeach
-                </x-ui.table>
-                <x-ui.pagination :paginator="$activityLogs" />
             </x-ui.tabs.panel>
         </x-ui.tabs>
 

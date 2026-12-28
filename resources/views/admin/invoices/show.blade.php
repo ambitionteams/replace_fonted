@@ -8,6 +8,12 @@
         <span>Client: <a href="{{ route('admin.clients.show', $invoice->user) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->user->name }} ({{ $invoice->user->email }})</a></span>
     </div>
     <x-slot:actions>
+        @if (\App\Http\Controllers\Admin\ManualInvoiceController::canEmail($invoice) && auth()->user()->hasPermission('invoices.manage'))
+            <form method="POST" action="{{ route('admin.invoices.email', $invoice) }}" class="inline-flex" data-confirm="Email {{ $invoice->displayNumber() }} to {{ $invoice->user->email }}?">
+                @csrf
+                <x-ui.button type="submit" variant="primary" icon="send">Email to client</x-ui.button>
+            </form>
+        @endif
         @if (! $invoice->isMassPay())
             <form method="GET" action="{{ route('admin.invoices.pdf', $invoice) }}" class="inline-flex">
                 <x-ui.button type="submit" variant="outline" icon="download">Download PDF</x-ui.button>

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Mail\MassMailMessage;
-use App\Models\AuditLog;
 use App\Models\EmailLog;
 use App\Models\PromoCode;
 use App\Models\User;
@@ -238,10 +237,6 @@ class ClientController extends Controller
         $dq = trim((string) $request->query('dq', ''));
 
         $emailLogs = $page($user->emailLogs()->with('sentBy:id,name')->latest('id'), 'emails');
-        $activityLogs = $page(AuditLog::with('user:id,name')
-            ->where(fn ($q) => $q->where('user_id', $user->id)
-                ->orWhere(fn ($s) => $s->where('subject_type', (new User)->getMorphClass())->where('subject_id', $user->id)))
-            ->latest('id'), 'activity');
 
         return view('admin.clients.show', [
             'client' => $user,
@@ -254,7 +249,6 @@ class ClientController extends Controller
             'invoices' => $page($user->invoices()->latest('id'), 'invoices'),
             'tickets' => $page($user->tickets()->latest('id'), 'tickets'),
             'emailLogs' => $emailLogs,
-            'activityLogs' => $activityLogs,
             'walletLines' => $user->walletTransactions()->limit(5)->get(),
             'transfers' => \App\Models\ServiceTransfer::involving($user)->latest('id')->limit(20)->get(),
             'walletCurrency' => $user->wallet_currency ?? app(\App\Services\Billing\BillingService::class)->currencyFor($user),

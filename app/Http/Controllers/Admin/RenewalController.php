@@ -45,6 +45,7 @@ class RenewalController extends Controller
         return view('admin.renewals', [
             'view' => $view, 'q' => $q, 'page' => $page, 'records' => $records, 'last' => $last,
             'perPage' => $perPage, 'perPageOptions' => AdminTable::perPageOptions(),
+            'canInvoice' => $request->user()->hasPermission('invoices.manage'),
             'enabled' => $this->reminders->enabled(),
             'whmcs' => $this->reminders->includesWhmcs(),
             'whmcsClosed' => WhmcsSync::closed(),

@@ -157,7 +157,7 @@ class Invoice extends Model
         return $this->number ?? 'Proforma P-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 
-    /** A renewal invoice (service or domain): raised only when the client presses Renew. */
+    /** A renewal invoice (service or domain): raised only when the client presses Renew or staff create it. */
     public function isRenewal(): bool
     {
         return $this->items->contains(fn (InvoiceItem $i) => in_array($i->kind, ['renew_service', 'renew_domain'], true));

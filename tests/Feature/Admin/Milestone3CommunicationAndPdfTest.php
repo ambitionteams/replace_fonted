@@ -73,9 +73,10 @@ class Milestone3CommunicationAndPdfTest extends BillingTestCase
         $this->get(route('admin.clients.show', $client))
             ->assertOk()
             ->assertSee('Emails')
-            ->assertSee('Activity')
+            ->assertSee(route('admin.clients.log', $client))
             ->assertSee('Your tax invoice #AH/2026-27/00010')
-            ->assertSee('client.note_checked');
+            ->assertDontSee('client.note_checked');
+        $this->get(route('admin.clients.log', $client))->assertOk()->assertSee('Client note checked')->assertSee('Your tax invoice #AH/2026-27/00010');
 
         // Sales lacks clients.edit / tickets.reply
         $this->actingAs($sales)->post(route('admin.clients.emails.resend', [$client, $log]))->assertForbidden();

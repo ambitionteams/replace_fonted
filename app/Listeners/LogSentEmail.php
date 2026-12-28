@@ -28,7 +28,7 @@ class LogSentEmail
             $subject = $this->redact($subject, $subject); // "123456 is your verification code"
             $mailable = isset($event->data['__laravel_notification'])
                 ? class_basename((string) $event->data['__laravel_notification'])
-                : ($event->data['mailableName'] ?? null);
+                : ($event->data['mailableName'] ?? (isset($event->data['__laravel_mailable']) ? class_basename((string) $event->data['__laravel_mailable']) : null));
 
             $recipients = $event->message->getTo();
             if (! $recipients) {

@@ -9,7 +9,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header icon="calendar-clock" tone="amber-strong" title="Renewals" description="Domains and services that expire, and the emails their clients got. Renewal invoices are never raised by themselves: a client gets one only after pressing Renew." />
+<x-ui.page-header icon="calendar-clock" tone="amber-strong" title="Renewals" description="Domains and services that expire, and the emails their clients got. Renewal invoices are never raised by themselves: only when the client presses Renew or you create one." />
 
 @can('settings.notifications')
 <x-ui.card as="section" class="mb-6" title="Expiry emails" description="Domains: 15, 7 and 1 day before, 1 day after (expired) and 5 days after (will be deleted soon). Hosting, VPS, email and other services: 5 and 1 day before, 1 day after. The texts are in Email templates.">
@@ -60,7 +60,7 @@
     </x-ui.table>
 @else
     <x-ui.table label="Renewals" :empty="$page->isEmpty()" empty-title="Nothing here" empty-icon="calendar-clock">
-        <x-slot:head><th scope="col">Domain or service</th><th scope="col">Client</th><th scope="col">Expiry date</th><th scope="col">Status</th><th scope="col">Last email</th></x-slot:head>
+        <x-slot:head><th scope="col">Domain or service</th><th scope="col">Client</th><th scope="col">Expiry date</th><th scope="col">Status</th><th scope="col">Last email</th>@if ($canInvoice)<th scope="col">Invoice</th>@endif</x-slot:head>
         @foreach ($page as $row)
             @php
                 $item = $records[$row->type][$row->id];
@@ -80,6 +80,7 @@
                     @elseif ($imported && ! $whmcs)Not sent (WHMCS client)
                     @else Not sent yet @endif
                 </td>
+                @if ($canInvoice)<td>@if ($item->user)<x-ui.button size="sm" variant="outline" icon="plus" :href="route('admin.invoices.create', ['client' => $item->user_id, 'pick' => $row->type.':'.$row->id])">Create</x-ui.button>@endif</td>@endif
             </tr>
         @endforeach
     </x-ui.table>

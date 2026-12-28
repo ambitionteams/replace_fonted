@@ -5,6 +5,7 @@
 @section('admin')
 <x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" title="Invoices" description="Every invoice, paid or due, and one for each time wallet funds were added (W-…, not counted in the totals). Open one to record an offline payment or cancel it.">
     <x-slot:actions>
+        @if (auth()->user()->hasPermission('invoices.manage'))<x-ui.button variant="primary" icon="plus" :href="route('admin.invoices.create')">Create invoice</x-ui.button>@endif
         <form method="GET" action="{{ route('admin.invoices.export') }}" class="inline-flex">
             @foreach (request()->only(\App\Http\Controllers\Admin\InvoiceController::FILTERS) as $k => $v)
                 @if (filled($v))<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endif

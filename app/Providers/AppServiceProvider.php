@@ -29,6 +29,11 @@ class AppServiceProvider extends ServiceProvider
         // Staff permissions (config/permissions.php) are Gates: @can('domains.manage'), Gate::allows(), $user->can().
         Gate::before(fn ($user, string $ability) => \App\Support\Permissions::exists($ability) ? $user->hasPermission($ability) : null);
 
+        // Every change of a client's details, services and domains goes to the client's log.
+        foreach ([\App\Models\User::class, \App\Models\Service::class, \App\Models\Domain::class] as $model) {
+            $model::observe(\App\Observers\ClientChangeObserver::class);
+        }
+
         // UI kit pagination (resources/views/vendor/pagination/ui.blade.php) for every ->links().
         Paginator::defaultView('pagination::ui');
         Paginator::defaultSimpleView('pagination::simple-ui');
