@@ -31,7 +31,7 @@ class PagesAndAuthTest extends TestCase
             $this->assertStringNotContainsString('8696518872', $text, $page);
         }
         // Footer: ticket link on every page; legal pages carry their hero illustration.
-        $this->get(route('legal.refund'))->assertOk()->assertSee('Submit a ticket')->assertSee('30-day money-back');
+        $this->get(route('legal.refund'))->assertOk()->assertSee('Submit a ticket')->assertSee('New customers: 7 days');
         $this->get($ticket)->assertRedirect(route('login'));
     }
 

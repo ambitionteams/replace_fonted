@@ -1,5 +1,5 @@
 {{-- Wording copied as is from the live site (ambitionhost.in/terms.php). Brand and emails come from config. --}}
-@extends('layouts.document', ['title' => 'Terms of Service', 'description' => 'The terms for using '.config('ambition.brand').' hosting, domains and VPS: your account, payments and billing, allowed content, backups and refunds.', 'updated' => 'April 2026', 'art' => ['icon' => 'file-text', 'tone' => 'var(--color-cobalt)', 'points' => ['User agreement', 'Payments & billing', 'Prohibited content', 'Data & backups', '30-day guarantee'], 'stamp' => '18+ to register', 'stampIcon' => 'user-check', 'note' => 'Read before you buy', 'noteIcon' => 'book-open-check'], 'intro' => 'Our commitment to transparency and fairness. Please read these terms carefully before using our services.'])
+@extends('layouts.document', ['title' => 'Terms of Service', 'description' => 'The terms for using '.config('ambition.brand').' hosting, domains and VPS: your account, payments and billing, allowed content, backups and refunds.', 'updated' => 'April 2026', 'art' => ['icon' => 'file-text', 'tone' => 'var(--color-cobalt)', 'points' => ['User agreement', 'Payments & billing', 'Prohibited content', 'Data & backups', 'Refund eligibility'], 'stamp' => '18+ to register', 'stampIcon' => 'user-check', 'note' => 'Read before you buy', 'noteIcon' => 'book-open-check'], 'intro' => 'Our commitment to transparency and fairness. Please read these terms carefully before using our services.'])
 
 @php $brand = config('ambition.brand'); @endphp
 
@@ -84,14 +84,14 @@
 <p>We may report misuse or fraudulent use to governmental and law enforcement authorities, credit reporting services, financial institutions, and credit card companies. Invoice for monthly, quarterly, semi-annual, annual, biennial, and triennial recurring services will generally be issued 07 days in advance of the due date.In rare cases where the system does not generate the invoice automatically, customers are requested to renew the service manually or contact the support team to have the invoice generated.</p>
 <p>If you don&apos;t pay the invoice after 7 days of the due date, your service will be terminated and all data will be deleted. You may dispute an invoice with {{ $brand }} prior to its due date. If you have any questions about a charge on your account, you may reach out to the billing department for assistance. Opening a dispute with your credit card company or initiating a chargeback is a violation of this agreement, and may incur an additional $75 chargeback fee.</p>
 
-<h2>Money-Back Guarantee</h2>
-<p>{{ $brand }} provides a 30-day money-back guarantee for Shared (Premium &amp; Unlimited) and Cloud Hosting accounts. VPS, Agency Hosting and domains are non-refundable, as set out in our Refund Policy. The following are eligibility requirements for the money-back guarantee. Customers must meet all eligibility requirements in order to be awarded a refund as per our money-back guarantee.</p>
+<h2>Refund Eligibility</h2>
+<p>Refunds are available only for Shared (Premium &amp; Unlimited) and Cloud Hosting, in two cases set out in our Refund Policy. VPS, Agency Hosting and domains are non-refundable once active.</p>
 <ul>
-    <li>You have not been a customer of {{ $brand }} in the past.</li>
+    <li><strong>New customers</strong>: 7 days, if you face an issue and do not get help from our end, or the issue is not resolved.</li>
+    <li><strong>Existing customers</strong>: 30 days, if there is an issue from our end in the service and it is not resolved.</li>
     <li>Abuse or misuse has not occurred on your service (see Account Security and {{ $brand }} Systems, CPU, Bandwidth, and Disk Usage).</li>
     <li>You have not initiated a dispute or chargeback.</li>
-    <li>You have been a customer in good standing of the service for no less than 20 days and no more than 30 days.</li>
-    <li>Money-back guarantee applies to the base of the yearly billing cycle.</li>
+    <li>The refund applies to the base of the yearly billing cycle.</li>
 </ul>
 <p>Any violations of this agreement will waive your right to a refund.</p>
 
@@ -213,5 +213,5 @@
 <p><strong>Payments &amp; Billing</strong>: Services are billed in advance. Late payment may lead to suspension.</p>
 <p><strong>Prohibited Content</strong>: Illegal content, spamming tools, and high-risk financial schemes are not allowed.</p>
 <p><strong>Data &amp; Backups</strong>: You are responsible for your data. Our backups are a courtesy, not a guarantee.</p>
-<p><strong>30-Day Guarantee</strong>: Money-back guarantee for new shared &amp; VPS accounts on yearly billing cycle.</p>
+<p><strong>Refunds</strong>: Shared &amp; Cloud Hosting only: 7 days for new customers, 30 days for existing customers, when a problem is not resolved.</p>
 @endsection

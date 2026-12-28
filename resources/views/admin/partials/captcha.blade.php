@@ -6,7 +6,7 @@
             <x-ui.card.title id="h-captcha" class="flex flex-wrap items-center gap-2">Login captcha
                 @if ($cap->enabled())<span class="pill-good"><span class="pill-dot"></span>On</span>@else<span class="pill-muted"><span class="pill-dot"></span>Off</span>@endif
             </x-ui.card.title>
-            <x-ui.card.description>Google's "I'm not a robot" box on the client login and the staff login. Create the keys at google.com/recaptcha/admin: type "Challenge (v2)", "I'm not a robot" checkbox, and add this domain ({{ request()->getHost() }}).</x-ui.card.description>
+            <x-ui.card.description>Google's "I'm not a robot" box on the client login, the staff login, sign-up, forgot password and the contact form. Create the keys at google.com/recaptcha/admin: type "Challenge (v2)", "I'm not a robot" checkbox, and add this domain ({{ request()->getHost() }}).</x-ui.card.description>
         </x-ui.card.header>
         @if ($errors->captcha->any())
             <div class="px-6 pt-6"><x-ui.alert variant="destructive" icon="circle-alert" title="Please check the keys">{{ $errors->captcha->first() }}</x-ui.alert></div>

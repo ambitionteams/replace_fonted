@@ -23,6 +23,7 @@ class RegisterController extends Controller
 
     public function store(RegisterRequest $request, EmailCode $codes): RedirectResponse
     {
+        app(\App\Services\Security\Captcha::class)->check($request);
         $user = User::create($request->account());
 
         event(new Registered($user));

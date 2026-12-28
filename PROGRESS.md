@@ -26,6 +26,7 @@
 
 ## Current status
 
+- Refund rules (owner, 2026-12-28): new customers 7 days, existing customers 30 days, Shared + Cloud only, when a problem is not resolved; refund page, terms, FAQ, home, cart, product pages, docs; `RefundPolicyTest`. Open question for the owner: does it also cover monthly plans (page says yearly cycles, as before) and WordPress hosting. (c) Next step (owner): pull, `php artisan optimize`.
 - Login security (owner, 2026-12-28): reCAPTCHA v2 on client + staff login (`Services/Security/Captcha`, `components/captcha`, `Admin/CaptchaController`, settings#captcha, `captcha:off`), account-wide limit on wrong two-step codes, `ForceHttps`; `LoginCaptchaTest`. Old branch `claude/confident-goodall-a38udz` removed (everything in it is in `main`). (c) Next step (owner): pull, `php artisan optimize`, make the keys at google.com/recaptcha/admin, save and switch on in Settings > Login captcha.
 - GitHub "Run failed" mails (owner, 2026-12-28): the daily run tested the old default branch `claude/confident-goodall-a38udz`; the tests failed there because `.env.example` has `ADMIN_REQUIRE_2FA=true`, now set to false for tests in `phpunit.xml`. `tests.yml` now runs on a push to `main`, not daily; `pull-requests.yml` (Laravel's own repo helper, failed on every PR) removed. Default branch is `main` since 2026-12-28.
 - Footer last line like the old site (owner, 2026-12-26): copyright + `ambition.footer_note` left, "We Accept:" with `components/payment-logos` (own SVGs) right. (c) Next step (owner): pull, `php artisan optimize`.

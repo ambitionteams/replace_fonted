@@ -12,6 +12,7 @@
         <x-ui.field name="password" label="New password" type="password" autocomplete="new-password" aria-describedby="f-password-rules" required />
         <x-password-checklist for="f-password" class="-mt-2" />
         <x-ui.field name="password_confirmation" label="Confirm new password" type="password" autocomplete="new-password" required />
+        <x-captcha />
         <x-ui.button variant="primary" size="lg" icon="check" class="w-full">Save new password</x-ui.button>
     </form>
 

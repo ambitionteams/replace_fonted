@@ -32,6 +32,7 @@ class PasswordResetController extends Controller
     public function email(Request $request): RedirectResponse
     {
         $request->validate(['email' => ['required', 'email', 'max:190']]);
+        app(\App\Services\Security\Captcha::class)->check($request);
         $email = strtolower(trim((string) $request->string('email')));
         $user = User::where('email', $email)->first();
 
@@ -65,6 +66,7 @@ class PasswordResetController extends Controller
             'code' => ['required', 'string', 'max:10'],
             'password' => ['required', 'confirmed', \App\Support\PasswordRules::account()],
         ]);
+        app(\App\Services\Security\Captcha::class)->check($request);
         $user = User::where('email', strtolower(trim($data['email'])))->first();
         $error = $user && ! $user->isClosed()
             ? $this->codes->verify($user, 'password_reset', $data['code'])

@@ -60,6 +60,7 @@
                 <input id="c-website" name="website" type="text" tabindex="-1" autocomplete="off">
             </div>
 
+            <x-captcha class="mt-6" />
             <div class="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 border-t border-line-sky pt-6">
                 <x-ui.button variant="primary" size="lg" icon="send" class="w-full sm:w-auto">Send message</x-ui.button>
                 <p class="text-sm">We use your details only to reply. See our <a href="{{ route('legal.privacy') }}" class="font-semibold text-cobalt hover:underline">privacy policy</a>.</p>

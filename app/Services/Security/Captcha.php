@@ -12,7 +12,8 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Google reCAPTCHA v2 ("I'm not a robot") on the client and the staff login (owner 2026-12-28). Keys are saved by an
+ * Google reCAPTCHA v2 ("I'm not a robot") on the client and the staff login and the public forms:
+ * sign-up, forgot / reset password and contact (owner 2026-12-28). Keys are saved by an
  * Administrator at /{admin path}/settings#captcha (secret encrypted and write-only). It can only be switched on by
  * solving it once there with the saved keys, so wrong keys can never lock everybody out. Shell: php artisan captcha:off
  */
@@ -59,13 +60,13 @@ class Captcha
         $this->put('captcha_enabled', $on ? '1' : '0');
     }
 
-    /** Refuses a login without a solved captcha (nothing to do while it is off). */
+    /** Refuses a form without a solved captcha (nothing to do while it is off). */
     public function check(Request $request): void
     {
         if (! $this->enabled()) {
             return;
         }
-        // Google unreachable (null) lets the login go on: the lock after wrong passwords, the throttle and two-step still apply.
+        // Google unreachable (null) lets the form go on: the lock after wrong passwords, the throttles and two-step still apply.
         if ($this->solved($request) === false) {
             throw ValidationException::withMessages(['captcha' => 'Please tick "I\'m not a robot" and try again.']);
         }

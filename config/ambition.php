@@ -149,7 +149,7 @@ return [
 
     // Cart trust strip (copy only; the payment marks come from <x-payment-badges>).
     'cart_trust' => [
-        ['shield-check', '30-day money-back guarantee', 'On new hosting plans, as set out in our refund policy'],
+        ['shield-check', '7-day refund for new customers', 'Shared and Cloud hosting, if we cannot resolve your problem'],
         ['zap', 'Instant setup', 'Most services are live as soon as payment clears'],
         ['credit-card', 'Pay your way', 'UPI, RuPay, cards and net banking'],
     ],
@@ -724,8 +724,8 @@ return [
     | key => [title, text, primary button, secondary button]. Links are set by the page; prices never go here.
     */
     'cta' => [
-        'home' => ['Launch your website today.', 'Free migration from your current host, a 30-day money-back guarantee and an invoice with every payment.', 'See hosting plans', 'Talk to sales'],
-        'shared' => ['Move your site to faster hosting today.', 'Our engineers migrate your site for free, and every plan has a 30-day money-back guarantee.', 'See premium plans', 'Talk to sales'],
+        'home' => ['Launch your website today.', 'Free migration from your current host and an invoice with every payment.', 'See hosting plans', 'Talk to sales'],
+        'shared' => ['Move your site to faster hosting today.', 'Our engineers migrate your site for free, and new customers get a 7-day refund if we cannot resolve a problem.', 'See premium plans', 'Talk to sales'],
         'unlimited' => ['Get your first website online today.', 'Pick a plan, add a domain and start building. Upgrade to premium hosting any time.', 'See unlimited plans', 'Talk to sales'],
         'wordpress' => ['Give your WordPress site a faster home.', 'LiteSpeed Cache, staging and daily backups from day one, and a free move from your current host.', 'See WordPress plans', 'Talk to sales'],
         'cloud' => ['Room to grow, without running a server.', 'Guaranteed CPU and memory with cPanel, managed by our team. We move your site for free.', 'See cloud plans', 'Talk to sales'],
@@ -896,7 +896,7 @@ return [
         ['Where are your servers located?', 'In an Indian data center, so your visitors in India get lower latency and your data stays in the country.'],
         ['Which payment methods do you accept?', 'UPI, RuPay, Visa, Mastercard and net banking for INR payments, and international cards for USD. Every payment comes with an invoice.'],
         ['Do you migrate websites for free?', 'Yes. Our team moves your files, databases and email from your current host at no cost on every hosting plan.'],
-        ['Is there a money-back guarantee?', 'Yes. Shared (Premium and Unlimited) and Cloud hosting come with a 30-day money-back guarantee for new customers. VPS, Agency hosting and domain registrations are non-refundable. See our refund policy for details.'],
+        ['Can I get a refund?', 'Yes, on Shared (Premium and Unlimited) and Cloud hosting, when a problem with our service is not resolved: within 7 days for new customers and within 30 days for existing customers. VPS, Agency hosting and domains are non-refundable once active. See our refund policy for details.'],
         ['Can I pay in US dollars?', 'Yes. Use the currency switch at the top of any page and every price updates to USD.'],
     ],
 ];

@@ -62,7 +62,7 @@
             <li class="inline-flex items-center gap-2"><x-lucide name="lock" class="size-4 text-emerald-strong" />Free SSL</li>
             <li class="inline-flex items-center gap-2"><x-lucide name="truck" class="size-4 text-cobalt" />Free migration</li>
             <li class="inline-flex items-center gap-2"><x-lucide name="headset" class="size-4 text-violet" />24/7 support</li>
-            <li class="inline-flex items-center gap-2"><x-lucide name="rotate-ccw" class="size-4 text-rose" />30-day money-back</li>
+            <li class="inline-flex items-center gap-2"><x-lucide name="rotate-ccw" class="size-4 text-rose" />7-day refund for new customers</li>
         </ul>
     </div>
 

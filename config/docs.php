@@ -58,7 +58,7 @@ return [
             'body' => [
                 ['steps', [
                     'Pick a plan, or search for a domain, and add it to the cart.',
-                    'In the cart choose the billing period (monthly, yearly or longer). Longer periods cost less per month.',
+                    'In the cart choose the billing period (monthly, yearly or longer).',
                     'Add a coupon code if you have one. The discount is applied before tax.',
                     'Check out: sign in or create an account, add your billing address once, then pay.',
                 ]],
@@ -365,7 +365,7 @@ return [
                     'For a website problem: when it started and any recent changes.',
                 ]],
                 ['h', 'Refunds and cancellation'],
-                ['p', 'Refunds follow our refund policy, exactly as written on that page.'],
+                ['p', 'Refunds are only for Shared and Cloud hosting, when a problem with our service is not resolved: within 7 days for new customers, within 30 days for existing customers. VPS, Agency hosting and domains are non-refundable once active. The full rules are on our refund policy page.'],
                 ['steps', [
                     'To cancel a service, open a support ticket.',
                     'Tell our team which service you want to cancel (for example: I want to cancel the hosting for mysite.com).',

@@ -57,6 +57,7 @@
             <x-password-checklist for="f-password" class="sm:col-span-2" />
         </div>
 
+        <x-captcha />
         <x-ui.button variant="primary" size="lg" icon="user-round-plus" class="w-full">Create account</x-ui.button>
         <p class="text-center text-sm">By creating an account you agree to our <a href="{{ route('legal.terms') }}" class="font-semibold text-cobalt hover:underline">Terms</a> and <a href="{{ route('legal.privacy') }}" class="font-semibold text-cobalt hover:underline">Privacy Policy</a>.</p>
     </form>

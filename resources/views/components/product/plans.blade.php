@@ -10,8 +10,8 @@
     $cycles = $plans ? $pricing->cycles($plans[0]['slug']) : [];
     $cycle = $plans ? $pricing->defaultCycle($plans[0]['slug']) : null;
     $count = count($plans);
-    // Trust strip under the cards (copy: ambition.cart_trust). The money-back line covers hosting only.
-    $trust = array_values(array_filter(config("ambition.cart_trust", []), fn ($t, $i) => $i > 0 || ! in_array($group, ["email", "workspace"], true), ARRAY_FILTER_USE_BOTH));
+    // Trust strip under the cards (copy: ambition.cart_trust). The refund line covers Shared and Cloud hosting only.
+    $trust = array_values(array_filter(config("ambition.cart_trust", []), fn ($t, $i) => $i > 0 || in_array($group, ["shared", "unlimited", "cloud"], true), ARRAY_FILTER_USE_BOTH));
 @endphp
 @if ($plans)
 <section id="{{ $id }}" {{ $attributes->class(['scroll-mt-20 py-16 md:py-20', $surface, 'border-y border-line-sky' => $surface === 'bg-cloud']) }} data-cycle-scope data-cycle="{{ $cycle }}" aria-labelledby="{{ $id }}-title">

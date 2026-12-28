@@ -32,7 +32,7 @@ class CartCouponTest extends BillingTestCase
             ->assertSee('Add a domain to your hosting')
             ->assertDontSee('GST')->assertSee('Any tax is added at checkout from your billing address.')
             ->assertSee('Continue to checkout')
-            ->assertSee('30-day money-back guarantee')
+            ->assertSee('7-day refund for new customers')
             ->assertSee($pricing->format($pricing->quote('shared-plus', 'monthly', 'INR')['price'], 'INR', 2));
     }
 

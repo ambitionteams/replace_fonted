@@ -43,7 +43,7 @@ class CaptchaController extends Controller
         $this->captcha->switch($on);
         Audit::log($on ? 'settings.captcha_on' : 'settings.captcha_off');
 
-        return $this->back()->with('status', $on ? 'Captcha is on for the client login and the staff login.' : 'Captcha is off.');
+        return $this->back()->with('status', $on ? 'Captcha is on for both logins, sign-up, forgot password and the contact form.' : 'Captcha is off.');
     }
 
     private function back(): RedirectResponse

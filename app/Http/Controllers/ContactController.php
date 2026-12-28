@@ -43,6 +43,8 @@ class ContactController extends Controller
             'message.min' => 'Tell us a little more so we can help, at least 10 characters.',
         ]);
 
+        app(\App\Services\Security\Captcha::class)->check($request);
+
         $inquiry = Inquiry::create([
             ...$data,
             'gstin' => isset($data['gstin']) ? strtoupper($data['gstin']) : null,

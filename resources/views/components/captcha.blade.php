@@ -4,7 +4,7 @@
 @if ($force || $captcha->enabled())
     <div {{ $attributes }}>
         <div class="g-recaptcha" data-sitekey="{{ $captcha->siteKey() }}"></div>
-        <noscript><p class="text-sm font-medium text-danger">Switch on JavaScript in your browser to sign in.</p></noscript>
+        <noscript><p class="text-sm font-medium text-danger">Switch on JavaScript in your browser to use this form.</p></noscript>
         @error('captcha')<p role="alert" class="mt-2 flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
         {{-- Google's box is 304px wide: narrow phones get the compact one. --}}
         <script>document.querySelectorAll('.g-recaptcha').forEach(function (b) { if (b.parentElement.clientWidth < 304) b.dataset.size = 'compact'; });</script>
