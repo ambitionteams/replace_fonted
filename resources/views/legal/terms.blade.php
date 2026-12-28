@@ -78,17 +78,18 @@
 
 <h2>Billing and Payment Information</h2>
 <p>It is your responsibility to ensure that your payment information is up to date and that all invoices are paid on time. You agree to pay for the services in advance of the time period during which such services are provided. Subject to applicable laws, rules, and regulations, payments received will be applied to the oldest outstanding invoice in your billing account first.</p>
-<p>Unless otherwise provided, you agree that you will be billed on an automatically recurring basis to prevent the disruption to your services. All invoices must be paid within 2 days of the service due date. Any invoice that is outstanding for more than 2 days may result in the suspension of your service..</p>
+<p>All invoices must be paid within 2 days of the service due date. Any invoice that is outstanding for more than 2 days may result in the suspension of your service..</p>
 <p>Our services (domain, hosting &amp; email) may increase based on the inflation rate and maintenance costs associated with our infrastructure. The increase may be up to 30% every year.</p>
 <p>Access to the account will not be restored until payment has been received. We reserve the right to charge a 10% late fee in addition to the invoice. It is a violation of this Agreement for you to misuse or fraudulently use credit cards, charge cards, electronic funds transfers, electronic checks, payment methods, or identities.</p>
-<p>We may report misuse or fraudulent use to governmental and law enforcement authorities, credit reporting services, financial institutions, and credit card companies. Invoice for monthly, quarterly, semi-annual, annual, biennial, and triennial recurring services will generally be issued 07 days in advance of the due date.In rare cases where the system does not generate the invoice automatically, customers are requested to renew the service manually or contact the support team to have the invoice generated.</p>
+<p>We may report misuse or fraudulent use to governmental and law enforcement authorities, credit reporting services, financial institutions, and credit card companies. Renewal invoices are not generated automatically. We send expiry reminders by email; to renew, customers renew the service from the client area or contact the support team or sales team.</p>
 <p>If you don&apos;t pay the invoice after 7 days of the due date, your service will be terminated and all data will be deleted. You may dispute an invoice with {{ $brand }} prior to its due date. If you have any questions about a charge on your account, you may reach out to the billing department for assistance. Opening a dispute with your credit card company or initiating a chargeback is a violation of this agreement, and may incur an additional $75 chargeback fee.</p>
 
 <h2>Refund Eligibility</h2>
 <p>Refunds are available only for Shared (Premium &amp; Unlimited) and Cloud Hosting, in two cases set out in our Refund Policy. VPS, Agency Hosting and domains are non-refundable once active.</p>
 <ul>
     <li><strong>New customers</strong>: 7 days, if you face an issue and do not get help from our end, or the issue is not resolved.</li>
-    <li><strong>Existing customers</strong>: 30 days, if there is an issue from our end in the service and it is not resolved.</li>
+    <li><strong>Existing customers</strong>: 30 days, if there is an issue from our end in the service, and our team does not resolve it or does not contact you.</li>
+    <li>If there is no issue from our end, a refund request is not accepted.</li>
     <li>Abuse or misuse has not occurred on your service (see Account Security and {{ $brand }} Systems, CPU, Bandwidth, and Disk Usage).</li>
     <li>You have not initiated a dispute or chargeback.</li>
     <li>The refund applies to the base of the yearly billing cycle.</li>

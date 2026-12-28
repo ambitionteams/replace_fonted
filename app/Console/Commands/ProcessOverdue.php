@@ -18,7 +18,9 @@ use Throwable;
 
 /**
  * Overdue automation, run daily (days counted after the invoice's due date, config billing.automation):
- *   - renewal invoices, from suspend_after_days (0 = on the due date): services on it are suspended (the hosting
+ *   - renewal invoices (raised by the client with Renew) with suspend_unpaid off, the default (owner 2026-12-28): one
+ *     staff alert, nothing on the server, no invoice email (ExpiryReminders writes to the client);
+ *   - with suspend_unpaid on, from suspend_after_days (0 = on the due date): services on it are suspended (the hosting
  *     account / VM too), the client gets one overdue notice and billing staff one alert (Telegram + email; the admin
  *     bell counts them live). An unpaid domain renewal only raises the client notice and the staff alert: domains are
  *     never suspended (manual domain policy), they expire as before;
@@ -42,6 +44,7 @@ class ProcessOverdue extends Command
         return $this->withHeartbeat(function () use ($provisioner, $alerts) {
             $dry = (bool) $this->option('dry-run');
             $cfg = config('billing.automation');
+            $automatic = (bool) ($cfg['suspend_unpaid'] ?? false);
             $suspendAfter = max(0, (int) $cfg['suspend_after_days']);
             $n = ['reminded' => 0, 'suspended' => 0, 'terminated' => 0, 'cancelled' => 0, 'expired' => 0, 'alerted' => 0];
             $staffAlert = [];
@@ -80,13 +83,15 @@ class ProcessOverdue extends Command
                     continue; // grace period
                 }
 
-                $suspended = $failed = [];
+                $suspended = $failed = $waiting = [];
                 foreach ($invoice->items->where('kind', 'renew_service') as $item) {
                     $service = Service::find($item->service_id);
                     if (! $service) {
                         continue;
                     }
-                    if ($days >= $cfg['terminate_after_days'] && in_array($service->status, ['active', 'suspended'], true)) {
+                    if (! $automatic) {
+                        $waiting[] = $this->label($service);
+                    } elseif ($days >= $cfg['terminate_after_days'] && in_array($service->status, ['active', 'suspended'], true)) {
                         $n['terminated']++;
                         if (! $dry && $provisioner->terminate($service)) {
                             $invoice->update(['status' => 'cancelled']);
@@ -109,12 +114,12 @@ class ProcessOverdue extends Command
                     continue;
                 }
 
-                if ($this->notifyClient($invoice, $suspended !== [])) {
+                if ($automatic && $this->notifyClient($invoice, $suspended !== [])) {
                     $n['reminded']++;
                 }
                 if (Invoice::whereKey($invoice->id)->whereNull('overdue_alerted_at')->update(['overdue_alerted_at' => now()])) {
                     $domains = Domain::whereIn('id', $invoice->items->where('kind', 'renew_domain')->pluck('domain_id'))->pluck('name')->all();
-                    $staffAlert[] = ['invoice' => $invoice, 'suspended' => $suspended, 'failed' => $failed, 'domains' => $domains];
+                    $staffAlert[] = ['invoice' => $invoice, 'suspended' => $suspended, 'failed' => $failed, 'waiting' => $waiting, 'domains' => $domains];
                     Audit::log('invoice.overdue_alerted', $invoice, ['days' => $days, 'suspended' => count($suspended), 'failed' => count($failed), 'domains' => count($domains)]);
                 }
             }

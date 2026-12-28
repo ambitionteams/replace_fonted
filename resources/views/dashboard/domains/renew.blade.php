@@ -67,6 +67,7 @@
                 @if ($renewal['grace_until'])
                     <x-ui.alert variant="warning" icon="clock" class="mt-4">This domain has expired. Renew it before {{ $renewal['grace_until']->format('j M Y') }} to keep it; after that it may be lost or cost extra to restore.</x-ui.alert>
                 @endif
+                <x-renewal-notice class="mt-4" />
                 <x-ui.button size="lg" icon="arrow-right" class="mt-5 w-full">Continue to payment</x-ui.button>
                 <p class="mt-3 text-sm">Next you choose how to pay (UPI, card, net banking or wallet). The expiry date changes as soon as the registry confirms the renewal.</p>
             </x-ui.card>

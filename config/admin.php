@@ -12,6 +12,6 @@ return [
     'cron_stale_hours' => 26,
 
     // Commands whose heartbeat the dashboard shows.
-    'monitored_commands' => ['billing:generate-renewals', 'billing:send-reminders', 'billing:process-overdue', 'domains:sync', 'domains:check-ns', 'orders:remind-pending', 'billing:renewals-digest'],
+    'monitored_commands' => ['renewals:send-reminders', 'billing:process-overdue', 'domains:sync', 'domains:check-ns', 'orders:remind-pending', 'billing:renewals-digest'],
 
 ];

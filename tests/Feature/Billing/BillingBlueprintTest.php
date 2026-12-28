@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Mail\ExpiryReminderMail;
 use App\Mail\InvoiceReminder;
 use App\Mail\OverdueRenewalsAlert;
 use App\Models\AuditLog;
@@ -23,9 +24,9 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Owner's billing rules (blueprint 5.1 / 5.2): proforma renewal invoice 10 days before the due date with reminder 1,
- * reminders at 5 and 3 days, suspension + staff alert on the due date, tax invoice number only on payment, wallet
- * top-ups only with a unique transaction ID and an audit row.
+ * Owner's billing rules (blueprint 5.1 / 5.2): staff alert on the due date of a renewal invoice (suspension only
+ * when switched on), tax invoice number only on payment, wallet top-ups only with a unique transaction ID and an audit
+ * row. Expiry emails: ExpiryRemindersTest.
  */
 class BillingBlueprintTest extends BillingTestCase
 {
@@ -35,8 +36,6 @@ class BillingBlueprintTest extends BillingTestCase
     {
         parent::setUp();
         config([
-            'billing.renewal_invoice_days' => 10,
-            'billing.reminder_days' => [10, 5, 3],
             'billing.automation.suspend_after_days' => 0,
             'admin.require_two_factor' => false,
             'notify.telegram.token' => '123456:TESTTOKEN',
@@ -71,122 +70,14 @@ class BillingBlueprintTest extends BillingTestCase
         }
     }
 
-    /** @return list<string> kinds of the reminder emails queued so far, in order */
-    private function kinds(): array
-    {
-        return Mail::queued(InvoiceReminder::class)->map(fn (InvoiceReminder $m) => $m->kind)->values()->all();
-    }
-
     private function billingStaff(): User
     {
         return User::factory()->create(['role' => 'billing']);
     }
 
-    public function test_proforma_renewal_invoice_ten_days_before_then_reminders_at_five_and_three_days(): void
+    public function test_with_auto_suspend_on_an_unpaid_renewal_suspends_the_service_and_alerts_staff_once(): void
     {
-        $user = User::factory()->billedIn()->create();
-        $service = $this->service($user);
-
-        // 11 days before: nothing yet.
-        $this->at('2027-01-09');
-        $this->cron('billing:generate-renewals', 'billing:send-reminders');
-        $this->assertSame(0, Invoice::count());
-        Mail::assertNothingQueued();
-
-        // Exactly 10 days before: proforma invoice, due on the service's due date, with reminder 1.
-        $this->at('2027-01-10');
-        $this->cron('billing:generate-renewals', 'billing:send-reminders', 'billing:generate-renewals', 'billing:send-reminders');
-        $invoice = Invoice::sole();
-        $this->assertNull($invoice->number);
-        $this->assertSame('unpaid', $invoice->status);
-        $this->assertSame(self::DUE, $invoice->due_at->toDateString());
-        $this->assertSame(10, $invoice->reminder_stage);
-        $this->assertSame(['raised'], $this->kinds());
-        Mail::assertQueued(InvoiceReminder::class, fn (InvoiceReminder $m) => $m->hasTo($user->email) && $m->invoice->is($invoice) && $m->daysLeft === 10);
-        $this->assertStringStartsWith('Proforma P-', $invoice->displayNumber());
-
-        $this->actingAs($user)->get(route('dashboard.invoices.show', $invoice))->assertOk()
-            ->assertSee('Proforma invoice')->assertDontSee('Tax invoice');
-
-        // The mail itself: amount, due date, pay link, brand.
-        $mail = Mail::queued(InvoiceReminder::class)->first();
-        $text = $mail->render();
-        $this->assertStringContainsString(app(PricingService::class)->format((float) $invoice->total, 'INR', 2), $text);
-        $this->assertStringContainsString('20 Jan 2027', $text);
-        $this->assertStringNotContainsString('http', $text); // no links in emails (owner, 2026-12-12)
-        $this->assertStringContainsString('open Invoices', $text);
-        $this->assertStringContainsString('suspended on the due date', $text);
-
-        // 6 days before: nothing.
-        $this->at('2027-01-14');
-        $this->cron('billing:send-reminders');
-        $this->assertSame(['raised'], $this->kinds());
-
-        // 5 days before, the cron run twice: one reminder.
-        $this->at('2027-01-15');
-        $this->cron('billing:send-reminders');
-        $this->at('2027-01-15', '15:00');
-        $this->cron('billing:send-reminders');
-        $this->assertSame(['raised', 'reminder'], $this->kinds());
-
-        $this->at('2027-01-16');
-        $this->cron('billing:send-reminders');
-        $this->assertSame(['raised', 'reminder'], $this->kinds());
-
-        // 3 days before: the final "pay now" reminder, once.
-        $this->at('2027-01-17');
-        $this->cron('billing:send-reminders', 'billing:send-reminders');
-        $this->assertSame(['raised', 'reminder', 'final'], $this->kinds());
-        $this->assertSame(3, $invoice->fresh()->reminder_stage);
-        $this->assertSame([10, 5, 3], array_column($invoice->fresh()->reminders_sent, 'stage'));
-        $this->assertStringStartsWith('Final reminder', Mail::queued(InvoiceReminder::class)->last()->envelope()->subject);
-
-        // The day before the due date: no more reminders, and nothing suspended yet.
-        $this->at('2027-01-19');
-        $this->cron('billing:send-reminders', 'billing:process-overdue');
-        $this->assertSame(['raised', 'reminder', 'final'], $this->kinds());
-        $this->assertSame('active', $service->fresh()->status);
-        $this->assertSame(['ok'], CronRun::where('command', 'billing:send-reminders')->pluck('status')->unique()->values()->all());
-    }
-
-    public function test_a_missed_day_catches_up_with_the_latest_reminder_only(): void
-    {
-        $user = User::factory()->billedIn()->create();
-        $this->service($user);
-
-        $this->at('2027-01-10');
-        $this->cron('billing:generate-renewals');
-        $this->assertSame(['raised'], $this->kinds());
-
-        // The cron did not run on the 15th or 17th: on the 18th only the final reminder goes out.
-        $this->at('2027-01-18');
-        $this->cron('billing:send-reminders', 'billing:send-reminders');
-        $this->assertSame(['raised', 'final'], $this->kinds());
-        $this->assertSame(3, Invoice::sole()->reminder_stage);
-    }
-
-    public function test_an_invoice_raised_early_by_the_client_gets_one_reminder_when_the_window_opens(): void
-    {
-        $user = User::factory()->billedIn()->create();
-        $service = $this->service($user);
-
-        // "Renew now" a month ahead: due on the service's due date, no reminder yet.
-        $this->at('2026-12-20');
-        $invoice = app(BillingService::class)->renewService($service);
-        $this->assertSame(self::DUE, $invoice->due_at->toDateString());
-        $this->cron('billing:send-reminders', 'billing:generate-renewals');
-        Mail::assertNothingQueued();
-        $this->assertSame(1, Invoice::count());
-
-        // First cron run inside the window is 4 days before: one reminder (the 5-day one), not 10 + 5.
-        $this->at('2027-01-16');
-        $this->cron('billing:generate-renewals', 'billing:send-reminders');
-        $this->assertSame(['reminder'], $this->kinds());
-        $this->assertSame(5, $invoice->fresh()->reminder_stage);
-    }
-
-    public function test_unpaid_on_the_due_date_suspends_the_service_and_alerts_staff_once(): void
-    {
+        config(['billing.automation.suspend_unpaid' => true]);
         $user = User::factory()->billedIn()->create();
         $service = $this->service($user);
         $domain = Domain::create([
@@ -195,7 +86,8 @@ class BillingBlueprintTest extends BillingTestCase
         ]);
 
         $this->at('2027-01-10');
-        $this->cron('billing:generate-renewals');
+        app(BillingService::class)->renewService($service);
+        app(BillingService::class)->renewDomain($domain);
         $this->assertSame(2, Invoice::count());
         $domainInvoice = $domain->openInvoice();
         $this->assertSame(self::DUE, $domainInvoice->due_at->toDateString());
@@ -203,7 +95,7 @@ class BillingBlueprintTest extends BillingTestCase
 
         // On the due date, run twice.
         $this->at(self::DUE, '02:40');
-        $this->cron('billing:send-reminders', 'billing:process-overdue', 'billing:process-overdue');
+        $this->cron('billing:process-overdue', 'billing:process-overdue');
 
         $service->refresh();
         $this->assertSame('suspended', $service->status);
@@ -238,14 +130,33 @@ class BillingBlueprintTest extends BillingTestCase
         $this->assertCount(2, Mail::queued(InvoiceReminder::class)->filter(fn (InvoiceReminder $m) => $m->kind === 'overdue'));
     }
 
+    public function test_an_unpaid_renewal_only_alerts_staff_and_nothing_is_suspended_or_removed(): void
+    {
+        $service = $this->service(User::factory()->billedIn()->create());
+        $this->at('2027-01-10');
+        $invoice = app(BillingService::class)->renewService($service);
+
+        $this->at(self::DUE);
+        $this->cron('billing:process-overdue', 'billing:process-overdue');
+        $this->at('2027-03-20');
+        $this->cron('billing:process-overdue');
+
+        $this->assertSame('active', $service->fresh()->status);
+        $this->assertSame('unpaid', $invoice->fresh()->status);
+        Mail::assertNotQueued(InvoiceReminder::class);
+        Mail::assertQueued(OverdueRenewalsAlert::class, 1);
+        $telegram = Http::recorded(fn (HttpRequest $r) => str_contains($r->url(), 'api.telegram.org'));
+        $this->assertCount(1, $telegram);
+        $this->assertStringContainsString('Service renewal unpaid', $telegram->first()[0]['text']);
+    }
+
     public function test_paid_before_the_due_date_is_never_suspended_and_becomes_a_tax_invoice(): void
     {
         $user = User::factory()->billedIn()->create();
         $service = $this->service($user);
 
         $this->at('2027-01-10');
-        $this->cron('billing:generate-renewals');
-        $invoice = Invoice::sole();
+        $invoice = app(BillingService::class)->renewService($service);
 
         $this->at('2027-01-17', '01:00');
         $this->actingAs($user)->post(route('invoices.test.complete', $invoice), ['outcome' => 'success']);
@@ -256,10 +167,10 @@ class BillingBlueprintTest extends BillingTestCase
             ->assertSee('Tax invoice')->assertSee($invoice->number)->assertDontSee('Proforma invoice');
 
         // No reminder for a paid invoice, no suspension on the old due date, no staff alert.
-        $this->cron('billing:send-reminders');
         $this->at(self::DUE, '02:40');
-        $this->cron('billing:generate-renewals', 'billing:send-reminders', 'billing:process-overdue');
-        $this->assertSame(['raised'], $this->kinds());
+        $this->cron('renewals:send-reminders', 'billing:process-overdue');
+        Mail::assertNotQueued(InvoiceReminder::class);
+        Mail::assertNotQueued(ExpiryReminderMail::class);
         $this->assertSame('active', $service->fresh()->status);
         $this->assertTrue($service->fresh()->next_due_at->isSameDay(Carbon::parse(self::DUE)->addYear()));
         Http::assertNothingSent();

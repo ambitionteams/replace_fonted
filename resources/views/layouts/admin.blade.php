@@ -26,6 +26,7 @@
             ['admin.domains.mapping', 'Domain mapping', 'link-2', 'admin.domains.mapping*', ['domains.view'], null],
             ['admin.dns', 'DNS manager', 'network', 'admin.dns*', ['dns.view'], null],
             ['admin.invoices', 'Invoices', 'receipt-indian-rupee', 'admin.invoices*', ['invoices.view'], 'overdue'],
+            ['admin.renewals', 'Renewals', 'calendar-clock', 'admin.renewals*', ['invoices.view'], null],
             ['admin.quotes', 'Quotes', 'file-text', 'admin.quotes*', ['quotes.view'], null],
             ['admin.wallet', 'Wallet', 'wallet', 'admin.wallet*', ['wallet.view'], null],
             ['admin.transactions', 'Transactions', 'arrow-left-right', 'admin.transactions', ['invoices.view'], null],

@@ -145,7 +145,6 @@ class DomainController extends Controller
             'expires_at' => ['nullable', 'date'],
             'first_payment_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
             'recurring_amount' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
-            'auto_renew' => ['nullable', 'boolean'],
             'registrar_lock' => ['nullable', 'boolean'],
         ]);
 
@@ -168,7 +167,6 @@ class DomainController extends Controller
             'expires_at' => filled($data['expires_at'] ?? null) ? Carbon::parse($data['expires_at'])->startOfDay() : null,
             'first_payment_amount' => filled($data['first_payment_amount'] ?? null) ? round((float) $data['first_payment_amount'], 2) : null,
             'recurring_amount' => round((float) $data['recurring_amount'], 2),
-            'auto_renew' => $request->boolean('auto_renew'),
             'registrar_lock' => $newLock,
         ]);
         $renamed = $domain->isDirty('name');
@@ -184,7 +182,6 @@ class DomainController extends Controller
         Audit::log('domain.admin_updated', $domain, [
             'status' => $domain->status,
             'registrar_id' => $domain->registrar_id,
-            'auto_renew' => $domain->auto_renew,
             'registrar_lock' => $domain->registrar_lock,
             'recurring_amount' => (float) $domain->recurring_amount,
         ]);
@@ -382,7 +379,7 @@ class DomainController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, [
                 'ID', 'Domain', 'TLD', 'Client #', 'Client Name', 'Client Email', 'Client Phone', 'Registrar', 'Status',
-                'Registered Date', 'Expiry Date', 'Renewal Invoice', 'Registrar Lock', 'First Payment',
+                'Registered Date', 'Expiry Date', 'Registrar Lock', 'First Payment',
                 'Recurring Amount', 'Currency', 'Nameservers', 'DNS Provider', 'Pending Action', 'Live Nameservers', 'Nameserver Check', 'Checked At',
             ]);
 
@@ -399,7 +396,6 @@ class DomainController extends Controller
                     $domain->status,
                     $domain->registered_at?->toDateString() ?? '',
                     $domain->expires_at?->toDateString() ?? '',
-                    $domain->auto_renew ? 'On' : 'Off',
                     $domain->registrar_lock ? 'On' : 'Off',
                     $domain->first_payment_amount !== null ? number_format((float) $domain->first_payment_amount, 2, '.', '') : '',
                     number_format((float) $domain->recurring_amount, 2, '.', ''),

@@ -65,10 +65,10 @@ class StaffNotifications
             $alerts->push(['icon' => 'alarm-clock', 'tone' => 'warn', 'url' => route('admin.invoices', ['status' => 'overdue']),
                 'text' => $n.' overdue '.str('invoice')->plural($n)]);
         }
-        // Renewals that reached the due date unpaid (billing:process-overdue suspends the service and alerts staff).
+        // Renewals that reached the due date unpaid (billing:process-overdue alerts staff).
         if ($staff->hasPermission('invoices.view') && ($n = $counts['overdue_alerted'])) {
-            $alerts->push(['icon' => 'circle-alert', 'tone' => 'bad', 'url' => route('admin.services', ['status' => 'suspended']),
-                'text' => $n.' unpaid '.str('renewal')->plural($n).' reached the due date: services suspended, follow up with the clients']);
+            $alerts->push(['icon' => 'circle-alert', 'tone' => 'bad', 'url' => route('admin.invoices', ['status' => 'overdue']),
+                'text' => $n.' unpaid '.str('renewal')->plural($n).' reached the due date: follow up with the clients']);
         }
         if ($staff->hasPermission('services.manage') && ($n = $counts['service_errors'])) {
             $alerts->push(['icon' => 'server-crash', 'tone' => 'bad', 'url' => route('admin.services', ['errors' => 1]),

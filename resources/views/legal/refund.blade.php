@@ -10,8 +10,9 @@
 <p>We give refunds only for our Shared (Premium &amp; Unlimited) Hosting and Cloud Hosting accounts, in these two cases:</p>
 <ul>
     <li><strong>New customers: 7 days.</strong> If you face an issue and you do not get help from our end, or the issue is not resolved, we refund you.</li>
-    <li><strong>Existing customers: 30 days.</strong> If there is an issue from our end in the service we provided and it is not resolved, we refund you.</li>
+    <li><strong>Existing customers: 30 days.</strong> If there is an issue from our end in the service we provided, and our team does not resolve it or does not contact you, we refund you.</li>
 </ul>
+<p><strong>If there is no issue from our end, a refund request is not accepted.</strong></p>
 <p>To qualify for a refund, you must meet all of the following conditions:</p>
 <ul>
     <li>Your account must not have been suspended or terminated for violating our Terms of Service.</li>
@@ -44,7 +45,7 @@
 <p>If you have any questions about a charge on your account, please contact our billing department for assistance. Initiating a chargeback or payment dispute with your credit card company or PayPal is a violation of our Terms of Service and will result in immediate account suspension and may incur an additional $75 chargeback fee.</p>
 <h3>Key Points</h3>
 <p><strong>New customers</strong>: 7 days on Shared &amp; Cloud Hosting, when you do not get help or the issue is not resolved.</p>
-<p><strong>Existing customers</strong>: 30 days on Shared &amp; Cloud Hosting, when an issue from our end is not resolved.</p>
+<p><strong>Existing customers</strong>: 30 days on Shared &amp; Cloud Hosting, when an issue from our end is not resolved or our team does not contact you. No issue from our end means no refund.</p>
 <p><strong>Non-Refundable Items</strong>: VPS, Agency Hosting, domains, and other one-time fees are not eligible for refunds.</p>
 <p><strong>Cancellation Requests</strong>: Submit cancellation requests from your client area 7 days before renewal.</p>
 <p><strong>Processing Time</strong>: Approved refunds may take 5-7 business days to process.</p>

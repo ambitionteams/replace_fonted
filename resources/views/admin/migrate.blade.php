@@ -145,7 +145,7 @@
             <x-ui.alert variant="info" title="Imported clients get nothing from this app yet">Until you press "WHMCS is closed", clients imported from WHMCS get no email from here
                 (no invoices, reminders, overdue notices or mass mail) and are never billed or suspended here: WHMCS still does that. New clients who sign up here are handled here as usual.</x-ui.alert>
             <x-ui.button type="button" variant="primary" icon="power" data-dialog-open="whmcs-closed">WHMCS is closed</x-ui.button>
-            <x-ui.dialog id="whmcs-closed" title="Close WHMCS and take over here?" description="Press this only on the day WHMCS stops. Run one last sync first. From then on this app raises renewal invoices, sends reminders and suspends overdue services for every imported client, and Live sync is switched off." size="sm">
+            <x-ui.dialog id="whmcs-closed" title="Close WHMCS and take over here?" description="Press this only on the day WHMCS stops. Run one last sync first. From then on this app sends the expiry emails to every imported client, and Live sync is switched off." size="sm">
                 <form method="POST" action="{{ route('admin.migrate.switch-over') }}" id="whmcs-closed-form">@csrf<input type="hidden" name="closed" value="1"></form>
                 <x-slot:footer>
                     <x-ui.button type="button" variant="outline" data-dialog-close>Cancel</x-ui.button>

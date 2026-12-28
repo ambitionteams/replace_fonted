@@ -35,13 +35,11 @@ return [
     // New-order and one-off invoices (upgrades) are due this many days after they are raised.
     'due_days' => (int) env('BILLING_DUE_DAYS', 7),
 
-    // Renewals (owner's rule, blueprint 5.1). A renewal invoice is a proforma (no tax invoice number until paid) raised
-    // this many days before the service's next due date / the auto-renewing domain's expiry, and it falls due ON that
-    // date. The client gets an email at each of reminder_days before the due date (the first one with the invoice; the
-    // smallest is the "final, pay now" reminder). A missed day catches up with the latest reminder only.
-    // On the due date (automation.suspend_after_days = 0) an unpaid service is suspended and billing staff are alerted.
-    'renewal_invoice_days' => (int) env('BILLING_RENEWAL_INVOICE_DAYS', 10),
-    'reminder_days' => array_values(array_unique(array_filter(array_map('intval', explode(',', (string) env('BILLING_REMINDER_DAYS', '10,5,3'))), fn ($d) => $d > 0))),
+    // Renewals (owner 2026-12-28): a renewal invoice is NEVER raised by itself, only when the client presses Renew.
+    // Clients get expiry emails instead (App\Services\Billing\ExpiryReminders), in days before (+) and after (-) the date.
+    'expiry_reminders' => ['domain' => [15, 7, 1, -1, -5], 'service' => [5, 1, -1]],
+    // The last email after expiry still goes out when the cron was down for up to this many days.
+    'expiry_catch_up_days' => 3,
 
     'nameservers' => array_filter(explode(',', (string) env('AMBITION_NAMESERVERS', 'ns1.ambitionhost.in,ns2.ambitionhost.in'))),
 
@@ -85,6 +83,8 @@ return [
     // Automation (php artisan schedule:run every minute), counted in days after the due date:
     // suspend services on an unpaid renewal (0 = on the due date), terminate them, cancel never-paid new orders.
     'automation' => [
+        // Off (owner 2026-12-28): nothing is suspended or removed by itself; staff are alerted and do it by hand.
+        'suspend_unpaid' => (bool) env('BILLING_AUTO_SUSPEND', false),
         'suspend_after_days' => (int) env('BILLING_SUSPEND_AFTER_DAYS', 0),
         'terminate_after_days' => (int) env('BILLING_TERMINATE_AFTER_DAYS', 30),
         'cancel_unpaid_new_after_days' => (int) env('BILLING_CANCEL_UNPAID_ORDERS_DAYS', 14),

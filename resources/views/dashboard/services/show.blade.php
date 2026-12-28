@@ -296,10 +296,10 @@
             @if ($canRenew)
                 <x-ui.card.footer>
                     <x-ui.button type="button" icon="refresh-cw" data-dialog-open="renew-service">Renew for {{ $service->cycleLabel() }}</x-ui.button>
-                    <p class="text-sm">We raise an invoice; your renewal date moves forward once it's paid.</p>
+                    <p class="text-sm">We raise an invoice; your renewal date moves forward once it's paid. After payment, please contact our support team. It is mandatory.</p>
                 </x-ui.card.footer>
                 <x-ui.dialog.confirm id="renew-service" title="Renew for {{ $service->cycleLabel() }}?" :action="route('dashboard.services.renew', $service)" variant="primary" icon="refresh-cw" confirm="Raise renewal invoice">
-                    We'll raise an invoice for <x-money :amount="$service->recurring_amount" :currency="$service->currency" class="font-semibold text-ink" /> + tax for {{ $service->name() }}. Pay it from the invoice page by UPI, card, net banking or your wallet.
+                    We'll raise an invoice for <x-money :amount="$service->recurring_amount" :currency="$service->currency" class="font-semibold text-ink" /> + tax for {{ $service->name() }}. Pay it from the invoice page by UPI, card, net banking or your wallet. <strong>After payment, please contact our support team. It is mandatory.</strong>
                 </x-ui.dialog.confirm>
             @endif
         </x-ui.card>

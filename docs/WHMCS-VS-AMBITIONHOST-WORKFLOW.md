@@ -61,9 +61,8 @@ Auto-Provisioning (cPanel / DirectAdmin / KVM VPS / TLD Auto-Purchase) + 30-min 
 
 | Step | WHMCS | AmbitionHost |
 |---|---|---|
-| **Before Due Date (10 Days)** | Cron generates unpaid invoice | `billing:generate-renewals` (06:10 IST) creates Proforma Invoice using service's own `recurring_amount` + sends Reminder 1 (`InvoiceReminder`) |
-| **Before Due Date (5 & 3 Days)** | Email reminder cron | `billing:send-reminders` sends automated 5-day and 3-day payment reminder emails |
-| **On Due Date (Overdue)** | Suspend after X days | `billing:process-overdue` suspends service on panel (`Provisioner` / `VpsManager`), emails client, alerts staff on Telegram & Email (`OverdueAlerts`) |
+| **Before Due Date** | Cron generates unpaid invoice | No automatic invoice (owner 2026-12-28): `renewals:send-reminders` (10:00 IST) emails the client; Renew raises the invoice |
+| **On Due Date (Overdue)** | Suspend after X days | `billing:process-overdue` alerts staff on Telegram & Email (`OverdueAlerts`); staff suspend by hand |
 | **Tax Invoice Numbering** | Separate Paid Invoice # addon | Automatic FY sequential tax invoice number on `markPaid()`, print/A4 GST layout with SAC, Place of Supply, CGST+SGST / IGST, LUT note |
 | **Client Credit / Wallet** | Admin adds credit | `WalletService` with **mandatory unique Transaction ID**, no GST on top-up, row-locked atomic `payInvoice()` |
 | **Pay All** | Mass Pay invoice | `BillingService::massPay()` groups unpaid invoices into one `mass_pay` checkout without duplicating GST |

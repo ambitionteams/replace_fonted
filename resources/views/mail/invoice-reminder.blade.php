@@ -19,7 +19,7 @@ Invoice {{ $invoice->displayNumber() }} was due on {{ $due }} and is unpaid, so 
 @else
 Invoice {{ $invoice->displayNumber() }} was due on {{ $due }} and is still unpaid. Please pay it now.
 @endif
-@if ($kind !== 'overdue' && $hasService)
+@if ($kind !== 'overdue' && $hasService && config('billing.automation.suspend_unpaid'))
 Unpaid services are suspended {{ $suspendWhen }}.
 @endif
 

@@ -10,8 +10,7 @@ use Illuminate\Support\Facades\Schedule;
 
 // Daily jobs run after 05:30 IST so the app's UTC date equals the Indian date (10/5/3-day reminders, suspend on the due date).
 // Renewal invoices 10 days ahead (with reminder 1), reminders at 5 and 3 days, then suspension on the due date (config/billing.php).
-Schedule::command('billing:generate-renewals')->dailyAt('06:10')->timezone('Asia/Kolkata')->withoutOverlapping();
-Schedule::command('billing:send-reminders')->dailyAt('06:25')->timezone('Asia/Kolkata')->withoutOverlapping();
+Schedule::command('renewals:send-reminders')->dailyAt('10:00')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::command('billing:process-overdue')->dailyAt('06:40')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::command('billing:renewals-digest')->dailyAt('09:30')->timezone('Asia/Kolkata')->withoutOverlapping();
 Schedule::command('domains:sync')->dailyAt('07:20')->timezone('Asia/Kolkata')->withoutOverlapping();

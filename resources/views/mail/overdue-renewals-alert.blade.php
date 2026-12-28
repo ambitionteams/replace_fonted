@@ -8,6 +8,9 @@ These renewal invoices reached their due date unpaid today.
 @foreach ($r['failed'] as $s)
 - Could not suspend, check the server: {{ $s }}
 @endforeach
+@foreach ($r['waiting'] ?? [] as $s)
+- Service renewal unpaid: {{ $s }} (not suspended, follow up with the client)
+@endforeach
 @foreach ($r['domains'] as $d)
 - Domain renewal unpaid: {{ $d }} (not suspended, follow up with the client)
 @endforeach

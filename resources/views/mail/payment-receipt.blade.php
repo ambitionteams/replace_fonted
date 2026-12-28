@@ -26,6 +26,10 @@ Amount paid: {{ $money($invoice->total) }}
 Remaining balance: {{ $money(0) }}
 Status: Paid
 
+@if ($invoice->paysRenewal())
+This payment is for a renewal. Please contact our support team now. It is mandatory, so that our team completes your renewal.
+
+@endif
 You may review your invoice history at any time by logging in to your client area.
 
 This email is the official receipt for this payment.

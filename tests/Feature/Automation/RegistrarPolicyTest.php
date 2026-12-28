@@ -119,8 +119,11 @@ class RegistrarPolicyTest extends BillingTestCase
         $this->assertTrue($domain->expires_at->eq($expires));
         $this->assertSame(['renew', 2], [$domain->pending_action, $domain->pending_years]);
 
-        // The renewal cron does not invoice it again while staff are on it, and the overdue cron never expires it.
-        $this->artisan('billing:generate-renewals')->assertSuccessful();
+        // No expiry email while staff are on it, and nothing raises a second invoice.
+        $domain->forceFill(['expires_at' => now()->addDays(7)])->save();
+        $this->artisan('renewals:send-reminders')->assertSuccessful();
+        $this->assertSame(0, \App\Models\ExpiryReminder::count());
+        $domain->forceFill(['expires_at' => $expires])->save();
         $this->assertSame(1, Invoice::count());
 
         $this->actingAs($this->staff())->post(route('admin.domains.action', $domain), ['action' => 'mark_renewed'])->assertSessionHas('status');

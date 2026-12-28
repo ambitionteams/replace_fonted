@@ -64,7 +64,7 @@
     @endif
     @if (in_array($service->status, ['pending', 'active', 'suspended'], true))
         <x-ui.dialog.confirm id="svc-cancel" :title="'Cancel service #'.$service->id.'?'" :action="route('admin.services.cancel', $service)" confirm="Cancel service" cancel="Keep it" icon="ban">
-            The status becomes Cancelled and no more renewal invoices are made. The account on the server is not removed: use Terminate for that.
+            The status becomes Cancelled and no more renewal emails are sent. The account on the server is not removed: use Terminate for that.
             <div class="mt-3 grid gap-1.5">
                 <x-ui.label for="svc-cancel-reason">Reason (for the audit log)</x-ui.label>
                 <x-ui.input id="svc-cancel-reason" name="reason" placeholder="Client asked in ticket #..." />

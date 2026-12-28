@@ -13,7 +13,7 @@ class RefundPolicyTest extends TestCase
     public function test_every_page_tells_the_same_refund_rules(): void
     {
         foreach (['legal.refund', 'legal.terms'] as $page) {
-            $this->get(route($page))->assertOk()->assertSeeInOrder(['New customers', '7 days', 'Existing customers', '30 days']);
+            $this->get(route($page))->assertOk()->assertSeeInOrder(['New customers', '7 days', 'Existing customers', '30 days', 'does not contact you', 'If there is no issue from our end, a refund request is not accepted']);
         }
         foreach (['home', 'hosting.shared', 'hosting.unlimited', 'hosting.cloud', 'hosting.wordpress', 'hosting.vps', 'hosting.agency', 'legal.refund', 'legal.terms', 'contact', 'about', 'offers'] as $page) {
             $html = $this->get(route($page))->assertOk()->getContent();

@@ -179,7 +179,7 @@ class WhmcsImportTest extends BillingTestCase
         $invoices = Invoice::count();
 
         WhmcsSync::set(true, 60);
-        $this->artisan('billing:generate-renewals')->assertSuccessful();
+        $this->artisan('renewals:send-reminders')->assertSuccessful();
         $this->artisan('billing:process-overdue')->assertSuccessful();
         $this->assertSame($invoices, Invoice::count());
         $this->assertSame('active', $service->fresh()->status);
@@ -193,15 +193,15 @@ class WhmcsImportTest extends BillingTestCase
 
         // Sync off but WHMCS not closed yet: imported clients still get nothing from here.
         WhmcsSync::set(false, 60);
-        $this->artisan('billing:generate-renewals')->assertSuccessful();
+        $this->artisan('renewals:send-reminders')->assertSuccessful();
         $this->assertSame($invoices, Invoice::count());
 
-        // "WHMCS is closed": this app takes over billing, and the sync stops.
+        // "WHMCS is closed": the sync stops, and still no renewal invoice is raised by itself.
         WhmcsSync::set(true, 60);
         WhmcsSync::close(true);
         $this->assertFalse(WhmcsSync::enabled());
-        $this->artisan('billing:generate-renewals')->assertSuccessful();
-        $this->assertGreaterThan($invoices, Invoice::count());
+        $this->artisan('renewals:send-reminders')->assertSuccessful();
+        $this->assertSame($invoices, Invoice::count());
     }
 
     public function test_only_live_records_come_over_and_imported_clients_get_no_email(): void
@@ -253,8 +253,7 @@ class WhmcsImportTest extends BillingTestCase
 
         // Daily billing jobs and mass mail leave imported clients alone until WHMCS is closed.
         $this->travel(1)->days();
-        $this->artisan('billing:generate-renewals')->assertSuccessful();
-        $this->artisan('billing:send-reminders')->assertSuccessful();
+        $this->artisan('renewals:send-reminders')->assertSuccessful();
         $this->artisan('billing:process-overdue')->assertSuccessful();
         \Illuminate\Support\Facades\Mail::assertNothingOutgoing();
         $this->assertSame('suspended', Service::where('legacy_whmcs_service_id', 15)->value('status'));

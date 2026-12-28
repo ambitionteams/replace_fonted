@@ -58,7 +58,7 @@
             @if (in_array($service->status, ['active', 'suspended'], true))
                 <x-ui.dialog.confirm :id="'renew-'.$service->id" :title="'Renew '.$service->name().'?'" :action="route('dashboard.services.renew', $service)"
                                      variant="primary" icon="refresh-cw" confirm="Raise renewal invoice">
-                    We'll raise an invoice for the next {{ $service->cycleLabel() }} at <x-money :amount="$service->recurring_amount" :currency="$service->currency" class="font-semibold text-ink" /> + tax. Your renewal date moves forward once it's paid.
+                    We'll raise an invoice for the next {{ $service->cycleLabel() }} at <x-money :amount="$service->recurring_amount" :currency="$service->currency" class="font-semibold text-ink" /> + tax. Your renewal date moves forward once it's paid. <strong>After payment, please contact our support team. It is mandatory.</strong>
                 </x-ui.dialog.confirm>
             @endif
             </li>

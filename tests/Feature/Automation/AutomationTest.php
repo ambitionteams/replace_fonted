@@ -219,23 +219,19 @@ class AutomationTest extends BillingTestCase
         $this->actingAs(User::factory()->create())->get(route('dashboard.tickets.attachment', [$ticket, $attachment]))->assertNotFound();
     }
 
-    public function test_renewal_cron_invoices_once_and_overdue_cron_suspends_then_terminates(): void
+    public function test_with_auto_suspend_on_the_overdue_cron_suspends_then_terminates(): void
     {
+        config(['billing.automation.suspend_unpaid' => true]);
         $server = $this->whm();
         Http::fake(['*' => Http::response(['metadata' => ['result' => 1], 'data' => []])]);
         Mail::fake();
         $user = User::factory()->billedIn()->create();
-        $service = $this->service($user, ['server_id' => $server->id, 'username' => 'myshop', 'next_due_at' => now()->addDays(10)]); // invoiced 10 days ahead (billing.renewal_invoice_days)
-        $later = $this->service($user, ['domain' => 'later.in', 'next_due_at' => now()->addMonths(3)]);
+        $service = $this->service($user, ['server_id' => $server->id, 'username' => 'myshop', 'next_due_at' => now()->addDays(10)]);
         $domain = Domain::create(['user_id' => $user->id, 'name' => 'myshop.in', 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 699, 'auto_renew' => true, 'expires_at' => now()->addDays(7)]);
 
-        $this->artisan('billing:generate-renewals')->assertSuccessful();
-        $this->artisan('billing:generate-renewals')->assertSuccessful();
-        $this->assertSame(2, Invoice::count()); // one for the service, one for the domain, not repeated
-        $this->assertNull($later->openInvoice());
-        $invoice = $service->openInvoice('renew_service');
+        $invoice = app(BillingService::class)->renewService($service);
+        $this->assertTrue($invoice->is(app(BillingService::class)->renewService($service))); // never two
         $this->assertSame($service->next_due_at->toDateString(), $invoice->due_at->toDateString());
-        Mail::assertQueued(\App\Mail\InvoiceReminder::class, 2);
 
         // Past the due date (suspended on the due date itself, billing.automation.suspend_after_days = 0): suspended on the server.
         $this->travelTo($invoice->due_at->copy()->addDays(4));

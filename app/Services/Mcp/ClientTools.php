@@ -433,7 +433,7 @@ class ClientTools
         $invoice = app(BillingService::class)->renewDomain($domain, $years);
 
         return [['domain' => $domain->name, 'years' => $years, 'invoice' => $this->invoiceRow($invoice),
-            'message' => 'Renewal invoice ready. The domain is renewed once it is paid.'], $domain, ['years' => $years, 'invoice' => $invoice->id]];
+            'message' => 'Renewal invoice ready. The domain is renewed once it is paid. After payment, please contact our support team. It is mandatory.'], $domain, ['years' => $years, 'invoice' => $invoice->id]];
     }
 
     private function renewService(array $args): array
@@ -444,7 +444,7 @@ class ClientTools
         }
         $invoice = app(BillingService::class)->renewService($service);
 
-        return [['service' => $service->name(), 'invoice' => $this->invoiceRow($invoice), 'message' => 'Renewal invoice ready. Pay it to extend the service.'],
+        return [['service' => $service->name(), 'invoice' => $this->invoiceRow($invoice), 'message' => 'Renewal invoice ready. Pay it to extend the service. After payment, please contact our support team. It is mandatory.'],
             $service, ['invoice' => $invoice->id]];
     }
 

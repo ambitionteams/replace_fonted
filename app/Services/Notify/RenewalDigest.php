@@ -62,7 +62,7 @@ class RenewalDigest
             $lines[] = '';
             $lines[] = '<b>Domains expiring today (no unpaid invoice)</b>';
             foreach ($domains as $d) {
-                $lines[] = '• '.$e($d->name).' · '.$e($d->user?->name).' · '.$e($d->user?->email).($d->auto_renew ? '' : ' · no renewal invoice');
+                $lines[] = '• '.$e($d->name).' · '.$e($d->user?->name).' · '.$e($d->user?->email);
             }
         }
         if ($services->isNotEmpty()) {

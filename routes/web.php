@@ -354,6 +354,8 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         });
 
         Route::get('/wallet', [Admin\WalletController::class, 'index'])->name('wallet');
+        Route::get('/renewals', [Admin\RenewalController::class, 'index'])->name('renewals');
+        Route::put('/renewals', [Admin\RenewalController::class, 'update'])->name('renewals.update');
         Route::get('/transactions', [Admin\TransactionController::class, 'index'])->name('transactions');
         Route::get('/transactions/export', [Admin\TransactionController::class, 'export'])->name('transactions.export');
         Route::get('/transactions/proofs', [Admin\TransactionController::class, 'proofs'])->name('transactions.proofs');

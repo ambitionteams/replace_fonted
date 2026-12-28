@@ -157,10 +157,21 @@ class Invoice extends Model
         return $this->number ?? 'Proforma P-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
     }
 
-    /** A renewal invoice (service or domain): the one the 10 / 5 / 3 day reminders and the due-date suspension apply to. */
+    /** A renewal invoice (service or domain): raised only when the client presses Renew. */
     public function isRenewal(): bool
     {
         return $this->items->contains(fn (InvoiceItem $i) => in_array($i->kind, ['renew_service', 'renew_domain'], true));
+    }
+
+    /** Pays for a renewal: a renewal invoice, or a combined payment with one in it. */
+    public function paysRenewal(): bool
+    {
+        if (! $this->isMassPay()) {
+            return $this->isRenewal();
+        }
+        $ids = $this->items->map(fn (InvoiceItem $i) => $i->meta['invoice_id'] ?? null)->filter()->all();
+
+        return InvoiceItem::whereIn('invoice_id', $ids)->whereIn('kind', ['renew_service', 'renew_domain'])->exists();
     }
 
     public function taxTotal(): float

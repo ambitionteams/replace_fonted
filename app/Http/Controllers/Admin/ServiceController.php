@@ -182,7 +182,7 @@ class ServiceController extends Controller
         $service->forceFill(['status' => 'cancelled', 'terminated_at' => $service->terminated_at ?? now()])->save();
         Audit::log('service.cancelled', $service, ['from' => $old, 'reason' => $data['reason'] ?? null]);
 
-        return back()->with('status', 'Service #'.$service->id.' is cancelled: no more renewal invoices. The account on the server is not removed (use Terminate for that).');
+        return back()->with('status', 'Service #'.$service->id.' is cancelled: no more renewal emails. The account on the server is not removed (use Terminate for that).');
     }
 
     /** Owner 2026-12-18: delete a service that is not live. Active and suspended services can never be deleted. */

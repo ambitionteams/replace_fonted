@@ -33,7 +33,7 @@
         @foreach ([
             ['network', 'Free DNS management', 'A, CNAME, MX, TXT and SRV records, edited from your dashboard.'],
             ['lock', 'Transfer lock', 'Your domain stays locked against unauthorised transfers until you unlock it.'],
-            ['refresh-cw', 'Auto-renew with reminders', 'Renewal reminders by email before expiry, so you never lose your name.'],
+            ['refresh-cw', 'Renewal reminders', 'We email you 15, 7 and 1 day before expiry, so you never lose your name.'],
             ['forward', 'Email forwarding', 'Forward hello@yourbrand.in to the inbox you already use.'],
             ['badge-indian-rupee', 'Renewal price up front', 'The renewal rate is shown next to every price. No surprise in year two.'],
             ['arrow-right-left', 'Easy transfers in', 'Bring domains from another registrar and add a year to each.'],

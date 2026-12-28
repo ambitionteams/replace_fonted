@@ -192,7 +192,6 @@ class AdminDomainsTest extends BillingTestCase
             'expires_at' => '2028-01-10',
             'first_payment_amount' => '699.00',
             'recurring_amount' => '899.00',
-            'auto_renew' => '0',
             'registrar_lock' => '1',
         ])->assertSessionHas('status');
 
@@ -200,7 +199,6 @@ class AdminDomainsTest extends BillingTestCase
         $this->assertSame($registrar->id, $domain->registrar_id);
         $this->assertSame('2028-01-10', $domain->expires_at->toDateString());
         $this->assertSame('899.00', (string) $domain->recurring_amount);
-        $this->assertFalse($domain->auto_renew);
 
         $this->post(route('admin.domains.action', $domain), [
             'action' => 'nameservers',

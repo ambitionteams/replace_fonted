@@ -11,7 +11,7 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Client emails for an unpaid invoice (App\Services\Billing\RenewalReminders, billing:process-overdue):
+ * Client emails for an unpaid invoice (staff press Send reminder, billing:process-overdue):
  *   raised   the renewal invoice is ready (first reminder, sent with the invoice)
  *   reminder a reminder before the due date
  *   final    the last reminder: pay now

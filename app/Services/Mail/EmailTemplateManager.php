@@ -50,6 +50,42 @@ class EmailTemplateManager
             'body' => "Hi {{client_name}},\n\nYour VPS has been deployed.\n\nPlan: {{plan_name}}\nIP address: {{ip_address}}\n\nManage it (power, console, root password) in your {{brand}} client area under VPS servers.\n\nRegards,\n{{brand}}",
             'variables' => ['client_name', 'plan_name', 'service_domain', 'ip_address', 'brand'],
         ],
+        // Expiry emails (owner 2026-12-28, App\Services\Billing\ExpiryReminders): days in billing.expiry_reminders.
+        'domain_expiring' => [
+            'name' => 'Domain expiring (15, 7 and 1 day before)',
+            'category' => 'billing',
+            'subject' => 'Your Domain Name is expiring - Please renew at {{brand}}',
+            'body' => "Dear {{client_name}},\n\nYour domain name {{domain}} is expiring {{when}}. Please renew it at {{brand}}.\n\nDomain: {{domain}}\nExpiry date: {{expiry_date}}\nStatus: Expiring\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
+            'variables' => ['client_name', 'client_email', 'domain', 'expiry_date', 'when', 'support_email', 'sales_email', 'brand'],
+        ],
+        'domain_expired' => [
+            'name' => 'Domain expired (1 day after)',
+            'category' => 'billing',
+            'subject' => 'Your Domain Name is Expired - Please Renew at {{brand}}',
+            'body' => "Dear {{client_name}},\n\nYour domain name {{domain}} has expired. Please renew it at {{brand}} now.\n\nDomain: {{domain}}\nExpiry date: {{expiry_date}}\nStatus: Expired\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
+            'variables' => ['client_name', 'client_email', 'domain', 'expiry_date', 'when', 'support_email', 'sales_email', 'brand'],
+        ],
+        'domain_deletion' => [
+            'name' => 'Domain will be deleted soon (5 days after)',
+            'category' => 'billing',
+            'subject' => 'Your Domain Name will be Deleted Soon - Please contact {{brand}} support',
+            'body' => "Dear {{client_name}},\n\nYour domain name {{domain}} expired on {{expiry_date}} and will be deleted soon. Please contact our support team.\n\nDomain: {{domain}}\nExpiry date: {{expiry_date}}\nStatus: Will be deleted soon\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
+            'variables' => ['client_name', 'client_email', 'domain', 'expiry_date', 'when', 'support_email', 'sales_email', 'brand'],
+        ],
+        'service_expiring' => [
+            'name' => 'Service expiring (5 and 1 day before)',
+            'category' => 'billing',
+            'subject' => 'Your {{service}} is expiring {{when}} - Please renew at {{brand}}',
+            'body' => "Dear {{client_name}},\n\nYour service {{service}} is expiring {{when}}. Please renew it, or it is going to be terminated.\n\nService: {{service}}\nDue date: {{expiry_date}}\nStatus: Expiring\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
+            'variables' => ['client_name', 'client_email', 'service', 'domain', 'expiry_date', 'when', 'support_email', 'sales_email', 'brand'],
+        ],
+        'service_expired' => [
+            'name' => 'Service expired (1 day after)',
+            'category' => 'billing',
+            'subject' => 'Your {{service}} is Expired - Please renew at {{brand}}',
+            'body' => "Dear {{client_name}},\n\nYour service {{service}} has expired and is going to be terminated. Please contact our sales team or support team to renew it.\n\nService: {{service}}\nDue date: {{expiry_date}}\nStatus: Expired\n\nTo renew, please contact our support team or our sales team. You can also log in to your {{brand}} client area and press Renew; after payment, please contact our support team. It is mandatory.\n\nSupport team: {{support_email}}\nSales team: {{sales_email}}\n\nRegards,\n{{brand}}",
+            'variables' => ['client_name', 'client_email', 'service', 'domain', 'expiry_date', 'when', 'support_email', 'sales_email', 'brand'],
+        ],
         // Sent once when a client account is created, after the sign-up email code when that is on (WelcomeEmail).
         'welcome_client' => [
             'name' => 'Client Welcome Email',

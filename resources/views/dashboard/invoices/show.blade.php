@@ -19,6 +19,10 @@
     </x-slot:actions>
 </x-ui.page-header>
 
+@if (! $invoice->legacy_whmcs_invoice_id && ($invoice->status === 'unpaid' || ($invoice->isPaid() && $invoice->paid_at?->gt(now()->subDays(30)))) && $invoice->paysRenewal())
+    <x-renewal-notice :invoice="$invoice" :paid="$invoice->isPaid()" class="mb-6 print:hidden" />
+@endif
+
 @if ($invoice->status === 'unpaid')
     @php $walletSaves = round((float) $invoice->total - $walletPrice, 2) > 0; @endphp
     <x-ui.card as="section" class="group/pay print:hidden" aria-labelledby="h-pay">

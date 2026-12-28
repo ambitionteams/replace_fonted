@@ -22,7 +22,7 @@ class OverdueAlerts
     ) {}
 
     /**
-     * @param  list<array{invoice: \App\Models\Invoice, suspended: list<string>, failed: list<string>, domains: list<string>}>  $entries
+     * @param  list<array{invoice: \App\Models\Invoice, suspended: list<string>, failed: list<string>, waiting: list<string>, domains: list<string>}>  $entries
      */
     public function send(array $entries): void
     {
@@ -68,6 +68,7 @@ class OverdueAlerts
             'due' => $invoice->due_at->format('j M Y'),
             'suspended' => $e['suspended'],
             'failed' => $e['failed'],
+            'waiting' => $e['waiting'] ?? [],
             'domains' => $e['domains'],
             'link' => $link,
         ];
@@ -85,6 +86,9 @@ class OverdueAlerts
             }
             foreach ($r['failed'] as $s) {
                 $lines[] = '   Could not suspend (check the server): '.$e($s);
+            }
+            foreach ($r['waiting'] as $s) {
+                $lines[] = '   Service renewal unpaid: '.$e($s).' (not suspended, follow up with the client)';
             }
             foreach ($r['domains'] as $d) {
                 $lines[] = '   Domain renewal unpaid: '.$e($d).' (not suspended, follow up with the client)';

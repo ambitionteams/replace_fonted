@@ -84,7 +84,7 @@ return [
             'links' => [['Billing', 'dashboard.invoices']],
             'category' => 'billing',
             'title' => 'Invoices, renewals and due dates',
-            'summary' => 'When renewal invoices arrive, how tax is worked out and what happens if an invoice is not paid.',
+            'summary' => 'How to renew, when we remind you and how tax is worked out.',
             'body' => [
                 ['h', 'Your invoices'],
                 ['p', 'Open Billing to see every invoice. Each one can be paid online and downloaded as a PDF. An unpaid invoice is a proforma; it gets its tax invoice number when it is paid.'],
@@ -96,12 +96,11 @@ return [
                 ]],
                 ['h', 'Renewals'],
                 ['steps', [
-                    'We raise the renewal invoice 10 days before the due date and email you.',
-                    'Reminders follow 5 and 3 days before the due date.',
-                    'An unpaid service is suspended on its due date. Pay the invoice and it is switched back on automatically.',
-                    'A service still unpaid 30 days after its due date can be removed for good, with its files.',
+                    'We email you before the expiry date. Domains: 15, 7 and 1 day before. Hosting, VPS, email and other services: 5 and 1 day before.',
+                    'To renew, contact our support team or sales team, or open the domain or service and press Renew. The invoice is made when you press Renew.',
+                    'Pay the invoice, then contact our support team. This is mandatory.',
                 ]],
-                ['p', 'Domains are never renewed silently: you get the renewal invoice, and the domain is renewed once it is paid.'],
+                ['p', 'We never raise a renewal invoice by ourselves and nothing renews silently. One day after the expiry date we email you again, and 5 days after it we warn you that an expired domain will be deleted soon.'],
                 ['h', 'Pay several invoices at once'],
                 ['p', 'On your dashboard, Pay all puts every unpaid invoice into one payment. Each original invoice is marked paid and keeps its own tax.'],
                 ['h', 'Upgrades and downgrades'],
@@ -310,7 +309,7 @@ return [
                     'We email a 6-digit code to that account. Ask them for it and enter it: the item moves at once.',
                 ]],
                 ['ul', [
-                    'Future renewal invoices go to the new owner. Past invoices stay with you.',
+                    'Future renewal emails go to the new owner. Past invoices stay with you.',
                     'Pay any unpaid invoice for the item first.',
                     'If the other account pays in a different currency, our team sets the new renewal price and completes the move.',
                 ]],
@@ -369,7 +368,7 @@ return [
                 ['steps', [
                     'To cancel a service, open a support ticket.',
                     'Tell our team which service you want to cancel (for example: I want to cancel the hosting for mysite.com).',
-                    'Our team cancels it and replies in the ticket. No more renewal invoices are raised for it.',
+                    'Our team cancels it and replies in the ticket. No more renewal emails are sent for it.',
                 ]],
             ],
         ],

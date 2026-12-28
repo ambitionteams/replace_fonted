@@ -211,7 +211,12 @@ nullable `legacy_whmcs_*` column used by that importer.
   request = ticket + staff alerts (`EppRequests`); staff fetch the code once in admin. Per-TLD `auto_purchase` is the only automatic
   buying path. **Client nameservers (owner 2026-12-19):** the client domain page always offers Change nameservers (2 to 4) and Check live (`?check=1` runs `NameserverCheck`). A mapped domain (or any domain while `clients_can_change_nameservers` is on) changes at the registrar at once; otherwise, or when the registrar refuses, `DomainOperations::requestNameservers()` keeps it Pending (`domains.ns_requested` + a manual task) until staff apply it, press Task done, or the live check sees exactly those nameservers (`settleNameserverRequest()`). The client domain page has no Renewal card (billing summary + header Renew now) and no Registrar lock card; Get EPP code after the lock opens a ticket.
 - **Renewals (WHMCS rule):** bill `services.recurring_amount` / `domains.recurring_amount` (per year), catalogue price only as fallback
-  or on downgrade. Invoice loop 10 / 5 / 3 days, suspend on the due date (`config/billing.php`); unpaid invoices are proformas.
+  or on downgrade; unpaid invoices are proformas. **Never an automatic renewal invoice, for anything (owner 2026-12-28):** only the client's Renew raises one
+  (`BillingService::renewService()` / `renewDomain()`). Instead `renewals:send-reminders` (10:00 IST, `ExpiryReminders`, log `expiry_reminders`, days in `billing.expiry_reminders`)
+  emails clients: domains 15 / 7 / 1 day before, 1 day after (expired), 5 days after (deleted soon); other services 5 / 1 day before, 1 day after. Every such mail says: contact the
+  support or sales team to renew. Texts = templates `domain_*` / `service_*`. Page `/{admin}/renewals`: lists, emails sent, on / off, and "also WHMCS clients" (off by default).
+  Renew screens, renewal invoices and receipts show `<x-renewal-notice>`: after payment contact support, mandatory. Nothing is suspended or terminated by itself
+  (`billing.automation.suspend_unpaid` off); staff do it.
 - **Clients:** `client_number` ("Client #N", WHMCS id kept) and a unique 6-digit `support_pin` (hidden, redacted in Audit); search
   clients only through `User::search()`.
 - **Fraud check (owner 2026-12-15):** every cart checkout runs `App\Services\Orders\FraudCheck::assess()` before `placeOrder()` (IP country vs

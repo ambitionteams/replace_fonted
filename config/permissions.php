@@ -185,6 +185,8 @@ return [
         'admin.wallet.usdt.approve' => 'wallet.topup',
         'admin.wallet.usdt.reject' => 'wallet.topup',
         'admin.wallet*' => 'wallet.view',
+        'admin.renewals' => 'invoices.view', // expiring items + expiry emails sent
+        'admin.renewals.update' => 'settings.notifications',
         'admin.transactions*' => 'invoices.view', // payment history: invoice payments + wallet movements
         'admin.coupons' => 'coupons.view',
         'admin.coupons.*' => 'coupons.manage',

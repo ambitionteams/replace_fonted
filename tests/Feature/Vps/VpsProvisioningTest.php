@@ -206,8 +206,9 @@ class VpsProvisioningTest extends BillingTestCase
             && $r['template'] === 'ubuntu-24.04-x86_64-kvm' && $r['type'] === 'kvm' && $r['username'] === 'ah'.$user->id);
     }
 
-    public function test_overdue_cron_suspends_then_terminates_the_vm(): void
+    public function test_with_auto_suspend_on_the_overdue_cron_suspends_then_terminates_the_vm(): void
     {
+        config(['billing.automation.suspend_unpaid' => true]);
         Mail::fake();
         $node = $this->node();
         $user = User::factory()->billedIn()->create();
