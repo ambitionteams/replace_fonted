@@ -1,13 +1,16 @@
 name: Tests
 
+# Runs when code changes, not every day: a daily run only mailed the same result again (owner 2026-12-28).
 on:
   push:
     branches:
-      - master
-      - '*.x'
+      - main
   pull_request:
-  schedule:
-    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -17,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
 
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         php: [8.2, 8.3, 8.4]
 
