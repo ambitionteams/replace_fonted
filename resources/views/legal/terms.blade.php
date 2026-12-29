@@ -85,10 +85,9 @@
 <p>If you don&apos;t pay the invoice after 7 days of the due date, your service will be terminated and all data will be deleted. You may dispute an invoice with {{ $brand }} prior to its due date. If you have any questions about a charge on your account, you may reach out to the billing department for assistance. Opening a dispute with your credit card company or initiating a chargeback is a violation of this agreement, and may incur an additional $75 chargeback fee.</p>
 
 <h2>Refund Eligibility</h2>
-<p>Refunds are available only for Shared (Premium &amp; Unlimited) and Cloud Hosting, in two cases set out in our Refund Policy. VPS, Agency Hosting and domains are non-refundable once active.</p>
+<p>Refunds are available only for Shared (Premium &amp; Unlimited) and Cloud Hosting, for new customers only, as set out in our Refund Policy. VPS, Agency Hosting and domains are non-refundable once active.</p>
 <ul>
-    <li><strong>New customers</strong>: 7 days, if you face an issue and do not get help from our end, or the issue is not resolved.</li>
-    <li><strong>Existing customers</strong>: 30 days, if there is an issue from our end in the service, and our team does not resolve it or does not contact you.</li>
+    <li><strong>New customers</strong>: report the issue to our support team within 30 days of your first purchase. If we confirm it and are unable to resolve it within 72 hours of receiving your report, you are eligible for a refund.</li>
     <li>If there is no issue from our end, a refund request is not accepted.</li>
     <li>Abuse or misuse has not occurred on your service (see Account Security and {{ $brand }} Systems, CPU, Bandwidth, and Disk Usage).</li>
     <li>You have not initiated a dispute or chargeback.</li>
@@ -214,5 +213,5 @@
 <p><strong>Payments &amp; Billing</strong>: Services are billed in advance. Late payment may lead to suspension.</p>
 <p><strong>Prohibited Content</strong>: Illegal content, spamming tools, and high-risk financial schemes are not allowed.</p>
 <p><strong>Data &amp; Backups</strong>: You are responsible for your data. Our backups are a courtesy, not a guarantee.</p>
-<p><strong>Refunds</strong>: Shared &amp; Cloud Hosting yearly plans only: 7 days for new customers, 30 days for existing customers, when a problem is not resolved.</p>
+<p><strong>Refunds</strong>: Shared &amp; Cloud Hosting yearly plans only, for new customers: issues reported within 30 days of the first purchase that we cannot resolve within 72 hours.</p>
 @endsection

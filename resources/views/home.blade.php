@@ -32,7 +32,7 @@
                 [$trust['clients'], 'Websites hosted with us', 'globe', 'var(--color-cobalt)'],
                 [config('ambition.status.uptime_30d'), 'Uptime in the last 30 days', 'activity', 'var(--color-emerald-strong)'],
                 ['24/7', 'Support in Hindi and English', 'headset', 'var(--color-violet)'],
-                ['7 days', 'Refund for new customers', 'rotate-ccw', 'var(--color-rose)'],
+                ['30 days', 'Refund for new customers', 'rotate-ccw', 'var(--color-rose)'],
             ] as $i => [$figure, $label, $icon, $colour])
                 <div @class(['flex items-center gap-3.5 px-5 py-5', 'border-l border-line-sky' => $i % 2 === 1, 'md:border-l' => $i > 0, 'max-md:border-t' => $i > 1]) style="--tile: {{ $colour }}">
                     <span class="tile-chip" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>
@@ -81,7 +81,7 @@
 
 {{-- ============================== PLANS (compact cards, coloured top strips) ============================== --}}
 <x-product.plans group="shared" title="Choose your hosting plan" compact
-    intro="Every hosting plan includes free SSL and free migration, and new customers get a 7-day refund on yearly shared and cloud plans if we cannot resolve a problem." />
+    intro="Every hosting plan includes free SSL and free migration, and new customers get a 30-day refund policy on yearly shared and cloud plans if we cannot resolve an issue within 72 hours." />
 
 {{-- ============================== DOMAINS: coloured TLD cards on a soft violet wash ============================== --}}
 <section class="relative overflow-hidden border-b border-line-sky bg-linear-to-br from-indigo-tint via-paper to-cyan-tint py-16 md:py-20" aria-labelledby="tld-title">

@@ -1,17 +1,14 @@
-{{-- Two refund cases only (owner 2026-12-28): new customers 7 days, existing customers 30 days, Shared + Cloud. The rest is the live site's wording. --}}
-@extends('layouts.document', ['title' => 'Refund & Cancellation Policy', 'description' => 'Refunds on shared and cloud hosting: 7 days for new and 30 days for existing customers, what is non-refundable, and how to cancel a service.', 'art' => ['title' => 'Refund policy', 'icon' => 'rotate-ccw', 'tone' => 'var(--color-emerald-strong)', 'points' => ['New customers: 7 days', 'Existing customers: 30 days', 'Non-refundable items', 'Cancellation requests', 'Processing time'], 'stamp' => 'Shared & Cloud hosting', 'stampIcon' => 'badge-check', 'note' => 'Refunds in 5-7 business days', 'noteIcon' => 'clock'], 'intro' => 'When we refund shared and cloud hosting, what is non-refundable, and how to cancel a service.'])
+{{-- The 30-day section is the owner's own text, word for word (2026-12-29); it replaced the 7-day / existing-customer cases. The rest is the live site's wording. --}}
+@extends('layouts.document', ['title' => 'Refund & Cancellation Policy', 'description' => 'Our 30-day refund policy for new customers on shared and cloud hosting, what is non-refundable, and how to cancel a service.', 'art' => ['title' => 'Refund policy', 'icon' => 'rotate-ccw', 'tone' => 'var(--color-emerald-strong)', 'points' => ['New customers: 30 days', 'Issue not resolved in 72 hours', 'Non-refundable items', 'Cancellation requests', 'Processing time'], 'stamp' => 'Shared & Cloud hosting', 'stampIcon' => 'badge-check', 'note' => 'Refunds in 5-7 business days', 'noteIcon' => 'clock'], 'intro' => 'When we refund shared and cloud hosting, what is non-refundable, and how to cancel a service.'])
 
 @php $brand = config('ambition.brand'); @endphp
 
 @section('document')
 <p>At {{ $brand }}, we are committed to customer satisfaction. We have crafted a straightforward and fair refund and cancellation policy to ensure you have confidence in our services. Please review the terms below carefully.</p>
 
-<h2>Refunds on Shared &amp; Cloud Hosting</h2>
-<p>We give refunds only for our Shared (Premium &amp; Unlimited) Hosting and Cloud Hosting accounts, in these two cases:</p>
-<ul>
-    <li><strong>New customers: 7 days.</strong> If you face an issue and you do not get help from our end, or the issue is not resolved, we refund you.</li>
-    <li><strong>Existing customers: 30 days.</strong> If there is an issue from our end in the service we provided, and our team does not resolve it or does not contact you, we refund you.</li>
-</ul>
+<h2>30-Day Refund Policy for New Customers</h2>
+<p>If you&rsquo;re a new customer and experience an issue with our service, please report it to our support team within 30 days of your first purchase. If we confirm the issue and are unable to resolve it within 72 hours of receiving your report, you&rsquo;ll be eligible for a refund.</p>
+<p>This policy applies only to new customers and covers issues reported within the initial 30-day period.</p>
 <p><strong>If there is no issue from our end, a refund request is not accepted.</strong></p>
 <p>To qualify for a refund, you must meet all of the following conditions:</p>
 <ul>
@@ -44,8 +41,7 @@
 <h2>Billing Disputes &amp; Chargebacks</h2>
 <p>If you have any questions about a charge on your account, please contact our billing department for assistance. Initiating a chargeback or payment dispute with your credit card company or PayPal is a violation of our Terms of Service and will result in immediate account suspension and may incur an additional $75 chargeback fee.</p>
 <h3>Key Points</h3>
-<p><strong>New customers</strong>: 7 days on Shared &amp; Cloud Hosting, when you do not get help or the issue is not resolved.</p>
-<p><strong>Existing customers</strong>: 30 days on Shared &amp; Cloud Hosting, when an issue from our end is not resolved or our team does not contact you. No issue from our end means no refund.</p>
+<p><strong>New customers</strong>: 30 days from your first purchase on Shared &amp; Cloud Hosting, when we confirm the issue and cannot resolve it within 72 hours of your report. No issue from our end means no refund.</p>
 <p><strong>Non-Refundable Items</strong>: VPS, Agency Hosting, domains, and other one-time fees are not eligible for refunds.</p>
 <p><strong>Cancellation Requests</strong>: Submit cancellation requests from your client area 7 days before renewal.</p>
 <p><strong>Processing Time</strong>: Approved refunds may take 5-7 business days to process.</p>
