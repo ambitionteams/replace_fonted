@@ -136,7 +136,7 @@
                     <x-form.field name="admin_link" id="em-admin" label="Email admin link" :value="old('admin_link', $service->providerData('links.admin'))" placeholder="Default for this product" spellcheck="false" />
                     <div class="md:col-span-2">
                         <x-ui.label for="em-dns">DNS records, one per line: TYPE HOST VALUE [PRIORITY]</x-ui.label>
-                        <textarea id="em-dns" name="dns" rows="4" class="mt-2 w-full rounded-lg border border-input bg-paper px-3 py-2 font-mono text-sm text-ink shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" placeholder="MX @ mx1.titan.email 10&#10;TXT @ v=spf1 include:spf.titan.email ~all">{{ old('dns', $dnsText) }}</textarea>
+                        <textarea id="em-dns" name="dns" rows="4" class="mt-2 w-full rounded-lg border border-input bg-paper px-3 py-2 font-mono text-sm text-ink shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" placeholder="MX @ mx1.titan.email 10&#10;TXT @ v=spf1 include:spf.titan.email ~all">{{ is_array(old('dns')) ? $dnsText : old('dns', $dnsText) }}</textarea>
                         <p class="mt-1 text-sm">Leave empty to show the product's standard records.</p>
                         @error('dns')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
@@ -201,7 +201,8 @@
     @php
         $bag = $errors->getBag('details');
         $planNow = $plans->firstWhere('slug', $service->plan_slug);
-        $pkgNow = old('server_package', $service->providerData('server_package') ?: $planNow?->server_package);
+        $pkgNow = $service->providerData('server_package') ?: $planNow?->server_package;
+        $pkgNow = is_array(old('server_package')) ? $pkgNow : old('server_package', $pkgNow);
         $statuses = \App\Http\Controllers\Admin\ServiceDetailsController::STATUSES;
     @endphp
     <x-ui.card as="section" id="details" class="mb-6 scroll-mt-24" aria-labelledby="h-details" :padding="false">
@@ -304,7 +305,7 @@
         </x-ui.card.header>
         <div class="grid gap-4 p-6">
             <ol class="grid gap-3 text-sm">
-                @foreach ([['Ordered', $service->created_at?->format('j M Y'), true], ['Built', $built ? ($isVps ? 'VM '.$service->vm_id : ($service->server?->name ?? 'yes')) : 'Not yet', $built], ['Next due', $service->next_due_at?->format('j M Y') ?? '–', $service->status === 'active'], ['Status', ucfirst($service->status), in_array($service->status, ['active'], true)]] as [$step, $value, $done])
+                @foreach ([['Ordered', $service->created_at?->timezone('Asia/Kolkata')->format('j M Y'), true], ['Built', $built ? ($isVps ? 'VM '.$service->vm_id : ($service->server?->name ?? 'yes')) : 'Not yet', $built], ['Next due', $service->next_due_at?->format('j M Y') ?? '–', $service->status === 'active'], ['Status', ucfirst($service->status), in_array($service->status, ['active'], true)]] as [$step, $value, $done])
                     <li class="flex items-center gap-3">
                         <span @class(['grid size-6 shrink-0 place-items-center rounded-full', 'bg-emerald-tint text-emerald-strong' => $done, 'bg-ice text-ink-soft ring-1 ring-inset ring-line' => ! $done])><x-lucide :name="$done ? 'check' : 'minus'" class="size-3.5" /></span>
                         <span class="w-24 shrink-0">{{ $step }}</span><span class="min-w-0 truncate font-semibold text-ink">{{ $value }}</span>

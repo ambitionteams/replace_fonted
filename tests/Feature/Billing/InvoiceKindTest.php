@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\InvoicePdf;
 use App\Support\InvoiceNumber;
+use Illuminate\Support\Facades\DB;
 
 /** Owner 2026-12-30: a client with a GSTIN gets a GST invoice from the registered company, everyone else a normal one in the brand's name. */
 class InvoiceKindTest extends BillingTestCase
@@ -148,5 +149,32 @@ class InvoiceKindTest extends BillingTestCase
         $this->artisan('invoice:setup', ['--gst-name' => 'Other Seller LLP', '--gst-address' => 'Line one | Line two', '--gstin' => '29AAPFU0939F1ZR', '--address' => 'Brand lane'])->assertSuccessful();
         $this->assertSame(['Other Seller LLP', "Line one\nLine two", '29', 'Brand lane'],
             [config('ambition.legal_name'), config('ambition.address'), config('billing.seller_state'), config('ambition.invoice_address')]);
+    }
+
+    /** On MariaDB "insert ignore" takes a shared lock first: two payments at once blocked each other and one got an error page. */
+    public function test_taking_a_number_locks_its_row_for_writing_from_the_start(): void
+    {
+        DB::enableQueryLog();
+        $number = DB::transaction(fn () => \App\Support\OrderNumber::take());
+        $inserts = array_values(array_filter(array_column(DB::getQueryLog(), 'query'), fn ($q) => str_starts_with($q, 'insert') && str_contains($q, 'site_settings')));
+
+        $this->assertNotSame('', $number);
+        $this->assertCount(1, $inserts);
+        $this->assertMatchesRegularExpression('/on (conflict|duplicate key)/', $inserts[0]);
+        $this->assertStringNotContainsString('ignore', $inserts[0]);
+    }
+
+    /** Between midnight and 5:30 in India the page said "Paid 30 Dec" above an invoice dated 31 December. */
+    public function test_the_page_and_the_invoice_show_the_same_indian_date_just_after_midnight(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-30 19:00:00', 'UTC')); // 31 December, 00:30 in India
+        $user = User::factory()->billedIn()->create();
+        $this->withPlanInCart($user);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
+        $invoice = Invoice::where('user_id', $user->id)->sole();
+        $this->post(route('invoices.test.complete', $invoice), ['outcome' => 'success']);
+
+        $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee('December 31st, 2026')->assertSee('31 Dec 2026')->assertDontSee('30 Dec 2026');
+        $this->get(route('dashboard'))->assertOk()->assertSee('Thursday, 31 December 2026');
     }
 }

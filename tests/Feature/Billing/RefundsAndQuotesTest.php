@@ -162,4 +162,18 @@ class RefundsAndQuotesTest extends BillingTestCase
             ->assertRedirect(route('dashboard.invoices.show', $invoice));
         $this->assertSame(1, Invoice::count());
     }
+
+    /** QA 2026-12-30: the quote mail greets with Dear and says where to go, with no gap where a link was cut out. */
+    public function test_the_quote_mail_reads_properly_without_a_link(): void
+    {
+        $client = User::factory()->billedIn()->create(['name' => 'Priya']);
+        $quote = Quote::create(['number' => 'Q-2026-0099', 'user_id' => $client->id, 'subject' => 'Custom', 'status' => 'draft', 'currency' => 'INR', 'tax_type' => 'intra', 'tax_rate' => 18, 'subtotal' => 100, 'cgst' => 9, 'sgst' => 9, 'igst' => 0,
+            'total' => 118, 'items' => [['description' => 'Work', 'sac' => '998315', 'amount' => 100]], 'valid_until' => today()->addDays(9)]);
+        $this->actingAs($this->admin())->post(route('admin.quotes.send', $quote))->assertRedirect();
+        $text = str_replace("\r", '', app('mailer')->getSymfonyTransport()->messages()->last()->getOriginalMessage()->getTextBody());
+        $this->assertStringStartsWith('Dear Priya,', $text);
+        $this->assertStringContainsString("log in to your client area and open Quotes.\n\nRegards,", $text);
+        $this->assertStringNotContainsString('http', $text);
+        $this->assertStringNotContainsString('http', \App\Models\EmailLog::latest('id')->first()->body);
+    }
 }

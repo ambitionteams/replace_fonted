@@ -33,6 +33,8 @@
 | Design | एक page, logo, PAID / UNPAID पट्टी, `18.00% GST` की एक line, PDF और print |
 | Staff invoice | Admin से बनाना, client को mail, Mark paid |
 | Number | एक सीधी series, Settings में बदल सकते हैं |
+| आधा payment | पहले से कुछ जमा हो तो सिर्फ़ बची हुई रकम ली जाती है |
+| गलती से दो बार payment | "To refund" में दिखता है, Telegram आता है; refund के बाद Refund sent दबाएँ |
 | Refund | Credit note और उसकी PDF |
 
 ## 4. Client area
@@ -74,6 +76,8 @@
 | VPS और email | VPS panel और email provider से setup |
 | Expiry mails | Domain 15 / 7 / 1 दिन पहले, 1 और 5 दिन बाद; बाकी services 5 / 1 दिन पहले, 1 दिन बाद |
 | Alerts | Order, overdue और रोज़ के renewals Telegram और mail पर |
+| WHMCS बंद करना | एक button: sync बंद, पुराने overdue पर mail नहीं, चालू services के पुराने orders accept |
+| पुराने पते | ambitionhost.in के `/user/...` links नई site का सही page खोलते हैं |
 | WHMCS sync | WHMCS बंद होने तक data अपने-आप आता रहता है |
 
 Domain खरीदना और renew करना default में हाथ से है (owner का नियम); extension के हिसाब से Automatic किया जा सकता है।
@@ -81,6 +85,8 @@ Domain खरीदना और renew करना default में हाथ 
 ## 7. Security
 
 - Captcha (login, sign-up, password reset, contact form), staff का two-step login।
+- Password बदलते ही बाकी सारे browser से logout।
+- Administrator का account सिर्फ़ Administrator बदल सकता है।
 - Roles, audit log, server और registrar के passwords encrypted।
 - Client सिर्फ़ अपना data देख सकता है; WHMCS के पुराने password से login चलता है।
 - `.env`, database और code बाहर से नहीं खुलते।

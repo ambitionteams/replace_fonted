@@ -85,7 +85,7 @@
             @endif
             <td class="whitespace-nowrap"><a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a></td>
             <td class="max-w-[14rem]"><span class="block truncate" title="{{ $invoice->user->email }}">{{ $invoice->user->email }}</span></td>
-            <td class="whitespace-nowrap">{{ $invoice->created_at->format('j M Y') }}</td>
+            <td class="whitespace-nowrap">{{ $invoice->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</td>
             <td class="whitespace-nowrap">{{ $invoice->due_at->format('j M Y') }}</td>
             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>
             <td><x-status :status="$invoice->status === 'unpaid' && $invoice->due_at->lt(today()) ? 'overdue' : $invoice->status" /></td>

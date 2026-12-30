@@ -126,12 +126,34 @@ so nobody is billed, suspended or emailed twice. New orders placed here are bill
 you to mark it paid in WHMCS too). Rows deleted in WHMCS are not deleted here. Do not send clients to the new client area
 while the sync is on.
 
-### 9. Switch over
+### 9. Switch over: the order of steps
 
-Run the import one last time (it only picks up changes), press **"WHMCS is closed"** at `/admin/migrate-whmcs` (it switches
-Live sync off; from then on this app bills, reminds, suspends and emails imported clients too; Undo is there), point the DNS of www.ambitionhost.in to this app, and keep WHMCS
-offline but its database untouched for a few weeks in case you need to look something up. The importer is never called by
-the site at runtime.
+Before the day:
+
+1. **Tell clients from WHMCS, 7 to 10 days before** (mass mail there, plus a notice on the WHMCS login page): from which day they log in at
+   ambitionhost.com, with the **same email and password**. This app mails no imported client before the switch.
+2. **Suspended accounts:** `/{admin}/servers/suspended`, one server at a time. Suspend one or two first and look at the site, then the rest.
+3. **Login emails:** `php artisan whmcs:verify` lists clients whose WHMCS login email differs from their profile email (here the profile email is
+   the login). Change it on the client page or tell them.
+4. **Open "pay all" and "add funds" invoices** of WHMCS do not come over (clients do both here again). A partly paid invoice does: only the rest is asked.
+5. Ticket attachments of WHMCS are not imported: keep its `attachments` folder.
+
+On the day:
+
+1. Back up both databases (cPanel > Backup) and put WHMCS in maintenance mode.
+2. `php artisan whmcs:sync --force --full`, then `php artisan whmcs:verify`: every "Difference" must be OK or explained.
+3. Switch the WHMCS cron job off, so WHMCS sends no more invoices, reminders or suspensions.
+4. Press **"WHMCS is closed"** at `/{admin}/migrate-whmcs` (Live sync goes off, Undo is there). From now on this app reminds imported clients.
+   Closing also: marks invoices already overdue as notified (no mail about old ones), and accepts orders left Pending in WHMCS whose services run.
+5. Redirect ambitionhost.in to ambitionhost.com **with the path** (301). Old addresses such as `/user/login`, `/user/clientarea.php` and
+   `/user/viewinvoice.php?id=…` open the matching page here.
+6. Payment gateway webhooks must point to ambitionhost.com only.
+
+After it:
+
+- **Keep the domain ambitionhost.in registered for good.** Client domains use its nameservers (ns1 / ns2): if it lapses, their sites go down.
+- Keep WHMCS offline but its database and files untouched for at least a year (old invoices, tickets, attachments).
+- The first two weeks: look daily at Renewals, Transactions (filter "To refund"), Services with errors, and tickets about login.
 
 ## Support PIN and client number
 

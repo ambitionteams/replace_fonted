@@ -20,7 +20,7 @@
         @if ($client->hasTwoFactor())<x-ui.badge variant="success" dot>2FA on</x-ui.badge>@endif
         @if ($client->hasEmailTwoFactor())<x-ui.badge variant="success" dot>Email 2-step on</x-ui.badge>@endif
         @if ($client->role !== 'client')<x-ui.badge variant="info" dot>{{ $client->staffRoleName() }}</x-ui.badge>@endif
-        <span class="text-sm">{{ $client->email }} · joined {{ $client->created_at->format('j M Y') }}</span>
+        <span class="text-sm">{{ $client->email }} · joined {{ $client->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</span>
     </div>
     <x-slot:actions>
         @if ($staff->hasPermission('clients.login_as') && \App\Support\Impersonation::canTarget($client))
@@ -50,7 +50,7 @@
                     @foreach ($services as $service)
                         <tr>
                             <td class="min-w-44"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block max-w-[16rem] truncate text-xs">{{ $service->domain }}</span>@endif @if ($service->legacy_whmcs_service_id)<span class="block text-xs">WHMCS #{{ $service->legacy_whmcs_service_id }}</span>@endif</td>
-                            <td class="whitespace-nowrap">{{ $service->created_at?->format('j M Y') }}</td>
+                            <td class="whitespace-nowrap">{{ $service->created_at?->timezone('Asia/Kolkata')->format('j M Y') }}</td>
                             <td class="num whitespace-nowrap">@if ($service->first_payment_amount !== null)<x-money :amount="$service->first_payment_amount" :currency="$service->currency" />@else – @endif</td>
                             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></td>
                             <td>{{ $service->cycleLabel() }}</td>
@@ -97,7 +97,7 @@
                     @foreach ($invoices as $invoice)
                         <tr>
                             <td><a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a>@if ($invoice->legacy_whmcs_invoice_id)<span class="block text-xs">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</span>@endif</td>
-                            <td class="whitespace-nowrap">{{ $invoice->created_at->format('j M Y') }}</td>
+                            <td class="whitespace-nowrap">{{ $invoice->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</td>
                             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>
                             <td><x-status :status="$invoice->status" /></td>
                         </tr>
@@ -184,7 +184,7 @@
                         'Address' => [collect([$client->address_line1, $client->address_line2, $client->city, $client->stateName(), $client->postcode, $client->country])->filter()->implode(', ') ?: '—', ''],
                         'WHMCS client ID' => $client->legacy_whmcs_client_id ? [$client->legacy_whmcs_client_id, ''] : null,
                         'Password' => $client->legacy_password ? ['Imported from WHMCS, upgrades at first login', ''] : null,
-                        'Joined' => [$client->created_at->format('j M Y'), ''],
+                        'Joined' => [$client->created_at->timezone('Asia/Kolkata')->format('j M Y'), ''],
                     ]);
                 @endphp
                 @foreach ($details as $label => [$value, $class])
@@ -204,7 +204,7 @@
                     <ul class="mt-3 divide-y divide-line-sky text-sm">
                         @foreach ($walletLines as $t)
                             <li class="flex items-start justify-between gap-3 py-2">
-                                <span class="min-w-0"><span class="block font-semibold text-ink">{{ $t->label() }}</span><span class="block break-all text-xs">{{ $t->reference ?: $t->note }}</span><span class="block text-xs">{{ $t->created_at->format('j M Y') }}</span></span>
+                                <span class="min-w-0"><span class="block font-semibold text-ink">{{ $t->label() }}</span><span class="block break-all text-xs">{{ $t->reference ?: $t->note }}</span><span class="block text-xs">{{ $t->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</span></span>
                                 <span @class(['price shrink-0 font-semibold', 'text-emerald-strong' => $t->type === 'credit', 'text-ink' => $t->type === 'debit'])>{{ $t->type === 'credit' ? '+' : '−' }}<x-money :amount="$t->amount" :currency="$t->currency" /></span>
                             </li>
                         @endforeach
@@ -234,7 +234,7 @@
             @endif
         </x-ui.card>
 
-        @if ($staff->hasPermission('clients.edit') && (! $client->isStaff() || $staff->hasPermission('staff.manage')))
+        @if ($staff->hasPermission('clients.edit') && \App\Support\StaffAccess::mayChange($staff, $client))
             <x-ui.card as="section" id="security" class="scroll-mt-24" title="Login email & two-step" description="Clients cannot change their login email: only staff do it here, after checking the support PIN.">
                 <form method="POST" action="{{ route('admin.clients.email', $client) }}" class="grid gap-4" novalidate>
                     @csrf @method('PUT')
@@ -253,7 +253,7 @@
             </x-ui.card>
         @endif
 
-        @if ($staff->hasPermission('clients.edit'))
+        @if ($staff->hasPermission('clients.edit') && \App\Support\StaffAccess::mayChange($staff, $client))
             <x-ui.card as="section" title="Access" description="Role and whether the account can sign in.">
                 <form method="POST" action="{{ route('admin.clients.update', $client) }}" class="grid gap-4" novalidate autocomplete="off">
                     @csrf @method('PUT')

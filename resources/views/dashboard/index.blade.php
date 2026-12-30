@@ -16,7 +16,7 @@
 
 @section('client')
 <x-ui.page-header :title="'Hello, '.\Illuminate\Support\Str::before($user->name.' ', ' ')"
-                  :description="now()->format('l, j F Y').'. Here\'s what\'s happening across your hosting, domains and billing.'">
+                  :description="now('Asia/Kolkata')->format('l, j F Y').'. Here\'s what\'s happening across your hosting, domains and billing.'">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="message-square-plus" :href="route('dashboard.tickets.create')">Open a ticket</x-ui.button>
     </x-slot:actions>
@@ -182,7 +182,7 @@
                 <tr>
                     <td>
                         <a href="{{ route('dashboard.invoices.show', $invoice) }}" class="font-semibold text-ink hover:text-cobalt">{{ $invoice->displayNumber() }}</a>
-                        <span class="block text-xs">{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
+                        <span class="block text-xs">{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->timezone('Asia/Kolkata')->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
                     </td>
                     <td><x-status :status="$invoice->status" /></td>
                     <td class="num font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>

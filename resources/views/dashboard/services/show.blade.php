@@ -285,7 +285,7 @@
                 <dl class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt class="text-sm">Billing period</dt><dd class="mt-0.5 font-semibold text-ink">Every {{ $service->cycleLabel() }}</dd></div>
                     <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt class="text-sm">Renewal price</dt><dd class="mt-0.5 font-semibold text-ink"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /> <span class="font-normal text-ink-soft">+ tax</span></dd></div>
-                    <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt class="text-sm">{{ $service->next_due_at ? 'Next renewal' : 'Status' }}</dt><dd class="mt-0.5 font-semibold text-ink">{{ $service->next_due_at?->format('j M Y') ?? 'Activates when paid' }}</dd></div>
+                    <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt class="text-sm">{{ $service->next_due_at ? 'Next renewal' : 'Status' }}</dt><dd class="mt-0.5 font-semibold text-ink">{{ $service->next_due_at?->format('j M Y') ?? ($service->status !== 'pending' ? ucfirst($service->status) : ($service->openInvoice('new_service') ? 'Activates when paid' : 'Being set up')) }}</dd></div>
                 </dl>
                 @if ($openInvoice)
                     <x-ui.alert variant="warning" icon="receipt-indian-rupee" title="Invoice {{ $openInvoice->displayNumber() }} is waiting for payment">
@@ -383,8 +383,8 @@
         <x-ui.card as="section" title="Service details">
             <dl class="space-y-2.5 text-sm">
                 <div class="flex justify-between gap-3"><dt>Service ID</dt><dd class="font-semibold text-ink">#{{ $service->id }}</dd></div>
-                <div class="flex justify-between gap-3"><dt>Activated</dt><dd class="font-semibold text-ink">{{ $service->activated_at?->format('j M Y') ?? 'Not yet' }}</dd></div>
-                <div class="flex justify-between gap-3"><dt>Ordered</dt><dd class="font-semibold text-ink">{{ $service->created_at->format('j M Y') }}</dd></div>
+                <div class="flex justify-between gap-3"><dt>Activated</dt><dd class="font-semibold text-ink">{{ $service->activated_at?->timezone('Asia/Kolkata')->format('j M Y') ?? 'Not yet' }}</dd></div>
+                <div class="flex justify-between gap-3"><dt>Ordered</dt><dd class="font-semibold text-ink">{{ $service->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</dd></div>
             </dl>
             @unless ($service->hasPanel() || $service->hasServerLogin())
                 <p class="mt-4 text-sm">{{ $service->isServer() ? 'Your server login details arrive in a support ticket when the server is set up.' : 'Your login details show on this page when the service is set up.' }}</p>

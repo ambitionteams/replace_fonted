@@ -7,6 +7,7 @@ use App\Mail\StaffInviteMail;
 use App\Models\StaffRole;
 use App\Models\User;
 use App\Support\Audit;
+use App\Support\StaffAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -38,11 +39,10 @@ class StaffController extends Controller
         $email = strtolower(trim($data['email']));
         $password = $data['password'] ?? null;
         $role = StaffRole::findOrFail($data['staff_role_id']);
-        if ($role->isAdministrator() && ! $request->user()->isAdministrator()) {
-            return back()->withInput()->with('error', 'Only an Administrator can make someone an Administrator or change an Administrator.');
-        }
-
         $user = User::where('email', $email)->first();
+        if (StaffAccess::needsAdministrator($request->user(), $user, $role->isAdministrator())) {
+            return back()->withInput()->with('error', StaffAccess::ADMIN_ONLY);
+        }
         if ($user?->isStaff()) {
             return back()->withInput()->with('error', "{$email} is already on the team. Change their role in the list.");
         }
@@ -79,8 +79,8 @@ class StaffController extends Controller
         if ($user->is($request->user())) {
             return back()->with('error', 'You cannot change your own role.');
         }
-        if (($role->isAdministrator() || $user->isAdministrator()) && ! $request->user()->isAdministrator()) {
-            return back()->with('error', 'Only an Administrator can make someone an Administrator or change an Administrator.');
+        if (StaffAccess::needsAdministrator($request->user(), $user, $role->isAdministrator())) {
+            return back()->with('error', StaffAccess::ADMIN_ONLY);
         }
         if ($error = $this->wouldLoseLastAdmin($user, $role->isAdministrator())) {
             return back()->with('error', $error);
@@ -97,8 +97,8 @@ class StaffController extends Controller
     {
         abort_unless(in_array($user->role, User::STAFF_ROLES, true), 404);
         $disable = $user->staff_disabled_at === null;
-        if ($user->isAdministrator() && ! $request->user()->isAdministrator()) {
-            return back()->with('error', 'Only an Administrator can make someone an Administrator or change an Administrator.');
+        if (StaffAccess::needsAdministrator($request->user(), $user)) {
+            return back()->with('error', StaffAccess::ADMIN_ONLY);
         }
         if ($disable && $user->is($request->user())) {
             return back()->with('error', 'You cannot disable your own access.');
@@ -119,8 +119,8 @@ class StaffController extends Controller
         if ($user->is($request->user())) {
             return back()->with('error', 'You cannot remove your own staff access.');
         }
-        if ($user->isAdministrator() && ! $request->user()->isAdministrator()) {
-            return back()->with('error', 'Only an Administrator can make someone an Administrator or change an Administrator.');
+        if (StaffAccess::needsAdministrator($request->user(), $user)) {
+            return back()->with('error', StaffAccess::ADMIN_ONLY);
         }
         if ($error = $this->wouldLoseLastAdmin($user, false)) {
             return back()->with('error', $error);

@@ -153,7 +153,7 @@ class Invoice extends Model
      */
     public function displayNumber(): string
     {
-        if ($this->isMassPay()) {
+        if ($this->isMassPay() && ! $this->legacy_whmcs_invoice_id) {
             return 'Combined payment C-'.str_pad((string) $this->id, 6, '0', STR_PAD_LEFT);
         }
         if ($this->isTopUp()) {
@@ -241,7 +241,7 @@ class Invoice extends Model
     /** "Invoice #133818", "Proforma invoice P-000042", "Wallet invoice W-000012". */
     public function heading(): string
     {
-        if ($this->isMassPay() || $this->isTopUp()) {
+        if (($this->isMassPay() && ! $this->legacy_whmcs_invoice_id) || $this->isTopUp()) {
             return $this->displayNumber();
         }
         if ($this->number === null && ! $this->legacy_whmcs_invoice_id) {
@@ -275,6 +275,13 @@ class Invoice extends Model
         return $rows;
     }
 
+    /** Part of it was paid before (a WHMCS invoice with a part payment): only balance() is still asked. */
+    public function partlyPaid(): bool
+    {
+        return $this->status === 'unpaid' && (float) $this->payments->where('status', 'captured')->sum('amount') > 0;
+    }
+
+    /** What is still to pay. Every gateway charges this, never the total. */
     public function balance(): float
     {
         return $this->wasPaid() ? 0.0 : max(0.0, round((float) $this->total - (float) $this->payments->where('status', 'captured')->sum('amount'), 2));

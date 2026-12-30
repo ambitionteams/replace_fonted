@@ -236,14 +236,22 @@ class InvoiceController extends Controller
             'method' => ['required', Rule::in(['bank', 'upi', 'cheque', 'cash'])],
             'reference' => ['required', 'string', 'max:80'],
         ]);
-        if ($used = \App\Support\TransactionIds::usedBy($data['reference'])) {
-            return back()->withErrors(['reference' => "This transaction ID is {$used}. One payment can be used only once."])->withInput();
-        }
-        $billing->markPaid($invoice, 'manual', 'manual-'.$invoice->id.'-'.$data['reference'], (float) $invoice->total, $invoice->currency,
-            null, ['method' => $data['method'], 'reference' => $data['reference'], 'recorded_by' => $request->user()->id]);
+        \App\Support\TransactionIds::once($data['reference'], fn () => $billing->markPaid($invoice, 'manual', 'manual-'.$invoice->id.'-'.$data['reference'], $invoice->balance(), $invoice->currency,
+            null, ['method' => $data['method'], 'reference' => $data['reference'], 'recorded_by' => $request->user()->id]));
         Audit::log('invoice.marked_paid', $invoice, $data);
 
         return back()->with('status', 'Payment recorded. The invoice is paid and its services are being activated.');
+    }
+
+    /** Staff sent a payment back that came for a closed invoice (refund done at the gateway or bank): takes it off the to-do list. */
+    public function refundDone(Request $request, Invoice $invoice, \App\Models\Payment $payment): RedirectResponse
+    {
+        abort_unless($payment->invoice_id === $invoice->id && $payment->status === 'refund_due', 404);
+        $data = $request->validateWithBag('refundDone', ['reference' => ['required', 'string', 'max:80']], ['reference.required' => 'Enter the refund ID or UTR.']);
+        $payment->update(['status' => 'refunded', 'payload' => ($payment->payload ?? []) + ['refund_reference' => $data['reference'], 'refunded_by' => $request->user()->id]]);
+        Audit::log('payment.refunded', $invoice, ['transaction' => $payment->reference(), 'refund' => $data['reference'], 'amount' => (float) $payment->amount, 'currency' => $payment->currency]);
+
+        return back()->with('status', 'Noted: this payment was sent back to the client.');
     }
 
     public function cancel(Invoice $invoice): RedirectResponse
@@ -271,7 +279,9 @@ class InvoiceController extends Controller
 
         return Invoice::with('user')
             ->when($status === 'overdue', fn ($query) => $query->where('status', 'unpaid')->whereDate('due_at', '<', today()))
-            ->when($status && $status !== 'overdue', fn ($query) => $query->where('status', $status))
+            // Money that arrived for an invoice already paid or cancelled: it goes back to the client.
+            ->when($status === 'refund_due', fn ($query) => $query->whereHas('payments', fn ($p) => $p->where('status', 'refund_due')))
+            ->when($status && ! in_array($status, ['overdue', 'refund_due'], true), fn ($query) => $query->where('status', $status))
             // Search box: invoice number or ID, transaction ID of its payment, client email or name, or a line item (domain name, plan) like WHMCS.
             ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('number', 'like', "%{$q}%")->orWhere('id', Invoice::idFromNumber($q) ?? -1)->orPaidWith($q)
                 ->orWhere('legacy_whmcs_invoice_id', ctype_digit($q) ? (int) $q : -1)

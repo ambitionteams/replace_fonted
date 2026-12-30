@@ -26,7 +26,7 @@ class TransactionController extends Controller
     // WHMCS credit balances carried over at import are not payments: listed only when asked for ("opening"), totalled on /admin/wallet.
     public const KINDS = ['' => 'All payments', 'invoice' => 'Invoice payments', 'wallet' => 'Wallet top-ups & adjustments', 'opening' => 'WHMCS opening balances (not payments)'];
 
-    public const STATUSES = ['' => 'Paid & failed', 'captured' => 'Paid', 'failed' => 'Failed', 'created' => 'Started, not paid'];
+    public const STATUSES = ['' => 'All but not paid', 'captured' => 'Paid', 'refund_due' => 'To refund', 'refunded' => 'Refunded', 'failed' => 'Failed', 'created' => 'Started, not paid'];
 
     public function index(Request $request): View
     {
@@ -101,7 +101,7 @@ class TransactionController extends Controller
 
         $payments = DB::table('payments')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
             ->selectRaw("'invoice' as kind, payments.id as row_id, payments.created_at, invoices.user_id, payments.invoice_id, payments.gateway as method, payments.gateway_payment_id as reference, payments.amount, payments.currency, payments.status, 'in' as direction, NULL as staff_id, NULL as note, NULL as source")
-            ->when($status !== '', fn ($w) => $w->where('payments.status', $status), fn ($w) => $w->whereIn('payments.status', ['captured', 'failed']))
+            ->when($status !== '', fn ($w) => $w->where('payments.status', $status), fn ($w) => $w->whereIn('payments.status', ['captured', 'refund_due', 'refunded', 'failed']))
             ->when($q !== '', fn ($w) => $w->where(fn ($x) => $x->where('payments.gateway_payment_id', 'like', $like)
                 ->orWhere('payments.gateway_order_id', 'like', $like)
                 ->orWhere(fn ($w) => $w->where('payments.gateway', 'whmcs')->where('payments.payload', 'like', $like)) // WHMCS transaction id
@@ -188,7 +188,7 @@ class TransactionController extends Controller
                     $r->by_label = 'Paid in WHMCS';
                 }
                 $r->staff = isset($data['recorded_by']) ? ($users[$data['recorded_by']] ?? null) : null;
-                $r->status_label = ['captured' => 'Paid', 'failed' => 'Failed', 'created' => 'Not paid'][$r->status] ?? ucfirst((string) $r->status);
+                $r->status_label = ['captured' => 'Paid', 'refund_due' => 'To refund', 'refunded' => 'Refunded', 'failed' => 'Failed', 'created' => 'Not paid'][$r->status] ?? ucfirst((string) $r->status);
             } else {
                 $r->method_label = (WalletTransaction::SOURCES[$r->source] ?? ucfirst((string) $r->source))
                     .($r->method ? ': '.(WalletTransaction::METHODS[$r->method] ?? $r->method) : '');

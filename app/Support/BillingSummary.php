@@ -37,7 +37,7 @@ final class BillingSummary
             ->with('invoice:id,status')->oldest('id')->first();
 
         return [
-            'registered' => $isService ? ($record->created_at) : ($record->registered_at ?? $record->created_at),
+            'registered' => $isService ? $record->created_at?->timezone('Asia/Kolkata') : ($record->registered_at ?? $record->created_at),
             'first_payment' => $record->first_payment_amount !== null ? (float) $record->first_payment_amount : null,
             'recurring' => (float) $record->recurring_amount,
             'currency' => $record->currency,

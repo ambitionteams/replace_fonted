@@ -83,7 +83,7 @@ class EmailTemplateController extends Controller
         EmailLog::create([
             'user_id' => $staff->id,
             'to_email' => strtolower($staff->email),
-            'subject' => '[Test] '.$rendered['subject'],
+            'subject' => mb_substr('[Test] '.$rendered['subject'], 0, 255),
             'body' => $rendered['body'],
             'mailable' => 'TemplateTest:'.$slug,
             'status' => 'queued',

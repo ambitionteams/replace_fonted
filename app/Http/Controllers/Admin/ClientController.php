@@ -9,6 +9,7 @@ use App\Models\PromoCode;
 use App\Models\User;
 use App\Support\AdminTable;
 use App\Support\Audit;
+use App\Support\StaffAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -178,7 +179,7 @@ class ClientController extends Controller
         $skipped = 0;
 
         foreach ($users as $client) {
-            if ($client->is($request->user())) {
+            if ($client->is($request->user()) || ! StaffAccess::mayChange($request->user(), $client)) {
                 $skipped++;
                 continue;
             }
@@ -201,7 +202,7 @@ class ClientController extends Controller
 
         $msg = "Updated {$updated} ".str('account')->plural($updated)." to {$targetStatus}.";
         if ($skipped > 0) {
-            $msg .= " {$skipped} skipped (self or last active administrator protected).";
+            $msg .= " {$skipped} skipped (your own account, staff accounts and the last administrator are protected).";
         }
 
         return back()->with($updated > 0 ? 'status' : 'error', $msg);
@@ -298,6 +299,10 @@ class ClientController extends Controller
         if ($user->is($request->user()) && ($data['role'] !== $user->role || $data['status'] !== 'active')) {
             return back()->with('error', 'You cannot change your own access here.');
         }
+        abort_unless(StaffAccess::mayChange($request->user(), $user), 403, 'Only an Administrator can change a staff account.');
+        if (StaffAccess::needsAdministrator($request->user(), $user, $data['role'] === 'admin')) {
+            return back()->with('error', StaffAccess::ADMIN_ONLY);
+        }
         if ($user->isAdministrator() && ($data['role'] !== 'admin' || $data['status'] !== 'active') && User::activeAdministrators()->count() <= 1) {
             return back()->with('error', 'At least one active administrator must remain.');
         }
@@ -313,7 +318,7 @@ class ClientController extends Controller
      */
     public function email(Request $request, User $user): RedirectResponse
     {
-        abort_if($user->isStaff() && ! $request->user()->hasPermission('staff.manage'), 403, 'Your role cannot change a staff email.');
+        abort_unless(StaffAccess::mayChange($request->user(), $user), 403, 'Only an Administrator can change a staff account.');
         $data = $request->validateWithBag('clientEmail', [
             'email' => ['required', 'string', 'email', 'max:190', Rule::unique('users', 'email')->ignore($user->id)],
             'reason' => ['required', 'string', 'max:300'],
@@ -343,7 +348,7 @@ class ClientController extends Controller
     /** Switch a client's email two-step sign-in on or off (e.g. the client lost access to the mailbox). */
     public function twoFactor(Request $request, User $user, \App\Services\Auth\TwoFactor $twoFactor): RedirectResponse
     {
-        abort_if($user->isStaff() && ! $request->user()->hasPermission('staff.manage'), 403, 'Your role cannot change staff sign-in.');
+        abort_unless(StaffAccess::mayChange($request->user(), $user), 403, 'Only an Administrator can change a staff account.');
         $data = $request->validate(['enabled' => ['required', 'boolean'], 'reason' => ['nullable', 'string', 'max:300']]);
         $on = (bool) $data['enabled'];
         $user->forceFill(['email_two_factor_at' => $on ? ($user->email_two_factor_at ?? now()) : null])->save();

@@ -14,6 +14,7 @@
     $error = $errors->getBag($bag)->first($key);
     $described = $error ? $id.'-error' : ($hint ? $id.'-hint' : null);
     $current = $type === 'password' ? null : old($key, $value);
+    $current = is_array($current) ? (is_array($value) ? null : $value) : $current; // a tampered form sent a list: show the saved value
     // An aria-describedby from the page (e.g. the password rules) is kept next to our own hint or error.
     $described = trim($attributes->get('aria-describedby', '').' '.$described) ?: null;
     $control = $attributes->except(['class', 'aria-describedby'])->merge(array_filter([

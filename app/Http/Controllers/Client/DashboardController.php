@@ -30,7 +30,7 @@ class DashboardController extends Controller
                 'awaiting' => $user->tickets()->where('status', 'answered')->count(),
             ],
             // Never summed across currencies.
-            'unpaidTotals' => $unpaid->groupBy('currency')->map(fn ($g) => round((float) $g->sum('total'), 2)),
+            'unpaidTotals' => $unpaid->groupBy('currency')->map(fn ($g) => round((float) $g->sum(fn ($i) => $i->balance()), 2)),
             'billingCurrency' => $billing->currencyFor($user),
             'services' => $user->services()->with('server', 'vpsNode')->whereIn('status', ['active', 'suspended', 'pending'])
                 ->orderByRaw("case status when 'active' then 0 when 'suspended' then 1 else 2 end")->latest()->take(6)->get(),

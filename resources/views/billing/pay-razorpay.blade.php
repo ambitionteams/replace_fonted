@@ -10,7 +10,7 @@
     <div data-razorpay="{{ json_encode($options, JSON_UNESCAPED_SLASHES) }}" data-callback-form="#rzp-callback">
         <div class="mt-6 rounded-xl border border-line-sky bg-cloud px-5 py-4">
             <p class="text-sm">{{ $invoice->displayNumber() }}</p>
-            <p class="mt-1 font-display text-3xl font-bold tracking-tight text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></p>
+            <p class="mt-1 font-display text-3xl font-bold tracking-tight text-ink"><x-money :amount="$invoice->balance()" :currency="$invoice->currency" /></p>
         </div>
         <x-ui.button type="button" variant="primary" size="lg" icon="shield-check" class="mt-6 w-full" data-razorpay-open>Open payment window</x-ui.button>
         <x-payment-badges class="mt-5 justify-center" />

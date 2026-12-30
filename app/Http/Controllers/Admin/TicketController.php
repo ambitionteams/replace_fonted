@@ -70,7 +70,7 @@ class TicketController extends Controller
             'service_id' => ['nullable', 'integer', Rule::exists('services', 'id')->where('user_id', (int) $request->input('user_id'))],
             'priority' => ['required', Rule::in(array_keys(TicketService::PRIORITIES))],
             'subject' => ['required', 'string', 'max:150'],
-            'body' => ['required', 'string', 'max:20000'],
+            'body' => ['required', 'string', 'max:16000'],
             'status' => ['required', Rule::in(['answered', 'open', 'closed'])],
             'send_email' => ['boolean'],
         ] + TicketService::attachmentRules(), [], ['body' => 'message', 'service_id' => 'service', 'attachments.*' => 'attachment']);
@@ -104,7 +104,7 @@ Ticket $ticket): View
     public function reply(Request $request, Ticket $ticket, TicketService $tickets): RedirectResponse
     {
         $data = $request->validate([
-            'body' => ['required', 'string', 'max:20000'],
+            'body' => ['required', 'string', 'max:16000'],
             'status' => ['required', Rule::in(['answered', 'open', 'closed'])],
         ] + TicketService::attachmentRules(), [], ['attachments.*' => 'attachment']);
 

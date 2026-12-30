@@ -416,4 +416,15 @@ class OrdersTest extends BillingTestCase
         $log = AuditLog::where('action', 'service.billing_updated')->firstOrFail();
         $this->assertSame('2027-03-01', $log->meta['after']['next_due_at']);
     }
+
+    public function test_a_used_transaction_id_cannot_pay_a_new_order(): void
+    {
+        $client = User::factory()->billedIn()->create();
+        $order = fn (string $domain, string $reference) => $this->actingAs($this->admin())->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'paid', 'method' => 'bank', 'reference' => $reference,
+            'products' => [['slug' => 'shared-plus', 'cycle' => 'annually', 'domain' => $domain]]]);
+        $order('one.in', 'UTR 4455 66')->assertSessionHasNoErrors();
+        $order('two.in', 'utr445566')->assertSessionHasErrors('reference');
+
+        $this->assertSame(1, Order::count()); // no half order is left behind
+    }
 }

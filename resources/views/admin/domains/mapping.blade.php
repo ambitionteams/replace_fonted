@@ -64,7 +64,7 @@
             <td class="whitespace-nowrap text-sm">{{ $domain->registrar?->accountLabel() ?? 'Not set' }}</td>
             <td>
                 @if ($isMapped)
-                    <x-ui.badge variant="success" dot>Mapped</x-ui.badge><span class="mt-0.5 block text-xs">{{ $domain->mapped_at->format('j M Y') }}</span>
+                    <x-ui.badge variant="success" dot>Mapped</x-ui.badge><span class="mt-0.5 block text-xs">{{ $domain->mapped_at->timezone('Asia/Kolkata')->format('j M Y') }}</span>
                 @else
                     <x-ui.badge variant="warning" dot>Not mapped</x-ui.badge>
                 @endif

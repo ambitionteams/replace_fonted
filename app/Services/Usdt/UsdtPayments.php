@@ -48,16 +48,16 @@ class UsdtPayments
 
     public function forInvoice(Invoice $invoice, string $network): UsdtPayment
     {
-        $same = UsdtPayment::where(['invoice_id' => $invoice->id, 'network' => $network, 'status' => 'waiting', 'credit_amount' => $invoice->total, 'credit_currency' => $invoice->currency])
+        $same = UsdtPayment::where(['invoice_id' => $invoice->id, 'network' => $network, 'status' => 'waiting', 'credit_amount' => $invoice->balance(), 'credit_currency' => $invoice->currency])
             ->where('address', $this->settings->addresses()[$network] ?? '')->where('expires_at', '>', now()->addMinutes(10))->first();
 
-        return $same ?? $this->open($invoice->user, $network, $this->usdtFor($invoice), (float) $invoice->total, $invoice->currency, $invoice);
+        return $same ?? $this->open($invoice->user, $network, $this->usdtFor($invoice), $invoice->balance(), $invoice->currency, $invoice);
     }
 
     /** What an invoice costs in USDT, rounded up to the cent. */
     public function usdtFor(Invoice $invoice): float
     {
-        return ceil(round($this->convert((float) $invoice->total, $invoice->currency, 'USD', 6) * 100, 4)) / 100;
+        return ceil(round($this->convert($invoice->balance(), $invoice->currency, 'USD', 6) * 100, 4)) / 100;
     }
 
     public function convert(float $amount, string $from, string $to, int $decimals = 2): float
@@ -247,7 +247,7 @@ class UsdtPayments
             $payment->update(['status' => 'confirmed', 'open_key' => null, 'tx_hash' => $transfer->tx_hash, 'received' => $transfer->amount, 'confirmed_at' => now(), 'staff_id' => $staff?->id]);
 
             $invoice = $payment->invoice_id ? Invoice::lockForUpdate()->find($payment->invoice_id) : null;
-            if ($exact && $invoice?->status === 'unpaid' && $invoice->currency === $payment->credit_currency && abs((float) $invoice->total - $credit) < 0.005) {
+            if ($exact && $invoice?->status === 'unpaid' && $invoice->currency === $payment->credit_currency && abs($invoice->balance() - $credit) < 0.005) {
                 $this->billing->markPaid($invoice, 'usdt', $transfer->tx_hash, $credit, $payment->credit_currency, null,
                     ['network' => $payment->network, 'usdt' => (string) $transfer->amount, 'from' => $transfer->from_address]);
                 $target = 'invoice '.$invoice->fresh()->displayNumber();

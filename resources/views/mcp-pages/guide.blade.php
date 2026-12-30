@@ -49,7 +49,7 @@
             @endif
 
             <h2 class="mt-10 font-display text-2xl font-semibold text-ink">{{ $guide['title'] }}: step by step</h2>
-            <ol class="mt-6 grid gap-5" role="list">
+            <ol class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-5" role="list">
                 @foreach ($guide['steps'] as $i => $step)
                     <li id="step-{{ $i + 1 }}" class="flex scroll-mt-24 gap-4">
                         <span class="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-br from-cobalt to-indigo font-display font-bold text-paper shadow-xs">{{ $i + 1 }}</span>

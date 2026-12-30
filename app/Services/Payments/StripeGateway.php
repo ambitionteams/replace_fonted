@@ -61,7 +61,7 @@ class StripeGateway implements PaymentGateway
                     'quantity' => 1,
                     'price_data' => [
                         'currency' => strtolower($invoice->currency),
-                        'unit_amount' => RazorpayGateway::minor($invoice->total),
+                        'unit_amount' => RazorpayGateway::minor($invoice->balance()),
                         'product_data' => ['name' => config('ambition.brand').' '.$invoice->displayNumber()],
                     ],
                 ]],
@@ -69,7 +69,7 @@ class StripeGateway implements PaymentGateway
 
         Payment::create([
             'invoice_id' => $invoice->id, 'gateway' => $this->key(), 'gateway_order_id' => $session['id'],
-            'currency' => $invoice->currency, 'amount' => $invoice->total, 'status' => 'created',
+            'currency' => $invoice->currency, 'amount' => $invoice->balance(), 'status' => 'created',
         ]);
 
         return redirect()->away($session['url']);

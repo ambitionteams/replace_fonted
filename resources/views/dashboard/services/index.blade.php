@@ -45,7 +45,7 @@
                             <p class="text-ink-soft">Renews</p>
                             <p class="font-semibold text-ink">{{ $service->next_due_at->format('j M Y') }}</p>
                         @else
-                            <p class="text-ink-soft">Activates when paid</p>
+                            <p class="text-ink-soft">{{ $service->status !== 'pending' ? '–' : ($service->openInvoice('new_service') ? 'Activates when paid' : 'Being set up') }}</p>
                         @endif
                     </div>
                     <div class="flex gap-2">

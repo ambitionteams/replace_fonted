@@ -27,7 +27,7 @@ Unpaid services are suspended {{ $suspendWhen }}.
 - {{ $item->publicDescription() }}
 @endforeach
 
-Amount due: {{ app(\App\Services\Pricing\PricingService::class)->format((float) $invoice->total, $invoice->currency, 2) }}
+Amount due: {{ app(\App\Services\Pricing\PricingService::class)->format($invoice->balance(), $invoice->currency, 2) }}
 Due date: {{ $due }}
 
 To pay online (UPI, cards, net banking or wallet), log in to your {{ config('ambition.brand') }} client area and open Invoices.

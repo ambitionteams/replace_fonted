@@ -54,8 +54,10 @@ class ProcessOverdue extends Command
             foreach ($overdue->lazyById(200) as $invoice) {
                 $days = (int) $invoice->due_at->copy()->startOfDay()->diffInDays(today());
 
-                if ($invoice->items->every(fn ($i) => in_array($i->kind, ['new_service', 'new_domain'], true))) {
-                    if ($days >= 1 && ! $dry && $this->notifyClient($invoice, false)) {
+                // A new order nobody paid (a promo code adds a discount line). An imported invoice without lines is not one.
+                if ($invoice->items->contains(fn ($i) => in_array($i->kind, ['new_service', 'new_domain'], true))
+                    && $invoice->items->every(fn ($i) => in_array($i->kind, ['new_service', 'new_domain', 'discount'], true))) {
+                    if ($days >= 1 && $this->notifyClient($invoice, false, $dry)) {
                         $n['reminded']++;
                     }
                     if ($days >= $cfg['cancel_unpaid_new_after_days']) {
@@ -73,7 +75,7 @@ class ProcessOverdue extends Command
                 }
 
                 if (! $invoice->isRenewal()) {
-                    if ($days >= 1 && ! $dry && $this->notifyClient($invoice, false)) {
+                    if ($days >= 1 && $this->notifyClient($invoice, false, $dry)) {
                         $n['reminded']++;
                     }
 
@@ -136,8 +138,11 @@ class ProcessOverdue extends Command
     }
 
     /** The client's overdue notice, once per invoice. */
-    private function notifyClient(Invoice $invoice, bool $suspended): bool
+    private function notifyClient(Invoice $invoice, bool $suspended, bool $dry = false): bool
     {
+        if ($dry) {
+            return $invoice->overdue_notified_at === null;
+        }
         if (! Invoice::whereKey($invoice->id)->whereNull('overdue_notified_at')->update(['overdue_notified_at' => now()])) {
             return false;
         }

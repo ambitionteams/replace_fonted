@@ -127,15 +127,30 @@ class Order extends Model
             : $this->invoices()->billable()->oldest('id')->first();
     }
 
-    /** paid / unpaid / cancelled, from the first invoice. */
+    /** An order cancelled before anything was paid gives its promo code use back; set back to pending, it takes it again. */
+    protected static function booted(): void
+    {
+        static::updated(function (self $order) {
+            $dead = fn (?string $status) => in_array($status, ['cancelled', 'fraud'], true);
+            if (! $order->promo_code_id || $dead($order->getOriginal('status')) === $dead($order->status)
+                || $order->invoices()->billable()->whereIn('status', ['paid', 'partially_refunded', 'refunded'])->exists()) {
+                return;
+            }
+            $dead($order->status)
+                ? PromoCode::whereKey($order->promo_code_id)->where('used_count', '>', 0)->decrement('used_count')
+                : PromoCode::whereKey($order->promo_code_id)->increment('used_count');
+        });
+    }
+
     /** Nothing was paid yet, or something still is not: such an order cannot be accepted (owner 2026-12-25). */
     public function awaitsPayment(): bool
     {
         $invoices = $this->invoices()->billable()->pluck('status');
 
-        return $invoices->contains('unpaid') || ($invoices->isNotEmpty() && ! $invoices->contains('paid'));
+        return $invoices->contains('unpaid') || ($invoices->isNotEmpty() && $invoices->intersect(['paid', 'partially_refunded'])->isEmpty());
     }
 
+    /** paid / unpaid / cancelled, from the first invoice. */
     public function paymentStatus(): string
     {
         return $this->firstInvoice()?->status ?? ($this->status === 'paid' ? 'paid' : 'unpaid');

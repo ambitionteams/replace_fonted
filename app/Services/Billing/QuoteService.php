@@ -90,11 +90,10 @@ class QuoteService
 
         $brand = (string) config('ambition.brand', 'AmbitionHost');
         $subj = "Quote {$quote->number}: {$quote->subject} | {$brand}";
-        $body = "Hi {$quote->user->name},\n\n"
+        $body = "Dear {$quote->user->name},\n\n"
             ."We have prepared quote {$quote->number} ({$quote->subject}) for {$quote->currency} ".number_format((float) $quote->total, 2).".\n"
             ."Valid until: ".$quote->valid_until->format('j M Y')."\n\n"
-            ."Review and accept this quote in your client area:\n"
-            .route('dashboard.quotes.show', $quote)."\n\n"
+            ."To review and accept it, log in to your client area and open Quotes.\n\n"
             ."Regards,\n{$brand}";
 
         Mail::to($quote->user->email)->send(new MassMailMessage($subj, $body, $staff->id, 'QuoteSent'));

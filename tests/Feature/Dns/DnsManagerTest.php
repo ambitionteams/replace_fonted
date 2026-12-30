@@ -5,6 +5,7 @@ namespace Tests\Feature\Dns;
 use App\Models\AuditLog;
 use App\Models\DnsProvider;
 use App\Models\Domain;
+use App\Models\Registrar;
 use App\Models\User;
 use App\Services\Dns\NsLookup;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -39,6 +40,9 @@ class DnsManagerTest extends BillingTestCase
         $records = [];
         $id = 0;
         Http::fake(function (HttpRequest $r) use (&$records, &$id) {
+            if (str_contains($r->url(), 'namecheap.com')) {
+                return null; // answered by the test itself
+            }
             $path = parse_url($r->url(), PHP_URL_PATH);
             $ok = fn ($result, array $extra = []) => Http::response(['success' => true, 'result' => $result] + $extra);
 
@@ -446,5 +450,80 @@ class DnsManagerTest extends BillingTestCase
         $this->assertStringContainsString("www\t3600\tIN\tA\t203.0.113.20", $shell->files['myshop.in']);
         $this->delete(route('dashboard.domains.dns.destroy', [$domain, $record]))->assertSessionHas('status');
         $this->assertStringNotContainsString('203.0.113.20', $shell->files['myshop.in']);
+    }
+
+    /** QA 2026-12-30: "Nameservers set" only when a registrar really took the change. */
+    public function test_point_says_what_really_happened_at_the_registrar(): void
+    {
+        $domain = $this->domain();
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->post(route('admin.dns.point', $domain))->assertSessionHas('warning', fn ($m) => str_contains($m, 'no active registrar account'))->assertSessionMissing('status');
+        $this->assertFalse(AuditLog::where('action', 'dns.nameservers_pointed')->sole()->meta['at_registrar']);
+
+        $domain->update(['registrar_id' => Registrar::create(['module' => 'bigrock', 'name' => 'BigRock', 'credentials' => [], 'is_active' => true])->id]);
+        $this->flushSession();
+        $this->post(route('admin.dns.point', $domain->fresh()))->assertSessionHas('warning', fn ($m) => str_contains($m, 'done by hand'))->assertSessionMissing('status');
+        $this->assertStringContainsString('Set nameservers to', $domain->fresh()->manual_task);
+
+        $api = Registrar::create(['module' => 'namecheap', 'name' => 'NC', 'credentials' => ['api_user' => 'u', 'api_key' => 'k', 'username' => 'u', 'client_ip' => '203.0.113.5'], 'is_active' => true]);
+        $domain->fresh()->update(['registrar_id' => $api->id]);
+        Http::fakeSequence()->push('<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse><DomainDNSSetCustomResult Domain="myshop.in" Updated="true"/></CommandResponse></ApiResponse>')->push('down', 500);
+        $this->flushSession();
+        $this->post(route('admin.dns.point', $domain->fresh()))->assertSessionHas('status', fn ($m) => str_contains($m, 'Nameservers set to'));
+        $this->flushSession();
+        $this->post(route('admin.dns.point', $domain->fresh()))->assertSessionHas('error')->assertSessionMissing('status');
+    }
+
+    public function test_importing_an_empty_zone_keeps_our_records(): void
+    {
+        $domain = $this->domain();
+        $domain->update(['dns_provider_id' => $this->cloudflare()->id, 'dns_zone_id' => 'zone-1']);
+        $domain->dnsRecords()->create(['type' => 'A', 'name' => 'www', 'content' => '192.0.2.1', 'ttl' => 3600]);
+        Http::fake(['*' => Http::response(['success' => true, 'result' => [], 'result_info' => ['total_pages' => 1]])]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.dns.import', $domain))->assertSessionHas('error');
+        $this->assertSame('192.0.2.1', $domain->dnsRecords()->sole()->content);
+    }
+
+    /** The same truth on the other pages: the staff domain page, "create the zone" and the client's own page. */
+    public function test_no_page_says_the_nameservers_changed_without_a_registrar_api(): void
+    {
+        $this->fakeCloudflare();
+        $this->cloudflare();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $domain = $this->domain();
+        $staff = ['action' => 'nameservers', 'ns' => 'ns1.one.example, ns2.one.example'];
+        $this->actingAs($admin)->post(route('admin.domains.action', $domain), $staff)
+            ->assertSessionHas('warning', fn ($m) => str_contains($m, 'Not changed at the registrar yet'))->assertSessionMissing('status');
+        $this->assertStringContainsString('set nameservers to ns1.one.example, ns2.one.example', $domain->fresh()->manual_task); // staff really have a task
+
+        $this->post(route('admin.dns.enable', $domain), ['provider' => DnsProvider::sole()->id])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'DNS zone created') && str_contains($m, 'Not changed at the registrar yet') && ! str_contains($m, 'Nameservers set to'));
+
+        $mine = $this->domain();
+        $mine->update(['name' => 'second-shop.in']);
+        $this->actingAs($mine->user)->post(route('dashboard.domains.dns.enable', $mine))
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'They reach the registry within a few hours') && ! str_contains($m, 'registrar'));
+        $this->assertStringContainsString('set nameservers to ada.ns.cloudflare.com', $mine->fresh()->manual_task);
+    }
+
+    public function test_the_staff_page_and_a_new_zone_name_the_result_of_the_registrar_api(): void
+    {
+        $domain = $this->domain();
+        $api = Registrar::create(['module' => 'namecheap', 'name' => 'NC', 'credentials' => ['api_user' => 'u', 'api_key' => 'k', 'username' => 'u', 'client_ip' => '203.0.113.5'], 'is_active' => true]);
+        $domain->update(['registrar_id' => $api->id]);
+        $up = true;
+        Http::fake(['*namecheap.com*' => function () use (&$up) {
+            return $up ? Http::response('<?xml version="1.0"?><ApiResponse Status="OK"><Errors/><CommandResponse><DomainDNSSetCustomResult Domain="myshop.in" Updated="true"/></CommandResponse></ApiResponse>') : Http::response('down', 500);
+        }]);
+        $this->fakeCloudflare();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.domains.action', $domain), ['action' => 'nameservers', 'ns' => 'ns1.one.example, ns2.one.example'])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'Nameservers set to ns1.one.example'))->assertSessionMissing('warning');
+        $this->assertNull($domain->fresh()->manual_task);
+
+        // The zone is made but the registrar refuses: the message says so instead of keeping quiet.
+        $up = false;
+        $this->flushSession();
+        $this->post(route('admin.dns.enable', $domain), ['provider' => $this->cloudflare()->id])->assertSessionHas('status', fn ($m) => str_contains($m, 'did not accept the change'));
+        $this->assertSame(['ns1.one.example', 'ns2.one.example'], $domain->fresh()->nameservers);
     }
 }

@@ -8,6 +8,7 @@ use App\Support\Audit;
 use App\Support\PasswordRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /** Profile, billing address (used on future invoices only) and password. */
@@ -41,6 +42,7 @@ class AccountController extends Controller
             'password' => ['required', 'confirmed', PasswordRules::account()],
         ]);
         $request->user()->update(['password' => $data['password']]);
+        Auth::logoutOtherDevices($data['password']); // renews this browser's "remember me"; all other sessions end (AuthenticateSession)
 
         return back()->with('status', 'Password changed.');
     }

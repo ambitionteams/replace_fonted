@@ -4,7 +4,7 @@
 @endphp
 Dear {{ $name }},
 
-This is a payment receipt for invoice {{ $invoice->displayNumber() }}, paid on {{ ($invoice->paid_at ?? now())->format('l, j F Y') }}.
+This is a payment receipt for invoice {{ $invoice->displayNumber() }}, paid on {{ ($invoice->paid_at ?? now())->timezone('Asia/Kolkata')->format('l, j F Y') }}.
 
 @foreach ($lines as [$text, $amount])
 {{ $text }} | {{ $money($amount) }}

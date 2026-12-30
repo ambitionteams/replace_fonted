@@ -139,11 +139,11 @@ class DomainController extends Controller
         $request->merge(['name' => strtolower(trim((string) $request->input('name', $domain->name)))]);
         $data = $request->validate([
             // Owner 2026-12-18: like WHMCS, staff can correct the name (e.g. the client's choice was taken and swapped for another).
-            'name' => ['required', 'string', 'max:253', 'regex:/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', Rule::unique('domains', 'name')->ignore($domain->id)],
+            'name' => ['required', 'string', 'max:253', 'regex:/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,32}$/', Rule::unique('domains', 'name')->ignore($domain->id)],
             'registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
             'status' => ['required', Rule::in(['active', 'pending', 'pending_transfer', 'expired', 'cancelled'])],
-            'registered_at' => ['nullable', 'date'],
-            'expires_at' => ['nullable', 'date'],
+            'registered_at' => ['nullable', 'date', 'after:1980-01-01', 'before:2038-01-01'], // the column holds dates up to January 2038
+            'expires_at' => ['nullable', 'date', 'after:1980-01-01', 'before:2038-01-01'],
             'first_payment_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
             'recurring_amount' => ['required', 'numeric', 'min:0', 'max:9999999.99'],
             'registrar_lock' => ['nullable', 'boolean'],
@@ -206,7 +206,7 @@ class DomainController extends Controller
                 'epp_sent', 'nameservers', 'toggle_lock', 'check_ns',
             ])],
             'registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
-            'expires_at' => ['required_if:action,expiry', 'required_if:action,mark_active', 'nullable', 'date'],
+            'expires_at' => ['required_if:action,expiry', 'required_if:action,mark_active', 'nullable', 'date', 'after:1980-01-01', 'before:2038-01-01'],
             'ns' => ['nullable', 'string', 'max:1100'],
             'ns_list' => ['nullable', 'array', 'max:4'],
             'ns_list.*' => ['nullable', 'string', 'max:253'],
@@ -243,6 +243,12 @@ class DomainController extends Controller
         };
         Audit::log('domain.admin_'.$data['action'], $domain, ['ok' => $ok]);
 
+        if ($ok && $data['action'] === 'nameservers') {
+            [$changed, $message] = $ops->nameserverResult($domain, $ns);
+
+            return back()->with($changed ? 'status' : 'warning', "{$domain->name}: {$message}");
+        }
+
         $done = [
             'sync' => 'synced from the registrar',
             'mark_active' => 'marked active',
@@ -251,7 +257,6 @@ class DomainController extends Controller
             'api_purchase' => 'placed at the registrar. '.$message,
             'expiry' => 'expiry date saved',
             'epp_sent' => 'EPP code request closed',
-            'nameservers' => 'nameservers saved',
             'toggle_lock' => 'registrar lock turned '.($domain->fresh()->registrar_lock ? 'on' : 'off'),
             'check_ns' => (string) $message,
         ][$data['action']];

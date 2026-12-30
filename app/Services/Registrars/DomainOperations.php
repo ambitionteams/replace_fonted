@@ -10,6 +10,9 @@ use App\Services\Brand\BrandService;
 use App\Services\Notify\DomainTeamAlerts;
 use App\Support\Audit;
 use Carbon\CarbonInterface;
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -184,7 +187,7 @@ class DomainOperations
 
         return $domain->pending_action === null
             ? [true, ($domain->status === 'active' ? 'Done at '.$registrar->label().'. ' : '').'Expires '.$domain->expires_at?->format('j M Y').'.']
-            : [false, 'The registrar refused: '.preg_replace('/^\S+ \S+ auto \w+: /', '', (string) $domain->sync_error)];
+            : [false, blank($domain->sync_error) ? 'It is being placed at the registrar right now. Look again in a minute.' : 'The registrar refused: '.preg_replace('/^\S+ \S+ auto \w+: /', '', (string) $domain->sync_error)];
     }
 
     /** The API registrar a paid domain can be placed at from the admin (null = no API: staff do it by hand). */
@@ -195,7 +198,33 @@ class DomainOperations
         return $registrar && ! $registrar->isManual() ? $registrar : null;
     }
 
+    /**
+     * One purchase at a time per domain: Accept, "Renew now" and the queue may ask at the same moment, and the registrar
+     * would charge each order. Whoever waited looks again: done or refused meanwhile = not ordered a second time.
+     *
+     * @param  Closure(): array  $buy
+     */
+    private function buyOnce(Domain $domain, string $action, Closure $buy): array
+    {
+        $before = [$domain->pending_action, $domain->sync_error];
+        try {
+            return Cache::lock('buy-domain:'.$domain->id, 180)->block(45, function () use ($domain, $action, $buy, $before) {
+                $domain->refresh();
+
+                return [$domain->pending_action, $domain->sync_error] === $before ? $buy()
+                    : [true, $domain->pending_action === null ? null : self::PENDING_MESSAGES[$action]];
+            });
+        } catch (LockTimeoutException) {
+            return [true, self::PENDING_MESSAGES[$action]];
+        }
+    }
+
     private function autoRegister(Domain $domain, Registrar $registrar, bool $alert = true): array
+    {
+        return $this->buyOnce($domain, 'register', fn () => $this->registerNow($domain, $registrar, $alert));
+    }
+
+    private function registerNow(Domain $domain, Registrar $registrar, bool $alert): array
     {
         $years = max(1, (int) ($domain->pending_years ?: 1));
         $nameservers = $domain->expectedNameservers();
@@ -226,6 +255,11 @@ class DomainOperations
     }
 
     private function autoRenew(Domain $domain, Registrar $registrar, bool $alert = true): array
+    {
+        return $this->buyOnce($domain, 'renew', fn () => $this->renewNow($domain, $registrar, $alert));
+    }
+
+    private function renewNow(Domain $domain, Registrar $registrar, bool $alert): array
     {
         $years = max(1, (int) ($domain->pending_years ?: 1));
         try {
@@ -336,8 +370,32 @@ class DomainOperations
 
     public function setNameservers(Domain $domain, array $nameservers): array
     {
+        if (! $this->registrarFor($domain)) {
+            $this->raiseManualTask($domain, 'No registrar account here: set nameservers to '.implode(', ', $nameservers));
+        }
+
         return $this->run($domain, 'nameservers', fn (RegistrarDriver $d) => $d->setNameservers($domain, $nameservers),
             manualTask: 'Set nameservers to '.implode(', ', $nameservers));
+    }
+
+    /**
+     * What to say after setNameservers() went well: only a registrar API changes them at once, everything else is saved
+     * here with a task for staff (QA 2026-12-30). Every page and the MCP tool use this wording.
+     *
+     * @param  string[]  $nameservers
+     * @return array{0: bool, 1: string} [changed at the registrar, message]
+     */
+    public function nameserverResult(Domain $domain, array $nameservers, bool $forClient = false): array
+    {
+        $changed = $this->hasApi($domain);
+        if ($forClient) {
+            return [$changed, ($changed ? 'Nameservers updated at the registry. ' : 'Nameservers saved. They reach the registry within a few hours; ').'DNS can take up to 24 hours to update worldwide.'];
+        }
+        $list = implode(', ', $nameservers);
+        $registrar = $this->registrarFor($domain);
+
+        return [$changed, $changed ? "Nameservers set to {$list}."
+            : 'Not changed at the registrar yet: '.($registrar ? $registrar->label().' is done by hand' : 'no active registrar account is linked to this domain').". A task was added to this domain: set the nameservers to {$list}."];
     }
 
     /**

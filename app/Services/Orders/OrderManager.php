@@ -20,6 +20,7 @@ use App\Services\Pricing\PricingService;
 use App\Services\Provisioning\Provisioner;
 use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
+use App\Support\TransactionIds;
 use App\Support\WhmcsSync;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -63,7 +64,7 @@ class OrderManager
         // Accepted first (owner 2026-12-30, like WHMCS): from here its services and domains may become active.
         $order->refresh()->forceFill(['status' => 'active', 'accepted_at' => now(), 'accepted_by_id' => $staff->id])->save();
         $notes = [];
-        $paid = $order->invoices()->where('status', 'paid')->with('items')->get();
+        $paid = $order->invoices()->whereIn('status', ['paid', 'partially_refunded'])->with('items')->get();
         foreach ($paid->flatMap->items as $item) {
             $meta = $item->meta ?? [];
             if ($item->kind === 'new_service' && ! ($meta['setup'] ?? false) && ($service = Service::find($item->service_id))) {
@@ -216,7 +217,7 @@ class OrderManager
                     }
                 }
             }
-            $paid = $order->invoices()->billable()->where('status', 'paid')->exists();
+            $paid = $order->invoices()->billable()->whereIn('status', ['paid', 'partially_refunded'])->exists();
             $order->forceFill(['status' => $paid ? 'paid' : 'pending', 'accepted_at' => null, 'accepted_by_id' => null])->save();
         }));
         $notes = [];
@@ -256,6 +257,14 @@ class OrderManager
      */
     public function placeForClient(User $client, User $staff, array $input, ?string $ip = null): array
     {
+        // Paid outside the site: its transaction ID must be free, like on the invoice page (one payment = one use).
+        return ($input['payment'] ?? '') === 'paid'
+            ? TransactionIds::once((string) $input['reference'], fn () => $this->placeNow($client, $staff, $input, $ip))
+            : $this->placeNow($client, $staff, $input, $ip);
+    }
+
+    private function placeNow(User $client, User $staff, array $input, ?string $ip): array
+    {
         $currency = $this->billing->currencyFor($client, $input['currency'] ?? null);
         [$lines, $eppCodes, $planDomains, $overrides] = $this->buildLines($client, $input, $currency);
 
@@ -272,7 +281,7 @@ class OrderManager
         if ($payment === 'wallet') {
             $discount = $promo ? app(Promotions::class)->evaluate($promo, $lines, $currency, $client)['discount'] : 0.0;
             $total = round(array_sum(array_column($lines, 'amount')) - $discount, 2); // wallet price: no GST on top
-            if (! $this->wallet->canPay($client, $total, $currency)) {
+            if ($total > 0 && ! $this->wallet->canPay($client, $total, $currency)) {
                 throw ValidationException::withMessages(['payment' => 'The client\'s wallet balance is not enough for this order ('
                     .$this->pricing->format($total, $currency, 2).'). Add funds first or raise an invoice.']);
             }
@@ -290,7 +299,9 @@ class OrderManager
         }
 
         $notes = [];
-        if ($payment === 'wallet') {
+        if ($invoice->isPaid()) {
+            $notes[] = 'Nothing to pay: the promo code covers the whole order.';
+        } elseif ($payment === 'wallet') {
             $invoice = $this->wallet->payInvoice($invoice);
         } elseif ($payment === 'paid') {
             $reference = (string) $input['reference'];

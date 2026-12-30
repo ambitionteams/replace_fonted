@@ -51,7 +51,8 @@ final class WhmcsSync
      */
     public static function since(): ?\Illuminate\Support\Carbon
     {
-        $runs = ImportRun::where('dry_run', false)->where('status', 'completed')->latest('id')->limit(200)->get(['id', 'options', 'started_at']);
+        $runs = ImportRun::where('dry_run', false)->where('status', 'completed')->latest('id')->limit(200)->get(['id', 'options', 'started_at'])
+            ->filter(fn (ImportRun $r) => (int) ($r->options['version'] ?? 1) >= \App\Services\Whmcs\WhmcsImporter::VERSION); // an older import: read all once more
         $oldest = null;
         foreach (\App\Services\Whmcs\WhmcsImporter::STEPS as $step) {
             $run = $runs->first(fn (ImportRun $r) => in_array($step, (array) ($r->options['steps'] ?? []), true));
@@ -114,7 +115,23 @@ final class WhmcsSync
         SiteSetting::updateOrCreate(['key' => 'whmcs_closed'], ['value' => $closed ? '1' : '0']);
         if ($closed) {
             SiteSetting::updateOrCreate(['key' => 'whmcs_sync'], ['value' => '0']);
+            self::settleImported();
         }
+    }
+
+    /** What the imported records need the day this app takes over, so clients are not mailed or blocked over old WHMCS matters. */
+    private static function settleImported(): void
+    {
+        // Already overdue in WHMCS, which sent its own notices: no overdue mail and no staff alert for each of them on day one.
+        $old = fn () => \App\Models\Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', 'unpaid')->whereDate('due_at', '<=', today());
+        $old()->whereNull('overdue_notified_at')->update(['overdue_notified_at' => now()]);
+        $old()->whereNull('overdue_alerted_at')->update(['overdue_alerted_at' => now()]);
+
+        // Left on Pending in WHMCS although what was ordered runs: accepted, else its domains could never become active again.
+        \App\Models\Order::whereNotNull('legacy_whmcs_order_id')->whereIn('status', ['pending', 'paid'])
+            ->where(fn ($q) => $q->whereHas('services', fn ($s) => $s->whereIn('status', ['active', 'suspended']))
+                ->orWhereHas('domains', fn ($d) => $d->whereIn('status', ['active', 'expired'])))
+            ->update(['status' => 'active', 'accepted_at' => now()]);
     }
 
     /** Leaves out rows imported from WHMCS (legacy id set) until WHMCS is closed; no change for anything made here. */

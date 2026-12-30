@@ -119,7 +119,7 @@
                     <x-ui.badge variant="success">Added here</x-ui.badge>
                 @endif
             </td>
-            <td class="whitespace-nowrap text-sm">{{ isset($lastMove[$h->id]) ? \Illuminate\Support\Carbon::parse($lastMove[$h->id])->format('j M Y') : '—' }}</td>
+            <td class="whitespace-nowrap text-sm">{{ isset($lastMove[$h->id]) ? \Illuminate\Support\Carbon::parse($lastMove[$h->id])->timezone('Asia/Kolkata')->format('j M Y') : '—' }}</td>
             <td class="text-right">
                 <div class="flex justify-end gap-2">
                     @can('wallet.topup')<x-ui.button size="sm" variant="soft" icon="circle-plus" :href="route('admin.wallet', ['client' => $h->id]).'#add-funds'">Add funds</x-ui.button>@endcan

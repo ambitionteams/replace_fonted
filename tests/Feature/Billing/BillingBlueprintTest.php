@@ -220,7 +220,7 @@ class BillingBlueprintTest extends BillingTestCase
         $post(['action' => 'credit', 'note' => 'Goodwill', 'reference' => 'TICKET-42'])->assertSessionHasNoErrors();
 
         $line = WalletTransaction::where('source', 'topup')->sole();
-        $this->assertSame(['UTR-778899', 'UTR-778899', $staff->id], [$line->reference, $line->topup_key, $line->staff_id]);
+        $this->assertSame(['UTR-778899', 'UTR778899', $staff->id], [$line->reference, $line->topup_key, $line->staff_id]);
         $audit = AuditLog::where('action', 'wallet.topup')->sole();
         $this->assertSame($staff->id, $audit->user_id);
         $this->assertSame('UTR-778899', $audit->meta['reference']);

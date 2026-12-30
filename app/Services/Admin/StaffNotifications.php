@@ -65,6 +65,10 @@ class StaffNotifications
             $alerts->push(['icon' => 'alarm-clock', 'tone' => 'warn', 'url' => route('admin.invoices', ['status' => 'overdue']),
                 'text' => $n.' overdue '.str('invoice')->plural($n)]);
         }
+        if ($staff->hasPermission('invoices.view') && ($n = $counts['refund_due'] ?? 0)) {
+            $alerts->push(['icon' => 'rotate-ccw', 'tone' => 'bad', 'url' => route('admin.invoices', ['status' => 'refund_due']),
+                'text' => $n.' '.str('payment')->plural($n).' to refund: the invoice was already closed']);
+        }
         // Renewals that reached the due date unpaid (billing:process-overdue alerts staff).
         if ($staff->hasPermission('invoices.view') && ($n = $counts['overdue_alerted'])) {
             $alerts->push(['icon' => 'circle-alert', 'tone' => 'bad', 'url' => route('admin.invoices', ['status' => 'overdue']),
@@ -163,6 +167,7 @@ class StaffNotifications
         return [
             'tickets' => (int) Ticket::whereIn('status', ['open', 'customer_reply'])->count(),
             'overdue' => (int) ($inv->overdue ?? 0),
+            'refund_due' => (int) DB::table('payments')->where('status', 'refund_due')->count(),
             'overdue_alerted' => (int) ($inv->overdue_alerted ?? 0),
             'orders' => (int) ($ord->pending_review ?? 0),
             'paid_orders' => (int) ($ord->paid_pending ?? 0),

@@ -40,8 +40,8 @@ class BillingDetailsRequest extends FormRequest
             'company' => ['nullable', 'string', 'max:120'],
             'phone' => ['required', 'string', new PhoneNumber($india)],
             'gstin' => ['nullable', new Gstin($india ? (string) $this->input('state') : null)],
-            'address_line1' => ['required', 'string', 'max:190'],
-            'address_line2' => ['nullable', 'string', 'max:190'],
+            'address_line1' => ['required', 'string', 'max:160'], // the size of the column
+            'address_line2' => ['nullable', 'string', 'max:160'],
             'city' => ['required', 'string', 'max:80'],
             'state' => $india ? ['required', Rule::in(array_keys(config('billing.states')))] : ['required', 'string', 'max:80'],
             'postcode' => $india ? ['required', 'regex:/^[1-9][0-9]{5}$/', function (string $attribute, mixed $value, \Closure $fail) {

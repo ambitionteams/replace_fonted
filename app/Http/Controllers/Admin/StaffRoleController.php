@@ -105,7 +105,7 @@ class StaffRoleController extends Controller
 
     private function uniqueSlug(string $name): string
     {
-        $base = Str::slug($name) ?: 'role';
+        $base = rtrim(substr(Str::slug($name), 0, 50), '-') ?: 'role'; // room for "-2" in 60 characters
         $slug = $base;
         for ($i = 2; StaffRole::where('slug', $slug)->exists(); $i++) {
             $slug = $base.'-'.$i;

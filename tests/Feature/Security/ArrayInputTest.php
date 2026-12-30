@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Security;
 
+use App\Models\Domain;
+use App\Models\Service;
 use App\Models\User;
+use App\Models\VpsNode;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Route as Router;
 use Tests\Feature\Billing\BillingTestCase;
@@ -83,5 +86,28 @@ class ArrayInputTest extends BillingTestCase
         foreach ($pages('admin.') as $name) {
             $this->assertNo500($this->get(route($name, $query)), $name);
         }
+    }
+
+    /** What was typed is kept for the next page: a list kept there must not break the page either (QA 2026-12-30). */
+    public function test_the_page_after_a_form_with_list_values_opens(): void
+    {
+        $client = User::factory()->billedIn()->create();
+        $node = VpsNode::create(['name' => 'Node', 'driver' => 'simulator', 'hostname' => 'node.example.test', 'credentials' => ['api_key' => 'k'], 'is_active' => true]);
+        $vps = new Service;
+        $vps->forceFill(['user_id' => $client->id, 'plan_slug' => 'vps-dev-in-launch', 'group' => 'vps', 'cycle' => 'monthly', 'domain' => 'vps.example.in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 100,
+            'vps_node_id' => $node->id, 'vm_id' => '101', 'activated_at' => now()])->save();
+        $domain = Domain::create(['user_id' => $client->id, 'name' => 'list-name.in', 'tld' => 'in', 'status' => 'active', 'currency' => 'INR', 'recurring_amount' => 799, 'expires_at' => now()->addYear()]);
+        $domain->forceFill(['epp_code' => 'EPP-1'])->save();
+        $keys = ['action', 'name', 'ns', 'email', 'status', 'content', 'username', 'domain', 'ip_address', 'server_package', 'plan_slug', 'server_id', 'dns', 'os', 'reason', 'note', 'amount', 'reference', 'method', 'public_key', 'registrar_id', 'expires_at', 'hostname'];
+        $old = ['_old_input' => array_fill_keys($keys, [['a' => 'b']])];
+
+        $this->actingAs($client)->withSession($old)->post(route('dashboard.vps.password', $vps))->assertOk()->assertSee('New root password');
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->withSession($old)->post(route('admin.services.vps.password', $vps))->assertOk()->assertSee('New root password');
+        $this->withSession($old)->post(route('admin.domains.epp', $domain))->assertOk()->assertSee('EPP-1');
+        $this->withSession($old)->post(route('admin.domains.epp', $domain), ['from' => 'show'])->assertOk()->assertSee('EPP-1');
+        // A page with its own boxes: opened again without what was typed, instead of an error page.
+        $this->withSession(['_old_input' => ['admin_path' => ['x']], '_flash' => ['old' => ['_old_input'], 'new' => []]])->get(route('admin.settings'))->assertRedirect(route('admin.settings'));
+        $this->get(route('admin.settings'))->assertOk()->assertSee('Something in the form was not valid');
     }
 }

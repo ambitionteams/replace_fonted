@@ -82,7 +82,7 @@
         <x-slot:head><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Reference</th><th scope="col" class="num">Amount</th><th scope="col" class="num">Balance</th></x-slot:head>
         @foreach ($transactions as $t)
             <tr>
-                <td class="whitespace-nowrap">{{ $t->created_at->format('j M Y') }}</td>
+                <td class="whitespace-nowrap">{{ $t->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</td>
                 <td>
                     <span class="font-semibold text-ink">{{ $t->label() }}</span>
                     @if ($t->invoice)

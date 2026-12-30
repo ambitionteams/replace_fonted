@@ -36,6 +36,16 @@ class AuthTest extends BillingTestCase
         $this->assertGuest();
     }
 
+    /** "Other (type +code)" sent no country and the page failed for every such client (found on MariaDB, 2026-12-31). */
+    public function test_a_client_from_a_country_that_is_not_in_the_list_can_sign_up(): void
+    {
+        Mail::fake();
+        $this->withHeader('CF-IPCountry', 'PL')->post(route('register.store'), $this->details(['phone_country' => 'OTHER', 'phone' => '+48 22 123 45 67']))
+            ->assertSessionHasNoErrors()->assertRedirect(route('verify-email'));
+        $user = User::where('email', 'priya@example.in')->sole();
+        $this->assertSame(['PL', '+48 22 123 45 67'], [$user->country, $user->phone]);
+    }
+
     public function test_registration_emails_a_code_that_must_be_entered_before_checkout(): void
     {
         Mail::fake();

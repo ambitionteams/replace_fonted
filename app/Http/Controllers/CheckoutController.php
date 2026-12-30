@@ -13,8 +13,10 @@ use App\Services\Domains\PrimaryDomain;
 use App\Services\Payments\GatewayManager;
 use App\Services\Payments\SalesTeamGateway;
 use App\Services\Pricing\PricingService;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -95,7 +97,40 @@ class CheckoutController extends Controller
         return redirect()->route('checkout');
     }
 
+    /** One order at a time per client, and each cart line only once: a second click, or a second tab, opens the order made by the first. */
     public function store(Request $request, DomainAvailability $availability): Response
+    {
+        $user = $request->user();
+        try {
+            return Cache::lock('checkout:'.$user->id, 120)->block(25, function () use ($request, $availability, $user) {
+                $invoiceId = null;
+                foreach (array_column($this->cart->lines(), 'id') as $id) {
+                    if ($done = Cache::get($this->orderedKey($user->id, $id))) {
+                        $invoiceId = $done;
+                        $this->cart->remove($id);
+                    }
+                }
+                if ($invoiceId === null) {
+                    return $this->place($request, $availability);
+                }
+                if ($this->cart->count() === 0) {
+                    $this->cart->clear();
+                }
+
+                return redirect()->route('dashboard.invoices.show', $invoiceId)->with('status', 'Your order was already placed. This is its invoice.');
+            });
+        } catch (LockTimeoutException) {
+            return redirect()->route('dashboard.invoices')->with('error', 'Your order is still being placed. Look here again in a minute before you order again.');
+        }
+    }
+
+    /** Remembers which cart lines became an order: a request that started before the cart was emptied still carries them. */
+    private function orderedKey(int $userId, string $lineId): string
+    {
+        return "checkout-ordered:{$userId}:{$lineId}";
+    }
+
+    private function place(Request $request, DomainAvailability $availability): Response
     {
         $user = $request->user();
         if (! $user->hasBillingAddress()) {
@@ -145,7 +180,8 @@ class CheckoutController extends Controller
 
         // Wallet: the price without GST on top, checked before the order is placed, then charged once the invoice exists.
         if ($data['gateway'] === 'wallet') {
-            if (! $this->wallet->canPay($user, (float) $this->cart->summary($currency, $user)['total'], $currency)) {
+            $price = (float) $this->cart->summary($currency, $user)['total'];
+            if ($price > 0 && ! $this->wallet->canPay($user, $price, $currency)) {
                 throw ValidationException::withMessages(['gateway' => 'Your wallet balance is not enough for this order. Pay online, or ask our sales team to add funds.']);
             }
         }
@@ -153,8 +189,14 @@ class CheckoutController extends Controller
         // Fraud check: a risk score for staff (never blocks the order).
         $risk = app(\App\Services\Orders\FraudCheck::class)->assess($user, $request->ip(), app(\App\Services\Geo\CountryResolver::class)->resolve($request));
         $invoice = $this->billing->placeOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo, ['ip' => $request->ip(), 'email_setup' => $emailSetup, 'risk' => $risk]);
+        foreach ($lines as $line) {
+            Cache::put($this->orderedKey($user->id, $line['id']), $invoice->id, now()->addHours(2));
+        }
         $this->cart->clear();
 
+        if ($invoice->isPaid()) { // a 100% promo code
+            return redirect()->route('dashboard.invoices.show', $invoice)->with('status', 'Thank you. There is nothing to pay, your order is being set up.');
+        }
         if ($data['gateway'] === 'wallet') {
             return $this->payFromWallet($invoice);
         }

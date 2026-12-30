@@ -246,7 +246,7 @@ class ServerController extends Controller
                 'nullable', 'string', 'max:2000',
             ],
             'nameservers' => ['nullable', 'string', 'max:600'],
-            'max_accounts' => ['nullable', 'integer', 'min:1'],
+            'max_accounts' => ['nullable', 'integer', 'min:1', 'max:1000000'],
         ], [
             'hostname.regex' => 'Enter the server hostname, like server1.example.net.',
             'credentials.required' => 'Enter the API token or password for this sign-in method.',

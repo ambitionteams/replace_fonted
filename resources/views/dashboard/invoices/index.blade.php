@@ -25,7 +25,7 @@
     @foreach ($invoices as $invoice)
         <tr>
             <td><a href="{{ route('dashboard.invoices.show', $invoice) }}" class="font-semibold text-ink hover:text-cobalt">{{ $invoice->displayNumber() }}</a></td>
-            <td class="whitespace-nowrap">{{ ($invoice->paid_at ?? $invoice->created_at)->format('j M Y') }}</td>
+            <td class="whitespace-nowrap">{{ ($invoice->paid_at ?? $invoice->created_at)->timezone('Asia/Kolkata')->format('j M Y') }}</td>
             <td class="whitespace-nowrap">@if ($invoice->status === 'unpaid'){{ $invoice->due_at->format('j M Y') }}@else<span class="text-ink-soft">–</span>@endif</td>
             <td><x-status :status="$invoice->status" /></td>
             <td class="num font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>

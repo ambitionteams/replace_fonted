@@ -334,7 +334,7 @@ class DomainBlueprintTest extends BillingTestCase
         app(BrandService::class)->flush();
         $this->actingAs($user)->put(route('dashboard.domains.nameservers', $domain), ['ns' => ['ns1.other.com', 'ns2.other.com', '', '']])->assertSessionHas('status', fn ($m) => str_contains($m, 'Pending'));
         $this->assertSame(['ns1.other.com', 'ns2.other.com'], $domain->fresh()->ns_requested);
-        $this->actingAs($admin)->post(route('admin.domains.action', $domain), ['action' => 'nameservers', 'ns' => 'ns1.ambitionhost.in, ns2.ambitionhost.in'])->assertSessionHas('status');
+        $this->actingAs($admin)->post(route('admin.domains.action', $domain), ['action' => 'nameservers', 'ns' => 'ns1.ambitionhost.in, ns2.ambitionhost.in'])->assertSessionHas('warning'); // no registrar account: a task, not "done"
         $this->assertSame(['ns1.ambitionhost.in', 'ns2.ambitionhost.in'], $domain->fresh()->nameservers);
         $this->post(route('admin.domains.action', $domain), ['action' => 'nameservers', 'ns' => 'only-one.com'])->assertSessionHas('error');
     }

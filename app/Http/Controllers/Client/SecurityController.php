@@ -8,6 +8,7 @@ use App\Services\Auth\TwoFactor;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\View\View;
 
@@ -109,6 +110,7 @@ class SecurityController extends Controller
             'password' => ['required', 'confirmed', \App\Support\PasswordRules::account()],
         ]);
         $request->user()->update(['password' => $data['password']]);
+        Auth::logoutOtherDevices($data['password']); // renews this browser's "remember me"; all other sessions end (AuthenticateSession)
         Audit::log('account.password_changed', $request->user());
 
         return redirect()->route($this->home($request))->with('status', 'Password changed.');

@@ -55,7 +55,7 @@ class CreditNotePdf
         $rightY = $this->y + 20;
         $this->text(self::MARGIN_R, $rightY, $creditNote->number, 11, true, [0.06, 0.09, 0.16], 'right');
         $rightY += 14;
-        $this->text(self::MARGIN_R, $rightY, 'Issued: '.($creditNote->issued_at?->format('j M Y') ?? ''), 9.5, false, [0.28, 0.33, 0.41], 'right');
+        $this->text(self::MARGIN_R, $rightY, 'Issued: '.($creditNote->issued_at?->timezone('Asia/Kolkata')->format('j M Y') ?? ''), 9.5, false, [0.28, 0.33, 0.41], 'right');
         $rightY += 13;
         if ($invoice) {
             $this->text(self::MARGIN_R, $rightY, 'Against Invoice: '.$invoice->displayNumber(), 9.5, true, [0.28, 0.33, 0.41], 'right');

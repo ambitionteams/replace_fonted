@@ -13,6 +13,7 @@ use App\Services\Billing\BillingService;
 use App\Services\Pricing\PricingService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Tests\Feature\Billing\BillingTestCase;
 
@@ -134,5 +135,37 @@ class OrderGateTest extends BillingTestCase
         $this->post(route('admin.orders.status', $order), ['action' => 'accept'])->assertSessionHas('status');
         $this->post(route('admin.domains.action', $domain), ['action' => 'mark_active', 'expires_at' => '2027-12-30'])->assertSessionHas('status');
         $this->assertSame(['active', 'active'], [$domain->fresh()->status, $order->fresh()->status]);
+    }
+
+    /** QA 2026-12-30: the time limit of the set-up after a payment is for one web request; here it would end the whole test run. */
+    public function test_the_set_up_after_a_payment_leaves_the_time_limit_of_a_test_run_alone(): void
+    {
+        $this->automatic();
+        Http::fake(['*' => Http::response(['metadata' => ['result' => 1], 'data' => []])]);
+        $invoice = $this->order();
+        Queue::fake(); // only the listener in the paying request
+        $before = ini_get('max_execution_time');
+        $this->pay($invoice);
+        $this->app->terminate();
+        $this->assertNotSame('pending', Service::sole()->status); // it did run
+        $this->assertSame($before, ini_get('max_execution_time'));
+    }
+
+    /** A small refund before Accept: the order counted as paid, was accepted, and nothing in it was set up (found 2026-12-31). */
+    public function test_a_partly_refunded_order_is_still_set_up_when_it_is_accepted(): void
+    {
+        $invoice = $this->order();
+        $this->pay($invoice);
+        app(\App\Services\Billing\RefundService::class)->issue($invoice->fresh(), auth()->user(), 1.0, 'manual', 'Goodwill', 'RF-1');
+        $this->assertSame(['partially_refunded', 'pending'], [$invoice->fresh()->status, Service::sole()->status]);
+        $this->automatic();
+
+        $order = Order::sole();
+        $this->post(route('admin.orders.status', $order), ['action' => 'accept'])->assertSessionHas('status');
+        $this->assertSame(['active', 'active'], [$order->fresh()->status, Service::sole()->status]);
+
+        $this->post(route('admin.orders.status', $order), ['action' => 'cancel', 'server' => 'keep']);
+        $this->post(route('admin.orders.status', $order), ['action' => 'pending']);
+        $this->assertSame('paid', $order->fresh()->status); // set back: it is a paid order, not an unpaid one
     }
 }

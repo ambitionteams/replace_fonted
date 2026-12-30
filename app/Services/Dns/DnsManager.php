@@ -36,7 +36,7 @@ class DnsManager
     }
 
     /** Creates the zone, seeds default records when empty, pushes them and points the domain's nameservers at the zone. */
-    public function enable(Domain $domain, ?DnsProvider $provider = null): array
+    public function enable(Domain $domain, ?DnsProvider $provider = null, bool $forClient = false): array
     {
         $provider ??= DnsProvider::default();
         if (! $provider) {
@@ -62,14 +62,14 @@ class DnsManager
         $nsMessage = '';
         $norm = fn ($list) => collect($list)->map(fn ($n) => strtolower(rtrim((string) $n, '.')))->filter()->sort()->values()->all();
         if ($domain->status === 'active' && $zone['nameservers'] && $norm($zone['nameservers']) !== $norm($domain->nameservers ?? [])) {
-            [$nsOk] = $this->registrars->setNameservers($domain, $zone['nameservers']);
+            [$nsOk, $nsMessage] = $this->registrars->setNameservers($domain, $zone['nameservers']);
             if ($nsOk) {
                 $domain->update(['nameservers' => $zone['nameservers']]);
-                $nsMessage = ' Nameservers now point at '.implode(', ', $zone['nameservers']).'.';
+                [, $nsMessage] = $this->registrars->nameserverResult($domain, $zone['nameservers'], $forClient);
             }
         }
 
-        return [$ok, $ok ? 'DNS zone created at '.$provider->name.'.'.$nsMessage : $message];
+        return [$ok, $ok ? trim('DNS zone created at '.$provider->name.'. '.$nsMessage) : $message];
     }
 
     /** Pushes every record of the domain to its zone (or to the registrar DNS when the domain has no zone). */
@@ -115,12 +115,15 @@ class DnsManager
             return [false, $e->getMessage()];
         }
 
+        $remote = array_values(array_filter($remote, fn ($r) => in_array($r['type'], DnsRecord::TYPES, true)));
+        if (! $remote && $domain->dnsRecords()->exists()) {
+            return [false, $domain->dnsProvider->name.' returned no records for this zone, so nothing was changed. Your records are still here.'];
+        }
+
         DB::transaction(function () use ($domain, $remote) {
             $domain->dnsRecords()->delete();
             foreach ($remote as $r) {
-                if (in_array($r['type'], DnsRecord::TYPES, true)) {
-                    $domain->dnsRecords()->create($r);
-                }
+                $domain->dnsRecords()->create($r);
             }
             $domain->update(['dns_synced_at' => now(), 'dns_error' => null]);
         });

@@ -24,7 +24,7 @@ class ServiceBillingController extends Controller
             'first_payment_amount' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'recurring_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
             'cycle' => ['required', Rule::in(array_column(BillingCycle::cases(), 'value'))],
-            'next_due_at' => ['nullable', 'date'],
+            'next_due_at' => ['nullable', 'date', 'after:1980-01-01', 'before:2038-01-01'], // the column holds dates up to January 2038
         ]);
         $data['next_due_at'] = filled($data['next_due_at'] ?? null) ? Carbon::parse($data['next_due_at'])->startOfDay() : null;
 

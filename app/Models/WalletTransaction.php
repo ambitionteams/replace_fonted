@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\TransactionIds;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -31,6 +33,12 @@ class WalletTransaction extends Model
     protected function casts(): array
     {
         return ['amount' => 'decimal:2', 'balance_after' => 'decimal:2'];
+    }
+
+    /** Always saved in the compared form, so the unique index also stops two staff who type one ID with different spaces at the same moment. */
+    protected function topupKey(): Attribute
+    {
+        return Attribute::set(fn (?string $value) => $value === null ? null : TransactionIds::key($value));
     }
 
     public function user(): BelongsTo

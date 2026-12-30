@@ -28,7 +28,8 @@ final class NumberSequence
     /** Takes the next number. Call inside a transaction: the row lock keeps two requests apart. */
     public function take(): string
     {
-        DB::table('site_settings')->insertOrIgnore(['key' => $this->key, 'value' => ($this->start)(), 'created_at' => now(), 'updated_at' => now()]);
+        // An upsert, not insertOrIgnore: that one takes only a shared lock on the row, and two payments at once then block each other (deadlock).
+        DB::table('site_settings')->upsert([['key' => $this->key, 'value' => ($this->start)(), 'created_at' => now(), 'updated_at' => now()]], ['key'], ['updated_at']);
         $number = $this->free((string) DB::table('site_settings')->where('key', $this->key)->lockForUpdate()->value('value'));
         // Straight to the table: a model save would flush the brand cache every time.
         DB::table('site_settings')->where('key', $this->key)->update(['value' => self::after($number), 'updated_at' => now()]);

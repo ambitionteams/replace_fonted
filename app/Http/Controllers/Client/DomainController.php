@@ -103,9 +103,7 @@ class DomainController extends Controller
         $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save(); // re-checked first by domains:check-ns
         $this->ops->settleNameserverRequest($domain);
 
-        return $back->with('status', $this->ops->hasApi($domain)
-            ? 'Nameservers updated at the registry. DNS can take up to 24 hours to update worldwide.'
-            : 'Nameservers saved. They reach the registry within a few hours; DNS can take up to 24 hours to update worldwide.');
+        return $back->with('status', $this->ops->nameserverResult($domain, $ns, forClient: true)[1]);
     }
 
     public function lock(Request $request, Domain $domain): RedirectResponse
@@ -193,7 +191,7 @@ class DomainController extends Controller
         $this->own($domain);
         abort_unless($domain->status === 'active' && ! $domain->hasDnsZone(), 404);
 
-        [$ok, $message] = $this->dns->enable($domain);
+        [$ok, $message] = $this->dns->enable($domain, forClient: true);
 
         return redirect()->to(route('dashboard.domains.show', $domain).'#h-dns')
             ->with($ok ? 'status' : 'error', $ok ? $message : 'We could not turn on DNS hosting right now. Our team has been alerted.');

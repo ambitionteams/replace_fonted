@@ -5,6 +5,7 @@
     <x-ui.select name="status" :options="['' => 'All', 'paid' => 'Paid']" :selected="request('status')" />
 --}}
 @props(['options' => null, 'selected' => null, 'placeholder' => null, 'invalid' => false, 'size' => 'default'])
+@php $selected = is_array($selected) ? null : $selected; @endphp
 <div class="relative min-w-0" data-slot="select">
     <select data-slot="select-trigger" @if ($invalid) aria-invalid="true" @endif {{ $attributes->class([
         'w-full min-w-0 cursor-pointer appearance-none rounded-lg border border-input bg-paper pl-3 pr-9 text-sm text-ink shadow-xs transition-[color,box-shadow,border-color] outline-none focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:bg-ice disabled:opacity-70 aria-invalid:border-danger aria-invalid:ring-[3px] aria-invalid:ring-danger/15',

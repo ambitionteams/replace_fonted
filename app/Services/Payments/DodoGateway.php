@@ -53,7 +53,7 @@ class DodoGateway implements PaymentGateway
 
     public function begin(Invoice $invoice): Response
     {
-        $amount = RazorpayGateway::minor($invoice->total);
+        $amount = RazorpayGateway::minor($invoice->balance());
         $productId = $this->settings->dodoProductId() ?: 'invoice';
 
         $res = Http::withToken((string) $this->settings->dodoApiKey())->timeout(15)
@@ -83,7 +83,7 @@ class DodoGateway implements PaymentGateway
             'gateway' => $this->key(),
             'gateway_order_id' => $sessionId !== '' ? $sessionId : null,
             'currency' => $invoice->currency,
-            'amount' => $invoice->total,
+            'amount' => $invoice->balance(),
             'status' => 'created',
         ]);
 

@@ -29,7 +29,7 @@
 <x-ui.card as="section" :padding="false">
     <x-ui.card.header border>
         <x-ui.card.title>Quote items</x-ui.card.title>
-        <x-ui.card.description>Created {{ $quote->created_at?->format('j M Y') }}@if ($quote->createdBy) by {{ $quote->createdBy->name }}@endif</x-ui.card.description>
+        <x-ui.card.description>Created {{ $quote->created_at?->timezone('Asia/Kolkata')->format('j M Y') }}@if ($quote->createdBy) by {{ $quote->createdBy->name }}@endif</x-ui.card.description>
     </x-ui.card.header>
     <x-ui.table flush label="Quote items">
         <x-slot:head><th scope="col">#</th><th scope="col">Description</th><th scope="col" class="num">Amount</th></x-slot:head>

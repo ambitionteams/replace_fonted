@@ -187,4 +187,12 @@ class McpTest extends BillingTestCase
 
         $this->actingAs($this->client())->put(route('admin.settings.mcp'), ['mcp_enabled' => '0'])->assertNotFound();
     }
+
+    /** QA 2026-12-30: a long code sample scrolls inside its box; without a minmax(0) column it made the page wider than a phone. */
+    public function test_guide_steps_cannot_be_wider_than_the_page(): void
+    {
+        foreach (['cursor', 'vs-code'] as $slug) {
+            $this->assertMatchesRegularExpression('~<ol class="[^"]*grid-cols-\[minmax\(0,1fr\)\][^"]*" role="list">\s*<li id="step-1"~', $this->get(route('mcp.guide.'.$slug))->assertOk()->getContent());
+        }
+    }
 }

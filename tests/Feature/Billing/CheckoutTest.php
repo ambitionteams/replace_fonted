@@ -9,8 +9,10 @@ use App\Models\User;
 use App\Services\Billing\TaxCalculator;
 use App\Services\Payments\GatewayManager;
 use App\Services\Pricing\PricingService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 class CheckoutTest extends BillingTestCase
 {
@@ -154,5 +156,34 @@ class CheckoutTest extends BillingTestCase
         $this->app['env'] = 'production';
         $this->assertArrayNotHasKey('test', $gateways->forCurrency('INR'));
         $this->assertNull($gateways->find('test', 'USD'));
+    }
+
+    /** QA 2026-12-30: a second request that started before the first one emptied the cart still carries the full cart. */
+    public function test_the_same_cart_sent_twice_makes_one_order(): void
+    {
+        $user = $this->withPlanInCart(User::factory()->billedIn()->create());
+        $body = ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()];
+        $cart = session('cart');
+        $this->post(route('checkout.store'), $body)->assertOk();
+        $invoice = Invoice::sole();
+
+        $this->withSession(['cart' => $cart])->post(route('checkout.store'), $body)
+            ->assertRedirect(route('dashboard.invoices.show', $invoice))->assertSessionHas('status');
+        $this->assertSame(1, $user->orders()->count());
+        $this->assertSame([], session('cart.items', []));
+
+        // While the first one is still being placed: no second order either.
+        Sleep::fake(syncWithCarbon: true);
+        $this->withPlanInCart($user);
+        $body['plan_domain'] = $this->planDomains('second.in');
+        $lock = Cache::lock('checkout:'.$user->id, 60);
+        $this->assertTrue($lock->get());
+        $this->post(route('checkout.store'), $body)->assertRedirect(route('dashboard.invoices'))->assertSessionHas('error');
+        $this->assertSame(1, $user->orders()->count());
+        $lock->release();
+
+        // The same product ordered again on purpose is a new cart line, so a new order.
+        $this->post(route('checkout.store'), $body)->assertOk();
+        $this->assertSame(2, $user->orders()->count());
     }
 }

@@ -171,7 +171,7 @@ class ClientTools
                 'description' => 'Change your name, company, phone, GSTIN or billing address. Give only the fields to change. The login email cannot be changed here. New invoices use the new address.',
                 'inputSchema' => $obj([
                     'name' => $str('Full name.', 120), 'company' => $str('Company name (empty to remove).', 120), 'phone' => $str('With country code, e.g. +91 98765 43210.', 20),
-                    'gstin' => $str('Indian GSTIN (India only).', 15), 'address_line1' => $str('Address line 1.', 190), 'address_line2' => $str('Address line 2.', 190),
+                    'gstin' => $str('Indian GSTIN (India only).', 15), 'address_line1' => $str('Address line 1.', 160), 'address_line2' => $str('Address line 2.', 190),
                     'city' => $str('City.', 80), 'state' => $str('State (India: the 2-digit GST state code, e.g. 27 for Maharashtra) or region.', 80), 'postcode' => $str('PIN / postal code.', 12),
                     'country' => $str('2-letter country code, e.g. IN.', 2),
                 ], [])],
@@ -388,7 +388,7 @@ class ClientTools
         $before = $domain->nameservers;
         $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save();
 
-        return [['domain' => $domain->name, 'nameservers' => $ns, 'message' => 'Nameservers updated. DNS can take up to 24 hours to update worldwide.'],
+        return [['domain' => $domain->name, 'nameservers' => $ns, 'message' => $ops->nameserverResult($domain, $ns, forClient: true)[1]],
             $domain, ['before' => $before, 'after' => $ns]];
     }
 

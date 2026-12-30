@@ -281,10 +281,44 @@ return [
         ['/privacy.php', 'legal.privacy'],
         ['/refund.php', 'legal.refund'],
         ['/refund', 'legal.refund'],
-        ['/user/login', 'login'],
-        ['/user/clientarea.php', 'dashboard'],
-        ['/user/submitticket.php', 'dashboard.tickets.create'],
-        ['/user/cart.php', 'cart.index'],
+    ],
+
+    /*
+    | The old WHMCS client area lived under /user/. Page (or page?action=...) => route name, 301; index.php?rp=/page and
+    | anything below a page count too. viewinvoice.php has its own route; whatever is not here goes to the client login.
+    */
+    'old_client_pages' => [
+        'login' => 'login',
+        'login.php' => 'login',
+        'dologin.php' => 'login',
+        'register' => 'register',
+        'register.php' => 'register',
+        'password/reset' => 'password.request',
+        'pwreset.php' => 'password.request',
+        'clientarea.php' => 'dashboard',
+        'clientarea.php?action=invoices' => 'dashboard.invoices',
+        'clientarea.php?action=masspay' => 'dashboard.invoices',
+        'clientarea.php?action=quotes' => 'dashboard.quotes',
+        'clientarea.php?action=services' => 'dashboard.services',
+        'clientarea.php?action=products' => 'dashboard.services',
+        'clientarea.php?action=productdetails' => 'dashboard.services',
+        'clientarea.php?action=domains' => 'dashboard.domains',
+        'clientarea.php?action=domaindetails' => 'dashboard.domains',
+        'clientarea.php?action=addfunds' => 'dashboard.wallet',
+        'clientarea.php?action=details' => 'dashboard.account',
+        'clientarea.php?action=changepw' => 'dashboard.account',
+        'clientarea.php?action=security' => 'dashboard.security',
+        'supporttickets.php' => 'dashboard.tickets',
+        'viewticket.php' => 'dashboard.tickets',
+        'submitticket.php' => 'dashboard.tickets.create',
+        'cart.php' => 'cart.index',
+        'domainchecker.php' => 'domains.index',
+        'contact.php' => 'contact',
+        'knowledgebase' => 'docs',
+        'knowledgebase.php' => 'docs',
+        'announcements' => 'docs',
+        'announcements.php' => 'docs',
+        'serverstatus.php' => 'status',
     ],
 
     'products' => [

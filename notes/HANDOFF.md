@@ -41,14 +41,27 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - Mail में `'` या `&` वाले नाम / company अब ठीक छपते हैं।
 - Features की पूरी सूची: `notes/FEATURES.md` और `notes/AmbitionHost-Features.pdf`।
 
+## पूरी जाँच (30 दिसंबर 2026 की रात, अभी push नहीं)
+
+एक developer agent ने काम किया, manager ने हर बदलाव पढ़कर दोबारा और अलग तरीके से जाँचा (MariaDB पर भी, जो live server का database है)। मिली और ठीक हुई मुख्य गलतियाँ:
+
+- **Refund:** invoice का आधा refund live पर error page देता (column छोटा था)।
+- **तारीख़ें:** MariaDB कुछ तारीख़ें हर save पर खुद बदल देता था: WHMCS sync का समय, credit note की तारीख़।
+- **Email plan:** 32 अक्षर से लंबा mailbox login save नहीं होता था, यानी खरीदने के बाद भी service रुक जाती।
+- **आधी paid WHMCS invoice:** अब सिर्फ़ बची हुई रकम माँगी जाती है।
+- **दो बार payment:** पहले किसी को पता नहीं चलता था; अब Telegram, bell और Transactions > To refund।
+- **WHMCS बंद करने का दिन:** पुराने overdue के mail नहीं जाएँगे; payment न देने पर suspended service payment के बाद खुद चालू होगी; पुराने `/user/...` पते चलेंगे।
+- **Security:** password बदलते ही बाकी जगह से logout; Administrator का account सिर्फ़ Administrator बदल सकता है।
+- **Domain:** expired domain grace period में किसी और को नहीं बिकता।
+
 ## Owner को करना है
 
-1. Server पर pull, migrate, `php artisan invoice:setup` (company की जानकारी), optimize।
-2. MCP चालू करना (Settings > AI assistants), फिर Claude / ChatGPT से एक बार जोड़कर देखना।
-3. Dollar / euro का rate समय-समय पर देखना (Domain pricing > Exchange rates); यह अपने-आप नहीं बदलता।
+1. Push की अनुमति देना। फिर server पर: database backup, pull, `php artisan migrate --force`, `php artisan optimize`।
+2. WHMCS बंद करना: `notes/WHMCS-MIGRATION.md` का step 9, उसी क्रम में।
+3. असली जाँच जो सिर्फ़ live पर हो सकती है: हर चालू gateway पर एक छोटा payment, हर registrar पर एक nameserver बदलाव, 1-2 account suspend / unsuspend।
 4. CA से पूछना: बिना GSTIN वाले invoice पर 18% GST कैसे दिखाना है।
-5. असली 1 USDT का test; GitHub repository private करना।
-
+5. ambitionhost.in domain को कभी expire न होने देना: clients के nameserver उसी पर हैं।
+6. Repository private: काम 100% होने पर (owner का फ़ैसला)। MCP अभी बंद रहेगा (owner)।
 ## बाकी काम
 
 - Permanent audit log एक subdomain पर (plan `PROGRESS.md` > Pending work)।

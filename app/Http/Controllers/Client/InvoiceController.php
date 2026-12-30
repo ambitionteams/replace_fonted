@@ -199,12 +199,15 @@ class InvoiceController extends Controller
         $outcome = $request->validate(['outcome' => ['required', Rule::in(['success', 'failure'])]])['outcome'];
 
         if ($outcome === 'failure') {
-            Payment::create(['invoice_id' => $invoice->id, 'gateway' => 'test', 'currency' => $invoice->currency, 'amount' => $invoice->total, 'status' => 'failed', 'payload' => ['simulated' => true]]);
+            Payment::create(['invoice_id' => $invoice->id, 'gateway' => 'test', 'currency' => $invoice->currency, 'amount' => $invoice->balance(), 'status' => 'failed', 'payload' => ['simulated' => true]]);
 
             return redirect()->route('dashboard.invoices.show', $invoice)->with('error', 'The simulated payment failed. Nothing was charged; you can try again.');
         }
 
-        $invoice = $this->billing->markPaid($invoice, 'test', 'test_'.Str::lower(Str::random(20)), (float) $invoice->total, $invoice->currency, null, ['simulated' => true]);
+        if ($invoice->isPaid()) {
+            return $this->paid($invoice); // pressed twice: one simulated payment, not a second one to refund
+        }
+        $invoice = $this->billing->markPaid($invoice, 'test', 'test_'.Str::lower(Str::random(20)), $invoice->balance(), $invoice->currency, null, ['simulated' => true]);
 
         return $this->paid($invoice);
     }

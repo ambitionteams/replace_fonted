@@ -29,7 +29,7 @@
         <tr>
             <td class="whitespace-nowrap">
                 <a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a>
-                <span class="block text-xs">{{ $invoice->created_at?->format('j M Y') }}@if ($invoice->legacy_whmcs_invoice_id) · WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}@endif</span>
+                <span class="block text-xs">{{ $invoice->created_at?->timezone('Asia/Kolkata')->format('j M Y') }}@if ($invoice->legacy_whmcs_invoice_id) · WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}@endif</span>
             </td>
             <td class="min-w-44 max-w-[14rem]">@if ($invoice->user)<a href="{{ route('admin.clients.show', $invoice->user) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $invoice->user->name }}</a><span class="block truncate text-xs" title="{{ $invoice->user->email }}">{{ $invoice->user->email }}@if ($invoice->user->client_number) · #{{ $invoice->user->client_number }}@endif</span>@endif</td>
             <td class="min-w-56 max-w-[22rem] text-sm"><x-admin.staff-links :links="$invoice->staffLinks()" /></td>

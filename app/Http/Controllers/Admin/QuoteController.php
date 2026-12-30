@@ -71,7 +71,7 @@ class QuoteController extends Controller
             'notes' => ['nullable', 'string', 'max:3000'],
             'items' => ['required', 'array', 'min:1', 'max:10'],
             'items.*.description' => ['nullable', 'string', 'max:255'],
-            'items.*.sac' => ['nullable', 'string', 'max:16'],
+            'items.*.sac' => ['nullable', 'string', 'max:8'],
             'items.*.amount' => ['nullable', 'numeric', 'min:0.01', 'max:9999999.99'],
             'send_now' => ['nullable', 'boolean'],
         ]);

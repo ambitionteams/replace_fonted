@@ -103,7 +103,7 @@ class DomainMappingController extends Controller
     public function store(Request $request, BillingService $billing, PricingService $pricing): RedirectResponse
     {
         $data = $request->validateWithBag('add', [
-            'name' => ['required', 'string', 'max:253', 'regex:/^(?:https?:\/\/)?(?:www\.)?([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\/?$/i'],
+            'name' => ['required', 'string', 'max:253', 'regex:/^(?:https?:\/\/)?(?:www\.)?([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,32}\/?$/i'],
             'email' => ['required', 'email', Rule::exists('users', 'email')->where('role', 'client')],
             'registrar_id' => ['required', 'integer', Rule::in($this->apiRegistrars()->pluck('id')->all())],
         ], [

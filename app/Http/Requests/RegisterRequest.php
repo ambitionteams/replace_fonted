@@ -34,6 +34,10 @@ class RegisterRequest extends FormRequest
         $business = $this->input('account_type') === 'business';
         $india = $this->input('phone_country') === 'IN';
 
+        // Saved with its dial code (+971 …) in a column of 20 characters.
+        $fits = fn (string $a, mixed $v, \Closure $fail) => mb_strlen((config('dial_codes')[$this->input('phone_country')] ?? '').' '.trim((string) $v)) > 20
+            ? $fail('That number is too long. Leave out the country code, spaces and brackets.') : null;
+
         return [
             'account_type' => ['required', Rule::in(['personal', 'business'])],
             'name' => ['required', 'string', 'max:120'],
@@ -42,8 +46,8 @@ class RegisterRequest extends FormRequest
             'email' => ['required', 'string', 'email', 'max:190', 'unique:users,email'],
             'phone_country' => ['required', Rule::in([...array_keys(config('dial_codes')), 'OTHER'])],
             'phone' => $this->input('phone_country') === 'OTHER'
-                ? ['required', 'string', 'regex:/^\+[1-9][0-9 ()-]{6,19}$/']
-                : ($india ? ['required', 'string', new PhoneNumber(true)] : ['required', 'string', 'regex:/^[0-9][0-9 ()-]{5,17}$/']),
+                ? ['required', 'string', 'regex:/^\+[1-9][0-9 ()-]{6,18}$/']
+                : ($india ? ['required', 'string', new PhoneNumber(true), $fits] : ['required', 'string', 'regex:/^[0-9][0-9 ()-]{5,17}$/', $fits]),
             'password' => ['required', 'confirmed', PasswordRules::account()],
         ];
     }
@@ -82,8 +86,16 @@ class RegisterRequest extends FormRequest
             'tax_id' => $country === 'IN' ? null : $taxId,
             'email' => $data['email'],
             'phone' => $phone,
-            'country' => $country,
+            'country' => $country ?? $this->visitorCountry(),
             'password' => $data['password'],
         ];
+    }
+
+    /** "Other (type +code)" names no country, and the account needs one: where the visitor is, until checkout asks for the address. */
+    private function visitorCountry(): string
+    {
+        $country = app(\App\Services\Geo\CountryResolver::class)->resolve($this);
+
+        return array_key_exists((string) $country, config('countries')) ? $country : 'IN';
     }
 }

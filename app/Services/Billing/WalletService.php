@@ -33,6 +33,10 @@ class WalletService
     public function priceOf(Invoice $invoice): float
     {
         if (! $invoice->isMassPay()) {
+            if ($invoice->partlyPaid()) {
+                return $invoice->balance(); // the first part was paid with GST outside the wallet: the rest as billed
+            }
+
             return $invoice->taxTotal() > 0 ? round((float) $invoice->subtotal, 2) : round((float) $invoice->total, 2);
         }
         $sum = 0.0;
@@ -60,12 +64,9 @@ class WalletService
         if (WalletTransaction::where('topup_key', $key)->orWhere(fn ($q) => $q->where('source', 'topup')->where('reference', $reference))->exists()) {
             throw $duplicate;
         }
-        if ($used = \App\Support\TransactionIds::usedBy($reference)) {
-            throw ValidationException::withMessages(['reference' => "This transaction ID is {$used}. One payment can be used only once."]);
-        }
 
         try {
-            return $this->write($client, 'credit', 'topup', $amount, $currency, ['method' => $method, 'reference' => $reference, 'topup_key' => $key, 'staff_id' => $staff->id, 'note' => $note]);
+            return \App\Support\TransactionIds::once($reference, fn () => $this->write($client, 'credit', 'topup', $amount, $currency, ['method' => $method, 'reference' => $reference, 'topup_key' => $key, 'staff_id' => $staff->id, 'note' => $note]));
         } catch (UniqueConstraintViolationException) {
             throw $duplicate; // saved by someone else a moment ago: the balance change was rolled back
         }
@@ -122,7 +123,7 @@ class WalletService
                 throw ValidationException::withMessages(['gateway' => 'This invoice is not waiting for payment.']);
             }
             $this->applyWalletPrice($invoice);
-            $total = (float) $invoice->total;
+            $total = $invoice->balance();
             $line = $this->write($invoice->user, 'debit', 'invoice', $total, $invoice->currency, ['invoice_id' => $invoice->id, 'note' => 'Invoice '.$invoice->displayNumber()]);
 
             $paymentId = 'WALLET-'.$line->id;
@@ -147,7 +148,7 @@ class WalletService
                 $inner = Invoice::lockForUpdate()->find($item->meta['invoice_id'] ?? 0);
                 if ($inner && $inner->status === 'unpaid' && ! $inner->isMassPay()) {
                     $this->applyWalletPrice($inner);
-                    $item->update(['amount' => $inner->total]);
+                    $item->update(['amount' => $inner->balance()]);
                 }
             }
             $sum = round((float) $invoice->items->sum('amount'), 2);
@@ -155,8 +156,8 @@ class WalletService
 
             return;
         }
-        if ($invoice->taxTotal() <= 0) {
-            return; // export or untaxed: the price is the same either way
+        if ($invoice->taxTotal() <= 0 || $invoice->partlyPaid()) {
+            return; // export, untaxed or partly paid before: what is left is asked as it is
         }
         $price = $this->priceOf($invoice);
         $invoice->update(['subtotal' => $price, 'cgst' => 0, 'sgst' => 0, 'igst' => 0, 'tax_type' => 'none', 'tax_rate' => 0, 'total' => $price]);

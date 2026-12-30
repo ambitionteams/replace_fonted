@@ -13,8 +13,10 @@ use App\Models\Service;
 use App\Models\User;
 use App\Services\Registrars\DomainOperations;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Sleep;
 use Tests\Feature\Billing\BillingTestCase;
 
 /**
@@ -294,5 +296,43 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         $this->actingAs(User::factory()->create())
             ->post(route('dashboard.services.panel-password', $service), ['password' => $new, 'password_confirmation' => $new])->assertNotFound();
         $this->post(route('dashboard.services.panel-login', $service))->assertNotFound();
+    }
+
+    /** Found with two requests at the same moment: the registrar got (and would have charged) the renewal twice. */
+    public function test_two_staff_pressing_renew_now_together_buy_one_renewal(): void
+    {
+        $this->registrar('namecheap', default: true);
+        Http::fake([
+            'api.sandbox.namecheap.com/*' => Http::response($this->xml('<DomainRenewResult DomainName="myshop.in" Renew="true"/>')),
+            '*' => Http::response('', 404),
+        ]);
+        $domain = $this->domain(User::factory()->billedIn('29')->create(), ['registrar_id' => Registrar::value('id')]);
+        $domain->forceFill(['pending_action' => 'renew', 'pending_years' => 1, 'pending_since' => now()])->save();
+        $expires = $domain->expires_at->copy();
+        [$first, $second] = [Domain::find($domain->id), Domain::find($domain->id)]; // both requests read it before either is done
+
+        $this->assertTrue(app(DomainOperations::class)->purchaseNow($first)[0]);
+        app(DomainOperations::class)->purchaseNow($second);
+
+        $renewals = Http::recorded(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.renew');
+        $this->assertCount(1, $renewals);
+        $this->assertTrue($domain->fresh()->expires_at->eq($expires->addYear()));
+    }
+
+    /** Someone else is buying it at this moment: nothing is sent, and the page does not say that it was refused. */
+    public function test_a_purchase_in_progress_is_not_sent_again(): void
+    {
+        $this->registrar('namecheap', default: true);
+        Http::fake(['*' => Http::response('', 404)]);
+        $domain = $this->domain(User::factory()->billedIn('29')->create(), ['registrar_id' => Registrar::value('id')]);
+        $domain->forceFill(['pending_action' => 'renew', 'pending_years' => 1, 'pending_since' => now()])->save();
+        Sleep::fake(syncWithCarbon: true);
+        Cache::lock('buy-domain:'.$domain->id, 600)->get();
+
+        [$ok, $message] = app(DomainOperations::class)->purchaseNow($domain);
+
+        $this->assertFalse($ok);
+        $this->assertStringContainsString('being placed at the registrar right now', $message);
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'namecheap'));
     }
 }

@@ -4,7 +4,7 @@
     <div class="flex flex-wrap items-start justify-between gap-4">
         <div>
             <h1 id="h-mass" class="font-display text-2xl font-bold text-ink">Combined payment</h1>
-            <p class="mt-1 text-sm">{{ $invoice->displayNumber() }} · raised {{ $invoice->created_at->format('j M Y') }}</p>
+            <p class="mt-1 text-sm">{{ $invoice->displayNumber() }} · raised {{ $invoice->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</p>
         </div>
         <x-status :status="$invoice->status" />
     </div>

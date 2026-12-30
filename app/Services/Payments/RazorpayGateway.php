@@ -10,7 +10,7 @@ use Throwable;
 
 /**
  * Razorpay Standard Checkout (INR: UPI, RuPay, cards, net banking, wallets).
- * begin() creates a Razorpay order for the invoice total; the checkout modal posts back a signature that
+ * begin() creates a Razorpay order for what is left to pay on the invoice; the checkout modal posts back a signature that
  * RazorpayGateway::verifyPayment() checks. The payment.captured webhook is the safety net.
  */
 class RazorpayGateway implements PaymentGateway
@@ -54,7 +54,7 @@ class RazorpayGateway implements PaymentGateway
         $order = Http::withBasicAuth($keyId, $keySecret)
             ->timeout(15)
             ->post(self::API.'/orders', [
-                'amount' => self::minor($invoice->total),
+                'amount' => self::minor($invoice->balance()),
                 'currency' => $invoice->currency,
                 'receipt' => 'invoice-'.$invoice->id,
                 'notes' => ['invoice_id' => (string) $invoice->id],
@@ -62,7 +62,7 @@ class RazorpayGateway implements PaymentGateway
 
         Payment::create([
             'invoice_id' => $invoice->id, 'gateway' => $this->key(), 'gateway_order_id' => $order['id'],
-            'currency' => $invoice->currency, 'amount' => $invoice->total, 'status' => 'created',
+            'currency' => $invoice->currency, 'amount' => $invoice->balance(), 'status' => 'created',
         ]);
 
         return response()->view('billing.pay-razorpay', [

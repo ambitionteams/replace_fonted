@@ -126,13 +126,16 @@ class DnsController extends Controller
     public function point(Domain $domain): RedirectResponse
     {
         $ns = $domain->expectedNameservers();
-        [$ok, $message] = app(\App\Services\Registrars\DomainOperations::class)->setNameservers($domain, $ns);
-        if ($ok) {
-            $domain->update(['nameservers' => $ns]);
-            Audit::log('dns.nameservers_pointed', $domain, ['nameservers' => $ns]);
+        $ops = app(\App\Services\Registrars\DomainOperations::class);
+        [$ok, $message] = $ops->setNameservers($domain, $ns);
+        if (! $ok) {
+            return back()->with('error', $message);
         }
+        [$changed, $message] = $ops->nameserverResult($domain, $ns);
+        $domain->update(['nameservers' => $ns]);
+        Audit::log('dns.nameservers_pointed', $domain, ['nameservers' => $ns, 'at_registrar' => $changed]);
 
-        return back()->with($ok ? 'status' : 'error', $ok ? 'Nameservers set to '.implode(', ', $ns).'.' : $message);
+        return back()->with($changed ? 'status' : 'warning', $message);
     }
 
     public function export(Domain $domain): Response

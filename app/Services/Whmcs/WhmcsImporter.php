@@ -21,6 +21,7 @@ use App\Rules\Gstin;
 use App\Services\Billing\TaxCalculator;
 use App\Services\Billing\WalletService;
 use App\Services\Pricing\PricingService;
+use App\Services\Provisioning\Provisioner;
 use App\Observers\ClientChangeObserver;
 use App\Support\Audit;
 use Illuminate\Database\ConnectionInterface;
@@ -60,6 +61,9 @@ class WhmcsImporter
     public const SERVICE_STATUSES = ['active', 'suspended'];
 
     public const DOMAIN_STATUSES = ['active', 'pending', 'pending registration', 'pending transfer', 'grace', 'redemption'];
+
+    /** Raised when rows already imported must be read again: the next live sync after the update then reads everything once. */
+    public const VERSION = 2;
 
     /** Count keys shown in every report, in this order. */
     public const COUNT_KEYS = ['created', 'updated', 'skipped', 'errors'];
@@ -235,7 +239,7 @@ class WhmcsImporter
 
         $run = ImportRun::create([
             'user_id' => $userId, 'status' => 'running', 'dry_run' => $dryRun,
-            'options' => ['steps' => $steps, 'chunk' => $chunk] + ($sync ? ['sync' => true] : []) + ($this->since ? ['since' => $this->since->toDateTimeString()] : []), 'started_at' => now(),
+            'options' => ['steps' => $steps, 'chunk' => $chunk, 'version' => self::VERSION] + ($sync ? ['sync' => true] : []) + ($this->since ? ['since' => $this->since->toDateTimeString()] : []), 'started_at' => now(),
         ]);
 
         if ($dryRun) {
@@ -298,10 +302,18 @@ class WhmcsImporter
 
         $this->changed($src->table('tblclients'), 'tblclients')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $hasUsers, $hasTaxId, $hasCredit, $wallet, $total, &$floor, &$done) {
             // WHMCS 8 keeps logins in tblusers (the owner of each client account); older versions in tblclients.password.
-            $ownerPasswords = $hasUsers
+            $owners = $hasUsers
                 ? $src->table('tblusers_clients as uc')->join('tblusers as u', 'u.id', '=', 'uc.auth_user_id')
-                    ->where('uc.owner', 1)->whereIn('uc.client_id', $rows->pluck('id'))->pluck('u.password', 'uc.client_id')->all()
-                : [];
+                    ->where('uc.owner', 1)->whereIn('uc.client_id', $rows->pluck('id'))->get(['u.password', 'u.email', 'uc.client_id'])
+                : collect();
+            $ownerPasswords = $owners->pluck('password', 'client_id')->all();
+            $logins = $owners->pluck('email', 'client_id');
+            foreach ($rows as $row) {
+                $login = strtolower(trim((string) ($logins[$row->id] ?? '')));
+                if ($login !== '' && $login !== strtolower(trim((string) $row->email))) {
+                    $this->note('warn', "Client {$row->id}: signs in to WHMCS as {$login}, but here the login is the profile email ".strtolower(trim((string) $row->email)).'. Tell the client.');
+                }
+            }
 
             DB::transaction(function () use ($rows, $ownerPasswords, $hasTaxId, $hasCredit, $wallet, &$floor) {
                 $byLegacy = User::whereIn('legacy_whmcs_client_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_client_id');
@@ -538,11 +550,13 @@ class WhmcsImporter
                             'activated_at' => $this->date($row->regdate),
                             'next_due_at' => $recurring ? $this->date($row->nextduedate) : null,
                             'server_id' => $servers[$row->server] ?? null,
-                            'username' => Str::limit((string) $row->username, 32, '') ?: null,
+                            'username' => Str::limit((string) $row->username, 190, '') ?: null,
                             // A VPS / server keeps its IP (WHMCS "Dedicated IP"), so its SSH details and control panel work.
                             'ip_address' => $hasIp && filter_var(trim((string) $row->dedicatedip), FILTER_VALIDATE_IP)
                                 ? trim((string) $row->dedicatedip) : ($service->ip_address ?? null),
-                            'suspension_reason' => Str::limit((string) ($row->suspendreason ?? ''), 160, '') ?: null,
+                            // Suspended for not paying: our own reason, so paying the renewal here lifts it.
+                            'suspension_reason' => Provisioner::meansUnpaid((string) ($row->suspendreason ?? '')) ? Provisioner::OVERDUE_REASON
+                                : (Str::limit((string) ($row->suspendreason ?? ''), 160, '') ?: null),
                             'order_id' => $orders[$row->orderid ?? 0] ?? $service->order_id,
                             'legacy_whmcs_service_id' => $row->id,
                         ]);
@@ -653,25 +667,36 @@ class WhmcsImporter
         $src = $this->source();
         $total = $this->changed($src->table('tblinvoices'), 'tblinvoices')->count();
         $done = 0;
+        $hasUpgrades = $src->getSchemaBuilder()->hasTable('tblupgrades');
 
-        $this->changed($src->table('tblinvoices'), 'tblinvoices')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $total, &$done) {
+        $this->changed($src->table('tblinvoices'), 'tblinvoices')->orderBy('id')->chunkById($chunk, function (Collection $rows) use ($src, $hasUpgrades, $total, &$done) {
             $items = $src->table('tblinvoiceitems')->whereIn('invoiceid', $rows->pluck('id'))->orderBy('id')->get()->groupBy('invoiceid');
+            $rel = fn (string $type) => $items->flatten(1)->filter(fn ($l) => strtolower((string) $l->type) === $type)->pluck('relid')->filter()->unique();
+            // A renewal line covers the years set on the domain; an upgrade line names the upgrade, which names the service.
+            $years = $src->table('tbldomains')->whereIn('id', $rel('domain'))->pluck('registrationperiod', 'id');
+            $upgrades = $hasUpgrades ? $src->table('tblupgrades')->whereIn('id', $rel('upgrade'))->whereIn('type', ['package', 'configoptions'])->pluck('relid', 'id') : collect();
 
-            DB::transaction(function () use ($rows, $items) {
+            DB::transaction(function () use ($rows, $items, $years, $upgrades) {
                 $users = $this->usersFor($rows->pluck('userid'));
                 $existing = Invoice::whereIn('legacy_whmcs_invoice_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_invoice_id');
-                $relIds = $items->flatten(1)->pluck('relid')->filter()->unique();
+                $relIds = $items->flatten(1)->pluck('relid')->merge($upgrades->values())->filter()->unique();
                 $services = Service::whereIn('legacy_whmcs_service_id', $relIds)->get()->keyBy('legacy_whmcs_service_id');
                 $domains = Domain::whereIn('legacy_whmcs_domain_id', $relIds)->get()->keyBy('legacy_whmcs_domain_id');
                 $existingItems = InvoiceItem::whereIn('legacy_whmcs_item_id', $items->flatten(1)->pluck('id'))->get()->keyBy('legacy_whmcs_item_id');
 
                 foreach ($rows as $row) {
-                    $this->attempt('invoices', "Invoice {$row->id}", function () use ($row, $users, $existing, $items, $services, $domains, $existingItems) {
+                    $this->attempt('invoices', "Invoice {$row->id}", function () use ($row, $users, $existing, $items, $services, $domains, $existingItems, $years, $upgrades) {
                         $user = $users[$row->userid] ?? null;
                         if (! $user) {
                             return $this->skip('invoices', "Invoice {$row->id}: client {$row->userid} was not imported.");
                         }
                         $whmcsStatus = strtolower((string) $row->status);
+                        $types = ($items[$row->id] ?? collect())->map(fn ($l) => strtolower((string) $l->type))->unique()->values()->all();
+                        // An open "pay all" would ask for its invoices twice, an open "add funds" is no debt: the wallet page and
+                        // Pay all do both here. They come over once they are paid.
+                        if (in_array($types, [['invoice'], ['addfunds']], true) && ! in_array($whmcsStatus, ['paid', 'refunded', 'cancelled', 'draft'], true)) {
+                            $whmcsStatus = 'cancelled';
+                        }
                         if (! isset($existing[$row->id]) && in_array($whmcsStatus, ['draft', 'cancelled'], true)) {
                             return $this->count('invoices', 'left_out'); // owner: paid, unpaid and refunded invoices come over
                         }
@@ -686,17 +711,21 @@ class WhmcsImporter
                         }
                         $invoice = $existing[$row->id] ?? new Invoice;
                         $isNew = ! $invoice->exists;
-                        $invoice->forceFill($this->invoiceAttributes($row, $user, $status, $invoice))->save();
+                        $invoice->forceFill($this->invoiceAttributes($row, $user, $status, $invoice) + ($types === ['invoice'] ? ['type' => 'mass_pay'] : []))->save();
                         $this->count('invoices', $isNew ? 'created' : 'updated');
 
                         foreach ($items[$row->id] ?? [] as $line) {
                             $type = strtolower((string) $line->type);
-                            $service = str_contains($type, 'hosting') || $type === 'upgrade' ? ($services[$line->relid] ?? null) : null;
+                            $service = str_contains($type, 'hosting') ? ($services[$line->relid] ?? null)
+                                : ($type === 'upgrade' ? ($services[$upgrades[$line->relid] ?? 0] ?? null) : null);
+                            if ($type === 'upgrade' && $service?->user_id !== $user->id) {
+                                $service = null;
+                            }
                             $domain = str_starts_with($type, 'domain') ? ($domains[$line->relid] ?? null) : null;
                             $kind = match (true) {
                                 $service !== null && $service->status === 'pending' => 'new_service',
                                 $service !== null && $type === 'hosting' && $service->isRecurring() => 'renew_service',
-                                $domain !== null => 'renew_domain',
+                                $domain !== null && in_array($type, ['domain', 'domainregister', 'domaintransfer'], true) => 'renew_domain', // not its add-ons and fees
                                 default => 'other',
                             };
                             $item = $existingItems[$line->id] ?? new InvoiceItem;
@@ -711,7 +740,7 @@ class WhmcsImporter
                                 'meta' => array_filter([
                                     'legacy_type' => $line->type,
                                     'months' => $kind === 'renew_service' ? BillingCycle::tryFrom($service->cycle)?->months() : null,
-                                    'years' => $kind === 'renew_domain' ? 1 : null,
+                                    'years' => $kind === 'renew_domain' ? max(1, (int) ($years[$line->relid] ?? 1)) : null,
                                 ]),
                                 'legacy_whmcs_item_id' => $line->id,
                             ])->save();

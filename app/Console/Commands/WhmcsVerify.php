@@ -83,6 +83,12 @@ class WhmcsVerify extends Command
 
             return [$r[0], is_int($r[1]) ? number_format($r[1]) : $r[1], is_int($r[2]) ? number_format($r[2]) : $r[2], $diff === 0 ? 'OK' : ($diff === '' ? '' : sprintf('%+d', $diff)), $r[3]];
         })->all());
+        $open = $src->table('tblinvoices as i')->whereRaw('LOWER(i.status) = ?', ['unpaid'])
+            ->whereExists(fn ($q) => $q->from('tblinvoiceitems as t')->whereColumn('t.invoiceid', 'i.id')->whereIn('t.type', ['Invoice', 'AddFunds']))->count();
+        if ($open) {
+            $this->line("Unpaid invoices left out on purpose: {$open} open \"pay all\" or \"add funds\" invoices of WHMCS (clients do both here again).");
+        }
+        $this->logins($src);
         $this->line('Check one client in detail: php artisan whmcs:verify --client=their@email.com');
 
         return self::SUCCESS;
@@ -153,5 +159,23 @@ class WhmcsVerify extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /** WHMCS 8 lets a client sign in with another email than the profile email; here the profile email is the login. */
+    private function logins(\Illuminate\Database\ConnectionInterface $src): void
+    {
+        $schema = $src->getSchemaBuilder();
+        if (! $schema->hasTable('tblusers') || ! $schema->hasTable('tblusers_clients')) {
+            return;
+        }
+        $rows = $src->table('tblusers_clients as uc')->join('tblusers as u', 'u.id', '=', 'uc.auth_user_id')->join('tblclients as c', 'c.id', '=', 'uc.client_id')
+            ->where('uc.owner', 1)->whereRaw('LOWER(TRIM(u.email)) <> LOWER(TRIM(c.email))')->orderBy('c.id')->get(['c.id', 'c.email', 'u.email as login']);
+        if ($rows->isEmpty()) {
+            $this->line('Login emails: every client signs in with the same email here as in WHMCS.');
+
+            return;
+        }
+        $this->warn($rows->count().' '.str('client')->plural($rows->count()).' sign in to WHMCS with another email. Here the login is the profile email: tell them, or change it on the client page.');
+        $this->table(['WHMCS client', 'Login in WHMCS', 'Login here'], $rows->map(fn ($r) => [$r->id, $r->login, $r->email])->all());
     }
 }

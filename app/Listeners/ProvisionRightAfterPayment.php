@@ -50,7 +50,9 @@ class ProvisionRightAfterPayment
                 continue;
             }
             ignore_user_abort(true);
-            @set_time_limit(150);
+            if (! $this->app->runningInConsole()) {
+                @set_time_limit(150); // for this one request; in a test run it would stop the whole run
+            }
             $this->provisioner->create($service);
         }
     }

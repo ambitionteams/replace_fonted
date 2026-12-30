@@ -243,4 +243,17 @@ class McpActionsTest extends BillingTestCase
         $this->get('/mcp', ['Accept' => 'text/html,application/xhtml+xml'])->assertRedirect(route('mcp.page'));
         $this->get('/mcp', ['Accept' => 'text/event-stream'])->assertStatus(405);
     }
+
+    /** QA 2026-12-30: without a registrar API the assistant is told "saved", not "updated", and staff get a task. */
+    public function test_nameservers_are_not_called_updated_without_a_registrar_api(): void
+    {
+        Mcp::set(true);
+        config(['registrars.clients_can_change_nameservers' => true]);
+        $user = $this->client();
+        $domain = $this->domainFor($user, 'mcp-names.com');
+        $text = json_encode($this->tool($this->tokenFor($user), 'update_nameservers', ['domain_id' => $domain->id, 'nameservers' => ['ns1.one.example', 'ns2.one.example']]));
+        $this->assertStringContainsString('Nameservers saved. They reach the registry within a few hours', $text);
+        $this->assertStringNotContainsString('Nameservers updated', $text);
+        $this->assertStringContainsString('ns1.one.example, ns2.one.example', $domain->fresh()->manual_task);
+    }
 }

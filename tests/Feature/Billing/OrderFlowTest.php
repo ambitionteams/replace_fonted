@@ -200,7 +200,7 @@ class OrderFlowTest extends BillingTestCase
         Mail::assertSent(PaymentReceipt::class, function (PaymentReceipt $m) use ($user) {
             $text = $m->render();
 
-            return $m->hasTo($user->email) && str_contains($text, 'Sub total:') && str_contains($text, 'Status: Paid') && str_contains($text, now()->format('d/m/Y'));
+            return $m->hasTo($user->email) && str_contains($text, 'Sub total:') && str_contains($text, 'Status: Paid') && str_contains($text, now('Asia/Kolkata')->format('d/m/Y'));
         });
         Mail::assertSent(PaymentReceipt::class, 1);
     }
@@ -380,6 +380,23 @@ class OrderFlowTest extends BillingTestCase
         app(\App\Services\Provisioning\Provisioner::class)->create($service); // the queue comes later: no second account
         $this->assertCount(1, Http::recorded(fn ($r) => str_contains($r->url(), 'createacct')));
         $this->actingAs($service->user)->get(route('dashboard.services.show', $service))->assertOk()->assertSee('Show login details');
+    }
+
+    public function test_a_paid_service_that_is_being_set_up_does_not_ask_for_payment(): void
+    {
+        $user = User::factory()->billedIn()->create();
+        $this->withPlanInCart($user);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
+        $service = Service::where('user_id', $user->id)->sole();
+        $pages = [route('dashboard.services'), route('dashboard.services.show', $service)];
+        foreach ($pages as $page) {
+            $this->get($page)->assertOk()->assertSee('Activates when paid');
+        }
+        $this->post(route('invoices.test.complete', Invoice::where('user_id', $user->id)->sole()), ['outcome' => 'success']);
+        $this->assertSame('pending', $service->fresh()->status); // a manual plan: staff build it
+        foreach ($pages as $page) {
+            $this->get($page)->assertOk()->assertSee('Being set up')->assertDontSee('Activates when paid');
+        }
     }
 
     public function test_an_order_with_a_domain_never_accepts_itself(): void

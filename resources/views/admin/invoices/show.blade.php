@@ -38,7 +38,7 @@
     <x-ui.card as="section" class="mb-6 print:hidden" aria-labelledby="h-record" :padding="false">
         <x-ui.card.header border>
             <x-ui.card.title id="h-record">Record an offline payment</x-ui.card.title>
-            <x-ui.card.description>For bank transfers, cheques or cash. Marks the full <x-money :amount="$invoice->total" :currency="$invoice->currency" /> as paid and runs the same activation as an online payment.</x-ui.card.description>
+            <x-ui.card.description>For bank transfers, cheques or cash. Marks the full <x-money :amount="$invoice->balance()" :currency="$invoice->currency" /> as paid and runs the same activation as an online payment.</x-ui.card.description>
         </x-ui.card.header>
         <form method="POST" action="{{ route('admin.invoices.paid', $invoice) }}" class="flex flex-wrap items-end gap-4 p-6" novalidate data-confirm="Mark {{ $invoice->displayNumber() }} as paid?">
             @csrf
@@ -52,6 +52,20 @@
         The client can no longer pay it. Items on it that were never set up stay unpaid.
     </x-ui.dialog.confirm>
 @endif
+
+@foreach ($invoice->payments->where('status', 'refund_due') as $due)
+    <x-ui.alert variant="warning" class="mb-6 print:hidden" title="Payment to refund">
+        <p><x-money :amount="$due->amount" :currency="$due->currency" /> arrived by {{ $due->methodLabel() }} on {{ $due->updated_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}, when this invoice was already closed. Send it back to the client at the gateway or bank.</p>
+        @if ($due->reference() !== '')<p class="mt-1">Transaction ID: <x-copy :value="$due->reference()" /></p>@endif
+        @if (auth()->user()->hasPermission('invoices.refund'))
+            <form method="POST" action="{{ route('admin.invoices.refund-done', [$invoice, $due]) }}" class="mt-3 flex flex-wrap items-end gap-3" novalidate data-confirm="Was this payment really sent back to the client?">
+                @csrf
+                <x-form.field name="reference" :id="'rd-'.$due->id" label="Refund ID or UTR" bag="refundDone" maxlength="80" autocomplete="off" required class="min-w-56" />
+                <x-ui.button variant="outline" icon="check">Refund sent</x-ui.button>
+            </form>
+        @endif
+    </x-ui.alert>
+@endforeach
 
 @if ($invoice->staffLinks())
     <x-ui.alert variant="info" icon="link" class="mb-6 print:hidden" title="Links on this invoice (staff only)">
@@ -118,7 +132,7 @@
             @foreach ($invoice->creditNotes as $cn)
                 <tr>
                     <td class="whitespace-nowrap font-semibold text-ink">{{ $cn->number }}</td>
-                    <td class="whitespace-nowrap">{{ $cn->issued_at?->format('j M Y') }}</td>
+                    <td class="whitespace-nowrap">{{ $cn->issued_at?->timezone('Asia/Kolkata')->format('j M Y') }}</td>
                     <td class="text-sm">
                         <span class="block font-medium text-ink">{{ $cn->methodLabel() }}</span>
                         @if ($cn->reference)

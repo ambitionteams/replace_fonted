@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\BillingCycle;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -12,6 +13,12 @@ class InvoiceItem extends Model
     protected $fillable = ['invoice_id', 'kind', 'service_id', 'domain_id', 'description', 'sac', 'amount', 'meta'];
 
     protected $casts = ['amount' => 'decimal:2', 'meta' => 'array'];
+
+    /** The column holds 255 characters: a very long domain in the text is cut, never an error page. */
+    protected function description(): Attribute
+    {
+        return Attribute::set(fn (?string $value) => $value === null ? null : mb_substr($value, 0, 255));
+    }
 
     /** A web address inside a line (WHMCS staff often pasted payment screenshot links there). */
     public const LINK = '~(?:https?://|www\.)[^\s<>"\']+~i';

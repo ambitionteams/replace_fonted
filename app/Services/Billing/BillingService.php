@@ -15,6 +15,7 @@ use App\Models\PromoCode;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\Cart\Promotions;
+use App\Services\Notify\Telegram;
 use App\Services\Pricing\PricingService;
 use App\Support\Audit;
 use Illuminate\Support\Carbon;
@@ -41,10 +42,16 @@ class BillingService
         return $this->tax->currencyFor($user->country, $preferred);
     }
 
-    /** A domain someone already holds or has on order with us (cancelled and expired ones can be ordered again). */
+    /**
+     * A domain someone already holds or has on order with us. A cancelled one can be ordered again; an expired one only after
+     * its grace period, because until then its owner can still renew it.
+     */
     public function liveDomainExists(string $name): bool
     {
-        return Domain::where('name', $name)->whereNotIn('status', ['cancelled', 'expired'])->exists();
+        $graceStart = today()->subDays((int) config('registrars.renewal_grace_days'));
+
+        return Domain::where('name', $name)->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'expired'])
+            ->orWhere(fn ($w) => $w->where('status', 'expired')->whereDate('expires_at', '>=', $graceStart)))->exists();
     }
 
     /**
@@ -63,7 +70,7 @@ class BillingService
     {
         $lines = array_values($lines);
 
-        return DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains, $promo, $options) {
+        $invoice = DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains, $promo, $options) {
             // The promo is re-checked under a row lock, so max_uses holds even when two orders land together.
             $discount = null;
             if ($promo) {
@@ -163,6 +170,9 @@ class BillingService
 
             return $invoice;
         });
+
+        // A 100% promo code: no gateway takes a payment of 0, so the order counts as paid at once.
+        return (float) $invoice->total <= 0 ? $this->markPaid($invoice, 'promo', 'PROMO-'.$invoice->id, 0.0, $invoice->currency) : $invoice;
     }
 
     /** Unpaid renewal invoice for a service, reusing one that is already open. */
@@ -407,10 +417,16 @@ class BillingService
             if ($invoice->status === 'cancelled' || $invoice->isPaid()) {
                 $record('refund_due');
                 Log::warning('Payment received for a closed invoice; refund it.', ['invoice' => $invoice->id, 'payment' => $paymentId]);
+                Audit::log('payment.refund_due', $invoice, ['transaction' => $paymentId, 'gateway' => $gateway, 'amount' => $amount, 'currency' => strtoupper($currency), 'invoice_status' => $invoice->status]);
+                $text = "<b>Payment to refund</b>\n".Telegram::e($invoice->displayNumber()).' was already '.$invoice->status.' when '.strtoupper($currency).' '.number_format($amount, 2)
+                    ." arrived.\nClient: ".Telegram::e((string) $invoice->user?->email)."\nTransaction ID: ".Telegram::e($paymentId);
+                DB::afterCommit(static function () use ($text) {
+                    self::tellTeam($text);
+                });
 
                 return null;
             }
-            if (strtoupper($currency) !== $invoice->currency || abs($amount - (float) $invoice->total) > 0.01) {
+            if (strtoupper($currency) !== $invoice->currency || abs($amount - $invoice->balance()) > 0.01) {
                 $record('failed');
                 Log::error('Payment amount does not match the invoice.', ['invoice' => $invoice->id, 'amount' => $amount, 'currency' => $currency]);
 
@@ -479,7 +495,7 @@ class BillingService
                 return $due->first();
             }
 
-            $total = round((float) $due->sum('total'), 2);
+            $total = round((float) $due->sum(fn (Invoice $i) => $i->balance()), 2);
             $mass = Invoice::create([
                 'user_id' => $user->id, 'status' => 'unpaid', 'type' => 'mass_pay', 'currency' => $currency,
                 'tax_type' => 'none', 'tax_rate' => 0, 'subtotal' => $total, 'cgst' => 0, 'sgst' => 0, 'igst' => 0, 'total' => $total,
@@ -488,7 +504,7 @@ class BillingService
             foreach ($due as $invoice) {
                 $mass->items()->create([
                     'kind' => 'invoice_payment', 'description' => 'Payment for '.$invoice->displayNumber(),
-                    'amount' => $invoice->total, 'meta' => ['invoice_id' => $invoice->id],
+                    'amount' => $invoice->balance(), 'meta' => ['invoice_id' => $invoice->id],
                 ]);
             }
 
@@ -572,7 +588,7 @@ class BillingService
         match ($item->kind) {
             // One line of a combined payment: pays that invoice in full (numbers it, applies its items).
             'invoice_payment' => ($inv = Invoice::find($meta['invoice_id'] ?? 0)) && $inv->status === 'unpaid' && $this->markPaid(
-                $inv, 'mass_pay', "{$paymentId}#{$inv->id}", (float) $inv->total, $inv->currency, null, ['mass_pay_invoice_id' => $item->invoice_id],
+                $inv, 'mass_pay', "{$paymentId}#{$inv->id}", $inv->balance(), $inv->currency, null, ['mass_pay_invoice_id' => $item->invoice_id],
             ),
             // 'new_service' stays pending here (owner 2026-12-30): an automatic plan is built and activated right after this by the
             // Provisioner, a manual one after staff accepted the order and built it. The term starts that day.
@@ -638,5 +654,13 @@ class BillingService
         $term = $start->diffInSeconds($end);
 
         return $term > 0 ? max(0.0, min(1.0, now()->diffInSeconds($end) / $term)) : 0.0;
+    }
+
+    /** One message to the team chat, after the page was sent. */
+    private static function tellTeam(string $text): void
+    {
+        dispatch(static function () use ($text) {
+            app(Telegram::class)->toTeam($text);
+        })->afterResponse();
     }
 }

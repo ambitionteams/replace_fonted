@@ -315,7 +315,7 @@ class ServiceTransfers
             return $item->name;
         }
 
-        return $item->name().($item->domain ? " ({$item->domain})" : '');
+        return mb_substr($item->name().($item->domain ? " ({$item->domain})" : ''), 0, 255);
     }
 
     private function close(ServiceTransfer $transfer, string $status, User $by): void

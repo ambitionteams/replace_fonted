@@ -34,6 +34,13 @@ class Provisioner
     /** Reason used by billing:process-overdue; payment lifts only this kind of suspension. */
     public const OVERDUE_REASON = 'Overdue invoice';
 
+    /** A suspension reason typed or set in WHMCS ("Overdue on Payment") that means the client did not pay: it lifts when they do. */
+    public static function meansUnpaid(string $reason): bool
+    {
+        return preg_match('/over\s?due|unpaid|not\s+paid|non[\s-]?payment|payment\s+(due|pending)|pending\s+payment/i', $reason) === 1
+            && preg_match('/abuse|spam|malware|virus|phish|fraud|hack|attack|charge\s?back|dispute|illegal/i', $reason) !== 1;
+    }
+
     public function driver(Server $server): ServerDriver
     {
         return match ($server->module) {

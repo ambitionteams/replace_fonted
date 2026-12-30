@@ -9,6 +9,7 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        set_time_limit(0); // some admin actions limit their own request; here that would stop the whole test run
 
         // Feature tests render full pages; they must not depend on a prior `npm run build` (CI has none).
         $this->withoutVite();
@@ -28,6 +29,14 @@ abstract class TestCase extends BaseTestCase
                 return $this->answer;
             }
         });
+    }
+
+    /** Another person in the same test is another browser: without this, AuthenticateSession sees a changed password and signs them out. */
+    public function be(\Illuminate\Contracts\Auth\Authenticatable $user, $guard = null)
+    {
+        $this->app['session']->forget('password_hash_web');
+
+        return parent::be($user, $guard);
     }
 
     /** The live nameserver lookup answers with the domain's expected nameservers (the client zone editor is open). */

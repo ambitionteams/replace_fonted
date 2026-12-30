@@ -11,6 +11,7 @@ use App\Http\Controllers\Client;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\CurrencyController;
 use App\Http\Controllers\DomainController;
+use App\Http\Controllers\OldClientAddressController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\WebhookController;
 use App\Services\Pricing\PricingService;
@@ -51,10 +52,13 @@ foreach (config('ambition_pricing.groups') as $group => $meta) {
     }
 }
 
-// URLs of the live WHMCS-era site (ambitionhost.in/*.php, /user/*) → 301 to the matching page here (config: ambition.live_redirects).
+// URLs of the live WHMCS-era site (ambitionhost.in/*.php) → 301 to the matching page here (config: ambition.live_redirects).
 foreach (config('ambition.live_redirects') as $i => [$path, $route]) {
     Route::get($path, fn () => redirect()->route($route, [], 301))->name("legacy.live.{$i}");
 }
+// The old client area under /user/ (ambition.old_client_pages); the catch-all stays last.
+Route::get('/user/viewinvoice.php', [OldClientAddressController::class, 'invoice'])->middleware('auth')->name('legacy.user.invoice');
+Route::get('/user/{page?}', [OldClientAddressController::class, 'page'])->where('page', '.*')->name('legacy.user');
 
 // Domains (native availability + transfers, no WHMCS)
 Route::get('/domains', [DomainController::class, 'index'])->name('domains.index');
@@ -347,6 +351,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/invoices/{invoice}', [Admin\InvoiceController::class, 'update'])->whereNumber('invoice')->middleware('throttle:30,1,admin.invoices.update')->name('invoices.update');
         Route::put('/invoices/{invoice}/number', [Admin\InvoiceController::class, 'number'])->whereNumber('invoice')->name('invoices.number');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
+        Route::post('/invoices/{invoice}/payments/{payment}/refunded', [Admin\InvoiceController::class, 'refundDone'])->name('invoices.refund-done');
         Route::post('/invoices/{invoice}/refund', [Admin\InvoiceController::class, 'refund'])->middleware('throttle:20,1,admin.invoices.refund')->name('invoices.refund');
         Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
 

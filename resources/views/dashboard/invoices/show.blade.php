@@ -9,7 +9,7 @@
 <x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" :title="$invoice->displayNumber()" :breadcrumb="[['Invoices', route('dashboard.invoices')], [$invoice->displayNumber()]]" class="print:hidden">
     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$invoice->status" />
-        <span>{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
+        <span>{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->timezone('Asia/Kolkata')->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
     </p>
     <x-slot:actions>
         @if (! $invoice->isMassPay())
@@ -24,10 +24,10 @@
 @endif
 
 @if ($invoice->status === 'unpaid')
-    @php $walletSaves = round((float) $invoice->total - $walletPrice, 2) > 0; @endphp
+    @php $walletSaves = round($invoice->balance() - $walletPrice, 2) > 0; @endphp
     <x-ui.card as="section" class="group/pay print:hidden" aria-labelledby="h-pay">
         <x-ui.card.header border>
-            <x-ui.card.title id="h-pay">Pay <span @class(['group-has-[[value=wallet]:checked]/pay:hidden' => $walletSaves])><x-money :amount="$invoice->total" :currency="$invoice->currency" /></span>@if ($walletSaves)<span class="hidden group-has-[[value=wallet]:checked]/pay:inline"><x-money :amount="$walletPrice" :currency="$invoice->currency" /></span>@endif</x-ui.card.title>
+            <x-ui.card.title id="h-pay">Pay <span @class(['group-has-[[value=wallet]:checked]/pay:hidden' => $walletSaves])><x-money :amount="$invoice->balance()" :currency="$invoice->currency" /></span>@if ($walletSaves)<span class="hidden group-has-[[value=wallet]:checked]/pay:inline"><x-money :amount="$walletPrice" :currency="$invoice->currency" /></span>@endif</x-ui.card.title>
             <x-ui.card.description>Due {{ $invoice->due_at->format('j M Y') }}. Services start as soon as payment clears.</x-ui.card.description>
             <x-ui.card.action><x-ui.badge variant="success" icon="shield-check">Secure payment</x-ui.badge></x-ui.card.action>
         </x-ui.card.header>
@@ -47,10 +47,10 @@
                     @error('gateway')<p class="mt-3 flex items-center gap-1.5 text-sm font-medium text-danger"><x-lucide name="circle-alert" class="size-4" />{{ $message }}</p>@enderror
                 </x-ui.card.content>
                 <x-ui.card.footer class="justify-between">
-                    <p class="text-sm">Total to pay <span @class(['group-has-[[value=wallet]:checked]/pay:hidden' => $walletSaves])><x-money :amount="$invoice->total" :currency="$invoice->currency" class="font-semibold text-ink" /></span>@if ($walletSaves)<span class="hidden group-has-[[value=wallet]:checked]/pay:inline"><x-money :amount="$walletPrice" :currency="$invoice->currency" class="font-semibold text-ink" /> from your wallet, no GST added on top</span>@endif</p>
+                    <p class="text-sm">Total to pay <span @class(['group-has-[[value=wallet]:checked]/pay:hidden' => $walletSaves])><x-money :amount="$invoice->balance()" :currency="$invoice->currency" class="font-semibold text-ink" /></span>@if ($walletSaves)<span class="hidden group-has-[[value=wallet]:checked]/pay:inline"><x-money :amount="$walletPrice" :currency="$invoice->currency" class="font-semibold text-ink" /> from your wallet, no GST added on top</span>@endif</p>
                     @if (isset($gateways['sales']))
                         <div class="hidden group-has-[[value=sales]:checked]/pay:block"><x-ui.button variant="primary" size="lg" icon="message-circle" rel="noopener" target="_blank"
-                            :href="\App\Services\Payments\SalesTeamGateway::whatsapp('Hello Sales Team, I would like to pay invoice '.$invoice->displayNumber().' ('.$invoice->currency.' '.number_format((float) $invoice->total, 2).') by card. Account: '.$invoice->user->email)">Contact sales on WhatsApp</x-ui.button></div>
+                            :href="\App\Services\Payments\SalesTeamGateway::whatsapp('Hello Sales Team, I would like to pay invoice '.$invoice->displayNumber().' ('.$invoice->currency.' '.number_format($invoice->balance(), 2).') by card. Account: '.$invoice->user->email)">Contact sales on WhatsApp</x-ui.button></div>
                     @endif
                     <div class="group-has-[[value=sales]:checked]/pay:hidden"><x-ui.button variant="primary" size="lg" icon="lock">Pay now</x-ui.button></div>
                 </x-ui.card.footer>
@@ -72,7 +72,7 @@
                 </div>
                 <div>
                     <dt class="text-xs font-medium text-ink-soft">Amount due</dt>
-                    <dd class="mt-0.5 font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></dd>
+                    <dd class="mt-0.5 font-semibold text-ink"><x-money :amount="$invoice->balance()" :currency="$invoice->currency" /></dd>
                 </div>
                 @if ($offline['upi_id'])
                     <div class="sm:col-span-2">
@@ -114,7 +114,7 @@
             @foreach ($invoice->creditNotes as $cn)
                 <tr>
                     <td class="whitespace-nowrap font-semibold text-ink">{{ $cn->number }}</td>
-                    <td class="whitespace-nowrap">{{ $cn->issued_at?->format('j M Y') }}</td>
+                    <td class="whitespace-nowrap">{{ $cn->issued_at?->timezone('Asia/Kolkata')->format('j M Y') }}</td>
                     <td class="text-sm">{{ $cn->methodLabel() }}</td>
                     <td class="text-sm">{{ $cn->reason }}</td>
                     <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$cn->total" :currency="$cn->currency" /></td>

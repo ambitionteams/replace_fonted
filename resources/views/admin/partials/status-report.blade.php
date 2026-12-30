@@ -61,7 +61,7 @@
                     <li class="flex flex-wrap items-center justify-between gap-3 px-6 py-3">
                         <span class="min-w-0">
                             <span class="block truncate text-sm font-semibold text-ink">@if ($canServices)<a href="{{ route('admin.services.show', $service) }}" class="hover:text-cobalt hover:underline">{{ $service->name() }}</a>@else{{ $service->name() }}@endif</span>
-                            <span class="block text-xs">{{ $service->suspension_reason ?: 'No reason recorded' }} · since {{ $service->suspended_at ? $service->suspended_at->format('j M Y') : 'unknown' }}</span>
+                            <span class="block text-xs">{{ $service->suspension_reason ?: 'No reason recorded' }} · since {{ $service->suspended_at ? $service->suspended_at->timezone('Asia/Kolkata')->format('j M Y') : 'unknown' }}</span>
                         </span>
                         <x-status status="suspended" />
                     </li>

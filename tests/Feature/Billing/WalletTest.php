@@ -7,6 +7,9 @@ use App\Models\User;
 use App\Models\WalletTransaction;
 use App\Services\Billing\WalletService;
 use App\Services\Pricing\PricingService;
+use App\Support\TransactionIds;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Sleep;
 
 /** Wallet: staff add funds with a transaction ID (no GST), clients pay checkout and invoices from it (the price only, no GST on the invoice). */
 class WalletTest extends BillingTestCase
@@ -208,5 +211,52 @@ class WalletTest extends BillingTestCase
         // Support staff without invoice access cannot open it; clients get 404.
         $this->actingAs($this->staff('support'))->get(route('admin.transactions'))->assertForbidden();
         $this->actingAs($client)->get(route('admin.transactions'))->assertNotFound();
+    }
+
+    /** QA 2026-12-30: one payment typed with other spaces, dashes or case is still the same payment. */
+    public function test_spaces_dashes_and_case_do_not_make_a_new_transaction_id(): void
+    {
+        $client = User::factory()->billedIn('27')->create();
+        $this->fund($client, 100, ' 4123 4567 8901 ');
+        $this->assertSame('4123 4567 8901', WalletTransaction::sole()->reference); // shown as typed
+        foreach (['412345678901', '4123-4567-8901', '41234 5678901'] as $again) {
+            $this->assertNotNull(TransactionIds::usedBy($again), $again);
+        }
+        $this->actingAs($this->staff())->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi', 'reference' => '412345678901'])->assertSessionHasErrors('reference');
+        $this->assertEquals(100.0, (float) $client->fresh()->wallet_balance);
+
+        // A row saved before this rule keeps its old key with spaces; the database refuses two forms of one ID by itself.
+        WalletTransaction::query()->update(['topup_key' => '4123 4567 8901']);
+        $this->assertNotNull(TransactionIds::usedBy('412345678901'));
+        $this->assertSame('AB12', (new WalletTransaction(['topup_key' => 'ab-1 2']))->topup_key);
+
+        // Payments recorded on invoices, whatever was typed first; an ID that only ends the same is another one.
+        $invoice = fn (string $id) => tap(Invoice::create(['user_id' => $client->id, 'status' => 'paid', 'type' => 'tax', 'currency' => 'INR', 'tax_type' => 'intra', 'tax_rate' => 18, 'subtotal' => 100, 'cgst' => 9, 'sgst' => 9, 'igst' => 0,
+            'total' => 118, 'place_of_supply' => '27', 'billing' => [], 'due_at' => today()]), fn ($i) => $i->payments()->create(['gateway' => 'manual', 'gateway_payment_id' => "manual-{$i->id}-{$id}", 'currency' => 'INR', 'amount' => 118, 'status' => 'captured']));
+        $invoice('NEFT 99-100');
+        $invoice('99-77');
+        $this->assertNotNull(TransactionIds::usedBy('neft99100'));
+        $this->assertNotNull(TransactionIds::usedBy('9977'));
+        $this->assertNull(TransactionIds::usedBy('99100'));
+        $this->assertNull(TransactionIds::usedBy('77'));
+        $this->assertNotNull(TransactionIds::usedBy('--'));
+        $this->assertNull(TransactionIds::usedBy(' '));
+    }
+
+    /** Found with two requests at the same moment: both passed the check and one payment was counted twice. */
+    public function test_a_transaction_id_that_is_being_saved_cannot_be_used_by_a_second_request(): void
+    {
+        $client = User::factory()->billedIn()->create();
+        $this->withPlanInCart($client);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
+        $invoice = Invoice::where('user_id', $client->id)->sole();
+        Sleep::fake(syncWithCarbon: true);
+        Cache::lock('transaction-id:'.sha1(TransactionIds::key('UTR 99 88 77')), 600)->get(); // the first request
+
+        $this->actingAs($this->staff())->post(route('admin.invoices.paid', $invoice), ['method' => 'upi', 'reference' => 'utr-998877'])->assertSessionHasErrors('reference');
+        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UTR998877'])->assertSessionHasErrors('reference');
+
+        $this->assertSame('unpaid', $invoice->fresh()->status);
+        $this->assertEquals(0, $client->fresh()->wallet_balance);
     }
 }
