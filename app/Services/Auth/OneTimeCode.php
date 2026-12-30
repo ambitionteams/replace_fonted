@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * 6-digit codes emailed for one purpose at a time: "login" (client two-step sign-in) and "transfer" (confirm a
@@ -20,6 +21,9 @@ class OneTimeCode
     public const MAX_ATTEMPTS = 5;
 
     public const RESEND_SECONDS = 60;
+
+    /** Wrong codes per account and purpose in an hour, over all codes sent: asking for new codes must not give endless tries. */
+    public const MAX_ACCOUNT_FAILURES = 10;
 
     public const PURPOSES = [
         'login' => 'sign-in',
@@ -58,6 +62,9 @@ class OneTimeCode
     {
         $key = $this->key($user, $purpose);
         $entry = Cache::get($key);
+        if (RateLimiter::tooManyAttempts('tries:'.$key, self::MAX_ACCOUNT_FAILURES)) {
+            return 'Too many wrong codes for this account. Try again in an hour.';
+        }
         if (! is_array($entry) || $entry['expires'] < now()->timestamp) {
             return 'This code has expired. Send a new one.';
         }
@@ -65,12 +72,14 @@ class OneTimeCode
             return 'Too many wrong tries. Send a new code.';
         }
         if (! Hash::check(preg_replace('/\D/', '', $code), $entry['hash'])) {
+            RateLimiter::hit('tries:'.$key, 3600);
             $entry['attempts']++;
             Cache::put($key, $entry, now()->addMinutes(self::TTL_MINUTES + 1));
 
             return 'That code is not right. Check the latest email from us and try again.';
         }
         Cache::forget($key);
+        RateLimiter::clear('tries:'.$key);
 
         return null;
     }

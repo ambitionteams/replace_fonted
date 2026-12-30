@@ -47,8 +47,9 @@ class WebhookController extends Controller
 
         if (in_array($event['type'] ?? null, ['checkout.session.completed', 'checkout.session.async_payment_succeeded'], true)
             && ($session['payment_status'] ?? null) === 'paid'
-            && ($invoice = Invoice::find($session['metadata']['invoice_id'] ?? null))) {
-            $this->billing->markPaid($invoice, 'stripe', $session['payment_intent'] ?? $session['id'], $session['amount_total'] / 100, strtoupper($session['currency']), $session['id'], ['session' => $session['id']]);
+            // Only a session we opened: another website on the same Stripe account has its own invoice 12.
+            && ($attempt = Payment::where(['gateway' => 'stripe', 'gateway_order_id' => $session['id'] ?? ''])->first())) {
+            $this->billing->markPaid($attempt->invoice, 'stripe', $session['payment_intent'] ?? $session['id'], $session['amount_total'] / 100, strtoupper($session['currency']), $session['id'], ['session' => $session['id']]);
         }
 
         return response()->json(['ok' => true]);
@@ -71,7 +72,10 @@ class WebhookController extends Controller
 
         if (($event['type'] ?? null) === 'payment.succeeded'
             && ($data['status'] ?? 'succeeded') === 'succeeded'
-            && ($invoice = Invoice::find($data['metadata']['invoice_id'] ?? null))) {
+            && ($invoice = Invoice::find($data['metadata']['invoice_id'] ?? null))
+            // Only a checkout we opened: another website on the same Dodo account has its own invoice 12.
+            && Payment::where(['invoice_id' => $invoice->id, 'gateway' => 'dodo'])
+                ->when($data['checkout_session_id'] ?? null, fn ($q, $id) => $q->where(fn ($w) => $w->whereIn('gateway_order_id', [$id, $data['payment_id'] ?? $id])->orWhereNull('gateway_order_id')))->exists()) {
             $amountMinor = (float) ($data['total_amount'] ?? $data['amount'] ?? 0);
             $paymentId = (string) ($data['payment_id'] ?? $data['id'] ?? '');
             if ($paymentId !== '') {

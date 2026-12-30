@@ -28,6 +28,14 @@
 
 ## Current status
 
+**2026-12-31 (night audit, three rounds, local commits only: owner said no push yet).** One developer agent worked, the manager read every change and tested again on MariaDB.
+(a) New: `Support/StaffAccess`, `Middleware/AuthenticateSession`, `OldClientAddressController`, `TransactionIds::once()`, `DomainOperations::{buyOnce,nameserverResult}`, `WhmcsSync::{busy,seen,settleImported}`,
+route `admin.invoices.refund-done`; migrations `2026_12_30_000004` (MariaDB moved saved dates) and `000005` (`invoices.status`, `services.username` too short); tests `SavedDatesTest`, `LongestValuesTest`, `WhmcsClosingTest`,
+`RefundDueAndPromoTest`, `StaffAccountsTest`, `SessionEndTest`, `OldClientAddressTest`. (b) Rules in CLAUDE.md 4a ("audit 2026-12-30"). `WhmcsImporter::VERSION = 3`: the first sync after the deploy reads every row once.
+Checked: whole suite on SQLite and MariaDB, truly parallel requests, a made-up WHMCS closed and followed for 21 days, about 2,200 route calls by role, 1366 / 360px in a browser. Not checked: real gateways, registrars, panels, captcha.
+(c) Next step (owner): allow the push; then database backup, pull, `migrate --force`, `optimize`, and `notes/WHMCS-MIGRATION.md` 9.
+Waiting for the owner: `composer update` for security advisories (symfony, phpseclib, guzzle, email-validator); refunds made at a gateway are not read; revenue leaves out partly refunded invoices; blocking a sync after closing; domain name in the expiry mail subject; WHMCS features not here (STATUS-REPORT section 11).
+
 **2026-12-30 (suspended means suspended on the server).** Imported WHMCS services had only the status; Suspend did nothing on them. New: `/{admin}/servers/suspended`
 (compare + suspend / unsuspend ticked accounts), Services list with Suspend / Unsuspend for ticked rows or all found, `ServerDriver::suspensions()`, `ChangeServiceState` job.
 Tested with a fake WHM and in a browser (1366 / 360px); not yet run against the live server. Not pushed (owner). Next: fix what the QA audit finds, full suite, update the PDFs.

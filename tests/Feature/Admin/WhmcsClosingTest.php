@@ -275,4 +275,112 @@ class WhmcsClosingTest extends BillingTestCase
         $this->travel((int) config('registrars.renewal_grace_days') + 1)->days();
         $this->assertFalse($billing->liveDomainExists('d82.in'));
     }
+
+    public function test_a_domain_not_registered_in_whmcs_is_registered_after_payment_never_renewed(): void
+    {
+        DB::connection('whmcs')->table('tblorders')->insert(['id' => 810, 'ordernum' => '1234567810', 'userid' => 1, 'date' => '2026-12-28', 'amount' => 1598, 'invoiceid' => 510, 'status' => 'Pending']);
+        $this->domain(90, ['orderid' => 810, 'status' => 'Pending', 'expirydate' => '0000-00-00', 'registrationperiod' => 2]);
+        $this->invoice(510, [['DomainRegister', 90, 1598.0]], ['duedate' => '2027-01-05']);
+        $this->importAndClose();
+
+        $this->pay($this->imported(510));
+
+        $domain = Domain::where('legacy_whmcs_domain_id', 90)->firstOrFail();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.orders.status', $domain->order_id), ['action' => 'accept'])->assertSessionHasNoErrors();
+        $this->assertSame(['pending', 'register', 2], [$domain->refresh()->status, $domain->pending_action, (int) $domain->pending_years]);
+    }
+
+    public function test_money_for_hosting_whmcs_never_set_up_is_announced_to_the_team(): void
+    {
+        config(['notify.telegram.token' => '123:ABC', 'notify.telegram.chat_ids' => '-100200']);
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true]), '*' => Http::response([])]);
+        DB::connection('whmcs')->table('tblorders')->insert(['id' => 811, 'ordernum' => '1234567811', 'userid' => 1, 'date' => '2026-12-28', 'amount' => 900, 'invoiceid' => 511, 'status' => 'Pending']);
+        $this->hosting(91, ['orderid' => 811, 'domainstatus' => 'Pending']);
+        $this->invoice(511, [['Hosting', 91, 900.0]], ['duedate' => '2027-01-05']);
+        $this->importAndClose();
+        Http::assertNothingSent();
+
+        $this->pay($this->imported(511));
+
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'api.telegram.org') && str_contains((string) $r->body(), '1234567811'));
+    }
+
+    public function test_an_unpaid_new_order_of_whmcs_is_never_cancelled_by_itself(): void
+    {
+        DB::connection('whmcs')->table('tblorders')->insert(['id' => 812, 'ordernum' => '1234567812', 'userid' => 1, 'date' => '2026-12-28', 'amount' => 799, 'invoiceid' => 512, 'status' => 'Pending']);
+        $this->domain(92, ['orderid' => 812, 'status' => 'Pending', 'expirydate' => '0000-00-00']);
+        $this->invoice(512, [['DomainRegister', 92, 799.0]], ['duedate' => '2027-01-05']);
+        $this->importAndClose();
+
+        $this->travel(60)->days();
+        $this->artisan('billing:process-overdue')->assertSuccessful();
+
+        $this->assertSame('unpaid', $this->imported(512)->status);
+    }
+
+    public function test_verify_lists_what_must_be_finished_in_whmcs_first(): void
+    {
+        $this->hosting(93, ['domainstatus' => 'Pending', 'domain' => 'notbuilt.in']);
+        $this->domain(94, ['status' => 'Pending', 'domain' => 'notbought.in']);
+        $this->domain(95, ['domain' => 'notrenewed.in', 'expirydate' => '2027-01-04']);
+        $this->domain(96, ['domain' => 'renewed.in', 'expirydate' => '2028-01-04']);
+        $this->invoice(513, [['Hosting', 93, 900.0]]);
+        $this->invoice(514, [['DomainRegister', 94, 799.0]]);
+        $this->invoice(515, [['Domain', 95, 799.0], ['Domain', 96, 799.0]], ['status' => 'Paid', 'datepaid' => '2026-12-20 10:00:00', 'duedate' => '2027-01-04']);
+        $this->artisan('whmcs:import')->assertSuccessful();
+
+        Artisan::call('whmcs:verify');
+
+        $out = Artisan::output();
+        $this->assertStringContainsString('3 orders not finished in WHMCS', $out);
+        foreach (['notbuilt.in', 'notbought.in', 'notrenewed.in'] as $name) {
+            $this->assertStringContainsString($name, $out);
+        }
+        $this->assertStringNotContainsString(' renewed.in', $out);
+    }
+
+    public function test_whmcs_cannot_be_closed_while_a_sync_runs_and_a_stopped_one_blocks_ten_minutes(): void
+    {
+        $run = ImportRun::create(['status' => 'running', 'dry_run' => false, 'options' => [], 'started_at' => now()]);
+        WhmcsSync::seen($run);
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)->post(route('admin.migrate.switch-over'), ['closed' => 1])->assertSessionHas('error');
+        $this->assertFalse(WhmcsSync::closed());
+        $this->artisan('whmcs:sync', ['--force' => true])->assertFailed();
+
+        $this->travel(9)->minutes();
+        $this->assertTrue(WhmcsSync::busy());
+        $this->travel(2)->minutes();
+        $this->assertFalse(WhmcsSync::busy());
+        $this->actingAs($admin)->post(route('admin.migrate.switch-over'), ['closed' => 1])->assertSessionMissing('error');
+        $this->assertTrue(WhmcsSync::closed());
+    }
+
+    public function test_a_second_import_is_refused_by_the_importer_itself(): void
+    {
+        ImportRun::create(['status' => 'running', 'dry_run' => false, 'options' => [], 'started_at' => now()]);
+
+        try {
+            app(\App\Services\Whmcs\WhmcsImporter::class)->run(['currencies'], 100, false);
+            $this->fail('The second import ran.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('already running', $e->getMessage());
+        }
+        $this->assertSame(1, ImportRun::count());
+    }
+
+    public function test_team_messages_name_what_is_left_to_pay(): void
+    {
+        config(['notify.telegram.token' => '123:ABC', 'notify.telegram.chat_ids' => '-100200']);
+        Http::fake(['api.telegram.org/*' => Http::response(['ok' => true]), '*' => Http::response([])]);
+        $this->hosting(97, ['nextduedate' => '2026-12-30']);
+        $this->invoice(516, [['Hosting', 97, 900.0]], ['duedate' => '2026-12-30']);
+        $this->partPayment(516, 650);
+        $this->importAndClose();
+
+        app(\App\Services\Notify\RenewalDigest::class)->send();
+
+        Http::assertSent(fn ($r) => str_contains((string) $r->body(), '250.00') && ! str_contains((string) $r->body(), '900.00'));
+    }
 }

@@ -6,6 +6,7 @@ use App\Models\ImportRun;
 use App\Models\SiteSetting;
 use App\Services\Brand\BrandService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * WHMCS live sync (owner, 2026-12-14): while the old WHMCS still runs, `whmcs:sync` re-runs the idempotent import every
@@ -68,11 +69,40 @@ final class WhmcsSync
         return $oldest?->copy()->subDay();
     }
 
+    /** Minutes without a finished batch after which a run counts as stopped (closed terminal, killed process). */
+    public const STOPPED_AFTER = 10;
+
     /** An import or sync started in the last hour that has not finished. */
     public static function busy(): bool
     {
+        return self::running() !== null;
+    }
+
+    private static function running(): ?ImportRun
+    {
         // A run dated in the future (saved under another clock or timezone) is not running now.
-        return ImportRun::where('status', 'running')->where('started_at', '>', now()->subHour())->where('started_at', '<=', now()->addMinutes(5))->exists();
+        return ImportRun::where('status', 'running')->where('started_at', '>', now()->subHour())->where('started_at', '<=', now()->addMinutes(5))->latest('id')->get()
+            ->first(fn (ImportRun $r) => ! ($seen = Cache::get(self::seenKey($r))) || $seen >= now()->subMinutes(self::STOPPED_AFTER)->timestamp);
+    }
+
+    /** What staff read when a second run is refused. */
+    public static function busyMessage(): string
+    {
+        $run = self::running();
+
+        return 'An import is already running'.($run ? " (run #{$run->id}, started ".$run->started_at->timezone('Asia/Kolkata')->format('H:i').' IST)' : '').'. Wait for it to finish. '
+            .'If it was stopped half way, try again '.($run?->dry_run ? 'an hour after its start' : 'in '.self::STOPPED_AFTER.' minutes').'.';
+    }
+
+    /** Called after every batch: a run that stops calling was stopped. Not in a dry run, whose writes are rolled back. */
+    public static function seen(ImportRun $run): void
+    {
+        $run->dry_run || Cache::put(self::seenKey($run), now()->timestamp, 7200);
+    }
+
+    private static function seenKey(ImportRun $run): string
+    {
+        return 'whmcs-import-seen.'.$run->id;
     }
 
     /** "Sync now" from the admin: the scheduler (whmcs:sync, every minute) picks it up in its own process. */
@@ -132,6 +162,10 @@ final class WhmcsSync
             ->where(fn ($q) => $q->whereHas('services', fn ($s) => $s->whereIn('status', ['active', 'suspended']))
                 ->orWhereHas('domains', fn ($d) => $d->whereIn('status', ['active', 'expired'])))
             ->update(['status' => 'active', 'accepted_at' => now()]);
+
+        // Ordered in WHMCS, not paid yet: a payment that arrives here is announced to the team like any other order.
+        \App\Models\Order::whereNotNull('legacy_whmcs_order_id')->where('status', 'pending')
+            ->whereHas('invoices', fn ($q) => $q->where('status', 'unpaid'))->update(['paid_alerted_at' => null]);
     }
 
     /** Leaves out rows imported from WHMCS (legacy id set) until WHMCS is closed; no change for anything made here. */

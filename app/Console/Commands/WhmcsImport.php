@@ -68,6 +68,12 @@ class WhmcsImport extends Command
             return self::INVALID;
         }
 
+        if (\App\Support\WhmcsSync::busy()) {
+            $this->error(\App\Support\WhmcsSync::busyMessage());
+
+            return self::FAILURE;
+        }
+
         /** @var ProgressBar|null $bar */
         $bar = null;
         $current = null;

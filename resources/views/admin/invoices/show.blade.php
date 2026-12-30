@@ -55,7 +55,7 @@
 
 @foreach ($invoice->payments->where('status', 'refund_due') as $due)
     <x-ui.alert variant="warning" class="mb-6 print:hidden" title="Payment to refund">
-        <p><x-money :amount="$due->amount" :currency="$due->currency" /> arrived by {{ $due->methodLabel() }} on {{ $due->updated_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}, when this invoice was already closed. Send it back to the client at the gateway or bank.</p>
+        <p><x-money :amount="$due->amount" :currency="$due->currency" /> arrived by {{ $due->methodLabel() }} on {{ $due->updated_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}, when this invoice was already closed or had another amount left to pay. Send it back to the client at the gateway or bank.</p>
         @if ($due->reference() !== '')<p class="mt-1">Transaction ID: <x-copy :value="$due->reference()" /></p>@endif
         @if (auth()->user()->hasPermission('invoices.refund'))
             <form method="POST" action="{{ route('admin.invoices.refund-done', [$invoice, $due]) }}" class="mt-3 flex flex-wrap items-end gap-3" novalidate data-confirm="Was this payment really sent back to the client?">

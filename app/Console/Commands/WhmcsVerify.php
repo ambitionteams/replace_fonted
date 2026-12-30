@@ -88,6 +88,7 @@ class WhmcsVerify extends Command
         if ($open) {
             $this->line("Unpaid invoices left out on purpose: {$open} open \"pay all\" or \"add funds\" invoices of WHMCS (clients do both here again).");
         }
+        $this->unfinished($src);
         $this->logins($src);
         $this->line('Check one client in detail: php artisan whmcs:verify --client=their@email.com');
 
@@ -159,6 +160,29 @@ class WhmcsVerify extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Work staff must finish in WHMCS before it is closed: a service still Pending there does not come over, so an order for
+     * it would be paid with nothing behind it, and a paid renewal nobody placed at the registrar lets the domain expire.
+     */
+    private function unfinished(\Illuminate\Database\ConnectionInterface $src): void
+    {
+        $lines = fn (array $types, string $table) => $src->table('tblinvoiceitems as t')->join('tblinvoices as i', 'i.id', '=', 't.invoiceid')->join($table.' as r', 'r.id', '=', 't.relid')
+            ->whereIn('t.type', $types)->whereRaw('LOWER(i.status) IN (?, ?)', ['paid', 'unpaid']);
+        $row = fn (string $what) => fn ($r) => [$what, $r->domain, $r->client, $r->invoice, $r->status];
+        $columns = ['r.id', 'r.domain', 'i.userid as client', 'i.id as invoice', 'i.status'];
+        $found = $lines(['Hosting'], 'tblhosting')->whereRaw('LOWER(r.domainstatus) = ?', ['pending'])->orderBy('i.id')->get($columns)->map($row('Service not set up (does not come over)'))
+            ->concat($lines(['Domain', 'DomainRegister', 'DomainTransfer'], 'tbldomains')->whereRaw('LOWER(r.status) IN (?, ?)', ['pending', 'pending registration'])->orderBy('i.id')->get($columns)->map($row('Domain not registered')))
+            ->concat($lines(['Domain'], 'tbldomains')->whereRaw('LOWER(i.status) = ?', ['paid'])->where('i.datepaid', '>=', now()->subDays(90)->toDateString())
+                ->whereRaw('LOWER(r.status) IN (?, ?, ?)', ['active', 'grace', 'redemption'])->orderBy('i.id')->get([...$columns, 'i.duedate', 'r.expirydate'])
+                // Renewed: the expiry date lies a year or more after the date the invoice was for.
+                ->filter(fn ($r) => ! str_starts_with((string) $r->expirydate, '0000') && strtotime((string) $r->expirydate) < strtotime($r->duedate.' +180 days'))->map($row('Renewal paid, not placed at the registrar')));
+        if ($found->isEmpty()) {
+            return;
+        }
+        $this->warn($found->count().' '.str('order')->plural($found->count()).' not finished in WHMCS. Finish or cancel them there and sync again before you press "WHMCS is closed".');
+        $this->table(['What', 'Name', 'WHMCS client', 'WHMCS invoice', 'Invoice is'], $found->all());
     }
 
     /** WHMCS 8 lets a client sign in with another email than the profile email; here the profile email is the login. */

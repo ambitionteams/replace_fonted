@@ -64,7 +64,7 @@ class OverdueAlerts
             'number' => $invoice->displayNumber(),
             'client' => (string) $invoice->user?->name,
             'email' => (string) $invoice->user?->email,
-            'total' => $this->pricing->format((float) $invoice->total, $invoice->currency, 2),
+            'total' => $this->pricing->format($invoice->balance(), $invoice->currency, 2),
             'due' => $invoice->due_at->format('j M Y'),
             'suspended' => $e['suspended'],
             'failed' => $e['failed'],

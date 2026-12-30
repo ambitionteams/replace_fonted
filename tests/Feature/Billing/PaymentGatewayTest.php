@@ -86,7 +86,7 @@ class PaymentGatewayTest extends BillingTestCase
             ['CONTENT_TYPE' => 'application/json', 'HTTP_X_RAZORPAY_SIGNATURE' => hash_hmac('sha256', $body, 'rzp_hook')], $body)->assertOk();
 
         $this->assertSame('unpaid', $invoice->fresh()->status);
-        $this->assertSame('failed', Payment::where('gateway_payment_id', 'pay_3')->value('status'));
+        $this->assertSame('refund_due', Payment::where('gateway_payment_id', 'pay_3')->value('status')); // the money arrived: staff see it
     }
 
     public function test_stripe_checkout_session_return_and_webhook(): void

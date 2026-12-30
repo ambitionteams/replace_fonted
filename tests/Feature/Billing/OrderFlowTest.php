@@ -259,6 +259,8 @@ class OrderFlowTest extends BillingTestCase
         $this->actingAs(User::factory()->create(['role' => 'admin']));
         $this->get(route('admin.orders.show', \App\Models\Order::find($paid->order_id)))->assertOk()->assertSee('This plan is set to Manual');
 
+        $this->travelTo(now()->startOfSecond());
+        Service::query()->update(['updated_at' => now()]); // changed in this very second: MySQL then counts no changed row
         $plan = HostingPlan::where('slug', 'shared-plus')->first();
         $this->put(route('admin.pricing.plan.update', $plan), ['name' => 'Plus', 'setup' => 'auto', 'server_module' => 'cpanel', 'server_id' => $server->id, 'server_package' => 'ah_pro', 'is_active' => '1'])
             ->assertSessionHasNoErrors()->assertSessionHas('status', fn ($s) => str_contains($s, '1 paid order of this plan is being set up now'));

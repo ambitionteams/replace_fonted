@@ -79,7 +79,7 @@ class ClientLogTest extends BillingTestCase
                 'mailable' => class_basename(ExpiryReminderMail::class), 'status' => 'sent', 'created_at' => now()->subDays($days)]);
         }
         $this->log(['type' => 'reminders'])->assertSee('Reminder emailed: Your domain expires in 15 days')->assertSee(now()->subDays(15)->timezone('Asia/Kolkata')->format('j M Y'))
-            ->assertViewHas('summary', fn ($s) => $s['reminders'] === 2 && $s['last_reminder']->isSameDay(now()->subDays(7)));
+            ->assertViewHas('summary', fn ($s) => $s['reminders'] === 2 && $s['last_reminder']->copy()->timezone('Asia/Kolkata')->isSameDay(now('Asia/Kolkata')->subDays(7)));
     }
 
     public function test_the_log_goes_on_to_older_pages_without_gaps(): void

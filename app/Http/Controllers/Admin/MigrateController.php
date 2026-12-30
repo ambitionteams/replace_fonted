@@ -212,12 +212,15 @@ class MigrateController extends Controller
     public function switchOver(Request $request): RedirectResponse
     {
         $closed = $request->boolean('closed');
+        if ($closed && WhmcsSync::busy()) { // a sync still writing would undo what closing settles
+            return back()->with('error', WhmcsSync::busyMessage());
+        }
         WhmcsSync::close($closed);
         Audit::log('whmcs.switch_over', null, ['closed' => $closed]);
 
         return redirect(route('admin.migrate').'#live-sync')->with('status', $closed
             ? 'Done: this app now bills, reminds and suspends imported clients too, and emails them. Live sync is off.'
-            : 'Undone: imported clients are left to WHMCS again and get no email from this app.');
+            : 'Undone: imported clients are left to WHMCS again and get no email from this app. Do not run a sync now if a client already paid here: it would set those services back to what WHMCS says.');
     }
 
     /** Queues one sync for the scheduler (its own process, not the queue worker that sends mail and sets up orders). */
@@ -230,7 +233,7 @@ class MigrateController extends Controller
             return back()->with('error', 'WHMCS is marked closed: a sync would overwrite what changed here since.');
         }
         if (WhmcsSync::busy()) {
-            return back()->with('error', 'An import is already running. Wait for it to finish.');
+            return back()->with('error', WhmcsSync::busyMessage());
         }
         WhmcsSync::request();
         Audit::log('whmcs.sync_requested');
@@ -247,8 +250,8 @@ class MigrateController extends Controller
             'mode' => ['required', Rule::in(['dry', 'import'])],
         ]);
 
-        if (ImportRun::where('status', 'running')->where('started_at', '>', now()->subHour())->exists()) {
-            return back()->with('error', 'An import is already running. Wait for it to finish.');
+        if (WhmcsSync::busy()) {
+            return back()->with('error', WhmcsSync::busyMessage());
         }
 
         RunWhmcsImport::dispatch($data['steps'], (int) ($data['chunk'] ?? config('whmcs.chunk')), $data['mode'] === 'dry', $request->user()->id);

@@ -9,7 +9,7 @@ class SecurityHeadersBaselineTest extends TestCase
 {
     public function test_pages_and_mcp_send_hardening_headers(): void
     {
-        foreach (['/', '/login', '/mcp'] as $url) {
+        foreach (['/', '/login', '/mcp', '/no-such-page', '/dashboard'] as $url) {
             $response = $this->get($url);
             $response->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('X-Content-Type-Options', 'nosniff');
             $this->assertStringContainsString("frame-ancestors 'self'", (string) $response->headers->get('Content-Security-Policy'), $url);

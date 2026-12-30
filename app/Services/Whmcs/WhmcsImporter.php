@@ -63,7 +63,7 @@ class WhmcsImporter
     public const DOMAIN_STATUSES = ['active', 'pending', 'pending registration', 'pending transfer', 'grace', 'redemption'];
 
     /** Raised when rows already imported must be read again: the next live sync after the update then reads everything once. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     /** Count keys shown in every report, in this order. */
     public const COUNT_KEYS = ['created', 'updated', 'skipped', 'errors'];
@@ -87,6 +87,8 @@ class WhmcsImporter
     private array $fresh = [];
 
     private bool $alerting = false;
+
+    private ?ImportRun $run = null;
 
     public function __construct(private readonly PricingService $pricing, private readonly TaxCalculator $tax) {}
 
@@ -237,10 +239,16 @@ class WhmcsImporter
         $this->alerting = $sync && ! $dryRun;
         $chunk = max(10, min(5000, $chunk));
 
-        $run = ImportRun::create([
+        // One at a time: two runs started in the same second would both find nothing running.
+        $run = \Illuminate\Support\Facades\Cache::lock('whmcs-import-start', 10)->block(5, fn () => \App\Support\WhmcsSync::busy() ? null : ImportRun::create([
             'user_id' => $userId, 'status' => 'running', 'dry_run' => $dryRun,
             'options' => ['steps' => $steps, 'chunk' => $chunk, 'version' => self::VERSION] + ($sync ? ['sync' => true] : []) + ($this->since ? ['since' => $this->since->toDateTimeString()] : []), 'started_at' => now(),
-        ]);
+        ]));
+        if (! $run) {
+            throw new \RuntimeException(\App\Support\WhmcsSync::busyMessage());
+        }
+        $this->run = $run;
+        \App\Support\WhmcsSync::seen($run);
 
         if ($dryRun) {
             DB::beginTransaction();
@@ -673,7 +681,7 @@ class WhmcsImporter
             $items = $src->table('tblinvoiceitems')->whereIn('invoiceid', $rows->pluck('id'))->orderBy('id')->get()->groupBy('invoiceid');
             $rel = fn (string $type) => $items->flatten(1)->filter(fn ($l) => strtolower((string) $l->type) === $type)->pluck('relid')->filter()->unique();
             // A renewal line covers the years set on the domain; an upgrade line names the upgrade, which names the service.
-            $years = $src->table('tbldomains')->whereIn('id', $rel('domain'))->pluck('registrationperiod', 'id');
+            $years = $src->table('tbldomains')->whereIn('id', $rel('domain')->merge($rel('domainregister'))->merge($rel('domaintransfer')))->pluck('registrationperiod', 'id');
             $upgrades = $hasUpgrades ? $src->table('tblupgrades')->whereIn('id', $rel('upgrade'))->whereIn('type', ['package', 'configoptions'])->pluck('relid', 'id') : collect();
 
             DB::transaction(function () use ($rows, $items, $years, $upgrades) {
@@ -725,6 +733,7 @@ class WhmcsImporter
                             $kind = match (true) {
                                 $service !== null && $service->status === 'pending' => 'new_service',
                                 $service !== null && $type === 'hosting' && $service->isRecurring() => 'renew_service',
+                                $domain !== null && in_array($type, ['domainregister', 'domaintransfer'], true) && $domain->status === 'pending' => 'new_domain', // not bought yet
                                 $domain !== null && in_array($type, ['domain', 'domainregister', 'domaintransfer'], true) => 'renew_domain', // not its add-ons and fees
                                 default => 'other',
                             };
@@ -740,7 +749,8 @@ class WhmcsImporter
                                 'meta' => array_filter([
                                     'legacy_type' => $line->type,
                                     'months' => $kind === 'renew_service' ? BillingCycle::tryFrom($service->cycle)?->months() : null,
-                                    'years' => $kind === 'renew_domain' ? max(1, (int) ($years[$line->relid] ?? 1)) : null,
+                                    'action' => $kind === 'new_domain' ? ($type === 'domaintransfer' ? 'transfer' : 'register') : null,
+                                    'years' => in_array($kind, ['renew_domain', 'new_domain'], true) ? max(1, (int) ($years[$line->relid] ?? 1)) : null,
                                 ]),
                                 'legacy_whmcs_item_id' => $line->id,
                             ])->save();
@@ -1202,6 +1212,7 @@ class WhmcsImporter
 
     private function tick(string $step, int $done, int $total): void
     {
+        $this->run && \App\Support\WhmcsSync::seen($this->run);
         if ($this->progress) {
             ($this->progress)($step, $done, $total);
         }

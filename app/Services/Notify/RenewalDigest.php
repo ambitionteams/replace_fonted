@@ -54,7 +54,7 @@ class RenewalDigest
             foreach ($invoices as $inv) {
                 $what = $inv->items->map(fn ($i) => $i->domain?->name ?? $i->service?->domain ?? Str::limit((string) $i->description, 50))->filter()->unique()->take(4)->implode(', ');
                 $lines[] = '• '.$this->link('admin.invoices.show', $inv->id, 'Invoice '.$inv->displayNumber())
-                    .' · '.$e($this->pricing->format((float) $inv->total, $inv->currency, 2))
+                    .' · '.$e($this->pricing->format($inv->balance(), $inv->currency, 2))
                     ."\n   ".$e($inv->user?->name).' · '.$e($inv->user?->email).($what !== '' ? "\n   ".$e($what) : '');
             }
         }
@@ -90,7 +90,7 @@ class RenewalDigest
     private function totals($invoices): string
     {
         return $invoices->groupBy('currency')
-            ->map(fn ($group, $currency) => $this->pricing->format((float) $group->sum('total'), (string) $currency, 2))->implode(' + ');
+            ->map(fn ($group, $currency) => $this->pricing->format((float) $group->sum(fn ($i) => $i->balance()), (string) $currency, 2))->implode(' + ');
     }
 
     /** @return list<string> */

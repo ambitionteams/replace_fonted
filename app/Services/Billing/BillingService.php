@@ -414,21 +414,17 @@ class BillingService
                 $attempt->fill(['currency' => strtoupper($currency), 'amount' => $amount, 'status' => $status, 'gateway_payment_id' => $paymentId, 'payload' => $payload])->save();
             };
 
-            if ($invoice->status === 'cancelled' || $invoice->isPaid()) {
+            $closed = $invoice->status === 'cancelled' || $invoice->isPaid();
+            // Also money of another amount (the invoice changed while the client paid): it really arrived, so staff must see it.
+            if ($closed || strtoupper($currency) !== $invoice->currency || abs($amount - $invoice->balance()) > 0.01) {
                 $record('refund_due');
-                Log::warning('Payment received for a closed invoice; refund it.', ['invoice' => $invoice->id, 'payment' => $paymentId]);
+                Log::warning('Payment received that does not pay this invoice; refund it.', ['invoice' => $invoice->id, 'payment' => $paymentId]);
                 Audit::log('payment.refund_due', $invoice, ['transaction' => $paymentId, 'gateway' => $gateway, 'amount' => $amount, 'currency' => strtoupper($currency), 'invoice_status' => $invoice->status]);
-                $text = "<b>Payment to refund</b>\n".Telegram::e($invoice->displayNumber()).' was already '.$invoice->status.' when '.strtoupper($currency).' '.number_format($amount, 2)
+                $text = "<b>Payment to refund</b>\n".Telegram::e($invoice->displayNumber()).($closed ? ' was already '.$invoice->status : ' has '.$invoice->currency.' '.number_format($invoice->balance(), 2).' left to pay').' when '.strtoupper($currency).' '.number_format($amount, 2)
                     ." arrived.\nClient: ".Telegram::e((string) $invoice->user?->email)."\nTransaction ID: ".Telegram::e($paymentId);
                 DB::afterCommit(static function () use ($text) {
                     self::tellTeam($text);
                 });
-
-                return null;
-            }
-            if (strtoupper($currency) !== $invoice->currency || abs($amount - $invoice->balance()) > 0.01) {
-                $record('failed');
-                Log::error('Payment amount does not match the invoice.', ['invoice' => $invoice->id, 'amount' => $amount, 'currency' => $currency]);
 
                 return null;
             }
@@ -586,9 +582,10 @@ class BillingService
         $meta = $item->meta ?? [];
 
         match ($item->kind) {
-            // One line of a combined payment: pays that invoice in full (numbers it, applies its items).
-            'invoice_payment' => ($inv = Invoice::find($meta['invoice_id'] ?? 0)) && $inv->status === 'unpaid' && $this->markPaid(
-                $inv, 'mass_pay', "{$paymentId}#{$inv->id}", $inv->balance(), $inv->currency, null, ['mass_pay_invoice_id' => $item->invoice_id],
+            // One line of a combined payment: pays that invoice in full (numbers it, applies its items). When it was paid, cancelled
+            // or changed meanwhile, markPaid() puts this share on the refund list.
+            'invoice_payment' => ($inv = Invoice::find($meta['invoice_id'] ?? 0)) && $this->markPaid(
+                $inv, 'mass_pay', "{$paymentId}#{$inv->id}", (float) $item->amount, $item->invoice->currency, null, ['mass_pay_invoice_id' => $item->invoice_id],
             ),
             // 'new_service' stays pending here (owner 2026-12-30): an automatic plan is built and activated right after this by the
             // Provisioner, a manual one after staff accepted the order and built it. The term starts that day.

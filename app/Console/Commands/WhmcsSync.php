@@ -32,9 +32,9 @@ class WhmcsSync extends Command
             return self::SUCCESS;
         }
         if (Sync::busy()) {
-            $this->line('An import is already running.');
+            $this->line(Sync::busyMessage());
 
-            return self::SUCCESS;
+            return $this->option('force') ? self::FAILURE : self::SUCCESS;
         }
         $check = $importer->check();
         if (! $check['ok']) {

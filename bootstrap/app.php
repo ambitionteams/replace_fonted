@@ -19,9 +19,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(\App\Http\Middleware\ForceHttps::class);
         $middleware->prepend(\App\Http\Middleware\CompressResponse::class); // outermost: gzips the final HTML / JSON
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class); // global: error pages and redirects to the login have them too
         // The JS currency switcher writes this cookie directly, so it must stay plain text.
         $middleware->encryptCookies(except: ['ah_currency']);
-        $middleware->web(append: [\App\Http\Middleware\AuthenticateSession::class, ResolveCurrency::class, ApplyTheme::class, \App\Http\Middleware\SecurityHeaders::class, \App\Http\Middleware\BlockWhileImpersonating::class]);
+        $middleware->web(append: [\App\Http\Middleware\AuthenticateSession::class, ResolveCurrency::class, ApplyTheme::class, \App\Http\Middleware\BlockWhileImpersonating::class]);
         $middleware->alias(['staff' => EnsureStaff::class, 'email.code' => \App\Http\Middleware\EnsureEmailVerified::class]);
         // Payment gateways post webhooks without a session; WebhookController verifies their signatures instead.
         $middleware->validateCsrfTokens(except: ['webhooks/*']);

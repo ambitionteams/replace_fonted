@@ -60,7 +60,7 @@ class ProcessOverdue extends Command
                     if ($days >= 1 && $this->notifyClient($invoice, false, $dry)) {
                         $n['reminded']++;
                     }
-                    if ($days >= $cfg['cancel_unpaid_new_after_days']) {
+                    if ($days >= $cfg['cancel_unpaid_new_after_days'] && ! $invoice->legacy_whmcs_invoice_id) { // WHMCS never cancelled its own: staff do
                         $n['cancelled']++;
                         if (! $dry) {
                             $invoice->update(['status' => 'cancelled']);

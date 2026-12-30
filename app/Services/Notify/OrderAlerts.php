@@ -54,6 +54,8 @@ class OrderAlerts
             return;
         }
         $isOrderInvoice = $invoice->items()->whereIn('kind', ['new_service', 'new_domain'])->exists();
+        // An order from WHMCS may be for hosting that was still Pending there and is not here: the team must hear of the money.
+        $isOrderInvoice = $isOrderInvoice || $invoice->legacy_whmcs_invoice_id;
         if (! $isOrderInvoice || ! Order::whereKey($invoice->order_id)->whereNull('paid_alerted_at')->update(['paid_alerted_at' => now()])) {
             return;
         }

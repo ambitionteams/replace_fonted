@@ -32,7 +32,10 @@ class PaidSetups
     /** The plan's set-up was just saved: earlier failures get a new try with the new server / package. @return int how many wait */
     public function retryPlan(string $planSlug): int
     {
-        return $this->waiting($planSlug)->update(['provisioning_error' => null]);
+        $waiting = $this->waiting($planSlug)->count(); // not the result of update(): MySQL counts only rows that really changed
+        $this->waiting($planSlug)->update(['provisioning_error' => null]);
+
+        return $waiting;
     }
 
     /** Builds what waits; one that fails keeps its reason and is not tried again until staff press Retry or save the plan. @return Collection<int, Service> */

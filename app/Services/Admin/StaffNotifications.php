@@ -67,7 +67,7 @@ class StaffNotifications
         }
         if ($staff->hasPermission('invoices.view') && ($n = $counts['refund_due'] ?? 0)) {
             $alerts->push(['icon' => 'rotate-ccw', 'tone' => 'bad', 'url' => route('admin.invoices', ['status' => 'refund_due']),
-                'text' => $n.' '.str('payment')->plural($n).' to refund: the invoice was already closed']);
+                'text' => $n.' '.str('payment')->plural($n).' to refund: the invoice was closed or had another amount left']);
         }
         // Renewals that reached the due date unpaid (billing:process-overdue alerts staff).
         if ($staff->hasPermission('invoices.view') && ($n = $counts['overdue_alerted'])) {

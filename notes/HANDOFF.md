@@ -54,6 +54,12 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - **Security:** password बदलते ही बाकी जगह से logout; Administrator का account सिर्फ़ Administrator बदल सकता है।
 - **Domain:** expired domain grace period में किसी और को नहीं बिकता।
 
+- **एक साथ दो click:** domain registrar से दो बार नहीं खरीदा जाता; एक transaction ID दो जगह नहीं लगती; एक cart से एक ही order।
+- **Sign-up:** जिन देशों का code list में नहीं (जैसे Poland), उनके client अब account बना सकते हैं।
+- **गलत रकम का payment:** पहले सिर्फ़ "failed" लिखा जाता था; अब To refund में दिखता है।
+- **WHMCS बंद करने की rehearsal** (बनावटी data, 21 दिन): बंद करते समय 0 mail, 0 suspension, 0 नई invoice; पहली सुबह सबसे ज़्यादा mail।
+
+सिर्फ़ local commit हैं। असली gateway, registrar, server और captcha यहाँ नहीं जाँचे जा सकते।
 ## Owner को करना है
 
 1. Push की अनुमति देना। फिर server पर: database backup, pull, `php artisan migrate --force`, `php artisan optimize`।
@@ -64,6 +70,9 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 6. Repository private: काम 100% होने पर (owner का फ़ैसला)। MCP अभी बंद रहेगा (owner)।
 ## बाकी काम
 
+- **Library updates:** symfony, phpseclib, guzzle, email-validator के security updates (`composer update`, owner की हाँ के बाद)।
+- Gateway की site से किया refund यहाँ अपने-आप नहीं दिखता; staff को लिखना होता है।
+- WHMCS की चीज़ें जो यहाँ नहीं: database backup command, पुराने ticket की files, mail से ticket reply, saved replies और staff notes, cPanel की disk / bandwidth, client के extra contacts, announcements (owner चुनेंगे)।
 - Permanent audit log एक subdomain पर (plan `PROGRESS.md` > Pending work)।
 - बिना API वाले Namecheap / BigRock accounts की mapping (owner से पूछा है)।
 - WordPress hosting refund में आती है या नहीं (owner बताएँगे)।

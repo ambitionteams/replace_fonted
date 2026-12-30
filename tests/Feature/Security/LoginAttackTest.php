@@ -129,4 +129,34 @@ class LoginAttackTest extends TestCase
         $this->post(route('logout'));
         $this->get(route('dashboard'))->assertRedirect(route('login'));
     }
+
+    /** Asking for a new code every minute must not give endless tries at somebody else's password (audit 2026-12-31). */
+    public function test_wrong_reset_codes_are_limited_per_account_over_all_codes(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $codes = app(\App\Services\Auth\OneTimeCode::class);
+        $user = User::factory()->create();
+        $right = function () use (&$code) {
+            \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\OneTimeCodeMail::class, function ($m) use (&$code) {
+                $code = $m->code;
+
+                return true;
+            });
+
+            return $code;
+        };
+
+        foreach (range(1, 2) as $sent) {
+            $codes->send($user, 'password_reset');
+            foreach (range(1, 5) as $try) {
+                $codes->verify($user, 'password_reset', 'x');
+            }
+        }
+        $codes->send($user, 'password_reset');
+        $this->assertStringContainsString('Try again in an hour', (string) $codes->verify($user, 'password_reset', $right()));
+
+        $this->travel(61)->minutes();
+        $codes->send($user, 'password_reset');
+        $this->assertNull($codes->verify($user, 'password_reset', $right()));
+    }
 }

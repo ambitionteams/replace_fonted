@@ -98,6 +98,7 @@ class InvoiceController extends Controller
 
             if ($data['bulk_action'] === 'cancel') {
                 $invoice->update(['status' => 'cancelled']);
+                app(BillingService::class)->cancelMassPaysIncluding($invoice);
                 Audit::log('invoice.cancelled', $invoice);
             } else {
                 $isOverdue = $invoice->due_at?->lt(today()) ?? false;
@@ -258,6 +259,7 @@ class InvoiceController extends Controller
     {
         abort_unless($invoice->status === 'unpaid', 404);
         $invoice->update(['status' => 'cancelled']);
+        app(BillingService::class)->cancelMassPaysIncluding($invoice);
         Audit::log('invoice.cancelled', $invoice);
 
         return back()->with('status', 'Invoice cancelled.');
