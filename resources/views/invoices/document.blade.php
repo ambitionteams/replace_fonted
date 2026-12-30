@@ -32,7 +32,7 @@
 
     <header>
         <x-logo class="h-8" />
-        <div class="mt-14 text-right sm:mt-6 print:mt-16">
+        <div class="mt-14 text-right sm:mt-12 print:mt-16">
             <p class="text-lg">{{ $seller['name'] }}</p>
             @foreach ($seller['lines'] as $line)<p>{{ $line }}</p>@endforeach
             @if ($seller['gstin'])<p>GSTIN: {{ $seller['gstin'] }}</p>@endif

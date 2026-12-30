@@ -271,5 +271,6 @@
             </div>
         </div>
     </footer>
+    <x-cookie-bar />
 </body>
 </html>

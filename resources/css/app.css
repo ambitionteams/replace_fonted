@@ -628,6 +628,11 @@
 @media (max-width: 359px) { .ui-table[data-fit='rows'] td[data-wide] { grid-column: 1 / -1; } }
 
 /* Printing an invoice: only the document, on plain white. */
+/* Cookie bar: slides up from the bottom edge. */
+.cookie-bar { animation: cookie-bar-in .35s ease-out; }
+@keyframes cookie-bar-in { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .cookie-bar { animation: none; } }
+
 /* Invoice document: bordered tables like the PDF, on one printed page. */
 .invoice-table { width: 100%; border-collapse: collapse; border: 2px solid #ccc; }
 .invoice-ribbon { position: absolute; top: 2.4rem; right: -4.4rem; width: 18rem; rotate: 34.8deg; border-block: 2px solid; padding-block: .3rem; text-align: center; font-size: 1.6rem; line-height: 1.2; font-weight: 700; text-transform: uppercase; }
@@ -646,6 +651,10 @@
     .card { box-shadow: none; }
     .invoice-doc { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .invoice-doc .bg-clip-text { background: none; color: var(--color-cobalt); } /* some PDF readers print gradient text as a block */
+    /* Admin pages print only their content (the client area hides its bars with print:hidden). */
+    .adm { display: block !important; min-height: 0; background: #fff !important; }
+    .adm :is(.topbar, .sb, .sb-overlay, [data-toaster]), .adm main + footer { display: none !important; }
+    .adm main { min-height: 0; padding: 0; background: none; }
     .invoice-ribbon { top: .6rem; right: -5rem; font-size: 1.3rem; }
     .invoice-table th, .invoice-table td { padding: 0.3rem 0.5rem; }
     .invoice-table tr { break-inside: avoid; }

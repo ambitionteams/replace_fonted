@@ -32,6 +32,8 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - Dollar का पुराना rate (करीब ₹84) ठीक: ₹93.60; euro ₹99.80।
 - India INR, EU के 27 देश EUR, बाकी USD / USDT।
 
+- नीचे छोटी cookie पट्टी, दो buttons: Reject all cookies, Accept all cookies।
+
 ## Owner को करना है
 
 1. Server पर pull, migrate, `php artisan invoice:setup` (company की जानकारी), optimize।

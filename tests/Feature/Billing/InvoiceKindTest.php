@@ -116,6 +116,32 @@ class InvoiceKindTest extends BillingTestCase
         $this->actingAs($user)->put(route('admin.invoices.number', $first), ['number' => '1'])->assertNotFound();
     }
 
+    public function test_staff_make_an_invoice_mark_it_paid_and_print_it(): void
+    {
+        foreach ([null => 'AmbitionHost', self::CLIENT_GSTIN => 'Sample Seller Private Limited'] as $gstin => $seller) {
+            $client = User::factory()->billedIn('27', $gstin ?: null)->create();
+            $admin = User::factory()->create(['role' => 'admin']);
+            $this->actingAs($admin)->post(route('admin.invoices.store'), ['user_id' => $client->id, 'currency' => 'INR', 'due_at' => now()->addDays(3)->format('Y-m-d'),
+                'lines' => [['description' => 'Website setup', 'amount' => 2000]]])->assertSessionHasNoErrors()->assertRedirect();
+            $invoice = Invoice::latest('id')->first();
+            $unpaid = $this->get(route('admin.invoices.show', $invoice))->assertOk()->assertSee('invoice-ribbon is-unpaid', false)->assertSee('Mark paid')
+                ->assertSee('data-print', false)->assertSee('Download PDF')->assertSee($seller)->assertSee('₹2360.00 INR');
+            $this->assertStringContainsString('(UNPAID) Tj', $this->get(route('admin.invoices.pdf', $invoice))->assertOk()->getContent());
+
+            $this->post(route('admin.invoices.paid', $invoice), ['method' => 'upi', 'reference' => 'UTR-55'.$invoice->id])->assertSessionHasNoErrors();
+            $paid = $this->get(route('admin.invoices.show', $invoice))->assertOk()->assertSee('invoice-ribbon is-paid', false)->assertDontSee('Mark paid')
+                ->assertSee('Invoice #'.$invoice->fresh()->number)->assertSee('UTR-55'.$invoice->id)->assertSee('data-print', false)->assertSee('18.00% GST');
+            $pdf = $this->get(route('admin.invoices.pdf', $invoice))->assertOk()->getContent();
+            $this->assertStringContainsString('(PAID) Tj', $pdf);
+            $this->assertStringContainsString('UTR-55'.$invoice->id, $pdf);
+            if ($dir = getenv('DUMP_DIR')) {
+                file_put_contents($dir.'/adm-unpaid.html', $unpaid->getContent());
+                file_put_contents($dir.'/adm-paid.html', $paid->getContent());
+                file_put_contents($dir.'/adm-paid.pdf', $pdf);
+            }
+        }
+    }
+
     public function test_the_setup_command_saves_the_seller_details(): void
     {
         $this->artisan('invoice:setup', ['--gstin' => 'WRONG'])->assertFailed();

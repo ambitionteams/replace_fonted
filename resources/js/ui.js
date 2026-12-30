@@ -782,3 +782,25 @@ export function initUi() {
     initTicker();
     initDemos();
 }
+
+/** 'accept', 'reject' or null while the visitor has not chosen. Optional scripts (analytics, ads) may only run on 'accept'. */
+export function cookieConsent() {
+    return document.cookie.match(/(?:^|; )ah_consent=(accept|reject)/)?.[1] ?? null;
+}
+
+export function initCookieBar() {
+    const bar = document.querySelector('[data-cookie-bar]');
+    if (!bar || cookieConsent()) return;
+    const room = () => { document.body.style.paddingBottom = bar.hidden ? '' : `${bar.offsetHeight}px`; }; // the footer stays readable
+    bar.hidden = false;
+    room();
+    window.addEventListener('resize', room);
+    bar.addEventListener('click', (e) => {
+        const choice = e.target.closest('[data-cookie-choice]')?.dataset.cookieChoice;
+        if (!choice) return;
+        const secure = location.protocol === 'https:' ? '; secure' : '';
+        document.cookie = `ah_consent=${choice}; path=/; max-age=31536000; samesite=lax${secure}`;
+        bar.hidden = true;
+        room();
+    });
+}

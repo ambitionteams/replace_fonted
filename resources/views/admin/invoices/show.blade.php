@@ -27,6 +27,7 @@
 </x-ui.page-header>
 
 @if ($invoice->status === 'unpaid')
+    @if (auth()->user()->hasPermission('invoices.mark_paid'))
     <x-ui.card as="section" class="mb-6 print:hidden" aria-labelledby="h-record" :padding="false">
         <x-ui.card.header border>
             <x-ui.card.title id="h-record">Record an offline payment</x-ui.card.title>
@@ -39,6 +40,7 @@
             <x-ui.button variant="primary" icon="check">Mark paid</x-ui.button>
         </form>
     </x-ui.card>
+    @endif
     <x-ui.dialog.confirm id="inv-cancel" :title="'Cancel '.$invoice->displayNumber().'?'" :action="route('admin.invoices.cancel', $invoice)" confirm="Cancel invoice" cancel="Keep invoice">
         The client can no longer pay it. Items on it that were never set up stay unpaid.
     </x-ui.dialog.confirm>
