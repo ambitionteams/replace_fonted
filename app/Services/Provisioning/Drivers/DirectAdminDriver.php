@@ -81,7 +81,21 @@ class DirectAdminDriver implements ServerDriver
         return CpanelDriver::cleanNameservers([$settings['ns1'] ?? '', $settings['ns2'] ?? '']);
     }
 
-    /** DirectAdmin's user list has no suspended flag, so only the total is known. */
+    /** The user list has no suspended flag: each account's own settings (user.conf) say suspended=yes / no. */
+    public function suspensions(array $usernames): array
+    {
+        $there = array_map(fn ($u) => strtolower((string) $u), (array) ($this->post('CMD_API_SHOW_USERS')['list'] ?? []));
+        $out = [];
+        foreach (array_intersect(array_unique(array_map('strtolower', $usernames)), $there) as $user) {
+            $flag = strtolower((string) ($this->post('CMD_API_SHOW_USER_CONFIG', ['user' => $user], 10)['suspended'] ?? ''));
+            $out[$user] = match ($flag) {
+                'yes' => true, 'no' => false, default => null
+            };
+        }
+
+        return $out;
+    }
+
     public function domainOwner(string $domain): ?string
     {
         // "shop.in=user&...": read from the raw list, because parse_str() would turn the dots into underscores.
@@ -99,6 +113,7 @@ class DirectAdminDriver implements ServerDriver
         return null;
     }
 
+    /** DirectAdmin's user list has no suspended flag, so only the total is known. */
     public function accountStats(): array
     {
         $users = array_filter(array_map('strval', (array) ($this->post('CMD_API_SHOW_USERS')['list'] ?? [])));
@@ -124,10 +139,10 @@ class DirectAdminDriver implements ServerDriver
         return $url;
     }
 
-    private function post(string $command, array $params = []): array
+    private function post(string $command, array $params = [], int $timeout = 60): array
     {
         try {
-            $response = $this->http()->asForm()->post('/'.$command, $params);
+            $response = $this->http($timeout)->asForm()->post('/'.$command, $params);
         } catch (Throwable $e) {
             throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
         }

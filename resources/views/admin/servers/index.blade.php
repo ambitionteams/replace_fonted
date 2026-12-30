@@ -2,7 +2,10 @@
 
 @section('admin')
 <x-ui.page-header icon="hard-drive" tone="cyan" title="Servers" description="cPanel/WHM and DirectAdmin servers that hosting accounts are created on. New accounts go to the server picked on the plan, or else the least-full active server of the plan's type.">
-    <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.servers.create')">Add server</x-ui.button></x-slot:actions>
+    <x-slot:actions>
+        @can('services.manage')<x-ui.button variant="outline" icon="circle-pause" :href="route('admin.servers.suspensions')">Check suspended accounts</x-ui.button>@endcan
+        <x-ui.button variant="primary" icon="plus" :href="route('admin.servers.create')">Add server</x-ui.button>
+    </x-slot:actions>
 </x-ui.page-header>
 
 {{-- Owner 2026-12-14: the whole hosting automation in three steps, so nobody has to guess. --}}

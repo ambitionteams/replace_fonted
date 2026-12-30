@@ -1,0 +1,1 @@
+<a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-ink hover:text-cobalt hover:underline">{{ $service->user?->name }}</a><span class="block break-all text-xs">{{ $service->user?->email }}</span>

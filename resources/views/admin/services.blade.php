@@ -45,19 +45,7 @@
 </p>
 
 @if ($canManage)
-    @include('admin.partials.bulk-bar', [
-        'formId' => 'services-bulk-form',
-        'action' => route('admin.services.bulk'),
-        'options' => [
-            'suspend' => 'Suspend services',
-            'unsuspend' => 'Unsuspend services',
-            'provision' => 'Provision / Retry create',
-        ],
-        'paginator' => $services,
-        'noun' => 'services',
-        'selectAllId' => 'services-select-all',
-        'rowClass' => 'service-row-check',
-    ])
+    @include('admin.partials.service-bulk-bar')
 @endif
 
 <x-ui.table label="Services" :empty="$services->isEmpty()" empty-title="No services match" empty-icon="server">

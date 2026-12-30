@@ -193,6 +193,9 @@ class Provisioner
 
     public function suspend(Service $service, string $reason): bool
     {
+        if ($service->status === 'suspended') {
+            return $this->suspendOnServer($service); // the status alone (WHMCS import, set by hand) says nothing about the server
+        }
         if ($service->status !== 'active') {
             return true;
         }
@@ -205,8 +208,85 @@ class Provisioner
         return true;
     }
 
+    /** A hosting account on a panel of ours (not a VM, not an email product), so its real state can be read and changed. */
+    public function hasPanelAccount(Service $service): bool
+    {
+        return $service->server_id && filled($service->username) && $service->server
+            && ! $service->vm_id && ! $service->provider_order_id;
+    }
+
+    /**
+     * Suspended here but still running on the server (owner 2026-12-30: WHMCS often had only the status): asks the panel first
+     * and suspends the account only when it runs. The status and reason here stay as they are.
+     */
+    public function suspendOnServer(Service $service): bool
+    {
+        if ($service->status !== 'suspended' || ! $this->hasPanelAccount($service)) {
+            return true;
+        }
+        $user = strtolower((string) $service->username);
+        $done = false;
+        $ok = $this->run($service, 'suspend', function (ServerDriver $d) use ($service, $user, &$done) {
+            $state = $d->suspensions([$user]);
+            if (! array_key_exists($user, $state)) {
+                throw new ProvisioningException("There is no account {$user} on {$service->server->name}.");
+            }
+            if ($state[$user] !== true) {
+                $d->suspend($service, $service->suspension_reason ?: 'Suspended');
+                $done = true;
+            }
+        });
+        if ($ok && $done) {
+            $service->suspended_at ?? $service->forceFill(['suspended_at' => now()])->save();
+            Audit::log('service.suspended_on_server', $service, ['server' => $service->server->name, 'username' => $user]);
+        }
+
+        return $ok;
+    }
+
+    /** The other way round: active here, but the panel still has the account suspended. */
+    private function unsuspendOnServer(Service $service): bool
+    {
+        if (! $this->hasPanelAccount($service)) {
+            return true;
+        }
+        $done = false;
+        $ok = $this->run($service, 'unsuspend', function (ServerDriver $d) use ($service, &$done) {
+            if (($d->suspensions([(string) $service->username])[strtolower((string) $service->username)] ?? null) === true) {
+                $d->unsuspend($service);
+                $done = true;
+            }
+        });
+        if ($ok && $done) {
+            Audit::log('service.unsuspended_on_server', $service, ['server' => $service->server->name, 'username' => $service->username]);
+        }
+
+        return $ok;
+    }
+
+    /** A panel may refuse to unsuspend an account that was never suspended there: that is fine when it really runs. */
+    private function startAccount(ServerDriver $driver, Service $service): void
+    {
+        try {
+            $driver->unsuspend($service);
+        } catch (ProvisioningException $e) {
+            $user = strtolower((string) $service->username);
+            try {
+                $running = ($driver->suspensions([$user])[$user] ?? null) === false;
+            } catch (ProvisioningException) {
+                $running = false;
+            }
+            if (! $running) {
+                throw $e;
+            }
+        }
+    }
+
     public function unsuspend(Service $service): bool
     {
+        if ($service->status === 'active') {
+            return $this->unsuspendOnServer($service);
+        }
         if ($service->status !== 'suspended') {
             return true;
         }
@@ -214,7 +294,7 @@ class Provisioner
         if (! $service->activated_at && ($blocked = OrderGate::reason($service))) {
             return $this->fail($service, 'unsuspend', $blocked);
         }
-        if (! $this->run($service, 'unsuspend', fn (ServerDriver $d) => $d->unsuspend($service), fn (VpsManager $v) => $v->lifecycle($service, 'unsuspend'))) {
+        if (! $this->run($service, 'unsuspend', fn (ServerDriver $d) => $this->startAccount($d, $service), fn (VpsManager $v) => $v->lifecycle($service, 'unsuspend'))) {
             return false;
         }
         $service->forceFill(['status' => 'active', 'suspended_at' => null, 'suspension_reason' => null])->save();

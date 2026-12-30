@@ -496,6 +496,9 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::post('/settings/order-alerts/test-mail', [Admin\NotificationSettingsController::class, 'testMail'])->middleware('throttle:5,1,admin.settings.alerts.test-mail')->name('settings.alerts.test-mail');
 
         Route::get('/servers', [Admin\ServerController::class, 'index'])->name('servers');
+        // Suspended here, but is it on the server? (owner 2026-12-30)
+        Route::get('/servers/suspended', [Admin\SuspensionController::class, 'index'])->middleware('throttle:20,1,admin.servers.suspensions')->name('servers.suspensions');
+        Route::post('/servers/{server}/suspended', [Admin\SuspensionController::class, 'apply'])->middleware('throttle:10,1,admin.servers.suspensions.apply')->name('servers.suspensions.apply');
         Route::get('/servers/new', [Admin\ServerController::class, 'create'])->name('servers.create');
         Route::post('/servers', [Admin\ServerController::class, 'store'])->name('servers.store');
         Route::get('/servers/{server}/edit', [Admin\ServerController::class, 'edit'])->name('servers.edit');

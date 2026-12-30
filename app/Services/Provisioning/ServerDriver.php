@@ -36,6 +36,15 @@ interface ServerDriver
      */
     public function accountStats(): array;
 
+    /**
+     * Whether these accounts are really suspended on the panel. An account the panel does not have is left out; null = the
+     * panel did not say. Read only.
+     *
+     * @param  list<string>  $usernames
+     * @return array<string, bool|null> lowercase username => suspended
+     */
+    public function suspensions(array $usernames): array;
+
     /** The panel's default nameservers (what new accounts are told to use). @return list<string> */
     public function nameservers(): array;
 

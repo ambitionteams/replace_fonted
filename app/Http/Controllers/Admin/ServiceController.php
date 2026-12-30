@@ -8,6 +8,7 @@ use App\Services\Orders\OrderGate;
 use App\Services\Support\TicketService;
 use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
+use App\Jobs\ChangeServiceState;
 use App\Models\Service;
 use App\Models\VpsNode;
 use App\Services\Provisioning\Provisioner;
@@ -83,42 +84,78 @@ class ServiceController extends Controller
         );
     }
 
+    /** Up to this many ticked services are done while staff wait; more go to the queue, one job each. */
+    private const BULK_NOW = 3;
+
+    private const BULK_MAX = 1000;
+
+    /**
+     * Suspend, unsuspend or retry many services at once: the ticked rows, or (all=1) every service of the current search,
+     * whose filters come in the address. Suspend and unsuspend also reach the server when only the status here says so.
+     */
     public function bulk(Request $request, Provisioner $provisioner): RedirectResponse
     {
         $data = $request->validate([
             'bulk_action' => ['required', Rule::in(['provision', 'suspend', 'unsuspend'])],
-            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'all' => ['nullable', 'boolean'],
+            'ids' => ['required_unless:all,1', 'array', 'min:1', 'max:200'],
             'ids.*' => ['integer'],
         ], [
-            'ids.required' => 'Select at least one service first.',
+            'ids.required_unless' => 'Select at least one service first.',
         ]);
+        $action = $data['bulk_action'];
 
-        $services = Service::whereIn('id', $data['ids'])->get();
-        $okCount = 0;
-        $failCount = 0;
+        if ($request->boolean('all')) {
+            if ($action === 'provision' || collect($request->query())->only(self::FILTERS)->filter(fn ($v) => filled($v))->isEmpty()) {
+                return back()->with('error', 'Search or filter first: "all found" never means every service you have.');
+            }
+            $query = $this->filteredQuery($request);
+        } else {
+            $query = Service::whereIn('id', $data['ids']);
+        }
+        $selected = (clone $query)->count();
+        if ($action !== 'provision') {
+            $query->whereIn('status', ['active', 'suspended']);
+        }
+        if ((clone $query)->count() > self::BULK_MAX) {
+            return back()->with('error', 'That is more than '.self::BULK_MAX.' services. Narrow the search first.');
+        }
+        $services = $query->get();
+        $queued = $action !== 'provision' && $services->count() > self::BULK_NOW;
+        $reason = 'Suspended in bulk by '.$request->user()->name;
+        $okCount = $failCount = 0;
 
         foreach ($services as $service) {
-            $ok = match ($data['bulk_action']) {
+            if ($queued) {
+                ChangeServiceState::dispatch($service->id, $action, $service->status, $reason);
+
+                continue;
+            }
+            $ok = match ($action) {
                 'provision' => ! OrderGate::reason($service, true) && $provisioner->create($service),
-                'suspend' => $provisioner->suspend($service, 'Suspended in bulk by '.$request->user()->name),
+                'suspend' => $provisioner->suspend($service, $reason),
                 'unsuspend' => $provisioner->unsuspend($service),
             };
             $ok ? $okCount++ : $failCount++;
         }
 
         Audit::log('service.bulk_action', null, [
-            'action' => $data['bulk_action'],
-            'selected' => $services->count(),
-            'succeeded' => $okCount,
-            'failed' => $failCount,
+            'action' => $action, 'selected' => $selected, 'services' => $services->modelKeys(),
+            'queued' => $queued ? $services->count() : 0, 'succeeded' => $okCount, 'failed' => $failCount,
         ]);
 
-        $msg = "Updated {$okCount} ".str('service')->plural($okCount).'.';
+        $n = $queued ? $services->count() : $okCount;
+        $msg = $queued
+            ? "{$n} services are being {$action}ed one by one. Open this page again in a few minutes; the ones that fail are under Problems > Provisioning errors."
+            : "Updated {$n} ".str('service')->plural($n).'.';
         if ($failCount > 0) {
             $msg .= " {$failCount} failed (check provisioning errors).";
         }
+        if ($skipped = $selected - $services->count()) {
+            $msg .= " {$skipped} skipped: only active and suspended services can be {$action}ed.";
+        }
 
-        return back()->with($okCount > 0 ? 'status' : 'error', $msg);
+        return back()->with($n > 0 ? 'status' : 'error', $msg);
     }
 
     /** $secret / $console are passed only by the POST that created them (VpsController), never stored or flashed. */

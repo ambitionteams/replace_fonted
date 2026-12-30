@@ -56,6 +56,8 @@
 | Clients | पूरी profile, "Log in as client", wallet, हर बदलाव का log |
 | Products & pricing | दाम, Manual / Automatic, server और package |
 | Domains | Mapping, registrar accounts, live nameserver जाँच, एक साथ कई domain पर काम |
+| एक साथ Suspend / Unsuspend | Services में search या filter, सब select, एक click में server पर भी बंद / चालू |
+| Suspended accounts की जाँच | Servers > Check suspended accounts: यहाँ suspended पर server पर चालू accounts दिखाता है |
 | Servers, VPS nodes, DNS | cPanel, DirectAdmin, VPS panels, DNS servers |
 | Invoices, transactions, refunds | एक जगह सब, CSV export |
 | Tickets, quotes, coupons | Win-back offer भी |

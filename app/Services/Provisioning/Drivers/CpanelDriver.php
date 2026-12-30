@@ -91,6 +91,20 @@ class CpanelDriver implements ServerDriver
         return ['total' => count($accounts), 'active' => count($accounts) - $suspended, 'suspended' => $suspended];
     }
 
+    public function suspensions(array $usernames): array
+    {
+        $wanted = array_flip(array_map('strtolower', $usernames));
+        $out = [];
+        foreach ((array) ($this->call('listaccts', ['want' => 'user,suspended'])['acct'] ?? []) as $account) {
+            $user = strtolower((string) ($account['user'] ?? ''));
+            if (isset($wanted[$user])) {
+                $out[$user] = isset($account['suspended']) ? (int) $account['suspended'] === 1 : null;
+            }
+        }
+
+        return $out;
+    }
+
     public function nameservers(): array
     {
         return self::cleanNameservers((array) ($this->call('get_nameserver_config')['nameservers'] ?? []));
