@@ -257,7 +257,7 @@ Route::prefix(config('admin.path'))->name('admin.')->group(function () {
 
 Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.')->group(function () {
     Route::get('/', Admin\DashboardController::class)->name('dashboard');
-    // Living style guide of the UI kit (resources/views/components/ui, docs/UI-KIT.md): any staff member.
+    // Living style guide of the UI kit (resources/views/components/ui, notes/UI-KIT.md): any staff member.
     Route::view('/ui', 'admin.ui')->name('ui');
     // Own profile (any staff member): name, and the login email (password + code sent to the new address, audited).
     Route::get('/profile', [Admin\ProfileController::class, 'show'])->name('profile');

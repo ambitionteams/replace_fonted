@@ -90,7 +90,7 @@
 }
 
 /*
-| shadcn/ui semantic aliases mapped onto the Daylight & Cobalt palette (UI kit: resources/views/components/ui, docs/UI-KIT.md).
+| shadcn/ui semantic aliases mapped onto the Daylight & Cobalt palette (UI kit: resources/views/components/ui, notes/UI-KIT.md).
 | bg-background, text-foreground, bg-muted, text-muted-foreground, border-border, border-input, ring-ring, bg-primary, …
 | They are aliases only: change a brand colour above and the kit follows. Light only; there is no .dark variant.
 */
@@ -434,7 +434,7 @@
 }
 
 /*
-| UI kit (resources/views/components/ui/*, docs/UI-KIT.md): shadcn/ui shapes and states on the light palette.
+| UI kit (resources/views/components/ui/*, notes/UI-KIT.md): shadcn/ui shapes and states on the light palette.
 | Classes here back the Blade components; use the components in views, the classes only where a component cannot go.
 */
 @layer components {
@@ -628,6 +628,16 @@
 @media (max-width: 359px) { .ui-table[data-fit='rows'] td[data-wide] { grid-column: 1 / -1; } }
 
 /* Printing an invoice: only the document, on plain white. */
+/* Captcha: one rounded panel in the colour of Google's box, so its grey frame disappears (only the 2px edge is cut). */
+.captcha-panel { display: flex; align-items: center; justify-content: space-between; min-height: 4.875rem; overflow: hidden; background: #f9f9f9; border: 1px solid var(--color-line-strong); border-radius: .75rem; transition: border-color .15s, box-shadow .15s; }
+.captcha-panel:hover, .captcha-panel:focus-within { border-color: var(--color-cobalt); box-shadow: 0 0 0 3px rgb(37 99 235 / .12); }
+.captcha-box { flex: none; width: 296px; height: 73px; overflow: hidden; }
+.captcha-box .g-recaptcha { margin: -2px 0 0 -2px; }
+.captcha-panel:has([data-size='compact']) { justify-content: center; }
+.captcha-box:has([data-size='compact']) { width: 153px; height: 133px; }
+.captcha-mark { display: none; place-items: center; width: 2.5rem; height: 2.5rem; margin-right: 1.25rem; border-radius: .75rem; color: #fff; background: linear-gradient(135deg, var(--color-cobalt), var(--color-indigo)); }
+@container captcha (min-width: 370px) { .captcha-mark { display: grid; } }
+
 /* Cookie bar: slides up from the bottom edge. */
 .cookie-bar { animation: cookie-bar-in .35s ease-out; }
 @keyframes cookie-bar-in { from { transform: translateY(100%); } }

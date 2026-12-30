@@ -22,6 +22,9 @@ Schedule::command('whmcs:sync')->everyMinute()->withoutOverlapping(120)->runInBa
 Schedule::command('usdt:check')->everyMinute()->withoutOverlapping(5);
 Schedule::command('orders:remind-pending')->everyFiveMinutes()->withoutOverlapping();
 
+// Paid orders whose plan was made Automatic later: build their account now (owner 2026-12-30).
+Schedule::command('services:provision-paid')->everyMinute()->withoutOverlapping(15)->runInBackground();
+
 // Provisioning and mail jobs. Hosts without a process supervisor can rely on this; with Supervisor, run queue:work there instead.
 Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=1')->everyMinute()->withoutOverlapping();
 Schedule::command('queue:prune-failed --hours=720')->daily();

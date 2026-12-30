@@ -1,6 +1,6 @@
 @extends('layouts.admin', ['title' => 'UI kit'])
 {{--
-    Living style guide of the UI kit (resources/views/components/ui, docs/UI-KIT.md). Staff only (admin.ui), noindex via the shell.
+    Living style guide of the UI kit (resources/views/components/ui, notes/UI-KIT.md). Staff only (admin.ui), noindex via the shell.
     Every component and variant renders here with example data; page work should match what this page shows.
 --}}
 @php
@@ -16,7 +16,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header title="UI kit" description="Every component of the light shadcn-style kit, on the Daylight & Cobalt tokens. Use x-ui.* for new UI; docs/UI-KIT.md lists the props." icon="swatch-book">
+<x-ui.page-header title="UI kit" description="Every component of the light shadcn-style kit, on the Daylight & Cobalt tokens. Use x-ui.* for new UI; notes/UI-KIT.md lists the props." icon="swatch-book">
     <x-slot:actions>
         <x-ui.button variant="outline" type="button" icon="bell" onclick="uiToast('This is how a toast looks.', { tone: 'good' })">Show a toast</x-ui.button>
     </x-slot:actions>

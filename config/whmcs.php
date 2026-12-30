@@ -1,7 +1,7 @@
 <?php
 
 /*
-| WHMCS -> AmbitionHost migration (php artisan whmcs:import, /admin/migrate-whmcs). Guide: docs/WHMCS-MIGRATION.md.
+| WHMCS -> AmbitionHost migration (php artisan whmcs:import, /admin/migrate-whmcs). Guide: notes/WHMCS-MIGRATION.md.
 | The source is the "whmcs" database connection (WHMCS_DB_* in .env). Nothing here is used at runtime by the site.
 */
 

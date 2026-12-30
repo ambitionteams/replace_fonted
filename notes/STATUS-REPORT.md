@@ -2,7 +2,7 @@
 
 9 December 2026 · branch `claude/confident-goodall-a38udz` · GitHub `ambitionteams/replace_fonted`
 
-This report lists every part of the project, how far it has reached, and every file with one line on what it does. It is generated from the code (`docs/build-status-report.php`), so the file lists are complete. For requirements and open questions see `docs/SRS.md`.
+This report lists every part of the project, how far it has reached, and every file with one line on what it does. It is generated from the code (`notes/build-status-report.php`), so the file lists are complete. For requirements and open questions see `notes/SRS.md`.
 
 ## 1. Summary
 

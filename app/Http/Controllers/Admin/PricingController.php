@@ -10,11 +10,13 @@ use App\Models\HostingPlan;
 use App\Models\Server;
 use App\Services\Email\EmailProvisioner;
 use App\Services\Pricing\CatalogCompiler;
+use App\Services\Provisioning\PaidSetups;
 use App\Services\Provisioning\Provisioner;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -86,7 +88,10 @@ class PricingController extends Controller
         $this->savePlan($plan, $input, $request->boolean('is_active'), $request->boolean('is_featured'));
         Audit::log('pricing.plan_updated', $plan, ['slug' => $plan->slug, 'setup' => $plan->server_module ?: 'manual', 'server_id' => $plan->server_id, 'package' => $plan->server_package]);
 
-        return redirect()->route('admin.pricing.plan', $plan)->with('status', "{$plan->name} saved. The site shows the new prices now.");
+        $waiting = $this->buildWaiting([$plan->slug]);
+
+        return redirect()->route('admin.pricing.plan', $plan)->with('status', "{$plan->name} saved. The site shows the new prices now."
+            .($waiting ? " {$waiting} paid ".Str::plural('order', $waiting).' of this plan '.($waiting === 1 ? 'is' : 'are').' being set up now.' : ''));
     }
 
     /** Older bulk form (one group at once): kept for API-style posts and existing tools. */
@@ -103,6 +108,7 @@ class PricingController extends Controller
                 }
             }
         });
+        $this->buildWaiting($plans->pluck('slug')->all());
         Audit::log('pricing.plans_updated', null, ['group' => $group, 'plans' => count($data['plans'])]);
 
         return redirect()->route('admin.pricing')->with('status', $this->groupName($group).' saved. The site shows the new prices now.');
@@ -229,6 +235,26 @@ class PricingController extends Controller
             $prefix.'prices.*.*.price' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             $prefix.'prices.*.*.renewal' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
         ];
+    }
+
+    /** Paid orders that waited while the plan was Manual: built as soon as this page is sent, the cron takes the rest. */
+    private function buildWaiting(array $slugs): int
+    {
+        $setups = app(PaidSetups::class);
+        $waiting = array_filter(array_combine($slugs, array_map($setups->retryPlan(...), $slugs)));
+        $slugs = array_keys($waiting);
+        if ($slugs) {
+            app()->terminating(function () use ($setups, &$slugs) {
+                ignore_user_abort(true);
+                @set_time_limit(300);
+                foreach ($slugs as $slug) {
+                    rescue(fn () => $setups->run($slug, 5));
+                }
+                $slugs = [];
+            });
+        }
+
+        return array_sum($waiting);
     }
 
     private function savePlan(HostingPlan $plan, array $input, bool $active, bool $featured): void

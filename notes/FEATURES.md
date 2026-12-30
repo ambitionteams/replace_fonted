@@ -1,0 +1,84 @@
+# AmbitionHost: कौन-से features बने हैं
+
+आख़िरी अपडेट: 30 दिसंबर 2026 · बाकी काम और owner के काम: `notes/HANDOFF.md`
+
+## 1. Website (सबके लिए)
+
+| Feature | क्या करता है |
+|---|---|
+| Pages | Home, Premium / Unlimited / WordPress / Cloud / Agency hosting, VPS, Managed VPS, AI VPS, Business Email, Google Workspace, Domains, Offers, Contact, Help docs, सारी policies |
+| Domain search | असली availability; register, renew, transfer के दाम |
+| Currency | India ₹, EU के 27 देश €, बाकी $; client खुद बदल सकता है; $ और € के दाम rate से अपने-आप |
+| Cookie पट्टी | नीचे छोटी पट्टी: Reject all / Accept all |
+| SEO | Sitemap, titles, descriptions, Google के लिए structured data |
+| Mobile | हर page 360px तक ठीक |
+
+## 2. Cart, checkout और payment
+
+| Feature | क्या करता है |
+|---|---|
+| Cart और coupon | दाम हमेशा server पर दोबारा गिने जाते हैं; promo code |
+| Billing terms | 1, 3, 6, 12 महीने: महीने का दाम × महीने |
+| Checkout | पता, State और PIN की जाँच, GSTIN की जाँच, hosting का primary domain |
+| Payment के तरीके | Razorpay, Stripe, Dodo, Bank / UPI, Wallet, USDT, Sales WhatsApp |
+| Wallet | Top-up, पूरा हिसाब, एक transaction ID एक ही बार |
+| Fraud check | हर order का risk score, staff को दिखता है |
+
+## 3. Invoice
+
+| Feature | क्या करता है |
+|---|---|
+| GST invoice | GSTIN हो तो registered company के नाम से, payment के बाद |
+| Normal invoice | GSTIN न हो तो brand के नाम से |
+| Design | एक page, logo, PAID / UNPAID पट्टी, `18.00% GST` की एक line, PDF और print |
+| Staff invoice | Admin से बनाना, client को mail, Mark paid |
+| Number | एक सीधी series, Settings में बदल सकते हैं |
+| Refund | Credit note और उसकी PDF |
+
+## 4. Client area
+
+| Feature | क्या करता है |
+|---|---|
+| Services | Login details, password बदलना, upgrade, renew |
+| Domains | Nameserver, DNS records, lock, EPP की request |
+| VPS | Start / stop / reboot, OS reinstall, console, usage (panel के हिसाब से) |
+| Invoices और Pay all | एक साथ कई invoice का payment, PDF |
+| Tickets | Files के साथ, support PIN |
+| Transfer | Service / domain दूसरे AmbitionHost account में, email code से |
+| Security | Password के नियम, login पर email code |
+| AI assistants (MCP) | Claude / ChatGPT से अपना account देखना और चुने हुए काम; delete, cancel, password और EPP कभी नहीं |
+
+## 5. Admin
+
+| Feature | क्या करता है |
+|---|---|
+| Orders | Accept, cancel, fraud, client के लिए नया order |
+| Clients | पूरी profile, "Log in as client", wallet, हर बदलाव का log |
+| Products & pricing | दाम, Manual / Automatic, server और package |
+| Domains | Mapping, registrar accounts, live nameserver जाँच, एक साथ कई domain पर काम |
+| Servers, VPS nodes, DNS | cPanel, DirectAdmin, VPS panels, DNS servers |
+| Invoices, transactions, refunds | एक जगह सब, CSV export |
+| Tickets, quotes, coupons | Win-back offer भी |
+| Reports | Sales report, SaluteHost report |
+| Staff और roles | 32 permissions, अपने roles, admin का पता बदलना |
+| Settings | Brand, SMTP, captcha, payment, Telegram, invoice / order number |
+
+## 6. अपने-आप होने वाले काम
+
+| Feature | क्या करता है |
+|---|---|
+| Hosting account | Plan Automatic हो तो payment होते ही cPanel / DirectAdmin account |
+| पुराने paid orders | Plan बाद में Automatic करें तो रुके हुए **paid** orders अपने-आप बनते हैं; unpaid कभी नहीं |
+| VPS और email | VPS panel और email provider से setup |
+| Expiry mails | Domain 15 / 7 / 1 दिन पहले, 1 और 5 दिन बाद; बाकी services 5 / 1 दिन पहले, 1 दिन बाद |
+| Alerts | Order, overdue और रोज़ के renewals Telegram और mail पर |
+| WHMCS sync | WHMCS बंद होने तक data अपने-आप आता रहता है |
+
+Domain खरीदना और renew करना default में हाथ से है (owner का नियम); extension के हिसाब से Automatic किया जा सकता है।
+
+## 7. Security
+
+- Captcha (login, sign-up, password reset, contact form), staff का two-step login।
+- Roles, audit log, server और registrar के passwords encrypted।
+- Client सिर्फ़ अपना data देख सकता है; WHMCS के पुराने password से login चलता है।
+- `.env`, database और code बाहर से नहीं खुलते।

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Mail;
 use Tests\Feature\Billing\BillingTestCase;
 
 /**
- * Owner's domain rules (docs/BLUEPRINT.md section 3): 60-day EPP lock + request flow (rule 2), per-TLD auto-purchase
+ * Owner's domain rules (notes/BLUEPRINT.md section 3): 60-day EPP lock + request flow (rule 2), per-TLD auto-purchase
  * (rule 3), clients kept on our nameservers with a full zone editor (rule 4).
  */
 class DomainBlueprintTest extends BillingTestCase

@@ -232,6 +232,65 @@ class OrderFlowTest extends BillingTestCase
         $this->get(route('admin.services.show', $service))->assertOk()->assertDontSee('No control panel account exists');
     }
 
+    /** Owner 2026-12-30: a paid order placed while the plan was Manual is built as soon as the plan is Automatic; an unpaid one never. */
+    public function test_paid_orders_are_built_as_soon_as_their_plan_is_made_automatic(): void
+    {
+        $buy = function (string $domain, bool $pay): Service {
+            $this->withPlanInCart(User::factory()->billedIn('27')->create());
+            $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => [$this->planLine() => $domain]]);
+            if ($pay) {
+                $this->post(route('invoices.test.complete', Invoice::latest('id')->first()), ['outcome' => 'success']);
+            }
+
+            return Service::latest('id')->first();
+        };
+        $paid = $buy('paidshop.in', true);
+        $unpaid = $buy('unpaidshop.in', false);
+        $cancelled = $buy('goneshop.in', true);
+        \App\Models\Order::find($cancelled->order_id)->update(['status' => 'cancelled']);
+        $byHand = $buy('handshop.in', true);
+        $byHand->forceFill(['username' => 'handshop'])->save();
+        $this->assertSame('pending', $paid->fresh()->status);
+
+        $server = Server::create(['name' => 'Mumbai 1', 'module' => 'cpanel', 'hostname' => 'web1.example.net', 'username' => 'root', 'credentials' => 'TESTTOKEN', 'is_active' => true]);
+        $this->whmAnswers();
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']));
+        $this->get(route('admin.orders.show', \App\Models\Order::find($paid->order_id)))->assertOk()->assertSee('This plan is set to Manual');
+
+        $plan = HostingPlan::where('slug', 'shared-plus')->first();
+        $this->put(route('admin.pricing.plan.update', $plan), ['name' => 'Plus', 'setup' => 'auto', 'server_module' => 'cpanel', 'server_id' => $server->id, 'server_package' => 'ah_pro', 'is_active' => '1'])
+            ->assertSessionHasNoErrors()->assertSessionHas('status', fn ($s) => str_contains($s, '1 paid order of this plan is being set up now'));
+
+        $paid->refresh();
+        $this->assertSame(['active', 'paidshop', $server->id], [$paid->status, $paid->username, $paid->server_id]);
+        $this->assertSame('active', \App\Models\Order::find($paid->order_id)->fresh()->status);
+        foreach ([$unpaid, $cancelled, $byHand] as $other) {
+            $this->assertSame(['pending', null], [$other->fresh()->status, $other->fresh()->server_id]);
+        }
+
+        // Paid later by staff: built too, and the cron never makes a second account.
+        $this->post(route('admin.invoices.paid', \App\Models\Order::find($unpaid->order_id)->invoices()->first()), ['method' => 'upi', 'reference' => 'UTR-LATER-1'])->assertSessionHasNoErrors();
+        $this->assertSame('active', $unpaid->fresh()->status);
+        $this->artisan('services:provision-paid')->assertSuccessful();
+        $this->assertCount(2, Http::recorded(fn ($r) => str_contains($r->url(), 'createacct')));
+    }
+
+    public function test_the_cron_builds_what_waits_and_a_failed_one_waits_for_the_plan_to_be_saved(): void
+    {
+        $this->withPlanInCart(User::factory()->billedIn('27')->create());
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => [$this->planLine() => 'myshop.in']]);
+        $this->post(route('invoices.test.complete', Invoice::sole()), ['outcome' => 'success']);
+        $this->server(); // plan made automatic outside the plan page
+        $this->whmAnswers(0);
+        $this->artisan('services:provision-paid')->assertSuccessful();
+        $this->artisan('services:provision-paid')->assertSuccessful();
+        $this->assertStringContainsString('No space', (string) Service::sole()->provisioning_error);
+        $this->assertCount(1, Http::recorded(fn ($r) => str_contains($r->url(), 'createacct'))); // not every minute
+        $this->assertSame(1, app(\App\Services\Provisioning\PaidSetups::class)->retryPlan('shared-plus'));
+        $this->assertNull(Service::sole()->provisioning_error);
+    }
+
     public function test_a_refused_account_leaves_the_paid_service_pending_with_the_reason_for_staff(): void
     {
         $this->server();

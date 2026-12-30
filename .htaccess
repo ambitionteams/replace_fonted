@@ -3,8 +3,9 @@
 # storage/ and the source code are never reachable from the web. Harmless when the document root is public/.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    # cPanel AutoSSL checks files in .well-known: leave them where cPanel writes them.
-    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    # cPanel AutoSSL checks files in these folders: leave them where cPanel writes them. The rest of .well-known (AI assistant
+    # sign-in addresses) belongs to the app: served from here it would answer with a 404 status.
+    RewriteCond %{REQUEST_URI} !^/\.well-known/(acme-challenge|pki-validation|cpanel-dcv)/
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 
@@ -13,6 +14,6 @@
     Require all denied
 </IfModule>
 
-<FilesMatch "^\.">
+<FilesMatch "^\.(?!well-known$)">
     Require all denied
 </FilesMatch>

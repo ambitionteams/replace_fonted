@@ -37,7 +37,7 @@
 </x-page-hero>
 
 <div class="border-t border-line-sky bg-paper py-12">
-    <div class="mx-auto grid max-w-7xl gap-10 px-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+    <div class="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-10 px-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <article class="min-w-0 max-w-3xl">
             @if ($guide['needs'])
                 <section aria-labelledby="h-needs" class="rounded-xl border border-line-sky bg-cloud p-5">

@@ -105,7 +105,8 @@
                     <tr>
                         @if ($bulkDomains)<td></td>@endif
                         <td class="min-w-52"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block break-all text-xs">{{ $service->domain }}</span>@endif
-                            @if ($service->provisioning_error)<span class="mt-1 block text-xs font-medium text-danger">{{ \Illuminate\Support\Str::limit($service->provisioning_error, 140) }}</span>@endif</td>
+                            @if ($service->provisioning_error)<span class="mt-1 block text-xs font-medium text-danger">{{ \Illuminate\Support\Str::limit($service->provisioning_error, 140) }}</span>
+                            @elseif ($service->status === 'pending' && ! $service->isEmail() && ! $awaitsPayment && ! $fromWhmcs && ! app(\App\Services\Provisioning\Provisioner::class)->automation($service))<span class="mt-1 block text-xs font-medium text-amber-strong">This plan is set to Manual. Set it to Automatic (Products &amp; pricing, Set-up) and it is created by itself.</span>@endif</td>
                         <td>{{ $service->cycleLabel() }}</td>
                         <td class="num whitespace-nowrap">@if ($service->first_payment_amount !== null)<x-money :amount="$service->first_payment_amount" :currency="$service->currency" />@else – @endif</td>
                         <td class="num whitespace-nowrap"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></td>

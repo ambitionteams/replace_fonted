@@ -1,12 +1,12 @@
 <?php
 
 /**
- * Builds docs/STATUS-REPORT.md: how far the project is, area by area, with every file and what it does.
+ * Builds notes/STATUS-REPORT.md: how far the project is, area by area, with every file and what it does.
  * File descriptions come from each class's first docblock (or a Blade view's leading {{-- --}} comment), so keep those current.
  *
  *   php artisan route:list --json > storage/app/routes.json
- *   php docs/build-status-report.php storage/app/routes.json
- *   node docs/build-srs-pdf.mjs docs/STATUS-REPORT.md docs/STATUS-REPORT.pdf "Status report"
+ *   php notes/build-status-report.php storage/app/routes.json
+ *   node notes/build-srs-pdf.mjs notes/STATUS-REPORT.md notes/STATUS-REPORT.pdf "Status report"
  */
 
 $root = dirname(__DIR__);
@@ -175,7 +175,7 @@ $tests = files('tests', 'Test.php');
 $totalTests = array_sum(array_map('testCount', $tests));
 
 $md[] = "# AmbitionHost Platform: Work Status Report\n\n{$today} · branch `claude/confident-goodall-a38udz` · GitHub `ambitionteams/replace_fonted`\n";
-$md[] = "This report lists every part of the project, how far it has reached, and every file with one line on what it does. It is generated from the code (`docs/build-status-report.php`), so the file lists are complete. For requirements and open questions see `docs/SRS.md`.\n";
+$md[] = "This report lists every part of the project, how far it has reached, and every file with one line on what it does. It is generated from the code (`notes/build-status-report.php`), so the file lists are complete. For requirements and open questions see `notes/SRS.md`.\n";
 
 $md[] = "## 1. Summary\n";
 $md[] = table([
@@ -326,5 +326,5 @@ $md[] = table([
     ['7', 'Headless API + PHP SDK, installer, licence (to sell to other WHMCS companies)', 'Planned'],
 ], ['#', 'Task', 'Who / when']);
 
-file_put_contents("{$root}/docs/STATUS-REPORT.md", implode("\n", $md));
-echo "docs/STATUS-REPORT.md written: ".count($allPhp)." PHP files, ".count($views)." views, {$totalTests} tests\n";
+file_put_contents("{$root}/notes/STATUS-REPORT.md", implode("\n", $md));
+echo "notes/STATUS-REPORT.md written: ".count($allPhp)." PHP files, ".count($views)." views, {$totalTests} tests\n";

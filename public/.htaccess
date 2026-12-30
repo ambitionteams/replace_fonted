@@ -13,9 +13,13 @@
     RewriteCond %{HTTP:x-xsrf-token} .
     RewriteRule .* - [E=HTTP_X_XSRF_TOKEN:%{HTTP:X-XSRF-Token}]
 
-    # Redirect Trailing Slashes If Not A Folder...
+    # /public/... typed or linked from outside is the same page without /public (project folder as document root).
+    RewriteCond %{THE_REQUEST} "^(GET|HEAD) /public/(index\.php/?)?([^? ]*)"
+    RewriteRule ^ /%3 [L,R=301]
+
+    # Redirect Trailing Slashes If Not A Folder (never to the inner /public address)...
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteCond %{REQUEST_URI} (.+)/$
+    RewriteCond %{REQUEST_URI} ^(?:/public)?(/.+)/$
     RewriteRule ^ %1 [L,R=301]
 
     # Send Requests To Front Controller...

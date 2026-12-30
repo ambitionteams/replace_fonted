@@ -1,6 +1,6 @@
 # AmbitionHost Master Blueprint & Workload Specification
 
-मालिक द्वारा दिया गया ब्लूप्रिंट · 9 दिसंबर 2026 · कार्यान्वयन की स्थिति के लिए `docs/STATUS-REPORT.md` और `PROGRESS.md` देखें।
+मालिक द्वारा दिया गया ब्लूप्रिंट · 9 दिसंबर 2026 · कार्यान्वयन की स्थिति के लिए `notes/STATUS-REPORT.md` और `PROGRESS.md` देखें।
 
 ## 1. वर्तमान स्थिति और लक्ष्य
 

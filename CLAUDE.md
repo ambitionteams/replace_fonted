@@ -1,7 +1,7 @@
 # AmbitionHost.in — Permanent Project Rules
 
-> Read this file, `docs/BLUEPRINT.md` (owner's master blueprint, Hindi; PDF `docs/AmbitionHost-Master-Blueprint.pdf`),
-> `docs/SRS.md` (requirements + status + open questions) and `PROGRESS.md` before doing anything. They are the memory of this
+> Read this file, `notes/BLUEPRINT.md` (owner's master blueprint, Hindi; PDF `notes/AmbitionHost-Master-Blueprint.pdf`),
+> `notes/SRS.md` (requirements + status + open questions) and `PROGRESS.md` before doing anything. They are the memory of this
 > project across sessions and Claude accounts. Git history is the source of truth.
 
 ## 1. What we are building
@@ -159,6 +159,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 
 - **GST invoice or normal invoice (owner 2026-12-30, common rule for all our websites):** the billing address decides, only through `Invoice::isGst()` / `seller()` / `taxLines()`. GSTIN given = GST invoice from the registered company (name, address, GSTIN from Settings > Brand), no GSTIN = normal invoice in the brand's name with the second address. Both show **one line "18.00% GST", never CGST / SGST / IGST**, everywhere (`TaxCalculator::lines()`; the split is only stored and in the admin export). A GST invoice and its number exist only after a successful payment (before: proforma). A GSTIN added before the payment counts (`BillingService::refreshGstin()`). Paid from the wallet = normal invoice. The company details are **never in git and never on a public page** (`InvoiceKindTest`); set with `php artisan invoice:setup` or in Settings.
 - **Invoice layout and number (owner 2026-12-30):** **strictly** like the owner's WHMCS sample, nothing added without asking (no "Tax invoice", Taxable value, Place of supply, Reverse charge, order or client number): site logo, PAID / UNPAID ribbon, seller right, grey number box (Invoice #, dates), Invoiced To, Sub Total / 18.00% GST / Credit / Total, Transactions, Balance, one page (`invoices/document` and `InvoicePdf`, keep both alike). Numbers only from `InvoiceNumber`: one plain series starting in the next free lakh above WHMCS (e.g. 200001), editable at Settings > Invoice number, one paid invoice at its admin page (`admin.invoices.number`, audited). WHMCS invoices keep their number, date and amounts.
+- **Plan made Automatic later (owner 2026-12-30):** `App\Services\Provisioning\PaidSetups`: saving a plan as Automatic builds its waiting **paid** orders at once, `services:provision-paid` looks every minute (cPanel / DirectAdmin / VPS). Never unpaid, cancelled, WHMCS or hand-made ones; a failed one waits for Retry or the next save of the plan.
+- **Folder names (2026-12-30):** no folder in the project root may have the name of a public page (`docs/` broke `/docs` on the server, where the document root is the project folder): project papers live in `notes/`. `.well-known/oauth-*` must reach the app (root `.htaccess`); check both files on a real Apache after a change.
 - **Cookie bar (owner 2026-12-30, on all our websites):** `<x-cookie-bar />` in `layouts/app`: a small bar at the bottom edge with exactly two small buttons, Reject all cookies and Accept all cookies; never a big box or a third button. The choice is `ah_consent`; optional scripts may only run when `cookieConsent() === 'accept'` (`ui.js`).
 - **Exchange rates** are typed as "1 USD in INR" at `/admin/pricing/domains#currencies` and stored inverted; they change only by hand.
 

@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Owner's domain rules (docs/BLUEPRINT.md section 3):
+ * Owner's domain rules (notes/BLUEPRINT.md section 3):
  *  - Rule 2: a client asks for the EPP code (never shown from the API): a support ticket (epp_ticket_id) is opened and
  *    the request stays open (epp_requested_at) until the domain team sends the code and presses "Mark sent" (epp_sent_at).
  *  - Rule 3: per-TLD "auto-purchase": a paid registration / renewal of that TLD goes straight to the registrar API.

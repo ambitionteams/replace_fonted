@@ -175,7 +175,7 @@ return [
         ],
     ],
     /*
-    | Owner rules (docs/BLUEPRINT.md section 3).
+    | Owner rules (notes/BLUEPRINT.md section 3).
     | epp_lock_days: the client "Get EPP code" button stays disabled until this many days after the purchase
     |   (registered_at, else created_at). After that a click only raises a request for the domain team; the client never
     |   gets the code from the API.

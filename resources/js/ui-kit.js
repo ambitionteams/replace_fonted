@@ -1,5 +1,5 @@
 /**
- * UI kit behaviours (resources/views/components/ui, docs/UI-KIT.md). Everything is progressive enhancement:
+ * UI kit behaviours (resources/views/components/ui, notes/UI-KIT.md). Everything is progressive enhancement:
  *
  *  [data-dialog-open="id"]       opens <dialog id> (x-ui.dialog, x-ui.dialog.confirm, x-ui.sheet) as a modal
  *  [data-dialog-close]           closes its dialog; a click on the backdrop closes it too; dialog[data-open-on-load] opens at once

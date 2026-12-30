@@ -33,11 +33,14 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - India INR, EU के 27 देश EUR, बाकी USD / USDT।
 
 - नीचे छोटी cookie पट्टी, दो buttons: Reject all cookies, Accept all cookies।
+- Plan बाद में Automatic करने पर उसके रुके हुए paid orders का account अपने-आप बनता है (unpaid का नहीं)।
+- सारे USD / EUR दाम rate से; `/docs` का पता और MCP का connection पता server पर ठीक; captcha box का design।
+- Features की पूरी सूची: `notes/FEATURES.md` और `notes/AmbitionHost-Features.pdf`।
 
 ## Owner को करना है
 
 1. Server पर pull, migrate, `php artisan invoice:setup` (company की जानकारी), optimize।
-2. reCAPTCHA keys डालकर switch on करना (Settings > Login captcha)।
+2. MCP चालू करना (Settings > AI assistants), फिर Claude / ChatGPT से एक बार जोड़कर देखना।
 3. Dollar / euro का rate समय-समय पर देखना (Domain pricing > Exchange rates); यह अपने-आप नहीं बदलता।
 4. CA से पूछना: बिना GSTIN वाले invoice पर 18% GST कैसे दिखाना है।
 5. असली 1 USDT का test; GitHub repository private करना।
@@ -46,7 +49,6 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 - Permanent audit log एक subdomain पर (plan `PROGRESS.md` > Pending work)।
 - बिना API वाले Namecheap / BigRock accounts की mapping (owner से पूछा है)।
-- `/docs` का पता server पर `/public/docs` दिखाता है (owner से पूछा है)।
 - WordPress hosting refund में आती है या नहीं (owner बताएँगे)।
 - GST / normal invoice और currency का यही नियम DeveloperJet और SaluteHost में (अलग repositories, अभी नहीं किया)।
 - Chat का API (अभी रोका हुआ)।
