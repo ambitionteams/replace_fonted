@@ -162,9 +162,9 @@ class BillingBlueprintTest extends BillingTestCase
         $this->actingAs($user)->post(route('invoices.test.complete', $invoice), ['outcome' => 'success']);
         $invoice->refresh();
         $this->assertSame('paid', $invoice->status);
-        $this->assertMatchesRegularExpression('#^AH/2026-27/\d{5}$#', (string) $invoice->number);
+        $this->assertSame('100001', $invoice->number);
         $this->actingAs($user)->get(route('dashboard.invoices.show', $invoice))->assertOk()
-            ->assertSee('Tax invoice')->assertSee($invoice->number)->assertDontSee('Proforma invoice');
+            ->assertSee('Invoice #'.$invoice->number)->assertDontSee('Proforma invoice');
 
         // No reminder for a paid invoice, no suspension on the old due date, no staff alert.
         $this->at(self::DUE, '02:40');

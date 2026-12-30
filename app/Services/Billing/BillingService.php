@@ -401,7 +401,7 @@ class BillingService
             $record('captured');
             $this->refreshGstin($invoice);
             // A combined payment is not a supply: it never takes a tax invoice number. Its invoices get theirs below.
-            $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $invoice->isMassPay() ? null : \App\Support\InvoiceNumber::take($invoice->isGst())]);
+            $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $invoice->isMassPay() ? null : \App\Support\InvoiceNumber::take()]);
             if ($invoice->order?->status === 'pending') { // an order staff already accepted stays "active"
                 $invoice->order->update(['status' => 'paid']);
             }

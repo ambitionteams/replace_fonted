@@ -105,7 +105,7 @@ class CurrencyTest extends BillingTestCase
         $this->withPlanInCart(User::factory()->billedAbroad('DE')->create());
         $eur = app(PricingService::class)->quote('shared-plus', 'annually', 'EUR');
 
-        $this->get(route('checkout'))->assertOk()->assertSee('IGST 0% (export of services)')->assertSee('Stripe');
+        $this->get(route('checkout'))->assertOk()->assertDontSee('% GST')->assertSee('Stripe');
         $this->post(route('checkout.store'), ['gateway' => 'stripe', 'terms' => '1', 'plan_domain' => $this->planDomains()])
             ->assertRedirect('https://checkout.stripe.com/c/pay/cs_test_1');
 
@@ -154,7 +154,7 @@ class CurrencyTest extends BillingTestCase
         $this->withPlanInCart(User::factory()->billedIn('07')->create());
         $usd = app(PricingService::class)->quote('shared-plus', 'annually', 'USD')['price'];
 
-        $this->get(route('checkout'))->assertOk()->assertSee('Pay in')->assertSee('IGST 18%')->assertDontSee('Billed in INR')
+        $this->get(route('checkout'))->assertOk()->assertSee('Pay in')->assertSee('18.00% GST')->assertDontSee('Billed in INR')
             ->assertSee('name="billed_in" value="USD"', false);
         // The currency was switched in another tab meanwhile: the client is billed what the page showed.
         $this->withUnencryptedCookie('ah_currency', 'INR');

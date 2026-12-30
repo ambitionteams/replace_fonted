@@ -8,7 +8,7 @@
         </div>
         <x-status :status="$invoice->status" />
     </div>
-    <x-ui.alert variant="info" class="mt-4">This pays several invoices in one go. It isn't a tax invoice: each invoice below gets its own GST tax invoice number once paid.</x-ui.alert>
+    <x-ui.alert variant="info" class="mt-4">This pays several invoices in one go. Each invoice below gets its own number once paid.</x-ui.alert>
     <x-ui.table class="mt-6" label="Invoices in this payment">
         <x-slot:head><th scope="col">Invoice</th><th scope="col">Status</th><th scope="col" class="num">Amount</th></x-slot:head>
         @foreach ($invoice->items as $item)

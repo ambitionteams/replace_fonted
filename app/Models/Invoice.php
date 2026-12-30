@@ -198,22 +198,22 @@ class Invoice extends Model
     /**
      * Who the invoice comes from.
      *
-     * @return array{name: string, lines: list<string>, gstin: ?string, state: ?string}
+     * @return array{name: string, lines: list<string>, gstin: ?string}
      */
     public function seller(): array
     {
         $brand = (string) config('ambition.brand');
         $lines = fn (string $key) => array_values(array_filter(array_map('trim', preg_split('/\R/', (string) config($key)))));
         if (! $this->isGst()) {
-            return ['name' => $brand, 'lines' => $lines('ambition.invoice_address'), 'gstin' => null, 'state' => null];
+            return ['name' => $brand, 'lines' => $lines('ambition.invoice_address'), 'gstin' => null];
         }
-        $state = (string) config('billing.seller_state');
+        $address = $lines('ambition.address');
+        $address[0] = implode(', ', array_filter([$brand, $address[0] ?? ''])); // "AmbitionHost, <first line>"
 
         return [
             'name' => (string) (config('ambition.legal_name') ?: $brand),
-            'lines' => [...(config('ambition.legal_name') && config('ambition.legal_name') !== $brand ? [$brand] : []), ...$lines('ambition.address')],
+            'lines' => $address,
             'gstin' => (string) config('ambition.gstin'),
-            'state' => isset(config('billing.states')[$state]) ? config('billing.states')[$state]." ({$state})" : null,
         ];
     }
 
@@ -229,7 +229,7 @@ class Invoice extends Model
         return in_array($this->status, ['paid', 'partially_refunded', 'refunded'], true);
     }
 
-    /** "Tax invoice #AH/2026-27/00001", "Invoice #133818", "Proforma invoice P-000042", "Wallet invoice W-000012". */
+    /** "Invoice #133818", "Proforma invoice P-000042", "Wallet invoice W-000012". */
     public function heading(): string
     {
         if ($this->isMassPay() || $this->isTopUp()) {
@@ -239,7 +239,7 @@ class Invoice extends Model
             return str_replace('Proforma ', 'Proforma invoice ', $this->displayNumber());
         }
 
-        return ($this->isGst() && $this->wasPaid() ? 'Tax invoice' : 'Invoice').' #'.$this->displayNumber();
+        return 'Invoice #'.$this->displayNumber();
     }
 
     /** The day it was issued: ours when it was paid (that is when it gets its number), a WHMCS one on its WHMCS date. */
@@ -272,16 +272,10 @@ class Invoice extends Model
     }
 
     /**
-     * Tax lines to print: CGST / SGST or IGST on a GST invoice, one "18% GST" line on a normal one, none when there is no tax.
-     *
      * @return list<array{0: string, 1: float}>
      */
     public function taxLines(): array
     {
-        if (! $this->isGst()) {
-            return $this->taxTotal() > 0 ? [[rtrim(rtrim(number_format((float) $this->tax_rate, 2), '0'), '.').'% GST', $this->taxTotal()]] : [];
-        }
-
         return TaxCalculator::lines([
             'type' => $this->tax_type, 'rate' => (float) $this->tax_rate,
             'cgst' => (float) $this->cgst, 'sgst' => (float) $this->sgst, 'igst' => (float) $this->igst,

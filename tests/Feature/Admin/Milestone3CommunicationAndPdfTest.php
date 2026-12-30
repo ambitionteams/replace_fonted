@@ -231,7 +231,7 @@ class Milestone3CommunicationAndPdfTest extends BillingTestCase
 
         $this->assertStringStartsWith('%PDF-1.4', $clientPdf);
         $this->assertStringContainsString('AH/2026-27/00123', $clientPdf);
-        $this->assertStringContainsString('1,180.00 INR', $clientPdf);
+        $this->assertStringContainsString('1180.00 INR', $clientPdf);
         $this->assertStringContainsString('Acme Hosting LLP', $clientPdf);
 
         // Admin downloads same PDF via admin.invoices.pdf
@@ -241,6 +241,6 @@ class Milestone3CommunicationAndPdfTest extends BillingTestCase
             ->getContent();
 
         $this->assertStringStartsWith('%PDF-1.4', $adminPdf);
-        $this->assertStringContainsString('Tax invoice #AH/2026-27/00123', $adminPdf);
+        $this->assertStringContainsString('Invoice #AH/2026-27/00123', $adminPdf);
     }
 }

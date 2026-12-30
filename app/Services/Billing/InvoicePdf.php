@@ -7,8 +7,8 @@ use Illuminate\Support\Str;
 
 /**
  * Pure-PHP A4 PDF of an invoice, without any package. The layout follows the owner's WHMCS invoice (2026-12-30): logo, status
- * ribbon, seller, grey number box, "Invoiced to", items, totals, transactions, on one page. Who it comes from and which tax
- * lines it shows is decided by Invoice::isGst(). The same layout for the browser: resources/views/invoices/document.blade.php.
+ * ribbon, seller, grey number box, "Invoiced to", items, totals, transactions, on one page. Only what is on that
+ * invoice is printed (owner: nothing extra without asking). Who it comes from is decided by Invoice::isGst(). The same layout for the browser: resources/views/invoices/document.blade.php.
  */
 class InvoicePdf
 {
@@ -16,22 +16,22 @@ class InvoicePdf
 
     private const PAGE_H = 841.89;
 
-    private const L = 42.0;
+    private const L = 42.6;
 
-    private const R = 553.28;
+    private const R = 552.6;
 
     private const BOTTOM = 790.0;
 
     /** Left edge of the amount column. */
-    private const SPLIT = 443.0;
+    private const SPLIT = 449.6;
 
-    private const INK = [0.06, 0.09, 0.16];
+    private const INK = [0.0, 0.0, 0.0];
 
-    private const SOFT = [0.28, 0.33, 0.41];
+    private const SOFT = [0.0, 0.0, 0.0];
 
-    private const LINE = [0.80, 0.84, 0.90];
+    private const LINE = [0.80, 0.80, 0.80];
 
-    private const BOX = [0.945, 0.955, 0.97];
+    private const BOX = [0.937, 0.937, 0.937];
 
     /** Advance widths of Helvetica and Helvetica-Bold for the characters 32 to 126 (Adobe font metrics). */
     private const WIDTHS = [
@@ -55,71 +55,46 @@ class InvoicePdf
 
     public function render(Invoice $invoice): string
     {
-        $invoice->loadMissing('items', 'payments', 'user', 'order', 'topUp');
+        $invoice->loadMissing('items', 'payments', 'user', 'topUp');
         $this->pages = [];
         $this->stream = '';
-        $currency = $invoice->currency;
-        $gst = $invoice->isGst();
 
-        $this->logo(self::L, 58);
+        $this->logo(46.5, 78);
         $this->ribbon($invoice);
 
         // Seller, on the right under the ribbon
         $seller = $invoice->seller();
-        $y = 128.0;
-        $this->text(self::R, $y, $seller['name'], 13, true, self::INK, 'right');
-        $y += 14;
-        foreach ($seller['lines'] as $line) {
-            foreach ($this->wrap($line, 230, 9.5) as $part) {
-                $this->text(self::R, $y, $part, 9.5, false, self::SOFT, 'right');
-                $y += 12.5;
+        $y = 131.5;
+        $this->text(550, $y, $seller['name'], 13, false, self::INK, 'right');
+        $y += 12.5;
+        foreach ([...$seller['lines'], ...($seller['gstin'] ? ['GSTIN: '.$seller['gstin']] : [])] as $line) {
+            foreach ($this->wrap($line, 260, 9) as $part) {
+                $this->text(550, $y, $part, 9, false, self::INK, 'right');
+                $y += 11.4;
             }
-        }
-        if ($seller['gstin']) {
-            $this->text(self::R, $y, 'GSTIN: '.$seller['gstin'], 9.5, true, self::INK, 'right');
-            $y += 12.5;
-        }
-        if ($seller['state']) {
-            $this->text(self::R, $y, 'State: '.$seller['state'], 9.5, false, self::SOFT, 'right');
-            $y += 12.5;
         }
 
         // Number and dates
-        $this->y = max(186.0, $y + 4);
+        $this->y = max(183.6, $y + 6);
         $rows = ['Invoice Date: '.$invoice->issuedOn()?->format('l, F jS, Y')];
         if (! $invoice->isTopUp() && $invoice->due_at) {
             $rows[] = 'Due Date: '.$invoice->due_at->format('l, F jS, Y');
         }
-        $side = array_filter([
-            $gst && $invoice->place_of_supply ? 'Place of supply: '.$invoice->place_of_supply : null,
-            $gst ? 'Reverse charge: No' : null,
-            $invoice->order ? 'Order: '.$invoice->order->number : null,
-        ]);
-        $height = 28 + 15 * max(count($rows), count($side) - 1) + 4;
+        $height = 22.6 + 17 * count($rows);
         $this->rect(self::L, $this->y, self::R - self::L, $height, self::BOX);
-        $this->text(self::L + 8, $this->y + 21, $invoice->heading(), 15, true, self::INK);
+        $this->text(45.6, $this->y + 16.4, $invoice->heading(), 15, true, self::INK);
         foreach ($rows as $i => $row) {
-            $this->text(self::L + 8, $this->y + 38 + $i * 15, $row, 10, false, self::SOFT);
+            $this->text(45.6, $this->y + 34.6 + $i * 17, $row, 10, false, self::INK);
         }
-        foreach (array_values($side) as $i => $row) {
-            $this->text(self::R - 8, $this->y + 20 + $i * 15, $row, 9.5, false, self::SOFT, 'right');
-        }
-        $this->y += $height + 26;
+        $this->y += $height + 38;
 
         $this->client($invoice);
-        $this->items($invoice, $gst);
+        $this->items($invoice);
         $this->transactions($invoice);
 
-        $note = $invoice->isTopUp() ? 'Funds added to the wallet, ready to pay orders and renewals.' : null;
-        if ($gst && ! $invoice->wasPaid()) {
-            $note = 'The GST invoice with its number is issued when the payment is received.';
-        }
-        $this->y += 22;
-        foreach (array_filter([$note, 'This is a computer-generated invoice and needs no signature.', 'PDF generated on '.now('Asia/Kolkata')->format('l, F jS, Y')]) as $line) {
-            $this->room(13);
-            $this->text((self::L + self::R) / 2, $this->y, $line, 8.5, false, self::SOFT, 'center');
-            $this->y += 12;
-        }
+        $this->y += 38;
+        $this->room(13);
+        $this->text((self::L + self::R) / 2, $this->y, 'PDF Generated on '.now('Asia/Kolkata')->format('l, F jS, Y'), 7.8, false, self::INK, 'center');
         $this->pages[] = $this->stream;
 
         return $this->compilePdf();
@@ -128,49 +103,45 @@ class InvoicePdf
     private function client(Invoice $invoice): void
     {
         $b = (array) $invoice->billing;
-        $clientNo = $b['client_number'] ?? $invoice->user?->client_number;
-        $this->text(self::L, $this->y, 'Invoiced To', 11, true, self::INK);
-        $this->y += 14;
+        $this->text(45.6, $this->y, 'Invoiced To', 10, true, self::INK);
+        $this->y += 12;
         $lines = [
-            [($b['company'] ?? null) ?: ($b['name'] ?? $invoice->user?->name ?? ''), true],
-            [($b['company'] ?? null) ? ($b['name'] ?? '') : '', false],
-            ...array_map(fn ($line) => [(string) $line, false], (array) ($b['address'] ?? [])),
-            [($b['gstin'] ?? null) ? 'GSTIN: '.$b['gstin'] : '', true],
-            [($b['tax_id'] ?? null) ? 'Tax ID: '.$b['tax_id'] : '', false],
-            [(string) ($b['email'] ?? ''), false],
-            [$clientNo ? 'Client #'.$clientNo : '', false],
+            [($b['company'] ?? null) ?: ($b['name'] ?? $invoice->user?->name ?? '')],
+            [($b['company'] ?? null) ? ($b['name'] ?? '') : ''],
+            ...array_map(fn ($line) => [(string) $line], (array) ($b['address'] ?? [])),
+            [($b['gstin'] ?? null) ? 'GSTIN: '.$b['gstin'] : ''],
         ];
-        foreach ($lines as [$line, $bold]) {
-            foreach ($this->wrap((string) $line, 330, 9.5) as $part) {
-                $this->text(self::L, $this->y, $part, 9.5, $bold, $bold ? self::INK : self::SOFT);
-                $this->y += 12.5;
+        foreach ($lines as [$line]) {
+            foreach ($this->wrap((string) $line, 330, 9) as $part) {
+                $this->text(45.6, $this->y, $part, 9, false, self::INK);
+                $this->y += 11.4;
             }
         }
-        $this->y += 12;
+        $this->y += 19;
     }
 
-    private function items(Invoice $invoice, bool $gst): void
+    private function items(Invoice $invoice): void
     {
         $currency = $invoice->currency;
-        $head = fn () => $this->row([['Description', self::L, self::SPLIT, 'center'], ['Total', self::SPLIT, self::R, 'center']], 19, true, true);
+        $head = fn () => $this->row([['Description', self::L, self::SPLIT, 'center'], ['Total', self::SPLIT, self::R, 'center']], 16.2, true, true);
         $head();
         foreach ($invoice->billedItems() as $item) {
-            $lines = $this->wrap($item->publicDescription(), self::SPLIT - self::L - 14, 9.5);
-            $height = max(1, count($lines)) * 12.5 + 8;
+            $lines = $this->wrap($item->publicDescription(), self::SPLIT - self::L - 8, 9);
+            $height = max(1, count($lines)) * 11.4 + 16;
             if ($this->room($height)) {
                 $head();
             }
             $top = $this->y;
             foreach ($lines as $i => $line) {
-                $this->text(self::L + 6, $top + 14 + $i * 12.5, $line, 9.5, false, self::INK);
+                $this->text(45.6, $top + 11.4 + $i * 11.4, $line, 9, false, self::INK);
             }
-            $this->money((self::SPLIT + self::R) / 2, $top + 14, (float) $item->amount, $currency, 9.5, false, 'center');
+            $this->money((self::SPLIT + self::R) / 2, $top + 11.4, (float) $item->amount, $currency, 9, false, 'center');
             $this->frame($top, $height, [self::L, self::SPLIT, self::R]);
             $this->y += $height;
         }
 
         $wallet = (float) $invoice->payments->where('status', 'captured')->where('gateway', 'wallet')->sum('amount');
-        $totals = [[$gst ? 'Taxable value' : 'Sub Total', (float) $invoice->subtotal], ...$invoice->taxLines()];
+        $totals = [['Sub Total', (float) $invoice->subtotal], ...$invoice->taxLines()];
         if (! $invoice->isTopUp() && $wallet <= 0) {
             $totals[] = ['Credit', $invoice->creditApplied()];
         }
@@ -178,15 +149,11 @@ class InvoicePdf
         if ($wallet > 0) {
             $totals[] = ['Paid from wallet', $wallet];
         }
-        $this->room(count($totals) * 18 + 6);
+        $this->room(count($totals) * 16.2 + 6);
         foreach ($totals as [$label, $amount]) {
             $this->totalRow($label, $amount, $currency);
         }
-        if ($invoice->tax_type === 'export' && $gst) {
-            $this->y += 14;
-            $this->text(self::L, $this->y, 'Export of services under LUT without payment of integrated tax.', 8.5);
-        }
-        $this->y += 30;
+        $this->y += 41;
     }
 
     private function transactions(Invoice $invoice): void
@@ -194,7 +161,7 @@ class InvoicePdf
         $rows = $invoice->transactions();
         if ($rows === []) {
             if (! $invoice->wasPaid()) {
-                $this->y -= 30;
+                $this->y -= 41;
                 $this->totalRow('Balance', $invoice->balance(), $invoice->currency);
                 $this->y += 12;
             }
@@ -202,21 +169,21 @@ class InvoicePdf
             return;
         }
         $this->room(80);
-        $this->text(self::L, $this->y, 'Transactions', 12, true, self::INK);
-        $this->y += 10;
-        $x = [self::L, 172.0, 268.0, self::SPLIT, self::R];
-        $this->row([['Transaction Date', $x[0], $x[1], 'center'], ['Gateway', $x[1], $x[2], 'center'], ['Transaction ID', $x[2], $x[3], 'center'], ['Amount', $x[3], $x[4], 'center']], 19, true, true);
+        $this->text(45.6, $this->y, 'Transactions', 12, true, self::INK);
+        $this->y += 17.5;
+        $x = [self::L, 170.4, 297.6, self::SPLIT, self::R];
+        $this->row([['Transaction Date', $x[0], $x[1], 'center'], ['Gateway', $x[1], $x[2], 'center'], ['Transaction ID', $x[2], $x[3], 'center'], ['Amount', $x[3], $x[4], 'center']], 16.2, true, true);
         foreach ($rows as $row) {
-            $cells = [$this->wrap($row['date'], 118, 9), $this->wrap($row['gateway'], 86, 9), $this->wrap($row['id'], 165, 9)];
-            $height = max(1, ...array_map('count', $cells)) * 12 + 8;
+            $cells = [$this->wrap($row['date'], 122, 9), $this->wrap($row['gateway'], 120, 9), $this->wrap($row['id'], 146, 9)];
+            $height = max(1, ...array_map('count', $cells)) * 11.4 + 4.8;
             $this->room($height);
             $top = $this->y;
             foreach ($cells as $c => $lines) {
                 foreach ($lines as $i => $line) {
-                    $this->text(($x[$c] + $x[$c + 1]) / 2, $top + 14 + $i * 12, $line, 9, false, self::INK, 'center');
+                    $this->text(($x[$c] + $x[$c + 1]) / 2, $top + 11.4 + $i * 11.4, $line, 9, false, self::INK, 'center');
                 }
             }
-            $this->money(($x[3] + $x[4]) / 2, $top + 14, $row['amount'], $invoice->currency, 9.5, false, 'center');
+            $this->money(($x[3] + $x[4]) / 2, $top + 11.4, $row['amount'], $invoice->currency, 9, false, 'center');
             $this->frame($top, $height, $x);
             $this->y += $height;
         }
@@ -225,11 +192,11 @@ class InvoicePdf
 
     private function totalRow(string $label, float $amount, string $currency): void
     {
-        $this->rect(self::L, $this->y, self::R - self::L, 18, self::BOX);
-        $this->text(self::SPLIT - 6, $this->y + 12.5, $label, 9.5, true, self::INK, 'right');
-        $this->money((self::SPLIT + self::R) / 2, $this->y + 12.5, $amount, $currency, 9.5, true, 'center');
-        $this->frame($this->y, 18, [self::L, self::SPLIT, self::R]);
-        $this->y += 18;
+        $this->rect(self::L, $this->y, self::R - self::L, 16.2, self::BOX);
+        $this->text(self::SPLIT - 4.5, $this->y + 11.2, $label, 9, true, self::INK, 'right');
+        $this->money((self::SPLIT + self::R) / 2, $this->y + 11.2, $amount, $currency, 9, true, 'center');
+        $this->frame($this->y, 16.2, [self::L, self::SPLIT, self::R]);
+        $this->y += 16.2;
     }
 
     /** @param list<array{0: string, 1: float, 2: float, 3: string}> $cells text, left, right, align */
@@ -239,7 +206,7 @@ class InvoicePdf
             $this->rect(self::L, $this->y, self::R - self::L, $height, self::BOX);
         }
         foreach ($cells as [$text, $left, $right]) {
-            $this->text(($left + $right) / 2, $this->y + 13, $text, 9.5, $bold, self::INK, 'center');
+            $this->text(($left + $right) / 2, $this->y + 11.2, $text, 9, $bold, self::INK, 'center');
         }
         $this->frame($this->y, $height, [...array_column($cells, 1), self::R]);
         $this->y += $height;
@@ -292,29 +259,32 @@ class InvoicePdf
     /** PAID / UNPAID band across the top right corner. */
     private function ribbon(Invoice $invoice): void
     {
-        [$label, $rgb] = match ($invoice->status) {
-            'paid' => ['PAID', [0.016, 0.471, 0.341]],
-            'unpaid' => ['UNPAID', [0.725, 0.110, 0.110]],
-            'refunded', 'partially_refunded' => ['REFUNDED', self::SOFT],
-            default => [strtoupper((string) $invoice->status), self::SOFT],
+        // Fill and edge colours of the WHMCS invoice.
+        [$label, $rgb, $edge] = match ($invoice->status) {
+            'paid' => ['PAID', [0.592, 0.875, 0.290], [0.431, 0.753, 0.275]],
+            'unpaid' => ['UNPAID', [0.784, 0.0, 0.0], [0.671, 0.0, 0.0]],
+            'refunded', 'partially_refunded' => ['REFUNDED', [0.514, 0.514, 0.514], [0.44, 0.44, 0.44]],
+            default => [strtoupper((string) $invoice->status), [0.514, 0.514, 0.514], [0.44, 0.44, 0.44]],
         };
         $w = self::PAGE_W;
         $h = self::PAGE_H;
-        $this->stream .= sprintf("q %.3F %.3F %.3F rg %.2F %.2F m %.2F %.2F l %.2F %.2F l %.2F %.2F l f Q\n", ...[...$rgb, $w - 132, $h, $w - 92, $h, $w, $h - 92, $w, $h - 132]);
-        // Text along the band (45 degrees down), centred on its middle.
-        $size = strlen($label) > 6 ? 13 : 17;
+        $this->stream .= sprintf("q %.3F %.3F %.3F rg %.2F %.2F m %.2F %.2F l %.2F %.2F l %.2F %.2F l f Q\n", ...[...$rgb, 394, $h, 484, $h, $w, $h - 77, $w, $h - 140]);
+        $this->line(394, 0, $w, 140, $edge, 2);
+        $this->line(484, 0, $w, 77, $edge, 2);
+        // Text along the band (34.8 degrees down), centred on its middle.
+        $size = strlen($label) > 6 ? 22 : 28;
         $half = $this->width($label, $size, true) / 2;
-        $c = 0.70711;
-        $mx = $w - 56 - $size * 0.35 * $c;
-        $my = $h - 56 - $size * 0.35 * $c;
-        $this->stream .= sprintf("BT /F2 %.2F Tf 1 1 1 rg %.5F %.5F %.5F %.5F %.2F %.2F Tm (%s) Tj ET\n", $size, $c, -$c, $c, $c, $mx - $half * $c, $my + $half * $c, $label);
+        [$c, $s] = [cos(deg2rad(34.8)), sin(deg2rad(34.8))];
+        $x = 517 - $half * $c - $size * 0.36 * $s;
+        $y = $h - 54.5 + $half * $s - $size * 0.36 * $c;
+        $this->stream .= sprintf("BT /F2 %.2F Tf 1 1 1 rg %.5F %.5F %.5F %.5F %.2F %.2F Tm (%s) Tj ET\n", $size, $c, -$s, $s, $c, $x, $y, $label);
     }
 
-    /** "₹1,199.00 INR": the rupee sign is drawn, because the built-in PDF fonts have none. */
+    /** "₹1199.00 INR": the rupee sign is drawn, because the built-in PDF fonts have none. */
     private function money(float $x, float $topY, float $amount, string $currency, float $size, bool $bold, string $align): void
     {
         $currency = strtoupper($currency);
-        $number = ($amount < 0 ? '-' : '').($currency === 'USD' ? '$' : ($currency === 'EUR' ? "\x80" : '')).number_format(abs($amount), 2).' '.$currency;
+        $number = ($amount < 0 ? '-' : '').($currency === 'USD' ? '$' : ($currency === 'EUR' ? "\x80" : '')).number_format(abs($amount), 2, '.', '').' '.$currency;
         $sign = $currency === 'INR' ? $size * 0.60 : 0.0;
         $width = $this->width($number, $size, $bold) + $sign;
         $x -= $align === 'center' ? $width / 2 : $width;
@@ -395,7 +365,7 @@ class InvoicePdf
         $this->stream .= sprintf("BT /%s %.2F Tf %.3F %.3F %.3F rg %.2F %.2F Td (%s) Tj ET\n", $bold ? 'F2' : 'F1', $size, $rgb[0], $rgb[1], $rgb[2], $x, self::PAGE_H - $topY, $escaped);
     }
 
-    private function line(float $x1, float $top1, float $x2, float $top2, array $rgb = self::LINE, float $w = 0.7): void
+    private function line(float $x1, float $top1, float $x2, float $top2, array $rgb = self::LINE, float $w = 0.9): void
     {
         $this->stream .= sprintf("q %.3F %.3F %.3F RG %.2F w %.2F %.2F m %.2F %.2F l S Q\n", $rgb[0], $rgb[1], $rgb[2], $w, $x1, self::PAGE_H - $top1, $x2, self::PAGE_H - $top2);
     }

@@ -56,7 +56,7 @@ class CheckoutTest extends BillingTestCase
         ])->assertRedirect(route('checkout'));
 
         $this->assertSame('29', $user->fresh()->state);
-        $this->get(route('checkout'))->assertOk()->assertSee('IGST 18%')->assertDontSee('CGST');
+        $this->get(route('checkout'))->assertOk()->assertSee('18.00% GST')->assertDontSee('IGST');
     }
 
     public function test_full_checkout_with_the_test_gateway_activates_the_service_and_numbers_the_tax_invoice(): void
@@ -67,7 +67,7 @@ class CheckoutTest extends BillingTestCase
         $cgst = round($quote['price'] * 0.09, 2);
 
         $this->get(route('checkout'))->assertOk()
-            ->assertSee('CGST 9%')->assertSee('SGST 9%')
+            ->assertSee('18.00% GST')->assertDontSee('CGST')
             ->assertSee('Test mode');
 
         $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()])
@@ -87,8 +87,7 @@ class CheckoutTest extends BillingTestCase
 
         $invoice->refresh();
         $this->assertTrue($invoice->isPaid());
-        $start = now()->month >= 4 ? now()->year : now()->year - 1;
-        $this->assertSame('AH/'.$start.'-'.substr((string) ($start + 1), 2).'/00001', $invoice->number);
+        $this->assertSame('100001', $invoice->number);
         $service = Service::sole();
         // Paid hosting turns active, and its term starts, when the control panel account exists (OrderFlowTest).
         $this->assertSame('pending', $service->status);
@@ -96,8 +95,8 @@ class CheckoutTest extends BillingTestCase
         Event::assertDispatchedTimes(InvoicePaid::class, 1);
 
         $this->get(route('dashboard.invoices.show', $invoice))->assertOk()
-            ->assertSee('Tax invoice')->assertSee($invoice->number)->assertSee(self::SELLER_GSTIN)
-            ->assertSee('27 - Maharashtra')->assertSee('CGST 9%')->assertDontSee('998315')->assertDontSee('>SAC<', false)
+            ->assertSee('Invoice #'.$invoice->number)->assertSee(self::SELLER_GSTIN)
+            ->assertSee('18.00% GST')->assertDontSee('CGST')->assertDontSee('Place of supply')->assertDontSee('998315')->assertDontSee('>SAC<', false)
             ->assertSee('Print / save as PDF');
     }
 
@@ -119,7 +118,7 @@ class CheckoutTest extends BillingTestCase
         $this->withPlanInCart(User::factory()->billedAbroad('GB')->create());
         $usd = app(PricingService::class)->quote('shared-plus', 'annually', 'USD');
 
-        $this->get(route('checkout'))->assertOk()->assertSee('Billed in USD')->assertSee('IGST 0% (export of services)');
+        $this->get(route('checkout'))->assertOk()->assertSee('Billed in USD')->assertDontSee('% GST');
         $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
 
         $invoice = Invoice::sole();

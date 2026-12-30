@@ -370,7 +370,7 @@ class User extends Authenticatable
             'phone' => $this->phone,
             'address' => array_values(array_filter([
                 $this->address_line1, $this->address_line2,
-                trim($this->city.' '.$this->postcode), $this->stateName(),
+                implode(', ', array_filter([$this->city, $this->stateName(), $this->postcode])), // "Navi Mumbai, Maharashtra, 400614"
                 config('countries')[$this->country] ?? $this->country,
             ])),
             'country' => $this->country,

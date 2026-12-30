@@ -90,7 +90,7 @@ class InvoiceController extends Controller
         }
 
         return redirect()->route('dashboard.invoices.show', $invoice)->with('status', $invoice->isMassPay()
-            ? 'One payment for '.$invoice->items()->count().' invoices. Each invoice is marked paid and gets its GST tax invoice number.'
+            ? 'One payment for '.$invoice->items()->count().' invoices. Each invoice is marked paid and gets its own number.'
             : 'You have one unpaid invoice: pay it here.');
     }
 

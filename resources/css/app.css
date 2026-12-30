@@ -629,10 +629,16 @@
 
 /* Printing an invoice: only the document, on plain white. */
 /* Invoice document: bordered tables like the PDF, on one printed page. */
-.invoice-table { width: 100%; border-collapse: collapse; border: 1px solid var(--color-line-strong); }
+.invoice-table { width: 100%; border-collapse: collapse; border: 2px solid #ccc; }
+.invoice-ribbon { position: absolute; top: 2.4rem; right: -4.4rem; width: 18rem; rotate: 34.8deg; border-block: 2px solid; padding-block: .3rem; text-align: center; font-size: 1.6rem; line-height: 1.2; font-weight: 700; text-transform: uppercase; }
+.invoice-ribbon.is-paid { background: #97df4a; border-color: #6ec046; color: #fff; }
+.invoice-ribbon.is-unpaid { background: #c80000; border-color: #ab0000; color: #fff; }
+.invoice-ribbon.is-other { background: #838383; border-color: #707070; color: #fff; }
+@media (max-width: 40rem) { .invoice-ribbon { top: 1.1rem; right: -4.6rem; width: 14rem; font-size: 1.1rem; } }
 @media (max-width: 40rem) { .invoice-table th, .invoice-table td { padding-inline: 0.3rem !important; } }
-.invoice-table th, .invoice-table td { overflow-wrap: anywhere; border: 1px solid var(--color-line); padding: 0.5rem 0.6rem; vertical-align: top; }
-.invoice-table thead th, .invoice-table tfoot tr { background: var(--color-ice); color: var(--color-ink); font-weight: 600; }
+.invoice-table th, .invoice-table td { overflow-wrap: anywhere; border: 1px solid #ccc; padding: 0.5rem 0.6rem; vertical-align: top; }
+.invoice-table thead th, .invoice-table tfoot tr { background: #efefef; color: var(--color-ink); font-weight: 600; }
+.invoice-box { background: #efefef; }
 
 @media print {
     @page { size: A4; margin: 10mm; }
@@ -640,6 +646,7 @@
     .card { box-shadow: none; }
     .invoice-doc { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .invoice-doc .bg-clip-text { background: none; color: var(--color-cobalt); } /* some PDF readers print gradient text as a block */
+    .invoice-ribbon { top: .6rem; right: -5rem; font-size: 1.3rem; }
     .invoice-table th, .invoice-table td { padding: 0.3rem 0.5rem; }
     .invoice-table tr { break-inside: avoid; }
 }

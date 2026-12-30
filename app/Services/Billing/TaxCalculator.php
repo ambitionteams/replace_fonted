@@ -97,17 +97,16 @@ class TaxCalculator
         return $regime + compact('subtotal', 'cgst', 'sgst', 'igst', 'tax') + ['total' => round($subtotal + $tax, 2)];
     }
 
-    /** Printable tax lines for a computed breakdown (checkout summary). */
+    /**
+     * The one tax line everything shows (owner 2026-12-30, strictly like the WHMCS invoice): "18.00% GST", never CGST / SGST / IGST.
+     * The split is still stored, for the accountant's export. No tax = no line.
+     *
+     * @return list<array{0: string, 1: float}>
+     */
     public static function lines(array $t): array
     {
-        $half = rtrim(rtrim(number_format($t['rate'] / 2, 2), '0'), '.');
-        $full = rtrim(rtrim(number_format($t['rate'], 2), '0'), '.');
+        $tax = round((float) $t['cgst'] + (float) $t['sgst'] + (float) $t['igst'], 2);
 
-        return match ($t['type']) {
-            'intra' => [["CGST {$half}%", $t['cgst']], ["SGST {$half}%", $t['sgst']]],
-            'inter' => [["IGST {$full}%", $t['igst']]],
-            'export' => [['IGST 0% (export of services)', 0.0]],
-            default => [],
-        };
+        return $tax > 0 ? [[number_format((float) $t['rate'], 2).'% GST', $tax]] : [];
     }
 }

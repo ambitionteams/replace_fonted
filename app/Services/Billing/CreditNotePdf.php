@@ -37,7 +37,7 @@ class CreditNotePdf
         $this->y = 48.0;
 
         $gst = (bool) $invoice?->isGst();
-        $seller = $invoice ? $invoice->seller() : ['name' => (string) config('ambition.brand'), 'lines' => [], 'gstin' => null, 'state' => null];
+        $seller = $invoice ? $invoice->seller() : ['name' => (string) config('ambition.brand'), 'lines' => [], 'gstin' => null];
 
         $this->text(self::MARGIN_L, $this->y, $seller['name'], 15, true, [0.06, 0.09, 0.16]);
         $this->text(self::MARGIN_R, $this->y, $gst ? 'GST CREDIT NOTE' : 'CREDIT NOTE', 16, true, [0.15, 0.39, 0.92], 'right');
@@ -51,10 +51,6 @@ class CreditNotePdf
             $this->text(self::MARGIN_L, $leftY, 'GSTIN: '.$seller['gstin'], 9.5, true);
             $leftY += 13;
         }
-        if ($seller['state']) {
-            $this->text(self::MARGIN_L, $leftY, 'State: '.$seller['state'], 9.5);
-            $leftY += 13;
-        }
 
         $rightY = $this->y + 20;
         $this->text(self::MARGIN_R, $rightY, $creditNote->number, 11, true, [0.06, 0.09, 0.16], 'right');
@@ -64,10 +60,6 @@ class CreditNotePdf
         if ($invoice) {
             $this->text(self::MARGIN_R, $rightY, 'Against Invoice: '.$invoice->displayNumber(), 9.5, true, [0.28, 0.33, 0.41], 'right');
             $rightY += 13;
-            if ($gst && $invoice->place_of_supply) {
-                $this->text(self::MARGIN_R, $rightY, 'Place of supply: '.$invoice->place_of_supply, 9.5, false, [0.28, 0.33, 0.41], 'right');
-                $rightY += 13;
-            }
         }
 
         $this->y = max($leftY, $rightY) + 10;
@@ -100,7 +92,7 @@ class CreditNotePdf
         $this->y += 12;
         $this->rect(self::MARGIN_L, $this->y, self::MARGIN_R - self::MARGIN_L, 22, [0.95, 0.97, 1.0]);
         $this->text(self::MARGIN_L + 8, $this->y + 15, 'Description / Reason', 9, true, [0.06, 0.09, 0.16]);
-        $this->text(self::MARGIN_R - 8, $this->y + 15, $gst ? 'Taxable credit' : 'Sub total', 9, true, [0.06, 0.09, 0.16], 'right');
+        $this->text(self::MARGIN_R - 8, $this->y + 15, 'Sub Total', 9, true, [0.06, 0.09, 0.16], 'right');
         $this->y += 22;
         $this->rule(self::MARGIN_L, $this->y, self::MARGIN_R);
 
@@ -119,7 +111,7 @@ class CreditNotePdf
         $this->y += 20;
 
         $labelX = 365.0;
-        $this->text($labelX, $this->y, $gst ? 'Taxable credit' : 'Sub total', 9.5);
+        $this->text($labelX, $this->y, 'Sub Total', 9.5);
         $this->text(self::MARGIN_R - 8, $this->y, $this->money($creditNote->subtotal, $creditNote->currency), 9.5, false, [0.06, 0.09, 0.16], 'right');
         $this->y += 16;
 

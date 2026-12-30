@@ -27,7 +27,8 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 ## अभी-अभी पूरा हुआ (30 दिसंबर 2026)
 
 - GSTIN वाले client को GST invoice (registered company), बिना GSTIN वाले को normal invoice (brand + दूसरा पता)।
-- Invoice sample जैसा, logo के साथ, एक page पर; number admin से बदल सकते हैं।
+- Invoice ठीक owner के PDF (#133818) जैसा: सिर्फ़ `18.00% GST` की एक line, CGST/SGST/IGST कहीं नहीं; एक page, website का logo; number admin से बदल सकते हैं।
+- Owner का नियम: दिए हुए sample से अलग कुछ न जोड़ें, ज़रूरत हो तो पहले पूछें।
 - Dollar का पुराना rate (करीब ₹84) ठीक: ₹93.60; euro ₹99.80।
 - India INR, EU के 27 देश EUR, बाकी USD / USDT।
 

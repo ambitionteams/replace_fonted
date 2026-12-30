@@ -48,11 +48,6 @@ final class NumberSequence
         return $this->preview();
     }
 
-    public function forget(): void
-    {
-        DB::table('site_settings')->where('key', $this->key)->delete();
-    }
-
     /** Goes past numbers already in use. */
     private function free(string $number): string
     {

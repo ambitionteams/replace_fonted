@@ -150,12 +150,6 @@
                     @if ($promo && $promoError)
                         <p class="mt-3 text-sm font-medium text-amber-strong">{{ $promo->code }}: {{ $promoError }} It won't be applied. <a href="{{ route('cart.index') }}" class="underline underline-offset-2">Change it in your cart</a>.</p>
                     @endif
-                    <p class="mt-3 text-xs group-has-[[value=wallet]:checked]/pay:hidden">Place of supply: {{ $totals['place_of_supply'] }}.
-                        @if ($totals['type'] === 'intra') Same state as us, so GST is split into CGST and SGST.
-                        @elseif ($totals['type'] === 'inter') Another state, so IGST applies.
-                        @else Export of services: zero-rated, no GST. @endif
-                    </p>
-
                     @if (isset($gateways['sales']))
                         <div class="mt-5 hidden group-has-[[value=sales]:checked]/pay:block">
                             <x-ui.button variant="primary" size="lg" icon="message-circle" class="w-full" :href="$salesUrl" rel="noopener" target="_blank">Contact sales on WhatsApp</x-ui.button>

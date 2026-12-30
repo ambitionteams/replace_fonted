@@ -33,9 +33,6 @@ return [
         'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
     ], 'EUR') + ['*' => 'USD'],
 
-    // Tax invoice numbers are sequential per Indian financial year: AH/2026-27/00001.
-    'invoice_prefix' => env('AMBITION_INVOICE_PREFIX', 'AH'),
-
     // New-order and one-off invoices (upgrades) are due this many days after they are raised.
     'due_days' => (int) env('BILLING_DUE_DAYS', 7),
 

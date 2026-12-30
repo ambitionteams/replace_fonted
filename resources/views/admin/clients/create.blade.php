@@ -37,7 +37,7 @@
     <x-ui.card :padding="false">
         <x-ui.card.header border>
             <x-ui.card.title>Name and billing address</x-ui.card.title>
-            <x-ui.card.description>Indian addresses choose a state: it decides CGST + SGST or IGST on the invoice.</x-ui.card.description>
+            <x-ui.card.description>Printed on the invoice.</x-ui.card.description>
         </x-ui.card.header>
         <div class="p-6"><x-form.billing-fields /></div>
         <x-ui.card.footer class="flex flex-wrap items-center gap-3">

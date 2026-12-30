@@ -40,9 +40,9 @@ class InvoiceKindTest extends BillingTestCase
 
         $this->assertFalse($invoice->isGst());
         $this->assertSame('100001', $invoice->number);
-        $this->assertSame([['18% GST', 180.0]], $invoice->taxLines()); // same amount as before, one line
+        $this->assertSame([['18.00% GST', 180.0]], $invoice->taxLines());
         $page = $this->actingAs($user)->get(route('dashboard.invoices.show', $invoice))->assertOk()
-            ->assertSee('Invoice #100001')->assertSee('Brand Street')->assertSee('18% GST')->assertSee('Transactions')->assertSee("UTR-{$invoice->id}")
+            ->assertSee('Invoice #100001')->assertSee('Brand Street')->assertSee('18.00% GST')->assertSee('Transactions')->assertSee("UTR-{$invoice->id}")
             ->assertDontSee('Tax invoice')->assertDontSee('Sample Seller')->assertDontSee(self::SELLER_GSTIN)->assertDontSee('CGST');
         $this->assertStringContainsString('Nashik, India', $page->getContent());
 
@@ -60,9 +60,13 @@ class InvoiceKindTest extends BillingTestCase
         $this->assertNull($invoice->number);
 
         $invoice = $this->pay($invoice);
-        $this->assertStringStartsWith('AH/', $invoice->number);
-        $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee('Tax invoice #'.$invoice->number)
-            ->assertSee('Sample Seller Private Limited')->assertSee('Company Road')->assertSee(self::SELLER_GSTIN)->assertSee('CGST 9%')->assertDontSee('Brand Street');
+        $this->assertSame('100001', $invoice->number);
+        $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee('Invoice #'.$invoice->number)->assertSee('18.00% GST')
+            ->assertSee('Sample Seller Private Limited')->assertSee('AmbitionHost, Company Road')->assertSee(self::SELLER_GSTIN)->assertDontSee('Brand Street');
+        foreach (['CGST', 'SGST', 'IGST', 'Tax invoice', 'Taxable value', 'Place of supply', 'Reverse charge'] as $extra) { // not on the owner's sample
+            $this->assertStringNotContainsString($extra, $this->get(route('dashboard.invoices.show', $invoice))->getContent());
+            $this->assertStringNotContainsString($extra, app(InvoicePdf::class)->render($invoice));
+        }
         $this->assertStringContainsString('/Count 1 ', app(InvoicePdf::class)->render($invoice));
     }
 
@@ -92,19 +96,19 @@ class InvoiceKindTest extends BillingTestCase
         $user = User::factory()->billedIn('27')->create();
         $old = $this->invoice($user);
         $old->forceFill(['legacy_whmcs_invoice_id' => 133818, 'number' => '133818', 'status' => 'paid'])->save();
-        $this->assertSame('200001', InvoiceNumber::preview(false));
+        $this->assertSame('200001', InvoiceNumber::preview());
 
         $admin = User::factory()->create(['role' => 'admin']);
         $this->actingAs($admin)->get(route('admin.settings'))->assertOk()->assertSee('value="200001"', false);
         $this->put(route('admin.settings.invoice-number'), ['invoice_number' => '133818'])->assertSessionHasErrors('invoice_number', null, 'invoiceNumber');
-        $this->put(route('admin.settings.invoice-number'), ['invoice_number' => '500100', 'gst_invoice_number' => 'GST-050'])->assertSessionHasNoErrors();
+        $this->put(route('admin.settings.invoice-number'), ['invoice_number' => '500100'])->assertSessionHasNoErrors();
         $first = $this->pay($this->invoice($user));
         $this->assertSame('500100', $first->number);
         $user->update(['gstin' => self::CLIENT_GSTIN]);
-        $this->assertSame('GST-050', $this->pay($this->invoice($user))->number);
-        $this->assertSame(['500101', 'GST-051'], [InvoiceNumber::preview(false), InvoiceNumber::preview(true)]);
+        $this->assertSame('500101', $this->pay($this->invoice($user))->number);
+        $this->assertSame('500102', InvoiceNumber::preview()); // one series for both kinds
 
-        $this->put(route('admin.invoices.number', $first), ['number' => 'GST-050'])->assertSessionHasErrors('number', null, 'number');
+        $this->put(route('admin.invoices.number', $first), ['number' => '500101'])->assertSessionHasErrors('number', null, 'number');
         $this->put(route('admin.invoices.number', $first), ['number' => '500050'])->assertSessionHasNoErrors();
         $this->assertSame('500050', $first->fresh()->number);
         $this->assertTrue(AuditLog::where('action', 'invoice.number_changed')->exists());

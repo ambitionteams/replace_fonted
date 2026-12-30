@@ -80,7 +80,7 @@ class ClientPortalTest extends BillingTestCase
         $this->assertEqualsWithDelta((float) $a->total + (float) $b->total, (float) $mass->total, 0.001);
         $this->assertSame(2, $mass->items()->count());
 
-        $this->get(route('dashboard.invoices.show', $mass))->assertOk()->assertSee('Combined payment')->assertSee("isn't a tax invoice", false);
+        $this->get(route('dashboard.invoices.show', $mass))->assertOk()->assertSee('Combined payment')->assertSee('gets its own number once paid');
         // The combined payment is not a billable invoice: not counted in the list badge or revenue.
         $this->assertSame(2, Invoice::billable()->where('user_id', $user->id)->where('status', 'unpaid')->count());
 

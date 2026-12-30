@@ -27,7 +27,7 @@
     <x-form.field name="address_line1" label="Address" :value="$user?->address_line1" autocomplete="address-line1" placeholder="Building, street" class="sm:col-span-2" required />
     <x-form.field name="address_line2" label="Address line 2 (optional)" :value="$user?->address_line2" autocomplete="address-line2" placeholder="Area, landmark" class="sm:col-span-2" />
     <div data-for-country="IN" @if ($country !== 'IN') hidden @endif>
-        <label for="f-state" class="field-label">State <span class="font-normal text-ink-soft">(decides CGST + SGST or IGST)</span></label>
+        <label for="f-state" class="field-label">State</label>
         <select id="f-state" name="state" autocomplete="address-level1" class="field" @error('state') aria-invalid="true" aria-describedby="f-state-error" @enderror @disabled($country !== 'IN')>
             <option value="">Choose your state</option>
             @foreach (config('billing.states') as $code => $label)
