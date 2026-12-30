@@ -205,7 +205,7 @@ class Milestone3CommunicationAndPdfTest extends BillingTestCase
             'billing' => [
                 'name' => $owner->name, 'company' => 'Acme Hosting LLP',
                 'address' => ['100 MG Road', 'Mumbai, Maharashtra 400001'], 'email' => $owner->email,
-                'client_number' => $owner->client_number,
+                'client_number' => $owner->client_number, 'gstin' => '27AAPFU0939F1ZV',
             ],
             'due_at' => now(),
             'paid_at' => now(),
@@ -218,6 +218,8 @@ class Milestone3CommunicationAndPdfTest extends BillingTestCase
             'currency' => 'INR', 'amount' => 1180, 'status' => 'captured',
         ]);
 
+        config(['ambition.gstin' => '27AAPFU0939F1ZV']);
+
         // Other client gets 404
         $this->actingAs($other)->get(route('dashboard.invoices.pdf', $invoice))->assertNotFound();
 
@@ -229,7 +231,7 @@ class Milestone3CommunicationAndPdfTest extends BillingTestCase
 
         $this->assertStringStartsWith('%PDF-1.4', $clientPdf);
         $this->assertStringContainsString('AH/2026-27/00123', $clientPdf);
-        $this->assertStringContainsString('INR 1,180.00', $clientPdf);
+        $this->assertStringContainsString('1,180.00 INR', $clientPdf);
         $this->assertStringContainsString('Acme Hosting LLP', $clientPdf);
 
         // Admin downloads same PDF via admin.invoices.pdf
@@ -239,6 +241,6 @@ class Milestone3CommunicationAndPdfTest extends BillingTestCase
             ->getContent();
 
         $this->assertStringStartsWith('%PDF-1.4', $adminPdf);
-        $this->assertStringContainsString('TAX INVOICE', $adminPdf);
+        $this->assertStringContainsString('Tax invoice #AH/2026-27/00123', $adminPdf);
     }
 }

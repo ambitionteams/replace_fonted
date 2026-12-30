@@ -63,6 +63,12 @@ class CreditNote extends Model
     /** @return list<array{0: string, 1: float}> */
     public function taxLines(): array
     {
+        if (! $this->invoice?->isGst()) { // a normal invoice: one GST line, as on the invoice
+            $tax = round((float) $this->cgst + (float) $this->sgst + (float) $this->igst, 2);
+
+            return $tax > 0 ? [[rtrim(rtrim(number_format((float) $this->tax_rate, 2), '0'), '.').'% GST', $tax]] : [];
+        }
+
         return TaxCalculator::lines([
             'type' => $this->tax_type,
             'rate' => (float) $this->tax_rate,

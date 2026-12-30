@@ -153,7 +153,7 @@ return [
     'currency_cookie' => 'ah_currency',
 
     // First-visit default currency from the visitor's country (App\Services\Geo\CountryResolver), mapped through
-    // billing.currency_by_country (IN -> INR, everywhere else -> USD). The switcher always overrides it.
+    // billing.currency_by_country (India INR, EU countries EUR, everywhere else USD). The switcher always overrides it.
     'geo' => [
         'headers' => ['CF-IPCountry', 'CloudFront-Viewer-Country', 'X-AppEngine-Country', 'Fastly-Client-Country', 'X-Country-Code'],
         // HTTP lookup when no CDN header is present (plain cPanel servers). Blank = the free api.country.is; 'off' disables it.
@@ -183,7 +183,7 @@ return [
             'symbol' => '$',
             'locale' => 'en_US',
             'decimals' => 2,
-            'exchange_rate' => 0.0118,     // 1 INR = 0.0118 USD (only used for auto-conversion)
+            'exchange_rate' => 0.01068376, // 1 USD = ₹93.60 (29 Dec 2026; used for auto-conversion, staff edit it at /admin/pricing/domains)
             'is_default' => false,
             'tax_label' => null,
             'sort_order' => 2,
@@ -193,7 +193,7 @@ return [
             'symbol' => '€',
             'locale' => 'en_IE',          // €12.34 (Irish English: symbol first, dot decimals)
             'decimals' => 2,
-            'exchange_rate' => 0.0102,     // 1 INR = 0.0102 EUR (only used for auto-conversion; staff can edit it at /admin/pricing)
+            'exchange_rate' => 0.01002004, // 1 EUR = ₹99.80 (28 Dec 2026)
             'is_default' => false,
             'tax_label' => null,
             'sort_order' => 3,

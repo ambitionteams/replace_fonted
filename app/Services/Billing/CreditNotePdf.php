@@ -36,24 +36,23 @@ class CreditNotePdf
         $this->stream = '';
         $this->y = 48.0;
 
-        $sellerGstin = (string) config('ambition.gstin', '');
-        $sellerState = (string) config('billing.seller_state', '');
-        $states = (array) config('billing.states', []);
+        $gst = (bool) $invoice?->isGst();
+        $seller = $invoice ? $invoice->seller() : ['name' => (string) config('ambition.brand'), 'lines' => [], 'gstin' => null, 'state' => null];
 
-        $this->text(self::MARGIN_L, $this->y, (string) (config('ambition.legal_name') ?: config('ambition.brand', 'AmbitionHost')), 15, true, [0.06, 0.09, 0.16]);
-        $this->text(self::MARGIN_R, $this->y, 'GST CREDIT NOTE', 16, true, [0.15, 0.39, 0.92], 'right');
+        $this->text(self::MARGIN_L, $this->y, $seller['name'], 15, true, [0.06, 0.09, 0.16]);
+        $this->text(self::MARGIN_R, $this->y, $gst ? 'GST CREDIT NOTE' : 'CREDIT NOTE', 16, true, [0.15, 0.39, 0.92], 'right');
 
         $leftY = $this->y + 18;
-        foreach ($this->wrap((string) config('ambition.address', ''), 46) as $line) {
+        foreach ($seller['lines'] as $line) {
             $this->text(self::MARGIN_L, $leftY, $line, 9.5);
             $leftY += 13;
         }
-        if ($sellerGstin !== '') {
-            $this->text(self::MARGIN_L, $leftY, 'GSTIN: '.$sellerGstin, 9.5, true);
+        if ($seller['gstin']) {
+            $this->text(self::MARGIN_L, $leftY, 'GSTIN: '.$seller['gstin'], 9.5, true);
             $leftY += 13;
         }
-        if ($sellerState !== '' && isset($states[$sellerState])) {
-            $this->text(self::MARGIN_L, $leftY, 'State: '.$states[$sellerState].' ('.$sellerState.')', 9.5);
+        if ($seller['state']) {
+            $this->text(self::MARGIN_L, $leftY, 'State: '.$seller['state'], 9.5);
             $leftY += 13;
         }
 
@@ -65,7 +64,7 @@ class CreditNotePdf
         if ($invoice) {
             $this->text(self::MARGIN_R, $rightY, 'Against Invoice: '.$invoice->displayNumber(), 9.5, true, [0.28, 0.33, 0.41], 'right');
             $rightY += 13;
-            if ($invoice->place_of_supply) {
+            if ($gst && $invoice->place_of_supply) {
                 $this->text(self::MARGIN_R, $rightY, 'Place of supply: '.$invoice->place_of_supply, 9.5, false, [0.28, 0.33, 0.41], 'right');
                 $rightY += 13;
             }
@@ -101,7 +100,7 @@ class CreditNotePdf
         $this->y += 12;
         $this->rect(self::MARGIN_L, $this->y, self::MARGIN_R - self::MARGIN_L, 22, [0.95, 0.97, 1.0]);
         $this->text(self::MARGIN_L + 8, $this->y + 15, 'Description / Reason', 9, true, [0.06, 0.09, 0.16]);
-        $this->text(self::MARGIN_R - 8, $this->y + 15, 'Taxable credit', 9, true, [0.06, 0.09, 0.16], 'right');
+        $this->text(self::MARGIN_R - 8, $this->y + 15, $gst ? 'Taxable credit' : 'Sub total', 9, true, [0.06, 0.09, 0.16], 'right');
         $this->y += 22;
         $this->rule(self::MARGIN_L, $this->y, self::MARGIN_R);
 
@@ -120,7 +119,7 @@ class CreditNotePdf
         $this->y += 20;
 
         $labelX = 365.0;
-        $this->text($labelX, $this->y, 'Taxable credit', 9.5);
+        $this->text($labelX, $this->y, $gst ? 'Taxable credit' : 'Sub total', 9.5);
         $this->text(self::MARGIN_R - 8, $this->y, $this->money($creditNote->subtotal, $creditNote->currency), 9.5, false, [0.06, 0.09, 0.16], 'right');
         $this->y += 16;
 
@@ -135,7 +134,7 @@ class CreditNotePdf
         $this->text($labelX, $this->y, 'TOTAL CREDITED', 11, true, [0.06, 0.09, 0.16]);
         $this->text(self::MARGIN_R - 8, $this->y, $this->money($creditNote->total, $creditNote->currency), 11, true, [0.15, 0.39, 0.92], 'right');
 
-        $this->text(self::MARGIN_L, 808, 'This is a computer-generated GST Credit Note. '.(string) config('ambition.brand', 'AmbitionHost'), 8.5, false, [0.45, 0.51, 0.60]);
+        $this->text(self::MARGIN_L, 808, 'This is a computer-generated credit note. '.(string) config('ambition.brand', 'AmbitionHost'), 8.5, false, [0.45, 0.51, 0.60]);
 
         return $this->compilePdf();
     }

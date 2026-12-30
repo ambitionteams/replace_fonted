@@ -6,10 +6,10 @@
 | GST rule (place of supply = the customer's billing address):
 |   India, same state as us  -> CGST 9% + SGST 9%
 |   India, another state     -> IGST 18%
-|   Outside India            -> export of services, zero-rated (0%), billed in USD (EUR when the client chose euros)
-| Invoices are billed in INR for Indian addresses, or in the currency the client chose (GST stays). Elsewhere in USD by default, or in another active foreign
-| currency (EUR) when the client picked it in the switcher (zero-rating needs foreign-currency payment).
-| currency_by_country is also the first-visit display default: India -> INR, everywhere else -> USD (never EUR).
+|   Outside India            -> export of services, zero-rated (0%), billed in EUR (EU) or USD
+| Invoices are billed in INR for Indian addresses, or in the currency the client chose (GST stays). EU countries in EUR and all others in USD by default;
+| the client may pick the other foreign currency in the switcher (zero-rating needs foreign-currency payment).
+| currency_by_country is also the first-visit display default and the default of the wallet.
 */
 
 $gstin = strtoupper((string) env('AMBITION_GSTIN', ''));
@@ -27,7 +27,11 @@ return [
     // Letter of Undertaking ARN for zero-rated exports (printed on export invoices when set).
     'lut_arn' => env('AMBITION_LUT_ARN'),
 
-    'currency_by_country' => ['IN' => 'INR', '*' => 'USD'],
+    // Default currency by country (owner 2026-12-30, on all our websites): India INR, the 27 EU countries EUR, everyone else USD.
+    'currency_by_country' => ['IN' => 'INR'] + array_fill_keys([
+        'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR', 'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT',
+        'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+    ], 'EUR') + ['*' => 'USD'],
 
     // Tax invoice numbers are sequential per Indian financial year: AH/2026-27/00001.
     'invoice_prefix' => env('AMBITION_INVOICE_PREFIX', 'AH'),

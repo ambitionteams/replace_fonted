@@ -31,9 +31,9 @@ class CurrencyTest extends BillingTestCase
             ->assertSee('aria-label="Euro (EUR)"', false);
     }
 
-    public function test_first_visit_currency_is_inr_in_india_and_usd_elsewhere_never_eur(): void
+    public function test_first_visit_currency_is_inr_in_india_eur_in_the_eu_and_usd_elsewhere(): void
     {
-        foreach (['IN' => 'INR', 'US' => 'USD', 'DE' => 'USD', 'FR' => 'USD', 'GB' => 'USD', 'XX' => 'INR'] as $country => $expected) {
+        foreach (['IN' => 'INR', 'US' => 'USD', 'DE' => 'EUR', 'FR' => 'EUR', 'GR' => 'EUR', 'SE' => 'EUR', 'GB' => 'USD', 'CH' => 'USD', 'AE' => 'USD', 'XX' => 'INR'] as $country => $expected) {
             $this->flushSession();
             $this->withHeader('CF-IPCountry', $country)->get(route('hosting.cloud'))
                 ->assertOk()->assertSee('data-currency="'.$expected.'"', false);
@@ -116,15 +116,36 @@ class CurrencyTest extends BillingTestCase
         Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'checkout/sessions') && $r['line_items'][0]['price_data']['currency'] === 'eur');
     }
 
-    public function test_abroad_without_a_euro_choice_is_billed_in_usd(): void
+    public function test_eu_clients_are_billed_in_eur_and_others_abroad_in_usd(): void
     {
         $this->withUnencryptedCookie('ah_currency', 'INR');
-        $this->withPlanInCart(User::factory()->billedAbroad('FR')->create());
+        foreach (['FR' => 'EUR', 'GB' => 'USD'] as $country => $currency) {
+            $this->withPlanInCart(User::factory()->billedAbroad($country)->create());
+            $this->get(route('checkout'))->assertOk()->assertSee('Billed in '.$currency);
+            $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains(strtolower($country).'-shop.com')]);
+            $invoice = Invoice::latest('id')->first();
+            $this->assertSame([$currency, 'export'], [$invoice->currency, $invoice->tax_type]);
+            Invoice::query()->delete();
+            \App\Models\Service::query()->delete();
+        }
+    }
 
-        $this->get(route('checkout'))->assertOk()->assertSee('Billed in USD');
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
+    public function test_the_billing_country_beats_the_visitor_country_but_not_the_clients_choice(): void
+    {
+        $client = User::factory()->billedAbroad('IT')->create()->fresh();
+        $this->actingAs($client)->withHeader('CF-IPCountry', 'IN')->get(route('hosting.cloud'))->assertSee('data-currency="EUR"', false);
+        $this->get(route('hosting.cloud').'?currency=usd')->assertSee('data-currency="USD"', false);
+        $this->get(route('hosting.cloud'))->assertSee('data-currency="USD"', false);
+    }
 
-        $this->assertSame(['USD', 'export'], [Invoice::sole()->currency, Invoice::sole()->tax_type]);
+    public function test_exchange_rates_are_typed_as_rupees_per_unit_and_near_the_market(): void
+    {
+        $this->assertEqualsWithDelta(93.6, 1 / (float) \App\Models\Currency::where('code', 'USD')->value('exchange_rate'), 0.01);
+        config(['admin.require_two_factor' => false]);
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.pricing.currencies'), ['rates' => ['USD' => '95', 'EUR' => '101.5']])->assertSessionHasNoErrors();
+        $this->assertEqualsWithDelta(95, 1 / (float) \App\Models\Currency::where('code', 'USD')->value('exchange_rate'), 0.01);
+        $this->get(route('admin.pricing.domains'))->assertOk()->assertSee('1 USD in INR')->assertSee('value="95.00"', false)->assertSee('value="101.50"', false);
+        $this->post(route('admin.pricing.currencies'), ['rates' => ['USD' => '0']])->assertSessionHasErrors('rates.USD');
     }
 
     public function test_an_indian_client_can_pay_in_usd_and_still_pays_gst(): void
@@ -153,8 +174,10 @@ class CurrencyTest extends BillingTestCase
         $this->assertSame('INR', $tax->currencyFor('IN'));
         $this->assertSame('USD', $tax->currencyFor('IN', 'usd'));
         $this->assertSame('INR', $tax->currencyFor('IN', 'XXX'));
-        $this->assertSame('USD', $tax->currencyFor('DE'));
-        $this->assertSame('USD', $tax->currencyFor('DE', 'INR'));
+        $this->assertSame('EUR', $tax->currencyFor('DE'));
+        $this->assertSame('EUR', $tax->currencyFor('DE', 'INR'));
+        $this->assertSame('USD', $tax->currencyFor('DE', 'USD'));
+        $this->assertSame('USD', $tax->currencyFor('GB', 'INR'));
         $this->assertSame('EUR', $tax->currencyFor('DE', 'eur'));
         $this->assertSame('EUR', $tax->currencyFor('US', 'EUR'));
         $this->assertSame(['USD', 'EUR'], $tax->foreignCurrencies());

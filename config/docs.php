@@ -72,7 +72,7 @@ return [
                 ]],
                 ['h', 'After you pay'],
                 ['ul', [
-                    'You get a tax invoice straight away, in Billing.',
+                    'You get your invoice straight away, in Billing.',
                     'Hosting on an automatic plan is set up at once, with one-click login in the client area.',
                     'Domains, and servers built by hand, are set up by our team after payment. You see them as Pending until then.',
                 ]],
@@ -87,11 +87,11 @@ return [
             'summary' => 'How to renew, when we remind you and how tax is worked out.',
             'body' => [
                 ['h', 'Your invoices'],
-                ['p', 'Open Billing to see every invoice. Each one can be paid online and downloaded as a PDF. An unpaid invoice is a proforma; it gets its tax invoice number when it is paid.'],
+                ['p', 'Open Billing to see every invoice. Each one can be paid online and downloaded as a PDF. An unpaid invoice is a proforma; it gets its invoice number when it is paid.'],
                 ['h', 'Tax'],
                 ['ul', [
                     'Tax follows your billing address and is shown at checkout before you pay.',
-                    'Billing address in India: pay in INR, USD or EUR, as you choose at checkout. Outside India: USD or EUR.',
+                    'Billing address in India: pay in INR, USD or EUR, as you choose at checkout. European Union: EUR, or USD if you prefer. Everywhere else: USD, or EUR if you prefer.',
                     'Add your tax registration number in Account profile so it is printed on your invoices. It must match your billing state.',
                 ]],
                 ['h', 'Renewals'],

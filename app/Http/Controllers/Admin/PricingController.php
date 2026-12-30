@@ -200,11 +200,12 @@ class PricingController extends Controller
     {
         $data = $request->validate([
             'rates' => ['required', 'array'],
-            'rates.*' => ['required', 'numeric', 'gt:0', 'max:100000'],
+            'rates.*' => ['required', 'numeric', 'min:0.01', 'max:100000'],
         ]);
+        // Staff type what one unit costs in the default currency (1 USD = ₹93.60); stored the other way round.
         foreach (Currency::where('is_default', false)->get() as $currency) {
             if (isset($data['rates'][$currency->code])) {
-                $currency->update(['exchange_rate' => $data['rates'][$currency->code]]);
+                $currency->update(['exchange_rate' => round(1 / (float) $data['rates'][$currency->code], 8)]);
             }
         }
         Audit::log('pricing.exchange_rates_updated', null, $data['rates']);

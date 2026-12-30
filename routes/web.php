@@ -343,6 +343,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::get('/invoices/{invoice}', [Admin\InvoiceController::class, 'show'])->whereNumber('invoice')->name('invoices.show');
         Route::get('/invoices/{invoice}/pdf', [Admin\InvoiceController::class, 'pdf'])->whereNumber('invoice')->name('invoices.pdf');
         Route::get('/invoices/{invoice}/credit-notes/{creditNote}/pdf', [Admin\InvoiceController::class, 'creditNotePdf'])->whereNumber(['invoice', 'creditNote'])->name('invoices.credit-note.pdf');
+        Route::put('/invoices/{invoice}/number', [Admin\InvoiceController::class, 'number'])->whereNumber('invoice')->name('invoices.number');
         Route::post('/invoices/{invoice}/paid', [Admin\InvoiceController::class, 'markPaid'])->name('invoices.paid');
         Route::post('/invoices/{invoice}/refund', [Admin\InvoiceController::class, 'refund'])->middleware('throttle:20,1,admin.invoices.refund')->name('invoices.refund');
         Route::post('/invoices/{invoice}/cancel', [Admin\InvoiceController::class, 'cancel'])->name('invoices.cancel');
@@ -479,6 +480,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::put('/settings/order-alerts', [Admin\NotificationSettingsController::class, 'update'])->name('settings.alerts');
         Route::put('/settings/email-code', [Admin\SettingsController::class, 'emailVerification'])->name('settings.email-code');
         Route::put('/settings/order-number', [Admin\SettingsController::class, 'orderNumber'])->name('settings.order-number');
+        Route::put('/settings/invoice-number', [Admin\SettingsController::class, 'invoiceNumber'])->name('settings.invoice-number');
         Route::put('/settings/mcp', [Admin\SettingsController::class, 'mcp'])->name('settings.mcp');
         Route::post('/settings/mcp/revoke-all', [Admin\SettingsController::class, 'mcpRevokeAll'])->middleware('throttle:5,1,admin.settings.mcp.revoke')->name('settings.mcp.revoke');
         Route::put('/settings/other-dashboards', [Admin\SettingsController::class, 'otherDashboards'])->name('settings.other-dashboards');

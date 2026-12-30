@@ -51,6 +51,17 @@
     </x-ui.alert>
 @endif
 
+@if ($invoice->canChangeNumber() && auth()->user()->hasPermission('invoices.manage'))
+    <details class="mb-6 rounded-xl border border-line-sky bg-paper px-5 py-3 print:hidden" @if ($errors->number->any()) open @endif>
+        <summary class="cursor-pointer text-sm font-semibold text-ink">Change invoice number</summary>
+        <form method="POST" action="{{ route('admin.invoices.number', $invoice) }}" class="mt-3 flex flex-wrap items-end gap-3 pb-2" novalidate data-confirm="Change the number of this invoice?">
+            @csrf @method('PUT')
+            <x-form.field name="number" id="inv-number" label="Invoice number" :value="old('number', $invoice->number)" bag="number" maxlength="16" autocomplete="off" required class="min-w-56" :hint="$invoice->isGst() ? 'This is a GST invoice: do not change it after it was sent or filed.' : null" />
+            <x-ui.button variant="outline" icon="check">Save number</x-ui.button>
+        </form>
+    </details>
+@endif
+
 @if ($invoice->isMassPay())
     @include('invoices.mass-pay', ['linkRoute' => 'admin.invoices.show'])
 @else

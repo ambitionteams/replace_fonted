@@ -249,6 +249,7 @@ return [
         'admin.settings.captcha*' => 'settings.admin_path',   // login captcha keys + switch (owner 2026-12-28)
         'admin.settings.alerts*' => 'settings.notifications',
         'admin.settings.email-code' => 'settings.notifications',
+        'admin.settings.invoice-number' => 'settings.brand',  // the numbers of the next normal and GST invoice (owner 2026-12-30)
         'admin.settings.order-number' => 'settings.brand',    // the number new orders start from (owner 2026-12-25)
         'admin.settings.mcp*' => 'settings.brand',            // client MCP emergency switch + disconnect all (owner 2026-12-18)
         'admin.settings.other-dashboards' => 'settings.brand', // top bar Switch menu (other admin dashboards, e.g. SaluteHost)

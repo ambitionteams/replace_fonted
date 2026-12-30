@@ -16,6 +16,7 @@ return [
     'legal_name' => env('AMBITION_LEGAL_NAME', 'AmbitionHost'),
     'address' => env('AMBITION_ADDRESS', 'India'),
     'gstin' => env('AMBITION_GSTIN', ''),
+    'invoice_address' => env('AMBITION_INVOICE_ADDRESS', ''), // on invoices of clients without a GSTIN; the three above are for GST invoices only
 
     'seo' => [
         'description' => 'Fast LiteSpeed NVMe web, cloud and AI hosting from an Indian data center. Free SSL, Imunify360 security, UPI payments and simple invoices.',

@@ -29,7 +29,8 @@ class CheckoutTest extends BillingTestCase
         $this->assertSame(['export', 0.0, 20.0], [$export['type'], $export['tax'], $export['total']]);
 
         $this->assertSame('INR', $tax->currencyFor('IN'));
-        $this->assertSame('USD', $tax->currencyFor('DE'));
+        $this->assertSame('EUR', $tax->currencyFor('DE'));
+        $this->assertSame('USD', $tax->currencyFor('GB'));
     }
 
     public function test_guests_are_sent_to_log_in_before_checkout(): void
@@ -61,7 +62,7 @@ class CheckoutTest extends BillingTestCase
     public function test_full_checkout_with_the_test_gateway_activates_the_service_and_numbers_the_tax_invoice(): void
     {
         Event::fake([InvoicePaid::class]);
-        $user = $this->withPlanInCart(User::factory()->billedIn('27')->create());
+        $user = $this->withPlanInCart(User::factory()->billedIn('27', '27AAPFU0939F1ZV')->create());
         $quote = app(PricingService::class)->quote('shared-plus', 'annually', 'INR');
         $cgst = round($quote['price'] * 0.09, 2);
 

@@ -166,7 +166,7 @@ class MailHtml
         $e = fn (string $s) => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
         $brand = (string) config('ambition.brand');
         $support = (string) config('ambition.contact.support_email');
-        $legal = (string) (config('ambition.legal_name') ?: $brand);
+        $legal = $brand;
 
         return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             .'<meta name="color-scheme" content="light"><title>'.$e($subject).'</title></head>'

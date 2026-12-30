@@ -1,0 +1,122 @@
+<?php
+
+namespace Tests\Feature\Billing;
+
+use App\Models\AuditLog;
+use App\Models\Invoice;
+use App\Models\User;
+use App\Services\Billing\BillingService;
+use App\Services\Billing\InvoicePdf;
+use App\Support\InvoiceNumber;
+
+/** Owner 2026-12-30: a client with a GSTIN gets a GST invoice from the registered company, everyone else a normal one in the brand's name. */
+class InvoiceKindTest extends BillingTestCase
+{
+    private const CLIENT_GSTIN = '27AAPFU0939F1ZV';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['ambition.legal_name' => 'Sample Seller Private Limited', 'ambition.address' => "Company Road\nPune", 'ambition.invoice_address' => "Brand Street\nNashik, India",
+            'admin.require_two_factor' => false]);
+    }
+
+    private function invoice(User $user, float $price = 1000): Invoice
+    {
+        return app(BillingService::class)->staffInvoice($user, 'INR', [], [], [['description' => 'Website setup', 'amount' => $price]], now()->addDays(3));
+    }
+
+    private function pay(Invoice $invoice): Invoice
+    {
+        app(BillingService::class)->markPaid($invoice, 'manual', 'UTR-'.$invoice->id, (float) $invoice->total, $invoice->currency);
+
+        return $invoice->fresh();
+    }
+
+    public function test_without_a_gstin_the_invoice_is_a_normal_one_from_the_brand(): void
+    {
+        $user = User::factory()->billedIn('27')->create();
+        $invoice = $this->pay($this->invoice($user));
+
+        $this->assertFalse($invoice->isGst());
+        $this->assertSame('100001', $invoice->number);
+        $this->assertSame([['18% GST', 180.0]], $invoice->taxLines()); // same amount as before, one line
+        $page = $this->actingAs($user)->get(route('dashboard.invoices.show', $invoice))->assertOk()
+            ->assertSee('Invoice #100001')->assertSee('Brand Street')->assertSee('18% GST')->assertSee('Transactions')->assertSee("UTR-{$invoice->id}")
+            ->assertDontSee('Tax invoice')->assertDontSee('Sample Seller')->assertDontSee(self::SELLER_GSTIN)->assertDontSee('CGST');
+        $this->assertStringContainsString('Nashik, India', $page->getContent());
+
+        $pdf = app(InvoicePdf::class)->render($invoice);
+        $this->assertStringContainsString('/Count 1 ', $pdf);
+        $this->assertStringNotContainsString('Sample Seller', $pdf);
+        $this->assertStringContainsString('(PAID) Tj', $pdf);
+    }
+
+    public function test_with_a_gstin_it_is_a_gst_invoice_only_after_payment(): void
+    {
+        $user = User::factory()->billedIn('27', self::CLIENT_GSTIN)->create();
+        $invoice = $this->invoice($user);
+        $this->actingAs($user)->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee('Proforma invoice P-')->assertDontSee('Tax invoice');
+        $this->assertNull($invoice->number);
+
+        $invoice = $this->pay($invoice);
+        $this->assertStringStartsWith('AH/', $invoice->number);
+        $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee('Tax invoice #'.$invoice->number)
+            ->assertSee('Sample Seller Private Limited')->assertSee('Company Road')->assertSee(self::SELLER_GSTIN)->assertSee('CGST 9%')->assertDontSee('Brand Street');
+        $this->assertStringContainsString('/Count 1 ', app(InvoicePdf::class)->render($invoice));
+    }
+
+    public function test_a_gstin_added_before_the_payment_counts_and_the_amount_stays(): void
+    {
+        $user = User::factory()->billedIn('27')->create();
+        $invoice = $this->invoice($user);
+        $user->update(['gstin' => self::CLIENT_GSTIN]);
+        $paid = $this->pay($invoice);
+
+        $this->assertTrue($paid->isGst());
+        $this->assertSame((float) $invoice->total, (float) $paid->total);
+
+        $user->update(['gstin' => null]); // later changes never touch a paid invoice
+        $this->assertTrue($paid->fresh()->isGst());
+    }
+
+    public function test_the_company_of_gst_invoices_is_not_on_public_pages(): void
+    {
+        foreach ([route('home'), route('contact'), route('legal.terms'), route('legal.privacy')] as $url) {
+            $this->get($url)->assertOk()->assertDontSee('Sample Seller')->assertDontSee(self::SELLER_GSTIN)->assertDontSee('Company Road')->assertDontSee('Brand Street');
+        }
+    }
+
+    public function test_numbers_start_above_whmcs_and_staff_can_change_them(): void
+    {
+        $user = User::factory()->billedIn('27')->create();
+        $old = $this->invoice($user);
+        $old->forceFill(['legacy_whmcs_invoice_id' => 133818, 'number' => '133818', 'status' => 'paid'])->save();
+        $this->assertSame('200001', InvoiceNumber::preview(false));
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->get(route('admin.settings'))->assertOk()->assertSee('value="200001"', false);
+        $this->put(route('admin.settings.invoice-number'), ['invoice_number' => '133818'])->assertSessionHasErrors('invoice_number', null, 'invoiceNumber');
+        $this->put(route('admin.settings.invoice-number'), ['invoice_number' => '500100', 'gst_invoice_number' => 'GST-050'])->assertSessionHasNoErrors();
+        $first = $this->pay($this->invoice($user));
+        $this->assertSame('500100', $first->number);
+        $user->update(['gstin' => self::CLIENT_GSTIN]);
+        $this->assertSame('GST-050', $this->pay($this->invoice($user))->number);
+        $this->assertSame(['500101', 'GST-051'], [InvoiceNumber::preview(false), InvoiceNumber::preview(true)]);
+
+        $this->put(route('admin.invoices.number', $first), ['number' => 'GST-050'])->assertSessionHasErrors('number', null, 'number');
+        $this->put(route('admin.invoices.number', $first), ['number' => '500050'])->assertSessionHasNoErrors();
+        $this->assertSame('500050', $first->fresh()->number);
+        $this->assertTrue(AuditLog::where('action', 'invoice.number_changed')->exists());
+        $this->put(route('admin.invoices.number', $old), ['number' => '9'])->assertNotFound(); // a WHMCS invoice keeps its number
+        $this->actingAs($user)->put(route('admin.invoices.number', $first), ['number' => '1'])->assertNotFound();
+    }
+
+    public function test_the_setup_command_saves_the_seller_details(): void
+    {
+        $this->artisan('invoice:setup', ['--gstin' => 'WRONG'])->assertFailed();
+        $this->artisan('invoice:setup', ['--gst-name' => 'Other Seller LLP', '--gst-address' => 'Line one | Line two', '--gstin' => '29AAPFU0939F1ZR', '--address' => 'Brand lane'])->assertSuccessful();
+        $this->assertSame(['Other Seller LLP', "Line one\nLine two", '29', 'Brand lane'],
+            [config('ambition.legal_name'), config('ambition.address'), config('billing.seller_state'), config('ambition.invoice_address')]);
+    }
+}

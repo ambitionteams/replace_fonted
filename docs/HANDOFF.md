@@ -1,0 +1,49 @@
+# AmbitionHost: काम कहाँ तक पहुँचा (handoff)
+
+> आख़िरी अपडेट: 30 दिसंबर 2026. हर काम के बाद यह file और `PROGRESS.md` (पूरी technical history) अपडेट होती है।
+> नियम: `CLAUDE.md`. इस file में password, key, wallet address या company का GSTIN / पता कभी न लिखें (repository public है)।
+
+## यह क्या है
+
+ambitionhost.com का अपना Laravel system: website, cart, checkout, client area और admin। WHMCS की जगह लेगा; अभी WHMCS से data हर मिनट sync होता है।
+
+- Code: GitHub `main` branch। Server: cPanel, `git pull origin main` से अपडेट।
+- Local setup, tests और deploy के command: `CLAUDE.md` > Workflow।
+
+## कौन-से features बने हुए हैं
+
+| हिस्सा | क्या है |
+|---|---|
+| Website | Hosting, WordPress, Cloud, VPS, AI VPS, Email, Domains, Offers, Docs, Policies, Contact |
+| Cart और checkout | INR / USD / EUR, coupon, GST, primary domain जाँच, fraud score |
+| Payments | Razorpay, Stripe, Dodo, Bank / UPI, Wallet, USDT (TRC20 / BEP20), Sales WhatsApp |
+| Invoices | GST और normal invoice, sample जैसा एक page, PDF, credit note, wallet invoice, staff invoice बनाकर mail करना |
+| Client area | Services, domains, DNS, VPS control, invoices, wallet, tickets, transfer, AI assistants (MCP) |
+| Admin | Orders, clients, invoices, pricing, domains, servers, renewals, tickets, reports, staff roles, settings, client log |
+| Automation | cPanel / DirectAdmin account, VPS, email, nameserver / DNS, expiry mails, Telegram alerts |
+| Security | reCAPTCHA, two-step login, roles और permissions, audit log, encrypted keys |
+| WHMCS | Import और live sync: clients, services, domains, orders, invoices, tickets |
+
+## अभी-अभी पूरा हुआ (30 दिसंबर 2026)
+
+- GSTIN वाले client को GST invoice (registered company), बिना GSTIN वाले को normal invoice (brand + दूसरा पता)।
+- Invoice sample जैसा, logo के साथ, एक page पर; number admin से बदल सकते हैं।
+- Dollar का पुराना rate (करीब ₹84) ठीक: ₹93.60; euro ₹99.80।
+- India INR, EU के 27 देश EUR, बाकी USD / USDT।
+
+## Owner को करना है
+
+1. Server पर pull, migrate, `php artisan invoice:setup` (company की जानकारी), optimize।
+2. reCAPTCHA keys डालकर switch on करना (Settings > Login captcha)।
+3. Dollar / euro का rate समय-समय पर देखना (Domain pricing > Exchange rates); यह अपने-आप नहीं बदलता।
+4. CA से पूछना: बिना GSTIN वाले invoice पर 18% GST कैसे दिखाना है।
+5. असली 1 USDT का test; GitHub repository private करना।
+
+## बाकी काम
+
+- Permanent audit log एक subdomain पर (plan `PROGRESS.md` > Pending work)।
+- बिना API वाले Namecheap / BigRock accounts की mapping (owner से पूछा है)।
+- `/docs` का पता server पर `/public/docs` दिखाता है (owner से पूछा है)।
+- WordPress hosting refund में आती है या नहीं (owner बताएँगे)।
+- GST / normal invoice और currency का यही नियम DeveloperJet और SaluteHost में (अलग repositories, अभी नहीं किया)।
+- Chat का API (अभी रोका हुआ)।

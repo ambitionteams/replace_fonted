@@ -32,6 +32,6 @@ Due date: {{ $due }}
 
 To pay online (UPI, cards, net banking or wallet), log in to your {{ config('ambition.brand') }} client area and open Invoices.
 
-This is a proforma invoice. The tax invoice with its number is issued when the payment is received.
+This is a proforma invoice. The invoice with its number is issued when the payment is received.
 
 {{ config('ambition.brand') }} billing

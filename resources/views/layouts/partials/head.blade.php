@@ -35,13 +35,11 @@
     <script type="application/ld+json">{!! \App\Support\JsonLd::encode(array_filter([
         '@type' => 'Organization',
         'name' => config('ambition.brand'),
-        'legalName' => config('ambition.legal_name'),
         'url' => route('home'),
         'logo' => config('ambition.logo_url') ?: asset('images/logo.png'),
         'email' => config('ambition.contact.support_email'),
         'telephone' => config('ambition.contact.phone') ?: null,
-        'taxID' => config('ambition.gstin') ?: null,
-        'address' => ['@type' => 'PostalAddress', 'addressCountry' => 'IN', 'streetAddress' => config('ambition.address')],
+        'address' => ['@type' => 'PostalAddress', 'addressCountry' => 'IN'],
         'contactPoint' => [
             ['@type' => 'ContactPoint', 'contactType' => 'sales', 'email' => config('ambition.contact.sales_email'), 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi']],
             ['@type' => 'ContactPoint', 'contactType' => 'technical support', 'email' => config('ambition.contact.support_email'), 'areaServed' => 'IN', 'availableLanguage' => ['en', 'hi'], 'hoursAvailable' => 'Mo-Su 00:00-23:59'],

@@ -127,6 +127,24 @@ class InvoiceController extends Controller
         return view('admin.invoices.show', ['invoice' => $invoice->load('items', 'payments', 'user', 'topUp', 'creditNotes.issuedBy')]);
     }
 
+    /** Staff correct the number of one paid invoice (owner 2026-12-30). Unique, audited; unpaid and WHMCS invoices have no number of ours. */
+    public function number(Request $request, Invoice $invoice): RedirectResponse
+    {
+        abort_unless($invoice->canChangeNumber(), 404);
+        $data = $request->validateWithBag('number', [
+            'number' => ['required', 'string', 'regex:'.\App\Support\InvoiceNumber::PATTERN, function (string $attribute, mixed $value, \Closure $fail) use ($invoice) {
+                if (\App\Support\InvoiceNumber::isUsed((string) $value, $invoice->id)) {
+                    $fail('Another invoice already has this number.');
+                }
+            }],
+        ], ['number.regex' => 'Use up to 16 letters, digits, - _ / . or #, without spaces.']);
+        $from = $invoice->number;
+        $invoice->update(['number' => $data['number']]);
+        Audit::log('invoice.number_changed', $invoice, ['from' => $from, 'to' => $data['number']]);
+
+        return back()->with('status', "Invoice number changed from {$from} to {$data['number']}.");
+    }
+
     public function pdf(Invoice $invoice, InvoicePdf $pdf): Response
     {
         abort_if($invoice->isMassPay(), 404);

@@ -10,7 +10,7 @@ use App\Services\Pricing\PricingService;
  *
  *   India, same state as our GSTIN  -> intra:  CGST 9% + SGST 9%
  *   India, another state            -> inter:  IGST 18%
- *   Outside India                   -> export: zero-rated (IGST 0%), billed in USD (or EUR when chosen)
+ *   Outside India                   -> export: zero-rated (IGST 0%), billed in EUR (EU countries) or USD
  *
  * Money is rounded to 2 decimals per tax head, like a GST return. If our own state is not configured
  * (AMBITION_GSTIN / AMBITION_GST_STATE), Indian sales are treated as inter-state (IGST).
@@ -23,8 +23,8 @@ class TaxCalculator
      * Billing currency for a country.
      *   India                -> INR by default, or any active currency the client chose (owner 2026-12-25). GST follows the
      *                           address, not the currency, so it is charged on a USD invoice too.
-     *   Outside India        -> the visitor's chosen currency ($preferred, e.g. EUR from the switcher) when it is an
-     *                           active foreign currency, else billing.currency_by_country['*'] (USD).
+     *   EU countries         -> EUR, all others USD (owner 2026-12-30), or the other active foreign currency when the client
+     *                           chose it ($preferred, from the switcher).
      * Outside India a foreign currency keeps the sale a zero-rated export (it needs payment in convertible foreign exchange).
      */
     public function currencyFor(?string $country, ?string $preferred = null): string
@@ -33,7 +33,7 @@ class TaxCalculator
         $country = strtoupper((string) $country ?: 'IN');
         $code = $map[$country] ?? $map['*'];
 
-        $allowed = isset($map[$country]) ? array_keys($this->pricing->currencies()) : $this->foreignCurrencies();
+        $allowed = $country === 'IN' ? array_keys($this->pricing->currencies()) : $this->foreignCurrencies();
         if ($preferred !== null && in_array(strtoupper($preferred), $allowed, true)) {
             $code = strtoupper($preferred);
         }
@@ -50,9 +50,7 @@ class TaxCalculator
     /** Active currencies a customer outside India may be billed in (USD, EUR, ...). */
     public function foreignCurrencies(): array
     {
-        $domestic = array_values(array_diff(config('billing.currency_by_country'), [config('billing.currency_by_country')['*'] ?? null]));
-
-        return array_values(array_diff(array_keys($this->pricing->currencies()), $domestic, [$this->domesticCurrency()]));
+        return array_values(array_diff(array_keys($this->pricing->currencies()), [$this->domesticCurrency()]));
     }
 
     /** @return array{type: 'intra'|'inter'|'export', rate: float, place_of_supply: string} */

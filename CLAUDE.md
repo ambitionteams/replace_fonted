@@ -48,8 +48,8 @@ nullable `legacy_whmcs_*` column used by that importer.
 - Plan technical data also lives on `hosting_plans`: `resources` (JSON: cpu, ram, storage, io, iops, ep, nproc, php_workers,
   inodes, backups, security, …; labels/icons in `ambition.resource_labels`) and `free_domain` (e.g. `.in`). Offers are
   derived, never typed: `cheapestPlan()`, `cheapestPlanWithFreeDomain()`.
-- Currency switcher: INR ₹ (default) / USD $ / EUR €. First visit: India → INR, every other country → USD (EUR only by choice);
-  billing: India INR by default, or USD / EUR when the client chooses it at checkout (GST always stays, owner 2026-12-25), abroad USD, or EUR when the client chose EUR (0% export, Stripe). Choice persists in `localStorage` + the unencrypted `ah_currency`
+- Currency switcher: INR ₹ (default) / USD $ / EUR €. First visit (owner 2026-12-30, common rule for all our websites): India → INR, the 27 EU countries → EUR, every other country → USD (= USDT, 1:1); a logged-in client's billing country beats the visitor country, the client's own choice beats both;
+  billing: India INR by default, or USD / EUR when the client chooses it at checkout (GST always stays, owner 2026-12-25), EU EUR and other countries USD by default, or the other of the two when chosen (0% export). Choice persists in `localStorage` + the unencrypted `ah_currency`
   cookie, which `ResolveCurrency` middleware reads (cookie > session > default) and mirrors into the session.
   JS (`resources/js/currency.js`) re-renders every `[data-amounts]` element instantly with no reload.
 - Prices displayed with `.price` (tabular numerals). The cart always recalculates from `PricingService`; never trust a posted amount.
@@ -156,6 +156,10 @@ nullable `legacy_whmcs_*` column used by that importer.
 - **SaluteHost reports** (`/{admin}/salutehost`, Administrators only): read-only `salutehost` connection (`SaluteHostSource`, login on the page, write-only password, sessions forced READ ONLY) + `SaluteHostReport` (SELECT only). Never write to SaluteHost from this app.
 - Invoice lines are printed with `$invoice->billedItems()` + `$item->publicDescription()` (web addresses are staff-only: Payment proofs page); payments with `$payment->methodLabel()` / `reference()`.
 - Money in invoices/dashboard renders with `<x-money :amount :currency />` (2 decimals); status with `<x-status :status />`.
+
+- **GST invoice or normal invoice (owner 2026-12-30, common rule for all our websites):** the billing address decides, only through `Invoice::isGst()` / `seller()` / `taxLines()`. GSTIN given = GST invoice from the registered company (name, address, GSTIN from Settings > Brand), titled "Tax invoice" with CGST/SGST or IGST; no GSTIN = normal invoice in the brand's name with the second address and one "18% GST" line (same amount). A GST invoice and its number exist only after a successful payment (before: proforma). A GSTIN added before the payment counts (`BillingService::refreshGstin()`). Paid from the wallet = normal invoice. The company details are **never in git and never on a public page** (`InvoiceKindTest`); set with `php artisan invoice:setup` or in Settings.
+- **Invoice layout and number (owner 2026-12-30):** like the WHMCS sample: site logo, PAID / UNPAID ribbon, seller right, grey number box, Transactions table, one page (`invoices/document` and `InvoicePdf`, keep both alike). Numbers only from `InvoiceNumber`: normal = plain numbers starting in the next free lakh above WHMCS (e.g. 200001), GST = `AH/2026-27/00001` per year; both editable at Settings > Invoice number, one paid invoice at its admin page (`admin.invoices.number`, audited). WHMCS invoices keep their number, date and amounts.
+- **Exchange rates** are typed as "1 USD in INR" at `/admin/pricing/domains#currencies` and stored inverted; they change only by hand.
 
 ## 4b. White-label, security and automation rules (Phase 5)
 

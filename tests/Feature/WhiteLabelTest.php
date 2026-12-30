@@ -44,7 +44,7 @@ class WhiteLabelTest extends TestCase
         $this->get('/')->assertSee('Hosting that never sleeps.')->assertSee('help@nimbus.example');
 
         // GST invoice carries the new legal name, address and GSTIN.
-        $user = User::factory()->billedIn('29')->create();
+        $user = User::factory()->billedIn('29', '29AAPFU0939F1ZS')->create();
         $invoice = app(BillingService::class)->placeOrder($user, $this->cartLines($user), 'INR');
         $this->actingAs($user)->get(route('dashboard.invoices.show', $invoice))->assertOk()
             ->assertSee('Nimbus Cloud Private Limited')->assertSee('12 MG Road, Bengaluru 560001')->assertSee('29AAPFU0939F1ZS');

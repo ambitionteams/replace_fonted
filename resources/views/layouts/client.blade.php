@@ -152,7 +152,7 @@
 
         <footer class="border-t border-line-sky px-4 py-6 text-sm lg:px-8 print:hidden">
             <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
-                <p>&copy; {{ now()->year }} {{ config('ambition.legal_name') ?: config('ambition.brand') }}.</p>
+                <p>&copy; {{ now()->year }} {{ config('ambition.brand') }}.</p>
                 <ul class="flex flex-wrap gap-x-5 gap-y-2 font-semibold text-ink-strong">
                     <li><a href="{{ route('status') }}" class="hover:text-cobalt">Service status</a></li>
                     <li><a href="{{ route('contact') }}" class="hover:text-cobalt">Contact</a></li>

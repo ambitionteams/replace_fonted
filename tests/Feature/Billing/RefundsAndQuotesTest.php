@@ -49,10 +49,11 @@ class RefundsAndQuotesTest extends BillingTestCase
             'igst' => 0,
             'total' => 1180,
             'place_of_supply' => 'Maharashtra (27)',
-            'billing' => ['name' => $client->name, 'email' => $client->email, 'client_number' => $client->client_number],
+            'billing' => ['gstin' => '27AAPFU0939F1ZV', 'name' => $client->name, 'email' => $client->email, 'client_number' => $client->client_number],
             'due_at' => now(),
             'paid_at' => now(),
         ]);
+        config(['ambition.gstin' => '27AAPFU0939F1ZV']);
 
         // Sales lacks invoices.refund permission
         $this->actingAs($sales)->post(route('admin.invoices.refund', $invoice), [

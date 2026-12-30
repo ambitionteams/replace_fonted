@@ -28,6 +28,9 @@ class SettingsController extends Controller
             'smtp' => app(\App\Services\Mail\MailSettings::class)->form(), // outgoing email (password never included)
             'emailVerification' => \App\Support\EmailVerification::required(),
             'nextOrderNumber' => \App\Support\OrderNumber::preview(),
+            'nextInvoiceNumber' => \App\Support\InvoiceNumber::preview(false),
+            'nextGstNumber' => \App\Support\InvoiceNumber::preview(true),
+            'gstNumberYearly' => \App\Support\InvoiceNumber::gstIsYearly(),
             'mcp' => [
                 'enabled' => \App\Support\Mcp::enabled(),
                 'actions' => \App\Support\Mcp::actionsEnabled(),
@@ -107,6 +110,32 @@ class SettingsController extends Controller
         return redirect()->to(route('admin.settings').'#order-number')->with('status', 'Saved. The next order gets the number '.$next.'.');
     }
 
+    /** Numbers of the next normal and GST invoice (owner 2026-12-30). Invoices that have a number keep it. */
+    public function invoiceNumber(Request $request): RedirectResponse
+    {
+        $text = fn (string $key) => trim((string) (is_string($request->input($key)) ? $request->input($key) : ''));
+        $free = function (string $attribute, mixed $value, \Closure $fail) {
+            if (\App\Support\InvoiceNumber::isUsed((string) $value)) {
+                $fail('An invoice already has this number. Choose another start.');
+            }
+        };
+        $rules = ['regex:'.\App\Support\InvoiceNumber::PATTERN, 'not_regex:/\d{10,}$/', $free];
+        $data = validator(['invoice_number' => $text('invoice_number'), 'gst_invoice_number' => $text('gst_invoice_number')], [
+            'invoice_number' => ['required', ...$rules],
+            'gst_invoice_number' => ['nullable', 'different:invoice_number', ...$rules],
+        ], [
+            'invoice_number.required' => 'Enter the next invoice number, like 200001.',
+            '*.regex' => 'Use up to 16 letters, digits, - _ / . or #, without spaces.',
+            '*.not_regex' => 'The number at the end can have at most 9 digits.',
+            'gst_invoice_number.different' => 'GST invoices need their own number series.',
+        ])->validateWithBag('invoiceNumber');
+        $from = [\App\Support\InvoiceNumber::preview(false), \App\Support\InvoiceNumber::preview(true)];
+        $to = [\App\Support\InvoiceNumber::set(false, $data['invoice_number']), \App\Support\InvoiceNumber::set(true, $data['gst_invoice_number'] ?: null)];
+        Audit::log('settings.invoice_number', null, ['from' => $from, 'to' => $to]);
+
+        return redirect()->to(route('admin.settings').'#invoice-number')->with('status', "Saved. The next invoice gets {$to[0]}, the next GST invoice {$to[1]}.");
+    }
+
     /** Sign-up email code on/off (keep it off until SMTP is set up). */
     public function emailVerification(Request $request): RedirectResponse
     {
@@ -157,6 +186,7 @@ class SettingsController extends Controller
             'logo_url' => ['nullable', 'url:https', 'max:500'],
             'legal_name' => ['nullable', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:300'],
+            'invoice_address' => ['nullable', 'string', 'max:300'],
             'gstin' => ['nullable', 'string', new Gstin],
             'support_email' => ['nullable', 'email', 'max:120'],
             'sales_email' => ['nullable', 'email', 'max:120'],

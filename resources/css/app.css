@@ -628,10 +628,20 @@
 @media (max-width: 359px) { .ui-table[data-fit='rows'] td[data-wide] { grid-column: 1 / -1; } }
 
 /* Printing an invoice: only the document, on plain white. */
+/* Invoice document: bordered tables like the PDF, on one printed page. */
+.invoice-table { width: 100%; border-collapse: collapse; border: 1px solid var(--color-line-strong); }
+@media (max-width: 40rem) { .invoice-table th, .invoice-table td { padding-inline: 0.3rem !important; } }
+.invoice-table th, .invoice-table td { overflow-wrap: anywhere; border: 1px solid var(--color-line); padding: 0.5rem 0.6rem; vertical-align: top; }
+.invoice-table thead th, .invoice-table tfoot tr { background: var(--color-ice); color: var(--color-ink); font-weight: 600; }
+
 @media print {
-    @page { margin: 14mm; }
+    @page { size: A4; margin: 10mm; }
     body { background: #fff; }
     .card { box-shadow: none; }
+    .invoice-doc { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .invoice-doc .bg-clip-text { background: none; color: var(--color-cobalt); } /* some PDF readers print gradient text as a block */
+    .invoice-table th, .invoice-table td { padding: 0.3rem 0.5rem; }
+    .invoice-table tr { break-inside: avoid; }
 }
 
 /* Our own eye shows / hides a password; Edge adds a second one. */

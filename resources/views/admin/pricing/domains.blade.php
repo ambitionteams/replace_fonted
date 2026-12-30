@@ -94,10 +94,10 @@
     <form method="POST" action="{{ route('admin.pricing.currencies') }}" id="currencies" class="card min-w-0 scroll-mt-32 p-6" novalidate>
         @csrf
         <h2 class="font-display text-lg font-semibold text-ink">Exchange rates</h2>
-        <p class="mt-1 text-sm">Every grey (automatic) price for domains and hosting is converted with these rates. 1 {{ $defaultCurrency }} equals:</p>
+        <p class="mt-1 text-sm">Every grey (automatic) price for domains and hosting is converted with these rates, and so are USDT payments. Type how many {{ $defaultCurrency }} one dollar or euro costs today.</p>
         <div class="mt-4 flex flex-wrap items-end gap-3">
             @foreach ($currencies->where('is_default', false) as $currency)
-                <x-form.field class="w-40" :name="'rates['.$currency->code.']'" :id="'rate-'.$currency->code" :label="$currency->code" :value="rtrim(rtrim((string) $currency->exchange_rate, '0'), '.')" inputmode="decimal" required />
+                <x-form.field class="w-40" :name="'rates['.$currency->code.']'" :id="'rate-'.$currency->code" :label="'1 '.$currency->code.' in '.$defaultCurrency" :value="number_format(1 / max(0.00000001, (float) $currency->exchange_rate), 2, '.', '')" inputmode="decimal" required />
             @endforeach
             <x-ui.button variant="outline" icon="check">Save rates</x-ui.button>
         </div>

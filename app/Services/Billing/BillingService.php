@@ -399,8 +399,9 @@ class BillingService
             }
 
             $record('captured');
+            $this->refreshGstin($invoice);
             // A combined payment is not a supply: it never takes a tax invoice number. Its invoices get theirs below.
-            $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $invoice->isMassPay() ? null : $this->nextInvoiceNumber()]);
+            $invoice->update(['status' => 'paid', 'paid_at' => now(), 'number' => $invoice->isMassPay() ? null : \App\Support\InvoiceNumber::take($invoice->isGst())]);
             if ($invoice->order?->status === 'pending') { // an order staff already accepted stays "active"
                 $invoice->order->update(['status' => 'paid']);
             }
@@ -422,15 +423,26 @@ class BillingService
         return $invoice->fresh();
     }
 
-    /** "AH/2026-27/00001": sequential per Indian financial year (April to March), max 16 characters as GST requires. */
-    public function nextInvoiceNumber(?Carbon $at = null): string
+    /**
+     * A client who adds (or removes) the GSTIN between the invoice and its payment gets the right kind of invoice
+     * (owner 2026-12-30: the billing address decides). Never changes the amount; WHMCS invoices keep their details.
+     */
+    private function refreshGstin(Invoice $invoice): void
     {
-        $at ??= now();
-        $start = $at->month >= 4 ? $at->year : $at->year - 1;
-        $prefix = config('billing.invoice_prefix').'/'.$start.'-'.substr((string) ($start + 1), 2).'/';
-        $last = Invoice::where('number', 'like', $prefix.'%')->orderByDesc('number')->value('number');
-
-        return $prefix.str_pad((string) ((int) substr((string) $last, strlen($prefix)) + 1), 5, '0', STR_PAD_LEFT);
+        $user = $invoice->user;
+        if (! $user || $invoice->type !== 'tax' || $invoice->legacy_whmcs_invoice_id || ($invoice->billing['gstin'] ?? null) == $user->gstin
+            || strtoupper((string) $user->country) !== 'IN' || ($invoice->billing['country'] ?? 'IN') !== 'IN') {
+            return;
+        }
+        $change = ['billing' => $user->billingSnapshot()];
+        if (! $invoice->withoutTax()) {
+            $t = $this->tax->compute((float) $invoice->subtotal, $this->tax->regimeFor($user));
+            if (abs($t['total'] - (float) $invoice->total) > 0.001) {
+                return; // a rounding difference of the split: the paid amount wins
+            }
+            $change += ['tax_type' => $t['type'], 'cgst' => $t['cgst'], 'sgst' => $t['sgst'], 'igst' => $t['igst'], 'place_of_supply' => $t['place_of_supply']];
+        }
+        $invoice->update($change);
     }
 
     /**

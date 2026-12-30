@@ -11,8 +11,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Decides the visitor's currency, in priority order:
- *   ?currency=USD  ->  ah_currency cookie (written by the JS switcher)  ->  session
- *   ->  visitor country on a first visit (CF-IPCountry etc.: India -> INR, elsewhere -> USD)  ->  default (DB).
+ *   ?currency=USD  ->  ah_currency cookie (written by the JS switcher)  ->  the billing country of a logged-in client
+ *   (owner 2026-12-30: India INR, EU EUR, others USD)  ->  session  ->  visitor country on a first visit (CF-IPCountry etc.,
+ *   same rule)  ->  default (DB).
  * The result is mirrored to the session (used by cart/checkout) and shared with all views.
  */
 class ResolveCurrency
@@ -26,9 +27,17 @@ class ResolveCurrency
     {
         $cookie = config('ambition_pricing.currency_cookie');
 
+        $picked = $request->query('currency');
+        if (is_string($picked) && $this->pricing->isCurrency($picked) && $request->hasSession()) {
+            $request->session()->put('currency_picked', strtoupper($picked)); // switcher without JavaScript
+        }
+        $user = $request->user();
+
         $candidates = [
-            $request->query('currency'),
+            $picked,
             $request->cookie($cookie),
+            $request->hasSession() ? $request->session()->get('currency_picked') : null,
+            $user?->role === 'client' && $user->country ? app(\App\Services\Billing\TaxCalculator::class)->currencyFor($user->country) : null,
             $request->hasSession() ? $request->session()->get('currency') : null,
         ];
 

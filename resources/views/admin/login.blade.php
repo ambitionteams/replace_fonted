@@ -84,7 +84,7 @@
             </div>
         </div>
 
-        <p class="text-center text-sm">&copy; {{ date('Y') }} {{ config('ambition.legal_name') ?: config('ambition.brand') }}. Need access? Ask an admin to give your account a staff role.</p>
+        <p class="text-center text-sm">&copy; {{ date('Y') }} {{ config('ambition.brand') }}. Need access? Ask an admin to give your account a staff role.</p>
     </section>
 </main>
 </body>

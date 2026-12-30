@@ -129,8 +129,7 @@
             <div class="tile tile-wash p-6 sm:p-7" style="--tile: var(--color-emerald-strong)"><span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
                 <h2 class="font-display text-lg font-semibold text-ink">Company details</h2>
                 <dl class="mt-4 space-y-3 text-sm">
-                    <div><dt class="text-ink-soft">Registered name</dt><dd class="font-semibold text-ink">{{ config('ambition.legal_name') }}</dd></div>
-                    <div><dt class="text-ink-soft">Office</dt><dd class="font-semibold text-ink">{{ config('ambition.address') }}</dd></div>
+                    <div><dt class="text-ink-soft">Name</dt><dd class="font-semibold text-ink">{{ config('ambition.brand') }}</dd></div>
                     <div><dt class="text-ink-soft">Invoices</dt><dd class="text-ink">An invoice is issued for every payment and is always in your client area.</dd></div>
                 </dl>
             </div>

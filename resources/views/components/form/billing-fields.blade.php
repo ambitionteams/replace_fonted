@@ -54,7 +54,7 @@
 
     <div data-for-country="IN" @if ($country !== 'IN') hidden @endif>
         <x-form.field name="gstin" label="GSTIN (optional)" :value="$user?->gstin" placeholder="27ABCDE1234F1Z5" maxlength="15" autocapitalize="characters" class="[&_input]:uppercase"
-                      hint="Add it to claim input tax credit. It must match the state above." :disabled="$country !== 'IN'" />
+                      hint="With a GSTIN you get a GST invoice, without one a normal invoice. It must match the state above." :disabled="$country !== 'IN'" />
     </div>
     <script type="application/json" data-india-address>{!! json_encode(\App\Support\IndianAddress::forForm(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 </div>

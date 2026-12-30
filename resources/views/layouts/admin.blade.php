@@ -221,7 +221,7 @@
 
         <footer class="border-t border-line-sky px-4 py-5 text-sm lg:px-8">
             <div class="mx-auto flex max-w-[90rem] flex-wrap items-center justify-between gap-3">
-                <p>&copy; {{ now()->year }} {{ config('ambition.legal_name') ?: config('ambition.brand') }} · Admin panel</p>
+                <p>&copy; {{ now()->year }} {{ config('ambition.brand') }} · Admin panel</p>
                 <p>Signed in as {{ $roleLabel }}. Staff actions are recorded in the audit log.</p>
             </div>
         </footer>

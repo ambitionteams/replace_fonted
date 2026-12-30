@@ -73,7 +73,8 @@ class WalletTest extends BillingTestCase
             $this->get(route('dashboard.invoices', ['q' => $q]))->assertOk()->assertSee(route('dashboard.invoices.show', $invoice), false);
         }
         $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertSee($number)->assertSee($hash)->assertSee('1.0046 USDT (BEP20)')->assertDontSee('Tax invoice');
-        $this->assertStringContainsString($hash, $this->get(route('dashboard.invoices.pdf', $invoice))->assertOk()->getContent());
+        preg_match_all('/\((0x[0-9a-f]+|[0-9a-f]+)\) Tj/', $this->get(route('dashboard.invoices.pdf', $invoice))->assertOk()->getContent(), $parts);
+        $this->assertStringContainsString($hash, implode('', $parts[1])); // printed in full, over more than one line
         $this->get(route('dashboard.wallet', ['q' => $number]))->assertOk()->assertSee($hash);
 
         $other = User::factory()->billedIn('27')->create();

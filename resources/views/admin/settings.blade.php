@@ -5,6 +5,7 @@
     $sections = array_filter([
         'brand' => $staff->can('settings.brand') ? ['Brand', 'palette'] : null,
         'order-number' => $staff->can('settings.brand') ? ['Order number', 'shopping-cart'] : null,
+        'invoice-number' => $staff->can('settings.brand') ? ['Invoice number', 'receipt-indian-rupee'] : null,
         'admin-url' => $staff->can('settings.admin_path') ? ['Admin URL', 'link'] : null,
         'captcha' => $staff->can('settings.admin_path') ? ['Login captcha', 'shield-check'] : null,
         'smtp' => isset($smtp) && $staff->can('settings.notifications') ? ['Outgoing email', 'send'] : null,
@@ -16,7 +17,7 @@
 @endphp
 
 @section('admin')
-<x-ui.page-header icon="palette" tone="rose" title="Brand & settings" description="Your company details for the whole site, outgoing email and GST invoices. Saving applies them immediately; new invoices print the new legal name, address and GSTIN, issued invoices keep theirs." />
+<x-ui.page-header icon="palette" tone="rose" title="Brand & settings" description="Your company details for the whole site, outgoing email and GST invoices. Saving applies them immediately; invoices print the company details entered here." />
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[12rem_minmax(0,1fr)]">
     @if (count($sections) > 1)
@@ -36,7 +37,7 @@
             <x-ui.card :padding="false">
                 <x-ui.card.header border>
                     <x-ui.card.title>Brand</x-ui.card.title>
-                    <x-ui.card.description>Name, contact details, legal entity and GST details shown across the site, email and invoices.</x-ui.card.description>
+                    <x-ui.card.description>Name, logo and contact details of the site and emails. The GST and invoice addresses are printed on invoices only, never on public pages.</x-ui.card.description>
                 </x-ui.card.header>
                 <div class="grid grid-cols-1 gap-5 p-6 md:grid-cols-2">
                     @foreach ($fields as $key => [$path, $label, $type])
@@ -97,6 +98,23 @@
                     <x-form.field name="order_number" id="s-order-number" label="Next order number" :value="old('order_number', $nextOrderNumber)" bag="orderNumber" maxlength="20" autocomplete="off" spellcheck="false" required class="max-w-xs" hint="Letters, digits, - _ / . and #, up to 20 characters." />
                 </x-ui.card.content>
                 <x-ui.card.footer><x-ui.button variant="outline" icon="check">Save order number</x-ui.button></x-ui.card.footer>
+            </x-ui.card>
+        </form>
+        @endcan
+
+        @can('settings.brand')
+        <form id="invoice-number" method="POST" action="{{ route('admin.settings.invoice-number') }}" class="scroll-mt-24" novalidate>
+            @csrf @method('PUT')
+            <x-ui.card :padding="false">
+                <x-ui.card.header border>
+                    <x-ui.card.title>Invoice number</x-ui.card.title>
+                    <x-ui.card.description>An invoice gets its number when it is paid. A client with a GSTIN gets a GST invoice, everyone else a normal invoice; each kind has its own series. Invoices that have a number keep it.</x-ui.card.description>
+                </x-ui.card.header>
+                <x-ui.card.content class="grid gap-5 pt-6 sm:grid-cols-2">
+                    <x-form.field name="invoice_number" id="s-invoice-number" label="Next invoice number" :value="old('invoice_number', $nextInvoiceNumber)" bag="invoiceNumber" maxlength="16" autocomplete="off" spellcheck="false" required hint="Keep it above the WHMCS numbers while WHMCS still makes invoices." />
+                    <x-form.field name="gst_invoice_number" id="s-gst-number" label="Next GST invoice number" :value="old('gst_invoice_number', $gstNumberYearly ? '' : $nextGstNumber)" bag="invoiceNumber" maxlength="16" autocomplete="off" spellcheck="false" :placeholder="$nextGstNumber" hint="Empty = automatic, starts again every financial year. Next: {{ $nextGstNumber }}" />
+                </x-ui.card.content>
+                <x-ui.card.footer><x-ui.button variant="outline" icon="check">Save invoice numbers</x-ui.button></x-ui.card.footer>
             </x-ui.card>
         </form>
         @endcan

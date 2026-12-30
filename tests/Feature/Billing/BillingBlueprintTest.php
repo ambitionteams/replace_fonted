@@ -152,7 +152,7 @@ class BillingBlueprintTest extends BillingTestCase
 
     public function test_paid_before_the_due_date_is_never_suspended_and_becomes_a_tax_invoice(): void
     {
-        $user = User::factory()->billedIn()->create();
+        $user = User::factory()->billedIn('27', '27AAPFU0939F1ZV')->create();
         $service = $this->service($user);
 
         $this->at('2027-01-10');

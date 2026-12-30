@@ -217,7 +217,7 @@ class AdminTest extends BillingTestCase
         $this->assertSame('pending', Service::first()->status); // hosting waits for its control panel account
         $this->assertSame('manual', $invoice->payments()->first()->gateway);
 
-        $this->get(route('admin.invoices.show', $invoice))->assertOk()->assertSee('Tax invoice');
+        $this->get(route('admin.invoices.show', $invoice))->assertOk()->assertSee('Invoice #'.$invoice->fresh()->number);
     }
 
     public function test_admin_user_command_creates_staff(): void
