@@ -298,10 +298,10 @@ return [
                 'specs' => ['websites' => '1', 'storage' => '30 GB NVMe', 'visits' => '~25,000 / mo', 'staging' => 'Yes', 'backups' => 'Daily'],
                 'features' => ['Managed WordPress updates', 'LSCache + QUIC.cloud CDN', 'Free SSL', 'Malware scan & cleanup', 'Staging site'],
                 'resources' => ['cpu' => '1 core', 'ram' => '1.5 GB DDR5', 'storage' => '30 GB NVMe Gen4', 'io' => '50 MB/s', 'iops' => '1,024', 'ep' => '20', 'nproc' => '60', 'php_workers' => '10', 'inodes' => '300,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 7 restore points', 'security' => 'Imunify360 + plugin vulnerability alerts'],
-                'list' => ['INR' => 349, 'USD' => 6.99],
+                'list' => ['INR' => 349],
                 'rates' => [
-                    'monthly' => ['INR' => [179, 279], 'USD' => [3.49, 5.49]],
-                    'annually' => ['INR' => [119, 229], 'USD' => [2.49, 4.49]],
+                    'monthly' => ['INR' => [179, 279]],
+                    'annually' => ['INR' => [119, 229]],
                 ],
             ],
             [
@@ -311,10 +311,10 @@ return [
                 'features' => ['Everything in WP Starter', 'Redis object cache', 'WooCommerce optimised', 'Free .in domain for 1 year', 'Priority support'],
                 'resources' => ['cpu' => '2 cores', 'ram' => '3 GB DDR5', 'storage' => '100 GB NVMe Gen4', 'io' => '150 MB/s', 'iops' => '3,072', 'ep' => '40', 'nproc' => '120', 'php_workers' => '24', 'inodes' => '800,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 + plugin vulnerability alerts'],
                 'free_domain' => '.in',
-                'list' => ['INR' => 549, 'USD' => 10.99],
+                'list' => ['INR' => 549],
                 'rates' => [
-                    'monthly' => ['INR' => [299, 429], 'USD' => [5.99, 8.49]],
-                    'annually' => ['INR' => [199, 349], 'USD' => [3.99, 6.99]],
+                    'monthly' => ['INR' => [299, 429]],
+                    'annually' => ['INR' => [199, 349]],
                 ],
             ],
             [
@@ -324,10 +324,10 @@ return [
                 'features' => ['Everything in WP Business', '4 CPU cores, 6 GB DDR5 RAM', 'Dedicated IP', 'White-label client reports'],
                 'resources' => ['cpu' => '4 cores', 'ram' => '6 GB DDR5', 'storage' => '200 GB NVMe Gen4', 'io' => '250 MB/s', 'iops' => '6,144', 'ep' => '80', 'nproc' => '200', 'php_workers' => '48', 'inodes' => '1,500,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily + on demand, 30 restore points', 'security' => 'Imunify360 + Proactive Defense'],
                 'free_domain' => '.in',
-                'list' => ['INR' => 899, 'USD' => 17.99],
+                'list' => ['INR' => 899],
                 'rates' => [
-                    'monthly' => ['INR' => [499, 699], 'USD' => [9.99, 13.99]],
-                    'annually' => ['INR' => [349, 549], 'USD' => [6.99, 10.99]],
+                    'monthly' => ['INR' => [499, 699]],
+                    'annually' => ['INR' => [349, 549]],
                 ],
             ],
         ],
@@ -512,10 +512,10 @@ return [
         'health' => ['category' => 'new', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [1099, 6300, 6300]]],
         'it' => ['category' => 'popular', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [2799, 2899, 2899]]],
         // Not on the live price list: kept from the earlier seed, confirm or remove in /admin/pricing.
-        'org.in' => ['category' => 'india', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [349, 649, 649], 'USD' => [4.49, 7.99, 7.99]]],
-        'firm.in' => ['category' => 'india', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [349, 649, 649], 'USD' => [4.49, 7.99, 7.99]]],
-        'dev' => ['category' => 'tech', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [1199, 1499, 1499], 'USD' => [14.49, 17.99, 17.99]]],
-        'app' => ['category' => 'tech', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [1299, 1599, 1599], 'USD' => [15.99, 19.49, 19.49]]],
-        'cloud' => ['category' => 'tech', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [299, 2199, 2199], 'USD' => [3.99, 26.99, 26.99]]],
+        'org.in' => ['category' => 'india', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [349, 649, 649]]],
+        'firm.in' => ['category' => 'india', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [349, 649, 649]]],
+        'dev' => ['category' => 'tech', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [1199, 1499, 1499]]],
+        'app' => ['category' => 'tech', 'featured' => false, 'promo' => false, 'min_years' => 1, 'prices' => ['INR' => [1299, 1599, 1599]]],
+        'cloud' => ['category' => 'tech', 'featured' => false, 'promo' => true, 'min_years' => 1, 'prices' => ['INR' => [299, 2199, 2199]]],
     ],
 ];

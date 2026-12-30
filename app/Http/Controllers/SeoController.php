@@ -19,6 +19,7 @@ class SeoController extends Controller
                 && $r->getName()
                 && ! str_contains($r->uri(), '{')
                 && ! str_starts_with($r->getName(), 'legacy.')
+                && ! str_starts_with($r->getName(), 'generated::') // route:cache names the nameless ones (machine addresses)
                 && ! in_array($r->getName(), self::PRIVATE, true)
                 && ! array_intersect(['auth', 'guest'], $r->gatherMiddleware())
                 && $r->uri() !== 'up')

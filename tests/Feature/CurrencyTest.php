@@ -228,4 +228,35 @@ class CurrencyTest extends BillingTestCase
         $each = $pricing->convertedAmounts(675)['USD'];
         $this->withUnencryptedCookie('ah_currency', 'USD')->get(route('offers'))->assertSee($pricing->format(round($each * 5, 2), 'USD'));
     }
+
+    public function test_every_dollar_and_euro_price_follows_the_rate(): void
+    {
+        $this->seed(\Database\Seeders\PricingSeeder::class);
+        $wp = \App\Models\HostingPlan::where('slug', 'wp-starter')->first();
+        $dev = \App\Models\DomainTld::where('tld', 'dev')->first();
+        \App\Models\HostingPlanPrice::create(['hosting_plan_id' => $wp->id, 'currency_code' => 'USD', 'billing_cycle' => 'monthly', 'price' => 3.49, 'renewal_price' => 5.49]);
+        \App\Models\DomainTldPrice::create(['domain_tld_id' => $dev->id, 'currency_code' => 'USD', 'register' => 14.49, 'renew' => 17.99, 'transfer' => 17.99]);
+        (require database_path('migrations/2026_12_30_000002_follow_the_dollar_rate.php'))->up();
+
+        $pricing = app(PricingService::class);
+        $rates = ['USD' => 93.6, 'EUR' => 99.8];
+        foreach ($rates as $code => $inr) {
+            foreach (array_column($pricing->tlds(), 'tld') as $tld) {
+                foreach (['register', 'renew', 'transfer'] as $action) {
+                    $this->assertEqualsWithDelta($pricing->tldPrice($tld, $action, 'INR') / $inr, $pricing->tldPrice($tld, $action, $code), 0.02, ".{$tld} {$action} {$code}");
+                }
+            }
+            foreach ($pricing->catalog()['plans'] as $slug => $plan) {
+                foreach ($plan['prices'] as $cycle => $rows) {
+                    $this->assertEqualsWithDelta($rows['INR']['price'] / $inr, $rows[$code]['price'], 0.02 * 12, "{$slug} {$cycle} {$code}");
+                }
+            }
+        }
+    }
+
+    public function test_the_sitemap_lists_only_pages_when_routes_are_cached(): void
+    {
+        \Illuminate\Support\Facades\Route::get('/machine-only', fn () => 'x')->name('generated::abc');
+        $this->assertNotContains('generated::abc', \App\Http\Controllers\SeoController::publicRoutes());
+    }
 }
