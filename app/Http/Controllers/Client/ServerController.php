@@ -102,7 +102,7 @@ class ServerController extends Controller
     public function forceRestart(Request $request, Service $service): RedirectResponse
     {
         $this->manageable($service, active: true);
-        $note = (string) $request->validate(['note' => ['nullable', 'string', 'max:1000']])['note'];
+        $note = (string) ($request->validate(['note' => ['nullable', 'string', 'max:1000']])['note'] ?? '');
         $ticket = $this->tools->requestForceRestart($service, $request->user(), $note);
 
         return redirect()->route('dashboard.tickets.show', $ticket)

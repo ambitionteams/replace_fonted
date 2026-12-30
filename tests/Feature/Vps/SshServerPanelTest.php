@@ -134,7 +134,7 @@ class SshServerPanelTest extends BillingTestCase
         $this->assertFalse($this->postJson(route('dashboard.servers.terminal', $service), ['command' => 'uptime'])->json('ok'));
 
         $this->post(route('dashboard.servers.force-restart', $service), ['note' => 'Website down since 10 am']);
-        $this->post(route('dashboard.servers.force-restart', $service));
+        $this->post(route('dashboard.servers.force-restart', $service))->assertRedirect(); // without a note too
         $ticket = Ticket::where('user_id', $user->id)->sole();
         $this->assertSame(['Force restart request: 203.0.113.10', 'high', $service->id], [$ticket->subject, $ticket->priority, $ticket->service_id]);
         $this->assertStringContainsString('Website down since 10 am', $ticket->messages()->first()->body);
