@@ -54,6 +54,16 @@ class EmailFormatTest extends TestCase
         $this->assertStringContainsString('123456', $message->getHtmlBody());
     }
 
+    public function test_names_with_an_apostrophe_or_ampersand_read_as_typed_and_stay_escaped_in_html(): void
+    {
+        $email = (new \Symfony\Component\Mime\Email)->subject('Hello')->text((new \App\Mail\ExpiryReminderMail('Hello', "Dear Pat O'Hara,\n\nFor A & B <b>Ltd</b>", 'Hello'))->render());
+        (new \App\Listeners\FormatOutgoingEmail)->handle(new \Illuminate\Mail\Events\MessageSending($email));
+
+        $this->assertStringContainsString("Dear Pat O'Hara,\n\nFor A & B <b>Ltd</b>", $email->getTextBody());
+        $this->assertStringContainsString('Dear Pat O&#039;Hara', $email->getHtmlBody());
+        $this->assertStringContainsString('For A &amp; B &lt;b&gt;Ltd&lt;/b&gt;', $email->getHtmlBody());
+    }
+
     public function test_every_mail_view_is_free_of_links(): void
     {
         foreach (glob(resource_path('views/mail/*.blade.php')) as $file) {

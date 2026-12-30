@@ -38,6 +38,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - पहले payment, फिर order Accept, फिर service / domain Active। Automatic plan का order payment के बाद खुद Accept होता है; domain और Manual plan का नहीं। किसी रास्ते से bypass नहीं।
 - Invoice की हर line में "कब से कब तक" की तारीख़; Edit invoice (Unpaid में रकम भी, Paid में सिर्फ़ शब्द); normal invoice पर note; product का domain बदलने पर popup से bill भी बदलता है।
 - VPS हाथ से बनता है: payment, Accept, फिर staff login details देते हैं; order और service page पर CPU, RAM, storage, bandwidth, location, IP दिखते हैं।
+- Mail में `'` या `&` वाले नाम / company अब ठीक छपते हैं।
 - Features की पूरी सूची: `notes/FEATURES.md` और `notes/AmbitionHost-Features.pdf`।
 
 ## Owner को करना है

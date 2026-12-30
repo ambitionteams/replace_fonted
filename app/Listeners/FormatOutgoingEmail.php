@@ -20,7 +20,8 @@ class FormatOutgoingEmail
         if (! $message instanceof Email) {
             return;
         }
-        $text = (string) $message->getTextBody();
+        // Blade escapes names in text views too: O'Hara and "A & B" must read as typed. MailHtml escapes the HTML part again.
+        $text = html_entity_decode((string) $message->getTextBody(), ENT_QUOTES | ENT_HTML5, 'UTF-8');
         if ($text === '' && $message->getHtmlBody()) {
             $text = trim(html_entity_decode(strip_tags(preg_replace('~<(br|/p|/tr|/h\d|/div)[^>]*>~i', "\n", (string) $message->getHtmlBody()) ?? ''), ENT_QUOTES));
         }

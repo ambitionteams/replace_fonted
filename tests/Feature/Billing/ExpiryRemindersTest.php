@@ -81,7 +81,7 @@ class ExpiryRemindersTest extends BillingTestCase
         foreach ([[0, 'in 15 days'], [1, 'in 7 days'], [2, 'tomorrow'], [3, 'has expired and will be deleted soon'], [4, 'will be deleted soon']] as [$i, $words]) {
             $this->assertTrue($mails[$i]->hasTo($user->email));
             $text = $mails[$i]->render();
-            $this->assertStringContainsString("Dear {$user->name},", $text);
+            $this->assertStringContainsString('Dear '.e($user->name).',', $text);
             $this->assertStringContainsString($words, $text);
             $this->assertStringContainsString('myshop.in', $text);
             $this->assertStringContainsString('20 Mar 2027', $text);
