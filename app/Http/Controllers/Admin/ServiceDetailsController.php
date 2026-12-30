@@ -7,6 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Models\HostingPlan;
 use App\Models\Server;
 use App\Models\Service;
+use App\Services\Billing\InvoiceEditor;
+use App\Services\Orders\OrderGate;
 use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\Provisioner;
 use App\Support\Audit;
@@ -24,7 +26,7 @@ class ServiceDetailsController extends Controller
 {
     public const STATUSES = ['pending' => 'Pending', 'active' => 'Active', 'suspended' => 'Suspended', 'terminated' => 'Terminated', 'cancelled' => 'Cancelled'];
 
-    public function update(Request $request, Service $service, Provisioner $provisioner): RedirectResponse
+    public function update(Request $request, Service $service, Provisioner $provisioner, InvoiceEditor $invoices): RedirectResponse
     {
         $data = $request->validateWithBag('details', [
             'plan_slug' => ['required', 'string', Rule::exists('hosting_plans', 'slug')],
@@ -48,6 +50,12 @@ class ServiceDetailsController extends Controller
                 ->withErrors(['server_id' => 'Choose the server and enter the account username before sending a change to the server.'], 'details');
         }
 
+        // Owner 2026-12-30: the order is paid and accepted before anything in it becomes active.
+        if ($data['status'] === 'active' && $service->status !== 'active' && ! ($service->status === 'suspended' && $service->activated_at) && ($blocked = OrderGate::reason($service))) {
+            return back()->withInput($request->except('password'))->withErrors(['status' => $blocked], 'details');
+        }
+
+        $oldName = $service->name();
         $fields = ['plan_slug', 'server_id', 'domain', 'username', 'ip_address', 'status'];
         $before = collect($fields)->mapWithKeys(fn ($f) => [$f => (string) $service->{$f}])->all();
 
@@ -68,6 +76,8 @@ class ServiceDetailsController extends Controller
                     + ($goesLive && ! $service->next_due_at && ($cycle = BillingCycle::tryFrom((string) $service->cycle)) ? ['next_due_at' => now()->addMonthsNoOverflow($cycle->months())] : []),
                 'suspended' => ['suspended_at' => $service->suspended_at ?? now(), 'suspension_reason' => $service->suspension_reason ?: 'Set by staff'],
                 'terminated', 'cancelled' => ['terminated_at' => $service->terminated_at ?? now()],
+                // Back to pending before the order was accepted: the term starts again when it is really set up.
+                'pending' => OrderGate::reason($service) ? ['activated_at' => null, 'next_due_at' => null, 'suspended_at' => null] : [],
                 default => [],
             });
         }
@@ -76,6 +86,7 @@ class ServiceDetailsController extends Controller
             $service->password = $data['password'];
         }
         $service->save();
+        $invoices->offer($service, $before['domain'], $oldName);
 
         $after = collect($fields)->mapWithKeys(fn ($f) => [$f => (string) $service->{$f}])->all();
         $changed = array_keys(array_diff_assoc($after, $before));

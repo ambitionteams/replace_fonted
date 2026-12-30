@@ -29,6 +29,8 @@
     </x-slot:actions>
 </x-ui.page-header>
 
+@include('admin.partials.accept-first', ['item' => $domain])
+
 @if ($domain->canBeDeleted() && auth()->user()->hasPermission('domains.manage'))
     <x-ui.dialog.confirm id="domain-delete" :title="'Delete '.$domain->name.'?'" :action="route('admin.domains.destroy', $domain)" method="DELETE" confirm="Delete domain">
         The domain record and its DNS records here are removed from this client. Its invoices stay. Nothing changes at the registrar. This cannot be undone. Active domains can never be deleted.

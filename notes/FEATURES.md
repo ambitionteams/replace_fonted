@@ -52,7 +52,7 @@
 
 | Feature | क्या करता है |
 |---|---|
-| Orders | Accept, cancel, fraud, client के लिए नया order |
+| Orders | पहले payment, फिर Accept, फिर Active; Automatic plan खुद Accept; cancel, fraud, client के लिए नया order |
 | Clients | पूरी profile, "Log in as client", wallet, हर बदलाव का log |
 | Products & pricing | दाम, Manual / Automatic, server और package |
 | Domains | Mapping, registrar accounts, live nameserver जाँच, एक साथ कई domain पर काम |

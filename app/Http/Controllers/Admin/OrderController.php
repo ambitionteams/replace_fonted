@@ -59,9 +59,9 @@ class OrderController extends Controller
             function () use ($query) {
                 foreach ($query->cursor() as $order) {
                     $invoice = $order->firstInvoice();
-                    $items = $invoice?->items
+                    $items = $invoice?->billedItems()
                         ->reject(fn ($i) => $i->kind === 'discount' || ($i->meta['setup'] ?? false))
-                        ->pluck('description')
+                        ->map(fn ($i) => $i->publicDescription())
                         ->implode('; ') ?? '';
                     yield [
                         $order->id,
@@ -121,7 +121,7 @@ class OrderController extends Controller
 
         $msg = "Processed {$okCount} ".str('order')->plural($okCount).'.';
         if ($failCount > 0) {
-            $msg .= " {$failCount} could not be accepted (unpaid or provisioning failed).";
+            $msg .= " {$failCount} could not be accepted (unpaid, or not set up yet).";
         }
 
         return back()->with($okCount > 0 ? 'status' : 'error', $msg.$refused);

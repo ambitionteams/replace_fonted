@@ -91,6 +91,7 @@ class InvoicePdf
         $this->client($invoice);
         $this->items($invoice);
         $this->transactions($invoice);
+        $this->notes($invoice);
 
         $this->y += 38;
         $this->room(13);
@@ -188,6 +189,25 @@ class InvoicePdf
             $this->y += $height;
         }
         $this->totalRow('Balance', $invoice->balance(), $invoice->currency);
+    }
+
+    /** What staff wrote on a normal invoice (owner 2026-12-30). */
+    private function notes(Invoice $invoice): void
+    {
+        if (($notes = $invoice->printedNotes()) === null) {
+            return;
+        }
+        $this->y += 26;
+        $this->room(28);
+        $this->text(45.6, $this->y, 'Notes', 10, true, self::INK);
+        $this->y += 13;
+        foreach (preg_split('/\R/', $notes) as $line) {
+            foreach ($this->wrap($line, self::R - self::L - 6, 9) ?: [''] as $part) {
+                $this->room(11.4);
+                $this->text(45.6, $this->y, $part, 9, false, self::INK);
+                $this->y += 11.4;
+            }
+        }
     }
 
     private function totalRow(string $label, float $amount, string $currency): void

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Domain;
 use App\Models\Registrar;
+use App\Services\Orders\OrderGate;
 use App\Services\Domains\NameserverCheck;
 use App\Services\Registrars\DomainOperations;
 use App\Services\Registrars\EppRequests;
@@ -148,6 +149,10 @@ class DomainController extends Controller
             'registrar_lock' => ['nullable', 'boolean'],
         ]);
 
+        if ($data['status'] === 'active' && $domain->status !== 'active' && ($blocked = OrderGate::reason($domain))) {
+            return back()->withInput()->with('error', $blocked);
+        }
+
         $newLock = $request->boolean('registrar_lock');
         $lockWarning = null;
         if ($domain->registrar_lock !== $newLock && $domain->status === 'active') {
@@ -216,6 +221,10 @@ class DomainController extends Controller
         if ($data['action'] === 'nameservers' && (count($ns) < 2 || count($ns) > 4
             || array_filter($ns, fn ($n) => ! preg_match('/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $n)))) {
             return back()->with('error', "{$domain->name}: enter two to four nameserver hostnames like ns1.example.com.");
+        }
+
+        if (in_array($data['action'], ['mark_active', 'mark_renewed', 'api_purchase'], true) && $domain->status !== 'active' && ($blocked = OrderGate::reason($domain))) {
+            return back()->with('error', $blocked);
         }
 
         [$ok, $message] = match ($data['action']) {
@@ -309,7 +318,7 @@ class DomainController extends Controller
         };
         if ($failCount > 0) {
             $why = match ($action) {
-                'mark_active' => 'already active or waiting for a renewal (use Mark renewed)',
+                'mark_active' => 'already active, its order is not accepted yet, or waiting for a renewal (use Mark renewed)',
                 'cancel' => 'already cancelled',
                 'delete' => 'active domains cannot be deleted: cancel them first',
                 default => 'see registrar errors',
@@ -324,7 +333,7 @@ class DomainController extends Controller
     /** Registered or transferred by hand: active with its registrar, expiry kept if still ahead, else today + the paid years. */
     private function bulkMarkActive(DomainOperations $ops, Domain $domain): bool
     {
-        if ($domain->status === 'active' || $domain->pending_action === 'renew') {
+        if ($domain->status === 'active' || $domain->pending_action === 'renew' || OrderGate::reason($domain)) {
             return false;
         }
         $expires = $domain->expires_at && $domain->expires_at->isFuture()

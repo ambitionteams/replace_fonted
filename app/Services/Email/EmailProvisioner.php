@@ -113,11 +113,12 @@ class EmailProvisioner
         $loginNote = $this->createLogin($service, $module);
         $this->refreshDetails($service, $module);
 
-        $service->forceFill([
+        \App\Services\Orders\OrderGate::allow(fn () => $service->forceFill([ // paid: Provisioner::create() checked it
             'status' => 'active',
             'activated_at' => $service->activated_at ?? now(),
+            'next_due_at' => $service->next_due_at ?? now()->addMonthsNoOverflow(BillingCycle::tryFrom((string) $service->cycle)?->months() ?? 12),
             'provisioning_error' => null,
-        ])->save();
+        ])->save());
         Audit::log('service.provisioned', $service, ['module' => $module, 'order_id' => $service->provider_order_id]);
 
         $this->alerts->activated($service, $loginNote);

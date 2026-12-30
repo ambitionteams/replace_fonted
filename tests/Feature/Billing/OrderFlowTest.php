@@ -217,10 +217,11 @@ class OrderFlowTest extends BillingTestCase
 
         // The plan is set to Automatic later and staff only chose the server: "Create account" still makes the account.
         $server = $this->server();
-        $service->forceFill(['server_id' => $server->id, 'status' => 'active'])->save();
         $this->whmAnswers();
         config(['admin.require_two_factor' => false]);
         $admin = User::factory()->create(['role' => 'admin']);
+        \App\Models\Order::sole()->forceFill(['status' => 'active', 'accepted_at' => now()])->save(); // accepted by staff
+        $service->forceFill(['server_id' => $server->id, 'status' => 'active'])->save();
         $this->actingAs($admin)->get(route('admin.services.show', $service))->assertOk()->assertSee('Create account')->assertSee('No control panel account exists');
         $this->post(route('admin.services.action', $service), ['action' => 'provision'])->assertSessionHas('status');
         $service->refresh();
@@ -381,13 +382,14 @@ class OrderFlowTest extends BillingTestCase
         $this->actingAs($service->user)->get(route('dashboard.services.show', $service))->assertOk()->assertSee('Show login details');
     }
 
-    public function test_an_order_with_a_domain_to_buy_by_hand_stays_open_until_the_domain_is_active(): void
+    public function test_an_order_with_a_domain_never_accepts_itself(): void
     {
         $order = $this->builtOrder() ? \App\Models\Order::sole() : null;
         $order->forceFill(['status' => 'paid', 'accepted_at' => null])->save();
         $domain = \App\Models\Domain::create(['user_id' => $order->user_id, 'order_id' => $order->id, 'name' => 'handmade.in', 'tld' => 'in', 'status' => 'pending', 'currency' => 'INR', 'recurring_amount' => 799]);
         \App\Models\Order::settle($order->id);
         $this->assertSame('paid', $order->fresh()->status);
+        app(\App\Services\Orders\OrderManager::class)->accept($order->fresh(), User::factory()->create(['role' => 'admin']));
         $domain->update(['status' => 'active']);
         $this->assertSame('active', $order->fresh()->status);
     }

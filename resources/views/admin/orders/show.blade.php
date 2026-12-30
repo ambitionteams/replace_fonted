@@ -58,7 +58,7 @@
 
 @if ($manage)
     @if ($awaitsPayment)
-        <x-ui.alert variant="warning" class="mb-6">This order is not paid yet, so it cannot be accepted. It moves on by itself when the client pays, or when you record the payment on its invoice.</x-ui.alert>
+        <x-ui.alert variant="warning" class="mb-6">This order is not paid yet, so it cannot be accepted. It moves on by itself when the client pays, or when you record the payment on its invoice.@if ($order->services->whereIn('status', ['active', 'suspended'])->isNotEmpty()) A service in it is already active: open it and set the status to Pending under Product details until it is paid.@endif</x-ui.alert>
     @elseif ($status === 'pending')
         <x-ui.alert variant="info" class="mb-6">Accept runs the automation for paid items: hosting accounts and VPS are created, domains go to the domain team (or are bought at once when the TLD has auto-purchase on).</x-ui.alert>
     @endif
@@ -90,7 +90,7 @@
 @endif
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 2xl:grid-cols-[minmax(0,1fr)_21rem]">
-    <div class="grid min-w-0 content-start gap-6">
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
         <x-ui.card as="section" aria-labelledby="h-items" :padding="false">
             <x-ui.card.header border><x-ui.card.title id="h-items">Items</x-ui.card.title></x-ui.card.header>
             @if ($bulkDomains)
@@ -105,8 +105,9 @@
                     <tr>
                         @if ($bulkDomains)<td></td>@endif
                         <td class="min-w-52"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block break-all text-xs">{{ $service->domain }}</span>@endif
+                            @include('admin.partials.server-config')
                             @if ($service->provisioning_error)<span class="mt-1 block text-xs font-medium text-danger">{{ \Illuminate\Support\Str::limit($service->provisioning_error, 140) }}</span>
-                            @elseif ($service->status === 'pending' && ! $service->isEmail() && ! $awaitsPayment && ! $fromWhmcs && ! app(\App\Services\Provisioning\Provisioner::class)->automation($service))<span class="mt-1 block text-xs font-medium text-amber-strong">This plan is set to Manual. Set it to Automatic (Products &amp; pricing, Set-up) and it is created by itself.</span>@endif</td>
+                            @elseif ($service->status === 'pending' && ! $service->isEmail() && ! $awaitsPayment && ! $fromWhmcs && ! app(\App\Services\Provisioning\Provisioner::class)->automation($service))<span class="mt-1 block text-xs font-medium text-amber-strong">{{ $service->isServer() ? 'Built by your team: accept the order, build this server, then enter its login details on the service page.' : 'This plan is set to Manual. Set it to Automatic (Products & pricing, Set-up) and it is created by itself.' }}</span>@endif</td>
                         <td>{{ $service->cycleLabel() }}</td>
                         <td class="num whitespace-nowrap">@if ($service->first_payment_amount !== null)<x-money :amount="$service->first_payment_amount" :currency="$service->currency" />@else – @endif</td>
                         <td class="num whitespace-nowrap"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></td>
@@ -177,7 +178,7 @@
         </x-ui.card>
     </div>
 
-    <div class="grid min-w-0 content-start gap-6">
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6">
         @if ($order->risk_score !== null)
             <x-ui.card as="section" aria-labelledby="h-risk" :padding="false">
                 <x-ui.card.header border>

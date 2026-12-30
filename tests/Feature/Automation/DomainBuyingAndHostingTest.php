@@ -127,7 +127,10 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         $this->assertSame('register', $domain->pending_action); // manual extension: waits for staff
 
         $staff = User::factory()->create(['role' => 'admin']);
-        $this->actingAs($staff)->get(route('admin.domains.show', $domain))->assertOk()->assertSee('Register now at Namecheap');
+        $this->actingAs($staff)->get(route('admin.domains.show', $domain))->assertOk()->assertSee('Register now at Namecheap')->assertSee('Please accept the order first');
+        $this->post(route('admin.domains.action', $domain), ['action' => 'api_purchase'])->assertSessionHas('error');
+        Http::assertNotSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.create'); // nothing is bought before the order is accepted
+        $this->post(route('admin.orders.status', $domain->order_id), ['action' => 'accept'])->assertSessionHas('status');
         $this->post(route('admin.domains.action', $domain), ['action' => 'api_purchase'])->assertSessionHas('status');
 
         Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.create' && $r['DomainName'] === 'myshop.in');
@@ -165,7 +168,7 @@ class DomainBuyingAndHostingTest extends BillingTestCase
         $this->assertSame('cancelled', $first->fresh()->status);
         $invoice = Invoice::where('status', 'unpaid')->sole();
         $this->assertSame(3, (int) $invoice->items->first()->meta['years']);
-        $this->assertStringContainsString('new expiry '.$expires->copy()->addYears(3)->format('j M Y'), $invoice->items->first()->description);
+        $this->assertStringContainsString('3 Year/s ('.$expires->format('d/m/Y').' - '.$expires->copy()->addYears(3)->subDay()->format('d/m/Y').')', $invoice->items->first()->publicDescription());
         $this->assertEqualsWithDelta(699 * 3, (float) $invoice->items->first()->amount, 0.01);
 
         // Paid: manual extension, so it waits for the domain team; the client cannot pay a second renewal meanwhile.

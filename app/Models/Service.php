@@ -33,6 +33,7 @@ class Service extends Model
 
     protected static function booted(): void
     {
+        static::updating(fn (self $record) => \App\Services\Orders\OrderGate::guard($record));
         static::updated(function (self $record) {
             if ($record->wasChanged('status') && $record->status === 'active') {
                 Order::settle($record->order_id);
@@ -134,6 +135,31 @@ class Service extends Model
     public function plan(): ?array
     {
         return app(PricingService::class)->plan($this->plan_slug);
+    }
+
+    /**
+     * What the client ordered for a VPS (CPU, RAM, storage…), for staff who order the server by hand.
+     *
+     * @return array<string, string> label => value; empty for anything that is not a server
+     */
+    public function serverConfig(): array
+    {
+        if (! $this->isServer()) {
+            return [];
+        }
+        // A plan no longer sold is not in the catalogue: read its own row.
+        $plan = $this->plan() ?? HostingPlan::where('slug', $this->plan_slug)->first(['specs', 'features'])?->toArray() ?? [];
+        $specs = (array) ($plan['specs'] ?? []);
+        $ip = collect((array) ($plan['features'] ?? []))->first(fn ($f) => is_string($f) && preg_match('/^\d+ IPv4/', $f));
+
+        return array_filter([
+            'CPU' => $specs['cpu'] ?? null,
+            'RAM' => $specs['ram'] ?? null,
+            'Storage' => $specs['storage'] ?? null,
+            'Bandwidth' => $specs['bandwidth'] ?? null,
+            'Location' => $specs['location'] ?? null,
+            'IP' => $ip,
+        ], fn ($v) => is_string($v) && $v !== '');
     }
 
     public function name(): string

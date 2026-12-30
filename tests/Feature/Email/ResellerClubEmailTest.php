@@ -59,6 +59,8 @@ class ResellerClubEmailTest extends BillingTestCase
             'httpapi.com/restapi/product/titanmailglobal*' => Http::response(['orderid' => 555123, 'domainname' => 'txtore.com', 'currentstatus' => 'Active',
                 'noofaccounts' => 2, 'used_account_count' => 1, 'plan_name' => 'Business', 'endtime' => '1798761600',
                 'dns_records' => [['type' => 'MX', 'host' => '@', 'value' => 'mx1.titan.email', 'priority' => 10], ['type' => 'TXT', 'host' => '@', 'value' => 'v=spf1 include:spf.titan.email ~all']]]),
+            'httpapi.com/api/gapps/in/add.json*' => Http::response(['entityid' => '445500', 'status' => 'Success']),
+            'httpapi.com/api/gapps/in/admin/add.json*' => Http::response(['status' => 'Success']),
             '*' => Http::response('', 404),
         ]);
         HostingPlan::where('group', 'email')->update(['server_module' => 'titan', 'server_package' => '1758']);
@@ -72,10 +74,10 @@ class ResellerClubEmailTest extends BillingTestCase
     }
 
     /** Email plan with 3 mailboxes in the cart, checked out with the email setup and paid. */
-    private function buyEmail(): Service
+    private function buyEmail(string $plan = 'email-professional', string $cycle = 'monthly'): Service
     {
         $user = User::factory()->billedIn('29')->create(['name' => 'Asha Rao']);
-        $this->withPlanInCart($user, 'email-professional', 'monthly');
+        $this->withPlanInCart($user, $plan, $cycle);
         $line = collect(session('cart.items'))->keys()->first();
         $this->post(route('cart.quantity', $line), ['qty' => 2, 'step' => 1])->assertSessionHasNoErrors();
 
@@ -136,7 +138,7 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->configure();
         $service = $this->buyEmail()->fresh();
 
-        $this->assertSame('active', $service->status);
+        $this->assertSame(['active', 'active'], [$service->status, \App\Models\Order::find($service->order_id)->status]); // the order accepted itself
         $this->assertSame(3, $service->quantity);
         $this->assertSame('987654', $service->provider_order_id);
         $this->assertSame('titanmailindia', $service->providerData('product'));
@@ -165,7 +167,7 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->balance = 50;
         $service = $this->buyEmail()->fresh();
 
-        $this->assertSame('pending', $service->status);
+        $this->assertSame(['pending', 'paid'], [$service->status, \App\Models\Order::find($service->order_id)->status]);
         $this->assertNull($service->provider_order_id);
         $this->assertStringContainsString('balance is too low', $service->provisioning_error);
         Http::assertNotSent(fn (HttpRequest $r) => $r->method() === 'POST' && str_contains($r->url(), 'titanmailindia/order'));
@@ -182,8 +184,26 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->balance = 9000;
         $this->actingAs($this->admin)->get(route('admin.settings'))->assertSee('1 paid email order waiting');
         $this->post(route('admin.settings.email-provider.balance'), ['retry' => '1'])->assertSessionHas('status');
-        $this->assertSame('active', $service->fresh()->status);
+        $this->assertSame(['active', 'active'], [$service->fresh()->status, \App\Models\Order::find($service->order_id)->status]);
         $this->assertSame('987654', $service->fresh()->provider_order_id);
+    }
+
+    public function test_google_workspace_waits_for_funds_then_is_bought_and_its_order_accepts_itself(): void
+    {
+        HostingPlan::where('group', 'workspace')->update(['server_module' => 'gworkspace', 'server_package' => '42']);
+        $this->configure();
+        $this->balance = 50;
+        $service = $this->buyEmail('workspace-business', 'annually')->fresh();
+        $this->assertSame(['pending', 'paid'], [$service->status, \App\Models\Order::find($service->order_id)->status]);
+        $this->assertTrue(collect($this->telegram())->contains(fn ($t) => str_contains($t, 'Add ResellerClub funds: myshop.in')));
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'gapps/in/add.json'));
+
+        $this->balance = 90000; // funds added, then Retry
+        $this->actingAs($this->admin)->post(route('admin.settings.email-provider.balance'), ['retry' => '1'])->assertSessionHas('status');
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'gapps/in/add.json') && $r['domain-name'] === 'myshop.in' && (string) $r['months'] === '12' && (string) $r['plan-id'] === '42' && (string) $r['no-of-accounts'] === '3');
+        $service->refresh();
+        $this->assertSame(['active', 'active', '445500', 'admin@myshop.in'], [$service->status, \App\Models\Order::find($service->order_id)->status, $service->provider_order_id, $service->username]);
+        Mail::assertSent(EmailServiceReady::class);
     }
 
     public function test_api_error_or_auto_buy_off_keeps_the_order_for_staff_who_can_finish_it_by_hand(): void
@@ -198,6 +218,7 @@ class ResellerClubEmailTest extends BillingTestCase
         $this->actingAs($this->admin)->get(route('admin.services.show', $service))->assertOk()
             ->assertSee('Retry purchase')->assertSee('Save email details')->assertSee('asha@gmail.com');
 
+        $this->post(route('admin.orders.status', $service->order_id), ['action' => 'accept'])->assertSessionHas('status'); // by hand: accept first
         $this->put(route('admin.services.email', $service), [
             'provider_order_id' => '555', 'username' => 'admin@myshop.in', 'password' => 'Typed-by-staff-1',
             'dns' => "MX @ mx1.titan.email 10\nTXT @ v=spf1 include:spf.titan.email ~all", 'activate' => '1',

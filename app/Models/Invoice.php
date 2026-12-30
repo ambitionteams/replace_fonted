@@ -17,7 +17,7 @@ class Invoice extends Model
     protected $fillable = [
         'user_id', 'order_id', 'number', 'status', 'type', 'currency', 'tax_type', 'tax_rate', 'subtotal', 'cgst', 'sgst',
         'igst', 'total', 'place_of_supply', 'billing', 'due_at', 'paid_at', 'reminder_stage', 'reminders_sent',
-        'overdue_notified_at', 'overdue_alerted_at',
+        'overdue_notified_at', 'overdue_alerted_at', 'notes',
     ];
 
     protected $casts = [
@@ -59,7 +59,16 @@ class Invoice extends Model
      */
     public function billedItems(): \Illuminate\Support\Collection
     {
+        $self = $this->withoutRelations(); // the lines work out their period from the invoice dates
+        $this->items->each(fn (InvoiceItem $item) => $item->setRelation('invoice', $self));
+
         return $this->items->reject(fn (InvoiceItem $item) => $item->isStaffNote())->values();
+    }
+
+    /** The note staff wrote, printed on normal invoices only, never on a GST invoice (owner 2026-12-30). */
+    public function printedNotes(): ?string
+    {
+        return filled($this->notes) && ! $this->isGst() && $this->type === 'tax' ? trim((string) $this->notes) : null;
     }
 
     /** @return list<string> every web address written on this invoice's lines (staff only) */

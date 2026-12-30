@@ -95,7 +95,8 @@ class Order extends Model
         $services = $order->services()->whereNotIn('status', ['cancelled', 'terminated'])->get();
         $domains = $order->domains()->whereNotIn('status', ['cancelled', 'expired'])->get();
         $built = fn (Service $s) => ($s->server_id && filled($s->username)) || $s->vm_id || $s->provider_order_id || $s->hasServerLogin();
-        if ($services->concat($domains)->isEmpty() || $domains->contains(fn ($d) => $d->status !== 'active')
+        // Domains always wait for Accept (owner 2026-12-30); only automatic hosting, VPS and email complete an order by themselves.
+        if ($services->isEmpty() || $domains->isNotEmpty()
             || $services->contains(fn (Service $s) => $s->status === 'pending' || ! $built($s))) {
             return;
         }

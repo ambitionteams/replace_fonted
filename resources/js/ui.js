@@ -381,7 +381,7 @@ function initVpsStatus() {
 
 /** DNS zone editor: filter chips, search, and type-aware hints in the add/edit record dialogs. */
 function initZoneEditor() {
-    document.querySelectorAll('[data-open-on-load]').forEach((p) => p.showPopover?.());
+    document.querySelectorAll('[popover][data-open-on-load]').forEach((p) => p.showPopover?.());
     document.querySelectorAll('[data-zone-editor]').forEach((root) => {
         const rows = [...root.querySelectorAll('[data-zone-row]')];
         const chips = [...root.querySelectorAll('[data-zone-type]')];

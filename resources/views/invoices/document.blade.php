@@ -87,4 +87,11 @@
         </table>
     @endif
 
+    @if ($notes = $invoice->printedNotes())
+        <section class="mt-6 print:mt-4" aria-label="Notes">
+            <h2 class="font-semibold text-ink">Notes</h2>
+            <p class="whitespace-pre-line break-words">{{ $notes }}</p>
+        </section>
+    @endif
+
 </article>

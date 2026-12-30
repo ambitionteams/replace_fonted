@@ -97,8 +97,8 @@ class BillingService
                 if ($line['type'] === 'renew') {
                     $items[] = [
                         'kind' => 'renew_domain', 'domain_id' => $line['domain_id'], 'amount' => $line['amount'],
-                        'description' => 'Domain renewal: '.$line['domain'].' ('.$line['years'].' '.Str::plural('year', $line['years']).')',
-                        'meta' => ['years' => $line['years']],
+                        'description' => "Domain Renewal - {$line['domain']} - {$line['years']} Year/s",
+                        'meta' => ['years' => $line['years']] + $this->renewalPeriod(Domain::find($line['domain_id']), (int) $line['years']),
                     ];
                 } elseif ($line['type'] === 'plan') {
                     $service = Service::create([
@@ -117,7 +117,8 @@ class BillingService
                     ]);
                     $items[] = [
                         'kind' => 'new_service', 'service_id' => $service->id, 'amount' => $line['price'],
-                        'description' => $line['title'].' ('.$line['detail'].')'.($service->domain ? ' for '.$service->domain : ''),
+                        // Worded like WHMCS; the period is printed behind it (InvoiceItem::period()).
+                        'description' => $line['title'].(! empty($line['seats']) ? ' - '.Str::after($line['detail'], ', ') : '').($service->domain ? ' - '.$service->domain : ''),
                         'meta' => ['cycle' => $line['cycle']],
                     ];
                     if ($line['setup'] > 0) {
@@ -140,8 +141,7 @@ class BillingService
                     ]);
                     $items[] = [
                         'kind' => 'new_domain', 'domain_id' => $domain->id, 'amount' => $line['amount'],
-                        'description' => ($line['action'] === 'transfer' ? 'Domain transfer: ' : 'Domain registration: ')
-                            .$line['domain'].' ('.$line['years'].' '.Str::plural('year', $line['years']).')',
+                        'description' => 'Domain '.($line['action'] === 'transfer' ? 'Transfer' : 'Registration')." - {$line['domain']} - {$line['years']} Year/s",
                         'meta' => ['action' => $line['action'], 'years' => $line['years']],
                     ];
                 }
@@ -196,9 +196,8 @@ class BillingService
 
         return [
             'kind' => 'renew_service', 'service_id' => $service->id, 'amount' => $amount,
-            'description' => 'Renewal: '.$name.($service->domain ? ' for '.$service->domain : '')
-                .' ('.$from->format('j M Y').' to '.$from->copy()->addMonthsNoOverflow($months)->format('j M Y').')',
-            'meta' => array_filter(['months' => $months, 'to_plan' => $downgrade]),
+            'description' => $name.($service->domain ? ' - '.$service->domain : ''),
+            'meta' => array_filter(['months' => $months, 'to_plan' => $downgrade]) + $this->period($from, $from->copy()->addMonthsNoOverflow($months)),
         ];
     }
 
@@ -269,10 +268,25 @@ class BillingService
 
         return [
             'kind' => 'renew_domain', 'domain_id' => $domain->id, 'amount' => round($amount, 2),
-            'description' => 'Domain renewal: '.$domain->name.' ('.$years.' '.Str::plural('year', $years)
-                .($domain->expires_at ? ', new expiry '.$domain->expiryAfterRenewal($years)->format('j M Y') : '').')',
-            'meta' => ['years' => $years],
+            'description' => "Domain Renewal - {$domain->name} - {$years} Year/s",
+            'meta' => ['years' => $years] + $this->renewalPeriod($domain, $years),
         ];
+    }
+
+    /** @return array{from?: string, until?: string} the years a renewal adds, empty when the expiry date is unknown */
+    private function renewalPeriod(?Domain $domain, int $years): array
+    {
+        return $domain?->expires_at ? $this->period($domain->expires_at, $domain->expiryAfterRenewal($years)) : [];
+    }
+
+    /** @return array{from: string, until: string} first and last day (the day before the next due date) of a term, printed on the line */
+    private function period(CarbonInterface $from, CarbonInterface $end): array
+    {
+        $day = fn (CarbonInterface $d) => $d->copy()->timezone('Asia/Kolkata');
+
+        $first = $day($from)->toDateString();
+
+        return ['from' => $first, 'until' => max($first, $day($end)->subDay()->toDateString())];
     }
 
     /**
@@ -283,9 +297,9 @@ class BillingService
      * @param  iterable<array{0: Domain, 1: int}>  $domains  domain and years
      * @param  list<array{description: string, amount: float}>  $lines
      */
-    public function staffInvoice(User $user, string $currency, iterable $services, iterable $domains, array $lines, CarbonInterface $dueAt): Invoice
+    public function staffInvoice(User $user, string $currency, iterable $services, iterable $domains, array $lines, CarbonInterface $dueAt, ?string $notes = null): Invoice
     {
-        return DB::transaction(function () use ($user, $currency, $services, $domains, $lines, $dueAt) {
+        return DB::transaction(function () use ($user, $currency, $services, $domains, $lines, $dueAt, $notes) {
             User::whereKey($user->id)->lockForUpdate()->first(); // two clicks at once never invoice a renewal twice
             $items = [];
             foreach ($services as $service) {
@@ -300,7 +314,12 @@ class BillingService
                 $items[] = ['kind' => 'custom', 'description' => $line['description'], 'amount' => (float) $line['amount']];
             }
 
-            return $this->raise($user, $currency, $items, dueAt: $dueAt);
+            $invoice = $this->raise($user, $currency, $items, dueAt: $dueAt);
+            if (filled($notes)) {
+                $invoice->update(['notes' => trim($notes)]);
+            }
+
+            return $invoice;
         });
     }
 
@@ -357,8 +376,8 @@ class BillingService
 
         return $this->raise($service->user, $service->currency, [[
             'kind' => 'upgrade_service', 'service_id' => $service->id, 'amount' => $option['charge'],
-            'description' => 'Upgrade: '.$service->name().' to '.$option['name'].', prorated to '.$service->next_due_at->format('j M Y'),
-            'meta' => ['from_plan' => $service->plan_slug, 'to_plan' => $toSlug, 'new_recurring' => $option['renewal'],
+            'description' => 'Upgrade - '.$service->name().' to '.$option['name'].($service->domain ? ' - '.$service->domain : ''),
+            'meta' => $this->period(now(), $service->next_due_at) + ['from_plan' => $service->plan_slug, 'to_plan' => $toSlug, 'new_recurring' => $option['renewal'],
                 'term_end' => $service->next_due_at->toIso8601String()],
         ]]);
     }
@@ -418,6 +437,7 @@ class BillingService
 
         if ($paid) {
             InvoicePaid::dispatch($paid);
+            Order::settle($paid->order_id); // everything in it may be built already
         }
 
         return $invoice->fresh();
@@ -506,7 +526,7 @@ class BillingService
     }
 
     /** An invoice paid on its own leaves any open combined payment that includes it out of date: cancel those. */
-    private function cancelMassPaysIncluding(Invoice $invoice): void
+    public function cancelMassPaysIncluding(Invoice $invoice): void
     {
         Invoice::where('user_id', $invoice->user_id)->where('type', 'mass_pay')->where('status', 'unpaid')
             ->whereHas('items', fn ($q) => $q->where('kind', 'invoice_payment')->where('meta->invoice_id', $invoice->id))
@@ -554,16 +574,8 @@ class BillingService
             'invoice_payment' => ($inv = Invoice::find($meta['invoice_id'] ?? 0)) && $inv->status === 'unpaid' && $this->markPaid(
                 $inv, 'mass_pay', "{$paymentId}#{$inv->id}", (float) $inv->total, $inv->currency, null, ['mass_pay_invoice_id' => $item->invoice_id],
             ),
-            // A VPS / server plan without automation stays pending after payment (owner 2026-12-14): staff build it and
-            // activate it with the login details (Admin\ServiceController::loginDetails); billing starts that day.
-            // Web hosting stays pending too until its control panel account exists (owner 2026-12-25): Provisioner::create()
-            // activates it a moment later on an automatic plan, staff do on a manual one.
-            'new_service' => ($s = Service::find($item->service_id)) && $s->status === 'pending' && ! $s->isHosting()
-                && ! ($s->isServer() && ! app(\App\Services\Provisioning\Provisioner::class)->automation($s)) && $s->update([
-                'status' => 'active',
-                'activated_at' => now(),
-                'next_due_at' => now()->addMonthsNoOverflow(BillingCycle::from($s->cycle)->months()),
-            ]),
+            // 'new_service' stays pending here (owner 2026-12-30): an automatic plan is built and activated right after this by the
+            // Provisioner, a manual one after staff accepted the order and built it. The term starts that day.
             // Buying a domain is manual: it stays pending until staff place it at the registrar and press "Mark active".
             'new_domain' => ($d = Domain::find($item->domain_id)) && $d->status === 'pending' && $d->update([
                 'pending_action' => ($meta['action'] ?? 'register') === 'transfer' ? 'transfer' : 'register',
@@ -576,7 +588,7 @@ class BillingService
             ] + (isset($meta['to_plan']) ? [
                 'plan_slug' => $meta['to_plan'],
                 'pending_plan_slug' => null,
-                'recurring_amount' => $item->amount,
+                'recurring_amount' => $meta['recurring'] ?? $item->amount,
             ] : []))->save(),
             // Renewals are manual too: staff renew at the registrar, then "Mark renewed" extends expires_at by these years.
             'renew_domain' => ($d = Domain::find($item->domain_id)) && $d->update([

@@ -46,7 +46,7 @@
 @endif
 
 <div class="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-    <div class="grid min-w-0 content-start gap-3">
+    <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-3">
         <x-dns.nameservers :domain="$domain" :status="$status" :check-url="route('admin.dns.show', [$domain, 'check' => 1])" />
         @if ($status['state'] !== 'ok' && $domain->status === 'active')
             <x-ui.button type="button" variant="primary" icon="arrow-right-left" class="w-full" data-dialog-open="dns-point">Point nameservers here</x-ui.button>

@@ -116,7 +116,8 @@ class DomainOperations
         ])->save();
         Audit::log("domain.awaiting_{$action}", $domain, ['years' => $domain->pending_years]);
 
-        if ($domain->pending_action === 'register' && ($registrar = $this->autoPurchaseRegistrar($domain, false))) {
+        // Never before staff accepted the order (owner 2026-12-30); Accept calls this again and then buys it.
+        if ($domain->pending_action === 'register' && ! \App\Services\Orders\OrderGate::reason($domain) && ($registrar = $this->autoPurchaseRegistrar($domain, false))) {
             return $this->autoRegister($domain, $registrar);
         }
 
@@ -132,7 +133,7 @@ class DomainOperations
         Audit::log('domain.awaiting_renewal', $domain, ['years' => $domain->pending_years]);
 
         if ($registrar = $this->autoPurchaseRegistrar($domain, true)) {
-            return $this->autoRenew($domain, $registrar);
+            return \App\Services\Orders\OrderGate::allow(fn () => $this->autoRenew($domain, $registrar)); // the renewal is paid
         }
 
         return [true, self::PENDING_MESSAGES['renew']];
@@ -169,6 +170,9 @@ class DomainOperations
      */
     public function purchaseNow(Domain $domain): array
     {
+        if ($domain->status !== 'active' && ($blocked = \App\Services\Orders\OrderGate::reason($domain))) {
+            return [false, $blocked];
+        }
         $registrar = $this->apiRegistrarFor($domain);
         if (! $registrar || ! in_array($domain->pending_action, ['register', 'renew'], true)) {
             return [false, 'There is no paid registration or renewal here that a registrar API can place.'];

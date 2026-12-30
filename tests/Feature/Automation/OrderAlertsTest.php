@@ -138,6 +138,7 @@ class OrderAlertsTest extends BillingTestCase
         $this->artisan('orders:remind-pending')->assertSuccessful();
         $this->assertSame($afterPayment + 2, $sent());
 
+        $order->fresh()->forceFill(['status' => 'active', 'accepted_at' => now()])->save(); // accepted by staff
         $service->forceFill(['provisioning_error' => null, 'status' => 'active'])->save(); // staff fixed it: active
         $this->travel(40)->minutes();
         $this->artisan('orders:remind-pending')->assertSuccessful();

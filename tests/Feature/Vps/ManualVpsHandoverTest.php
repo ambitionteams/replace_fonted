@@ -40,11 +40,17 @@ class ManualVpsHandoverTest extends BillingTestCase
         // 2. Staff enter the login and activate.
         $admin = User::factory()->create(['role' => 'admin', 'name' => 'Deepak']);
         $this->actingAs($admin)->get(route('admin.services.show', $service))->assertOk()
-            ->assertSee('VPS login details')->assertSee('Save and activate');
-        $this->put(route('admin.services.login-details', $service), [
-            'ip_address' => '203.0.113.10', 'ssh_port' => 22, 'username' => 'root', 'password' => self::PASSWORD,
-            'os' => 'Ubuntu 24.04', 'activate' => '1', 'ticket' => '1',
-        ])->assertSessionHasNoErrors()->assertSessionHas('status');
+            ->assertSee('VPS login details')->assertSee('Please accept the order first')->assertSee('Save login details');
+        foreach ([route('admin.orders.show', $service->order_id), route('admin.services.show', $service)] as $page) { // what to order at the supplier
+            $this->get($page)->assertOk()->assertSeeInOrder(['CPU:', '2 vCPU', 'RAM:', '3 GB', 'Storage:', '60 GB SSD', 'Bandwidth:', '900 GB / month', 'Location:', 'India', 'IP:', '2 IPv4 addresses']);
+        }
+        $login = ['ip_address' => '203.0.113.10', 'ssh_port' => 22, 'username' => 'root', 'password' => self::PASSWORD,
+            'os' => 'Ubuntu 24.04', 'activate' => '1', 'ticket' => '1'];
+        $this->put(route('admin.services.login-details', $service), $login)->assertSessionHas('error');
+        $this->assertSame(['pending', 0], [$service->fresh()->status, Ticket::count()]); // no login before the order is accepted
+        $this->post(route('admin.orders.status', $service->order_id), ['action' => 'accept'])->assertSessionHas('status');
+        $this->get(route('admin.services.show', $service))->assertDontSee('Please accept the order first')->assertDontSee('Save login details');
+        $this->put(route('admin.services.login-details', $service), $login)->assertSessionHasNoErrors()->assertSessionHas('status');
 
         $service->refresh();
         $this->assertSame(['active', '203.0.113.10', 'root', self::PASSWORD], [$service->status, $service->ip_address, $service->username, $service->password]);

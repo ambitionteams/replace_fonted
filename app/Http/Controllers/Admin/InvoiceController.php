@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Mail\InvoiceReminder;
 use App\Models\CreditNote;
 use App\Models\Invoice;
+use App\Models\InvoiceItem;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\CreditNotePdf;
+use App\Services\Billing\InvoiceEditor;
 use App\Services\Billing\InvoicePdf;
 use App\Services\Billing\RefundService;
 use App\Support\AdminTable;
@@ -143,6 +145,36 @@ class InvoiceController extends Controller
         Audit::log('invoice.number_changed', $invoice, ['from' => $from, 'to' => $data['number']]);
 
         return back()->with('status', "Invoice number changed from {$from} to {$data['number']}.");
+    }
+
+    /** Staff edit an invoice (owner 2026-12-30): see App\Services\Billing\InvoiceEditor for what may change when. */
+    public function update(Request $request, Invoice $invoice, InvoiceEditor $editor): RedirectResponse
+    {
+        abort_unless(InvoiceEditor::canEdit($invoice), 404);
+        $data = $request->validateWithBag('edit', [
+            'lines' => ['required', 'array', 'max:200'],
+            'lines.*.description' => ['required', 'string', 'max:255', 'not_regex:'.InvoiceItem::LINK],
+            'lines.*.amount' => ['nullable', 'numeric', 'min:0', 'max:9999999.99'],
+            'due_at' => ['nullable', 'date_format:Y-m-d', 'after:2020-01-01', 'before:+2 years'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ], ['lines.*.description.required' => 'Write a description for every line.', 'lines.*.description.not_regex' => 'Web addresses are never printed on an invoice: leave them out.']);
+
+        return back()->with('status', $editor->update($invoice, $data) ? $invoice->fresh()->displayNumber().' is saved.' : 'Nothing changed.');
+    }
+
+    /** The popup after a service got another domain or plan: put it on the ticked invoice lines too. */
+    public function lines(Request $request, InvoiceEditor $editor): RedirectResponse
+    {
+        $data = $request->validate([
+            'pick' => ['nullable', 'array', 'max:20'],
+            'pick.*' => ['integer'],
+            'text' => ['nullable', 'array', 'max:20'],
+            'text.*' => ['nullable', 'string', 'max:255', 'not_regex:'.InvoiceItem::LINK],
+        ]);
+        $texts = collect($data['text'] ?? [])->only($data['pick'] ?? [])->filter()->all();
+        $n = $editor->reword($texts);
+
+        return back()->with('status', $n ? $n.' invoice '.str('line')->plural($n).' changed.' : 'The invoices stay as they are.');
     }
 
     public function pdf(Invoice $invoice, InvoicePdf $pdf): Response

@@ -26,11 +26,11 @@
     <div class="grid gap-3 px-6 pt-5 text-sm sm:grid-cols-2">
         <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3">
             <p class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="hand" class="size-4 text-cobalt" />Manual (default)</p>
-            <p class="mt-1">A paid order waits in <a href="{{ route('admin.domains', ['status' => 'pending']) }}" class="font-semibold text-cobalt hover:underline">Domains</a>. Your team buys it at the registrar, then presses Mark active or Mark renewed.</p>
+            <p class="mt-1">A paid order waits in <a href="{{ route('admin.domains', ['status' => 'pending']) }}" class="font-semibold text-cobalt hover:underline">Domains</a>. Your team accepts the order, buys it at the registrar, then presses Mark active or Mark renewed.</p>
         </div>
         <div class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3">
             <p class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="zap" class="size-4 text-emerald-strong" />Automatic</p>
-            <p class="mt-1">As soon as it is paid, registration and renewal go to the registrar's API (charged to your registrar account). If the registrar refuses, the order waits for your team. Transfers always stay manual.</p>
+            <p class="mt-1">A registration goes to the registrar's API when you accept the paid order, a renewal as soon as it is paid (charged to your registrar account). If the registrar refuses, the order waits for your team. Transfers always stay manual.</p>
         </div>
     </div>
 
@@ -42,7 +42,7 @@
             <div class="m-6 mb-0 max-h-[32rem] overflow-auto rounded-lg border border-line-sky" role="region" aria-label="Buying mode per extension" tabindex="0">
                 <table class="ui-table min-w-[44rem]" data-sticky>
                     <caption class="sr-only">Buying mode and registrar per extension</caption>
-                    <thead><tr><th scope="col">Extension</th><th scope="col">Buying</th><th scope="col">Registrar</th><th scope="col">What happens after payment</th></tr></thead>
+                    <thead><tr><th scope="col">Extension</th><th scope="col">Buying</th><th scope="col">Registrar</th><th scope="col">What happens</th></tr></thead>
                     <tbody>
                         @foreach ($tlds as $tld)
                             @php $goesTo = $resolve($tld); $api = $goesTo && ! $goesTo->isManual(); @endphp

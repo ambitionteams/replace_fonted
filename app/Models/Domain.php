@@ -47,10 +47,9 @@ class Domain extends Model
 
     protected static function booted(): void
     {
+        static::updating(fn (self $record) => \App\Services\Orders\OrderGate::guard($record));
         static::updated(function (self $record) {
-            if ($record->wasChanged('status') && $record->status === 'active') {
-                Order::settle($record->order_id);
-            } elseif ($record->wasChanged('status') && $record->status === 'cancelled') {
+            if ($record->wasChanged('status') && $record->status === 'cancelled') {
                 Order::closeIfDead($record->order_id);
             }
         });

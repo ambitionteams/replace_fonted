@@ -160,6 +160,17 @@ class DomainBlueprintTest extends BillingTestCase
         $this->actingAs(User::factory()->create(['role' => 'support']))->post(route('admin.domains.epp', $domain))->assertForbidden();
     }
 
+    /** Staff press Accept on the paid order (owner 2026-12-30: a domain is never bought before that). */
+    private function acceptOrder(Domain $domain): Domain
+    {
+        Http::assertNotSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.create');
+        $client = auth()->user();
+        $this->actingAs(User::factory()->create(['role' => 'admin']))->post(route('admin.orders.status', $domain->order_id), ['action' => 'accept'])->assertSessionHas('status');
+        $this->actingAs($client);
+
+        return $domain->refresh();
+    }
+
     private function buyDomain(User $user): Domain
     {
         $this->actingAs($user)->post(route('cart.add'), ['type' => 'domain', 'domain' => 'myshop.in', 'action' => 'register']);
@@ -169,7 +180,7 @@ class DomainBlueprintTest extends BillingTestCase
         return Domain::sole();
     }
 
-    public function test_auto_purchase_on_registers_through_the_api_immediately(): void
+    public function test_auto_purchase_on_registers_through_the_api_when_the_order_is_accepted(): void
     {
         $registrar = $this->namecheap();
         DomainTld::where('tld', 'in')->update(['auto_purchase' => true]);
@@ -177,7 +188,7 @@ class DomainBlueprintTest extends BillingTestCase
             'api.sandbox.namecheap.com/*' => Http::response($this->xml('<DomainCreateResult Domain="myshop.in" Registered="true"/>')),
             '*' => Http::response('', 404)]);
 
-        $domain = $this->buyDomain(User::factory()->billedIn('29')->create());
+        $domain = $this->acceptOrder($this->buyDomain(User::factory()->billedIn('29')->create()));
 
         Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.create' && $r['DomainName'] === 'myshop.in'
             && $r['Nameservers'] === 'ns1.ambitionhost.in,ns2.ambitionhost.in' && (int) $r['Years'] === 1);
@@ -215,7 +226,7 @@ class DomainBlueprintTest extends BillingTestCase
             'api.sandbox.namecheap.com/*' => Http::response('<?xml version="1.0"?><ApiResponse Status="ERROR"><Errors><Error Number="2033409">Insufficient funds</Error></Errors></ApiResponse>'),
             '*' => Http::response('', 404)]);
 
-        $domain = $this->buyDomain(User::factory()->billedIn('29')->create());
+        $domain = $this->acceptOrder($this->buyDomain(User::factory()->billedIn('29')->create()));
 
         Http::assertSent(fn (HttpRequest $r) => ($r['Command'] ?? null) === 'namecheap.domains.create');
         $this->assertSame(['pending', 'register'], [$domain->status, $domain->pending_action]);

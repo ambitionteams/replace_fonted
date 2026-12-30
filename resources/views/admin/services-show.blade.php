@@ -8,8 +8,11 @@
     $isEmailProduct = \App\Services\Email\EmailProvisioner::handles($automation['module'] ?? null);
     $built = $isEmailProduct ? (filled($service->provider_order_id) && $service->status === 'active') : ($isVps ? filled($service->vm_id) : ($service->server_id && filled($service->username)));
     // A live service brought over from WHMCS was bought / built there: never offer to buy or build it again.
+    $blocked = \App\Services\Orders\OrderGate::reason($service); // its order is not paid / accepted: it cannot be made active
+    $awaits = $blocked !== null;
+    $unbuildable = \App\Services\Orders\OrderGate::reason($service, true) !== null;
     $imported = $service->legacy_whmcs_service_id && $service->status !== 'pending';
-    $canProvision = $automation && ! $built && ! $imported && in_array($service->status, ['active', 'pending'], true);
+    $canProvision = $automation && ! $built && ! $imported && ! $unbuildable && in_array($service->status, ['active', 'pending'], true);
     if ($panel) {
         $pills = ['running' => ['Running', 'pill-good'], 'stopped' => ['Stopped', 'pill-muted'], 'suspended' => ['Suspended', 'pill-bad'], 'unknown' => ['Status unknown', 'pill-warn']]; // same classes ui.js writes on refresh
         [$stateText, $stateClass] = $pills[$status->state] ?? $pills['unknown'];
@@ -82,6 +85,14 @@
     <x-ui.alert variant="destructive" :title="$service->isEmail() ? 'Email order waiting for staff (the client is not told why)' : 'Provisioning failed'" class="mb-6"><span class="break-words">{{ $service->provisioning_error }}</span></x-ui.alert>
 @endif
 
+@include('admin.partials.accept-first', ['item' => $service])
+@if ($service->serverConfig())
+    <x-ui.card as="section" class="mb-6" aria-labelledby="h-config">
+        <h2 id="h-config" class="flex items-center gap-2 font-semibold text-ink"><x-lucide name="cpu" class="size-5 text-cobalt" />Server configuration</h2>
+        @include('admin.partials.server-config')
+    </x-ui.card>
+@endif
+
 @if ($service->isEmail())
     @php
         $setup = (array) $service->providerData('setup', []);
@@ -129,7 +140,7 @@
                         <p class="mt-1 text-sm">Leave empty to show the product's standard records.</p>
                         @error('dns')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
-                    @if ($service->status === 'pending')
+                    @if ($service->status === 'pending' && ! $awaits)
                         <div class="md:col-span-2"><x-ui.checkbox name="activate" value="1" id="em-activate" label="Mark the service active and email the client that it is ready" /></div>
                     @endif
                 </div>
@@ -167,12 +178,12 @@
                     <x-form.field name="hostname" id="vl-host" label="Hostname (optional)" class="xl:col-span-2" :value="old('hostname', $service->domain)" placeholder="server1.example.com" spellcheck="false" />
                 </div>
                 <div class="grid gap-3 border-t border-line-sky px-6 py-4">
-                    @if ($service->status === 'pending')
+                    @if ($service->status === 'pending' && ! $awaits)
                         <x-ui.checkbox name="activate" value="1" id="vl-activate" :checked="true" label="Activate the service (the client can see it as active)" />
                     @endif
-                    <x-ui.checkbox name="ticket" value="1" id="vl-ticket" :checked="! $loginSaved" :label="'Open a ticket for '.$service->user->name.' with these login details (PuTTY / SSH) and email them that it is there'" />
+                    <x-ui.checkbox name="ticket" value="1" id="vl-ticket" :checked="! $loginSaved && ! $awaits" :label="'Open a ticket for '.$service->user->name.' with these login details (PuTTY / SSH) and email them that it is there'" />
                 </div>
-                <x-ui.card.footer><x-ui.button variant="primary" icon="check">{{ $service->status === 'pending' ? 'Save and activate' : 'Save login details' }}</x-ui.button></x-ui.card.footer>
+                <x-ui.card.footer><x-ui.button variant="primary" icon="check">{{ $service->status === 'pending' && ! $awaits ? 'Save and activate' : 'Save login details' }}</x-ui.button></x-ui.card.footer>
             </form>
         @else
             <dl class="grid divide-y divide-line-sky text-sm">
@@ -181,6 +192,10 @@
             </dl>
         @endif
     </x-ui.card>
+@endif
+@include('admin.invoices.lines-popup')
+@if ($unbuildable && $service->status === 'active' && $billing)
+    <x-ui.alert variant="warning" class="mb-6" title="This service is active, but its order is not paid">Record the payment on its invoice, or set the status to Pending under Product details.</x-ui.alert>
 @endif
 @if ($billing && ! $isEmailProduct)
     @php

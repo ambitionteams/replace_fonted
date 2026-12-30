@@ -104,6 +104,7 @@
         <div class="grid gap-4 sm:grid-cols-2 lg:max-w-xl">
             <x-ui.field name="currency" id="i-currency" label="Currency" type="select" :options="array_combine($currencies, $currencies)" :value="old('currency', $currency)" />
             <x-ui.field name="due_at" id="i-due" label="Due date" type="date" :value="old('due_at', $due)" required />
+            <x-ui.field name="notes" id="i-notes" label="Notes (optional)" type="textarea" rows="3" maxlength="1000" class="sm:col-span-2" :value="old('notes')" hint="Printed at the bottom of the invoice, but not on a GST invoice." />
         </div>
         <div class="mt-5 flex flex-wrap gap-3 border-t border-line-sky pt-5">
             <x-ui.button type="submit" name="send" value="1" variant="primary" icon="send">Create and email to client</x-ui.button>

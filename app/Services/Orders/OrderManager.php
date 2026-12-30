@@ -60,6 +60,8 @@ class OrderManager
         if ($order->awaitsPayment()) {
             return [false, ['Order '.$order->number.' is not paid yet, so it cannot be accepted. Record the payment on its invoice first.']];
         }
+        // Accepted first (owner 2026-12-30, like WHMCS): from here its services and domains may become active.
+        $order->refresh()->forceFill(['status' => 'active', 'accepted_at' => now(), 'accepted_by_id' => $staff->id])->save();
         $notes = [];
         $paid = $order->invoices()->where('status', 'paid')->with('items')->get();
         foreach ($paid->flatMap->items as $item) {
@@ -80,7 +82,6 @@ class OrderManager
                 }
             }
         }
-        $order->forceFill(['status' => 'active', 'accepted_at' => now(), 'accepted_by_id' => $staff->id])->save();
         Audit::log('order.accepted', $order, ['number' => $order->number, 'notes' => $notes]);
 
         return [true, $notes];
@@ -195,12 +196,14 @@ class OrderManager
     {
         $built = collect();
         $whmcs = $order->legacy_whmcs_order_id && ! WhmcsSync::closed(); // WHMCS decides about its live services
-        DB::transaction(function () use ($order, &$built, $whmcs) {
+        $accepted = $order->accepted_at !== null;
+        // What was live before comes back as it was; what was never activated waits for Accept again.
+        OrderGate::allow(fn () => DB::transaction(function () use ($order, &$built, $whmcs, $accepted) {
             if (in_array($order->status, ['cancelled', 'fraud'], true)) {
                 $order->invoices()->billable()->where('status', 'cancelled')->whereDoesntHave('payments', fn ($q) => $q->where('status', 'captured'))
                     ->update(['status' => 'unpaid']);
                 foreach ($order->services()->where('status', 'cancelled')->get() as $service) {
-                    if (! $service->server_id && ! $service->vm_id && ! $service->provider_order_id) {
+                    if (! $service->activated_at || (! $service->server_id && ! $service->vm_id && ! $service->provider_order_id)) {
                         $service->forceFill(['status' => 'pending', 'terminated_at' => null])->save();
                     } elseif (! $whmcs) {
                         $service->forceFill(['status' => $service->suspended_at ? 'suspended' : 'active', 'terminated_at' => null])->save();
@@ -209,13 +212,13 @@ class OrderManager
                 }
                 foreach ($order->domains()->where('status', 'cancelled')->get() as $domain) {
                     if (! $this->billing->liveDomainExists($domain->name)) {
-                        $domain->update(['status' => $domain->registered_at ? 'active' : 'pending']);
+                        $domain->update(['status' => $domain->registered_at && $accepted ? 'active' : 'pending']);
                     }
                 }
             }
             $paid = $order->invoices()->billable()->where('status', 'paid')->exists();
             $order->forceFill(['status' => $paid ? 'paid' : 'pending', 'accepted_at' => null, 'accepted_by_id' => null])->save();
-        });
+        }));
         $notes = [];
         foreach ($built as $service) {
             $notes[] = $this->provisioner->unsuspend($service)

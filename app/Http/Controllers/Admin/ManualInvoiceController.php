@@ -69,6 +69,7 @@ class ManualInvoiceController extends Controller
             'user_id' => ['required', 'integer', Rule::exists('users', 'id')->where('role', 'client')],
             'currency' => ['required', Rule::in(array_keys($pricing->currencies()))],
             'due_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before:+1 year'],
+            'notes' => ['nullable', 'string', 'max:1000'],
             'services' => ['nullable', 'array', 'max:50'],
             'services.*' => ['integer', 'distinct'],
             'domains' => ['nullable', 'array', 'max:50'],
@@ -120,7 +121,7 @@ class ManualInvoiceController extends Controller
             }
         }
 
-        $invoice = $this->billing->staffInvoice($client, $data['currency'], $services, $withYears, $lines, Carbon::parse($data['due_at']));
+        $invoice = $this->billing->staffInvoice($client, $data['currency'], $services, $withYears, $lines, Carbon::parse($data['due_at']), $data['notes'] ?? null);
         Audit::log('invoice.created_by_staff', $invoice, ['client' => $client->id, 'total' => (float) $invoice->total, 'currency' => $invoice->currency]);
 
         $to = redirect()->route('admin.invoices.show', $invoice);

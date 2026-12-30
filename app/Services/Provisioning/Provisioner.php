@@ -5,6 +5,7 @@ namespace App\Services\Provisioning;
 use App\Models\HostingPlan;
 use App\Models\Server;
 use App\Models\Service;
+use App\Services\Orders\OrderGate;
 use App\Services\Provisioning\Drivers\CpanelDriver;
 use App\Services\Provisioning\Drivers\DirectAdminDriver;
 use App\Services\Email\EmailProviderException;
@@ -84,6 +85,10 @@ class Provisioner
         // Brought over from WHMCS while live: it exists already (bought / built there). Never buy or build it again.
         if ($service->legacy_whmcs_service_id && $service->status !== 'pending') {
             return true;
+        }
+        // Nothing is built or bought before the payment, whoever asks.
+        if ($service->status !== 'active' && ($blocked = OrderGate::reason($service, true))) {
+            return $this->fail($service, 'create', $blocked);
         }
         if (EmailProvisioner::handles($auto['module'])) {
             return app(EmailProvisioner::class)->create($service, $auto['module'], $auto['package']);
@@ -165,11 +170,11 @@ class Provisioner
     {
         if ($service->status === 'pending') {
             $cycle = BillingCycle::tryFrom((string) $service->cycle);
-            $service->forceFill([
+            OrderGate::allow(fn () => $service->forceFill([
                 'status' => 'active',
                 'activated_at' => $service->activated_at ?? now(),
                 'next_due_at' => $service->next_due_at ?? ($cycle ? now()->addMonthsNoOverflow($cycle->months()) : null),
-            ])->save();
+            ])->save());
         }
     }
 
@@ -204,6 +209,10 @@ class Provisioner
     {
         if ($service->status !== 'suspended') {
             return true;
+        }
+        // Suspended before it was ever active: running it would go around the order.
+        if (! $service->activated_at && ($blocked = OrderGate::reason($service))) {
+            return $this->fail($service, 'unsuspend', $blocked);
         }
         if (! $this->run($service, 'unsuspend', fn (ServerDriver $d) => $d->unsuspend($service), fn (VpsManager $v) => $v->lifecycle($service, 'unsuspend'))) {
             return false;

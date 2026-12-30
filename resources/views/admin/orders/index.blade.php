@@ -64,7 +64,7 @@
     @foreach ($orders as $order)
         @php
             $invoice = $order->firstInvoice();
-            $items = $invoice?->items->reject(fn ($i) => $i->kind === 'discount' || ($i->meta['setup'] ?? false))->pluck('description') ?? collect();
+            $items = $invoice?->billedItems()->reject(fn ($i) => $i->kind === 'discount' || ($i->meta['setup'] ?? false))->map(fn ($i) => $i->publicDescription()) ?? collect();
         @endphp
         <tr>
             @if ($canManage)

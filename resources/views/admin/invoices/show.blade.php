@@ -14,6 +14,9 @@
                 <x-ui.button type="submit" variant="primary" icon="send">Email to client</x-ui.button>
             </form>
         @endif
+        @if (\App\Services\Billing\InvoiceEditor::canEdit($invoice) && auth()->user()->hasPermission('invoices.manage'))
+            <x-ui.button type="button" variant="outline" icon="pencil" data-dialog-open="inv-edit">Edit invoice</x-ui.button>
+        @endif
         @if (! $invoice->isMassPay())
             <form method="GET" action="{{ route('admin.invoices.pdf', $invoice) }}" class="inline-flex">
                 <x-ui.button type="submit" variant="outline" icon="download">Download PDF</x-ui.button>
@@ -25,6 +28,10 @@
         @endif
     </x-slot:actions>
 </x-ui.page-header>
+
+@if (\App\Services\Billing\InvoiceEditor::canEdit($invoice) && auth()->user()->hasPermission('invoices.manage'))
+    @include('admin.invoices.edit-dialog')
+@endif
 
 @if ($invoice->status === 'unpaid')
     @if (auth()->user()->hasPermission('invoices.mark_paid'))

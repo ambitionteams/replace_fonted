@@ -205,7 +205,7 @@ class ActivityLog
     private function invoice(Invoice $invoice, ?User $staff): array
     {
         return ['icon' => 'receipt-indian-rupee', 'title' => $this->number($invoice).' created', 'url' => $this->url('invoices.show', $invoice),
-            'detail' => [$this->total($invoice), $invoice->items->take(3)->map(fn ($i) => Str::limit($i->publicDescription(), 80))->implode('; ')],
+            'detail' => [$this->total($invoice), $invoice->billedItems()->take(3)->map(fn ($i) => Str::limit($i->publicDescription(), 80))->implode('; ')],
             'by' => $staff?->name ?? ($invoice->legacy_whmcs_invoice_id ? 'WHMCS' : 'Client or system')];
     }
 

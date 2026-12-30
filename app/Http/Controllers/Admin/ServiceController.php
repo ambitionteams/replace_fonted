@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Mail\VpsLoginReady;
+use App\Services\Billing\InvoiceEditor;
+use App\Services\Orders\OrderGate;
 use App\Services\Support\TicketService;
 use Illuminate\Support\Facades\Mail;
 use App\Http\Controllers\Controller;
@@ -97,7 +99,7 @@ class ServiceController extends Controller
 
         foreach ($services as $service) {
             $ok = match ($data['bulk_action']) {
-                'provision' => $provisioner->create($service),
+                'provision' => ! OrderGate::reason($service, true) && $provisioner->create($service),
                 'suspend' => $provisioner->suspend($service, 'Suspended in bulk by '.$request->user()->name),
                 'unsuspend' => $provisioner->unsuspend($service),
             };
@@ -153,6 +155,9 @@ class ServiceController extends Controller
             'reason' => ['nullable', 'string', 'max:160'],
         ]);
 
+        if ($data['action'] === 'provision' && ($blocked = OrderGate::reason($service, true))) {
+            return back()->with('error', $blocked);
+        }
         $ok = match ($data['action']) {
             'provision' => $provisioner->create($service),
             'suspend' => $provisioner->suspend($service, $data['reason'] ?: 'Suspended by staff'),
@@ -205,7 +210,7 @@ class ServiceController extends Controller
      * in the client's name with the login details (for PuTTY / SSH) and emails the client that it is there (the email
      * itself never carries the password). The password is kept encrypted on the service; the audit log never has it.
      */
-    public function loginDetails(Request $request, Service $service, TicketService $tickets): RedirectResponse
+    public function loginDetails(Request $request, Service $service, TicketService $tickets, InvoiceEditor $editor): RedirectResponse
     {
         abort_unless($service->isServer() && ! $service->hasVpsControl(), 404);
         $data = $request->validate([
@@ -218,6 +223,11 @@ class ServiceController extends Controller
             'activate' => ['nullable', 'boolean'],
             'ticket' => ['nullable', 'boolean'],
         ], ['username.regex' => 'Use a Linux user name such as root.']);
+
+        // The client never gets a server before the order is paid and accepted.
+        if ($service->status === 'pending' && (($data['activate'] ?? false) || ($data['ticket'] ?? false)) && ($blocked = OrderGate::reason($service))) {
+            return back()->withInput($request->except('password'))->with('error', $blocked);
+        }
 
         $fill = [
             'ip_address' => $data['ip_address'],
@@ -233,7 +243,9 @@ class ServiceController extends Controller
             $fill += ['status' => 'active', 'activated_at' => $service->activated_at ?? now(), 'provisioning_error' => null,
                 'next_due_at' => $service->next_due_at ?? now()->addMonthsNoOverflow(\App\Enums\BillingCycle::from($service->cycle instanceof \BackedEnum ? $service->cycle->value : $service->cycle)->months())];
         }
+        $oldDomain = $service->domain;
         $service->forceFill($fill)->save();
+        $editor->offer($service, $oldDomain);
         \Illuminate\Support\Facades\Cache::forget("server-status:{$service->id}");
 
         $ticket = null;
@@ -339,8 +351,11 @@ class ServiceController extends Controller
             $fill['password'] = $data['password'];
         }
         $activate = ($data['activate'] ?? false) && $service->status === 'pending';
+        $blocked = $activate ? OrderGate::reason($service) : null;
+        $activate = $activate && ! $blocked;
         if ($activate) {
-            $fill += ['status' => 'active', 'activated_at' => $service->activated_at ?? now(), 'provisioning_error' => null];
+            $fill += ['status' => 'active', 'activated_at' => $service->activated_at ?? now(), 'provisioning_error' => null,
+                'next_due_at' => $service->next_due_at ?? now()->addMonthsNoOverflow(\App\Enums\BillingCycle::tryFrom((string) $service->cycle)?->months() ?? 12)];
         }
         $service->forceFill($fill)->save();
         Audit::log('service.email_details_saved', $service, ['order_id' => $service->provider_order_id, 'password' => filled($data['password'] ?? null) ? 'replaced' : 'unchanged', 'activated' => $activate]);
@@ -353,7 +368,7 @@ class ServiceController extends Controller
             }
         }
 
-        return back()->with('status', $activate ? 'Saved. The service is active and the client was emailed.' : 'Email details saved.');
+        return back()->with('status', $activate ? 'Saved. The service is active and the client was emailed.' : 'Email details saved.')->with($blocked ? ['error' => $blocked] : []);
     }
 
     /** Every list filter (kept by Export CSV and the pager). */
