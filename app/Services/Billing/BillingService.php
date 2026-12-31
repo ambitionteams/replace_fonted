@@ -15,10 +15,13 @@ use App\Models\PromoCode;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\Cart\Promotions;
+use App\Services\Domains\DomainOrderRule;
 use App\Services\Notify\Telegram;
 use App\Services\Pricing\PricingService;
 use App\Support\Audit;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -43,15 +46,11 @@ class BillingService
     }
 
     /**
-     * A domain someone already holds or has on order with us. A cancelled one can be ordered again; an expired one only after
-     * its grace period, because until then its owner can still renew it.
+     * A domain someone already holds or has on order with us (Domain::scopeHeld()).
      */
     public function liveDomainExists(string $name): bool
     {
-        $graceStart = today()->subDays((int) config('registrars.renewal_grace_days'));
-
-        return Domain::where('name', $name)->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'expired'])
-            ->orWhere(fn ($w) => $w->where('status', 'expired')->whereDate('expires_at', '>=', $graceStart)))->exists();
+        return Domain::held($name)->exists();
     }
 
     /**
@@ -70,6 +69,28 @@ class BillingService
     {
         $lines = array_values($lines);
 
+        // One order at a time per domain name, taken before the transaction so that it sees what the order before it saved.
+        $names = array_unique(array_column(array_filter($lines, fn ($l) => $l['type'] === 'domain'), 'domain'));
+        sort($names);
+        $locks = [];
+        try {
+            foreach ($names as $name) {
+                ($lock = Cache::lock('order-domain:'.$name, 60))->block(15);
+                $locks[] = $lock;
+            }
+
+            return $this->createOrder($user, $lines, $currency, $eppCodes, $planDomains, $promo, $options);
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['cart' => ['Someone else is ordering this domain right now. Try again in a minute.']]);
+        } finally {
+            foreach ($locks as $lock) {
+                $lock->release();
+            }
+        }
+    }
+
+    private function createOrder(User $user, array $lines, string $currency, array $eppCodes, array $planDomains, ?PromoCode $promo, array $options): Invoice
+    {
         $invoice = DB::transaction(function () use ($user, $lines, $currency, $eppCodes, $planDomains, $promo, $options) {
             // The promo is re-checked under a row lock, so max_uses holds even when two orders land together.
             $discount = null;
@@ -133,6 +154,9 @@ class BillingService
                             'description' => 'One-time setup: '.$line['title'], 'meta' => ['setup' => true]];
                     }
                 } else {
+                    if ($held = Domain::held($line['domain'])->first()) { // the last word: also a name ordered a second ago or twice in this order
+                        throw ValidationException::withMessages(['cart' => [DomainOrderRule::heldMessage($held, isset($options['placed_by']) ? null : $user)]]);
+                    }
                     $domain = Domain::create([
                         'user_id' => $user->id,
                         'order_id' => $order->id,

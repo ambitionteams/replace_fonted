@@ -9,6 +9,7 @@ use App\Services\Billing\TaxCalculator;
 use App\Services\Billing\WalletService;
 use App\Services\Cart\Cart;
 use App\Services\Domains\DomainAvailability;
+use App\Services\Domains\DomainOrderRule;
 use App\Services\Domains\PrimaryDomain;
 use App\Services\Payments\GatewayManager;
 use App\Services\Payments\SalesTeamGateway;
@@ -98,11 +99,11 @@ class CheckoutController extends Controller
     }
 
     /** One order at a time per client, and each cart line only once: a second click, or a second tab, opens the order made by the first. */
-    public function store(Request $request, DomainAvailability $availability): Response
+    public function store(Request $request): Response
     {
         $user = $request->user();
         try {
-            return Cache::lock('checkout:'.$user->id, 120)->block(25, function () use ($request, $availability, $user) {
+            return Cache::lock('checkout:'.$user->id, 120)->block(25, function () use ($request, $user) {
                 $invoiceId = null;
                 foreach (array_column($this->cart->lines(), 'id') as $id) {
                     if ($done = Cache::get($this->orderedKey($user->id, $id))) {
@@ -111,7 +112,7 @@ class CheckoutController extends Controller
                     }
                 }
                 if ($invoiceId === null) {
-                    return $this->place($request, $availability);
+                    return $this->place($request);
                 }
                 if ($this->cart->count() === 0) {
                     $this->cart->clear();
@@ -130,7 +131,7 @@ class CheckoutController extends Controller
         return "checkout-ordered:{$userId}:{$lineId}";
     }
 
-    private function place(Request $request, DomainAvailability $availability): Response
+    private function place(Request $request): Response
     {
         $user = $request->user();
         if (! $user->hasBillingAddress()) {
@@ -162,7 +163,7 @@ class CheckoutController extends Controller
 
         $planDomains = $this->planDomains($lines, $data['plan_domain'] ?? [], $user);
         $emailSetup = $this->emailSetup($lines, $data['email_setup'] ?? [], $planDomains);
-        $this->ensureDomainsCanBeOrdered($lines, $availability);
+        $this->ensureDomainsCanBeOrdered($lines, $user);
 
         $eppCodes = [];
         foreach ($lines as $line) {
@@ -298,27 +299,12 @@ class CheckoutController extends Controller
         return $out;
     }
 
-    /** Registrations are re-checked at the registry (a name may have been taken since it went in the cart). */
-    private function ensureDomainsCanBeOrdered(array $lines, DomainAvailability $availability): void
+    /** Registered with us or anywhere else = not ordered again (a name may have been taken since it went in the cart). */
+    private function ensureDomainsCanBeOrdered(array $lines, \App\Models\User $user): void
     {
-        $domains = array_filter($lines, fn ($l) => $l['type'] === 'domain');
-        $errors = [];
-
-        foreach ($domains as $line) {
-            if ($this->billing->liveDomainExists($line['domain'])) {
-                $errors[] = "{$line['domain']} is already on an account with us. Remove it from your cart to continue.";
-            }
-        }
-
-        $register = array_values(array_filter($domains, fn ($l) => $l['action'] === 'register'));
-        foreach ($availability->checkMany(array_column($register, 'domain')) as $result) {
-            if ($result['status'] === DomainAvailability::STATUS_REGISTERED) {
-                $errors[] = "{$result['domain']} was registered by someone else a moment ago. Remove it from your cart and pick another name.";
-            }
-        }
-
-        if ($errors) {
-            throw ValidationException::withMessages(['cart' => $errors]);
+        $domains = array_values(array_filter($lines, fn ($l) => $l['type'] === 'domain'));
+        if ($errors = app(DomainOrderRule::class)->errors($domains, $user)) {
+            throw ValidationException::withMessages(['cart' => array_map(fn ($e) => $e.' Remove it from your cart to continue.', array_values($errors))]);
         }
     }
 }

@@ -191,7 +191,11 @@ class OrderController extends Controller
                     ? 'Order '.$order->number.' accepted.'.($notes ? ' '.implode(' ', $notes) : ' Everything paid is set up.')
                     : implode(' ', $notes));
             case 'pending':
-                $notes = $this->orders->setPending($order);
+                try {
+                    $notes = $this->orders->setPending($order);
+                } catch (ValidationException $e) {
+                    return back()->with('error', $e->getMessage());
+                }
 
                 return back()->with('status', trim('Order '.$order->number.' is pending again. '.implode(' ', $notes)));
             default:

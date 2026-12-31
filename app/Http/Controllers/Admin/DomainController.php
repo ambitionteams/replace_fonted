@@ -139,7 +139,15 @@ class DomainController extends Controller
         $request->merge(['name' => strtolower(trim((string) $request->input('name', $domain->name)))]);
         $data = $request->validate([
             // Owner 2026-12-18: like WHMCS, staff can correct the name (e.g. the client's choice was taken and swapped for another).
-            'name' => ['required', 'string', 'max:253', 'regex:/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,32}$/', Rule::unique('domains', 'name')->ignore($domain->id)],
+            'name' => ['required', 'string', 'max:253', 'regex:/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,32}$/', function ($attribute, $value, $fail) use ($request, $domain) {
+                // A new name must be free of any record; the name it already has only of another live one (a cancelled order of the same
+                // name never blocks saving the live domain).
+                $taken = $value !== $domain->name ? Domain::where('name', (string) $value)->whereKeyNot($domain->id)->exists()
+                    : ! in_array($request->input('status'), ['cancelled', 'expired'], true) && Domain::held((string) $value, $domain->id)->exists();
+                if ($taken) {
+                    $fail("{$value} is already on another account or order with us.");
+                }
+            }],
             'registrar_id' => ['nullable', 'integer', Rule::exists('registrars', 'id')],
             'status' => ['required', Rule::in(['active', 'pending', 'pending_transfer', 'expired', 'cancelled'])],
             'registered_at' => ['nullable', 'date', 'after:1980-01-01', 'before:2038-01-01'], // the column holds dates up to January 2038
@@ -166,7 +174,7 @@ class DomainController extends Controller
         $domain->forceFill([
             'name' => $data['name'],
             'tld' => $data['name'] === $oldName ? $domain->tld : self::tldOf($data['name']),
-            'registrar_id' => $data['registrar_id'] ?: null,
+            'registrar_id' => ($data['registrar_id'] ?? null) ?: null,
             'status' => $data['status'],
             'registered_at' => filled($data['registered_at'] ?? null) ? Carbon::parse($data['registered_at'])->startOfDay() : null,
             'expires_at' => filled($data['expires_at'] ?? null) ? Carbon::parse($data['expires_at'])->startOfDay() : null,
@@ -225,6 +233,9 @@ class DomainController extends Controller
 
         if (in_array($data['action'], ['mark_active', 'mark_renewed', 'api_purchase'], true) && $domain->status !== 'active' && ($blocked = OrderGate::reason($domain))) {
             return back()->with('error', $blocked);
+        }
+        if ($data['action'] === 'mark_active' && Domain::held($domain->name, $domain->id)->exists()) {
+            return back()->with('error', "{$domain->name} is already on another account or order with us, so this record cannot become active.");
         }
 
         [$ok, $message] = match ($data['action']) {
@@ -338,7 +349,8 @@ class DomainController extends Controller
     /** Registered or transferred by hand: active with its registrar, expiry kept if still ahead, else today + the paid years. */
     private function bulkMarkActive(DomainOperations $ops, Domain $domain): bool
     {
-        if ($domain->status === 'active' || $domain->pending_action === 'renew' || OrderGate::reason($domain)) {
+        if ($domain->status === 'active' || $domain->pending_action === 'renew' || OrderGate::reason($domain)
+            || Domain::held($domain->name, $domain->id)->exists()) {
             return false;
         }
         $expires = $domain->expires_at && $domain->expires_at->isFuture()

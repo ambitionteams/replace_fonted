@@ -27,7 +27,7 @@ class OrderGateTest extends BillingTestCase
         parent::setUp();
         config(['admin.require_two_factor' => false]);
         Mail::fake();
-        Http::fake(['*' => Http::response(['metadata' => ['result' => 1]])]);
+        Http::fake(['rdap.org/*' => Http::response('', 404), '*' => Http::response(['metadata' => ['result' => 1]])]); // the names ordered here are free
         $this->client = User::factory()->billedIn()->create();
         $this->actingAs(User::factory()->create(['role' => 'admin']));
     }
@@ -116,7 +116,7 @@ class OrderGateTest extends BillingTestCase
         } catch (ValidationException $e) {
             $this->assertStringContainsString('accept the order first', $e->getMessage());
         }
-        $this->assertSame([], Http::recorded()->map(fn ($r) => $r[0]->url())->all());
+        $this->assertSame([], Http::recorded(fn ($r) => ! str_contains($r->url(), 'rdap.org'))->map(fn ($r) => $r[0]->url())->values()->all());
     }
 
     public function test_an_automatic_plan_is_accepted_by_itself_once_paid_but_never_with_a_domain(): void

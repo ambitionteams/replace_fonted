@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Services\Domains\Lookup\WhoisLookup;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
@@ -27,6 +28,21 @@ abstract class TestCase extends BaseTestCase
             public function nameservers(string $domain): array
             {
                 return $this->answer;
+            }
+        });
+        $this->whoisAnswers([]);
+    }
+
+    /** What the registries' WHOIS says in tests (.io, .co, .me ...): name => reply text. Names not listed get no answer. */
+    protected function whoisAnswers(array $replies): void
+    {
+        $this->app->instance(WhoisLookup::class, new class($replies) extends WhoisLookup
+        {
+            public function __construct(private readonly array $replies) {}
+
+            public function available(array $domains): array
+            {
+                return array_map(fn ($d) => self::parse($d, $this->replies[$d] ?? ''), $domains);
             }
         });
     }

@@ -28,13 +28,18 @@
 
 ## Current status
 
-**2026-12-31 (night audit, three rounds, local commits only: owner said no push yet).** One developer agent worked, the manager read every change and tested again on MariaDB.
+**2026-12-31 (a registered domain is never ordered again; security updates; contact form mailbox).** (a) `Services/Domains/{DomainOrderRule,Lookup/WhoisLookup}`, `Domain::scopeHeld()`, `DomainAvailability::checkMany(fresh:)`, lock per name in `BillingService::placeOrder()`, `OrderManager::takenMeanwhile()`, `DomainOrderRuleTest`. No route, no migration.
+(b) Found on the way: without a registrar API answer the search called registered .io / .co / .me / .us / .it names available (rdap.org answers 404 for registries it does not know); these now ask the registry's WHOIS. On the live site only .it was wrong (Namecheap answers the others). `composer update` of symfony, guzzle, phpseclib, email-validator, commonmark, carbon, nette: no advisory left. Extension we do not sell = "contact our sales team" + WhatsApp. Contact form mails go to support@.
+Prices compared 2026-12-31: all 40 extensions of ambitionhost.in/pricings are the same here (register, renew, transfer). The WHMCS cart list (66 extensions) differs from that page in 17 and has 22 more: owner decides which list is right.
+(c) Next step (owner): database backup, pull, `composer install --no-dev`, `migrate --force`, `optimize`; say which TLD price list counts. WHMCS features still not built: database backup command, files of old tickets, ticket replies by mail, saved replies / staff notes, cPanel disk and bandwidth, extra contacts, announcements.
+
+**2026-12-31 (night audit, three rounds).** One developer agent worked, the manager read every change and tested again on MariaDB.
 (a) New: `Support/StaffAccess`, `Middleware/AuthenticateSession`, `OldClientAddressController`, `TransactionIds::once()`, `DomainOperations::{buyOnce,nameserverResult}`, `WhmcsSync::{busy,seen,settleImported}`,
 route `admin.invoices.refund-done`; migrations `2026_12_30_000004` (MariaDB moved saved dates) and `000005` (`invoices.status`, `services.username` too short); tests `SavedDatesTest`, `LongestValuesTest`, `WhmcsClosingTest`,
 `RefundDueAndPromoTest`, `StaffAccountsTest`, `SessionEndTest`, `OldClientAddressTest`. (b) Rules in CLAUDE.md 4a ("audit 2026-12-30"). `WhmcsImporter::VERSION = 3`: the first sync after the deploy reads every row once.
 Checked: whole suite on SQLite and MariaDB, truly parallel requests, a made-up WHMCS closed and followed for 21 days, about 2,200 route calls by role, 1366 / 360px in a browser. Not checked: real gateways, registrars, panels, captcha.
-(c) Next step (owner): allow the push; then database backup, pull, `migrate --force`, `optimize`, and `notes/WHMCS-MIGRATION.md` 9.
-Waiting for the owner: `composer update` for security advisories (symfony, phpseclib, guzzle, email-validator); refunds made at a gateway are not read; revenue leaves out partly refunded invoices; blocking a sync after closing; domain name in the expiry mail subject; WHMCS features not here (STATUS-REPORT section 11).
+(c) Next step (owner): database backup, pull, `migrate --force`, `optimize`, and `notes/WHMCS-MIGRATION.md` 9.
+Waiting for the owner: refunds made at a gateway are not read; revenue leaves out partly refunded invoices; blocking a sync after closing; domain name in the expiry mail subject; WHMCS features not here (STATUS-REPORT section 11).
 
 **2026-12-30 (suspended means suspended on the server).** Imported WHMCS services had only the status; Suspend did nothing on them. New: `/{admin}/servers/suspended`
 (compare + suspend / unsuspend ticked accounts), Services list with Suspend / Unsuspend for ticked rows or all found, `ServerDriver::suspensions()`, `ChangeServiceState` job.

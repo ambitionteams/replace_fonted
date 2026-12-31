@@ -7,7 +7,7 @@
 | Feature | क्या करता है |
 |---|---|
 | Pages | Home, Premium / Unlimited / WordPress / Cloud / Agency hosting, VPS, Managed VPS, AI VPS, Business Email, Google Workspace, Domains, Offers, Contact, Help docs, सारी policies |
-| Domain search | असली availability; register, renew, transfer के दाम |
+| Domain search | असली availability; register, renew, transfer के दाम; registered domain का order दोबारा नहीं लगता |
 | Currency | India ₹, EU के 27 देश €, बाकी $; client खुद बदल सकता है; $ और € के दाम rate से अपने-आप |
 | Cookie पट्टी | नीचे छोटी पट्टी: Reject all / Accept all |
 | SEO | Sitemap, titles, descriptions, Google के लिए structured data |

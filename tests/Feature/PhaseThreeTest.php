@@ -71,7 +71,7 @@ class PhaseThreeTest extends TestCase
 
         $inquiry = Inquiry::sole();
         $this->assertSame('27ABCDE1234F1Z5', $inquiry->gstin);
-        Mail::assertSent(InquiryReceived::class, fn ($m) => $m->inquiry->is($inquiry) && $m->hasReplyTo('priya@example.in'));
+        Mail::assertSent(InquiryReceived::class, fn ($m) => $m->inquiry->is($inquiry) && $m->hasReplyTo('priya@example.in') && $m->hasTo('support@ambitionhost.com'));
 
         $this->get(route('contact'))->assertSee('Thanks, Priya.')->assertSee('#'.$inquiry->id);
     }

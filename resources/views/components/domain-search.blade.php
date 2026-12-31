@@ -11,7 +11,8 @@
     $showChips = $chips;
     $chips = array_filter(config('ambition.domains.hero_tlds'), fn ($t) => $pricing->tld($t));
 @endphp
-<div {{ $attributes }} data-cart-endpoint="{{ route('cart.add') }}" data-transfer-url="{{ route('domains.transfer') }}">
+<div {{ $attributes }} data-cart-endpoint="{{ route('cart.add') }}" data-transfer-url="{{ route('domains.transfer') }}"
+     @if ($sales = \App\Support\Phone::whatsapp(config('ambition.contact.sales_whatsapp'), 'Hello Sales Team, I am looking for the domain')) data-sales-url="{{ $sales }}" @endif>
     <form action="{{ route('domains.index') }}" method="GET" role="search"
           data-domain-search data-endpoint="{{ route('domains.check') }}" data-results="{{ $id }}-results" @if ($autorun) data-autorun @endif>
         <label for="{{ $id }}-input" class="sr-only">Search for a domain name</label>

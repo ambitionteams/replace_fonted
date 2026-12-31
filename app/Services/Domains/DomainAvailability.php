@@ -2,6 +2,9 @@
 
 namespace App\Services\Domains;
 
+use App\Models\Domain;
+use App\Services\Dns\NsLookup;
+use App\Services\Domains\Lookup\WhoisLookup;
 use App\Services\Pricing\PricingService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Client\Pool;
@@ -13,7 +16,8 @@ use Throwable;
 /**
  * Native domain availability (no WHMCS). The source is chosen at Admin > Settings > Domain search
  * (DomainSearchSettings): a registrar API, WhoisXML API, a custom JSON API, or the default public RDAP lookup
- * (HTTP 404 -> available, HTTP 200 -> registered, anything else -> unknown). Names an API leaves unanswered (or all of
+ * (HTTP 404 -> available, HTTP 200 -> registered, anything else -> unknown; WHOIS where the registry has no RDAP). A name held
+ * by one of our own clients is registered, whatever the source says, and so is one with live nameservers. Names an API leaves unanswered (or all of
  * them, when it fails) go to RDAP while the fallback is on.
  */
 class DomainAvailability
@@ -26,7 +30,7 @@ class DomainAvailability
 
     public const STATUS_UNSUPPORTED = 'unsupported';
 
-    public function __construct(private readonly PricingService $pricing, private readonly DomainSearchSettings $settings) {}
+    public function __construct(private readonly PricingService $pricing, private readonly DomainSearchSettings $settings, private readonly NsLookup $ns, private readonly WhoisLookup $whois) {}
 
     /** Lower-cases, strips scheme/www/path. Returns null when the input is not a valid domain or label. */
     public static function normalise(string $input): ?string
@@ -66,9 +70,11 @@ class DomainAvailability
      * (available / registered) are cached, so a registry hiccup is retried next time.
      *
      * @param  string[]  $domains
+     * @param  bool  $fresh  an order is being placed: a remembered "available" does not count, and live nameservers are looked up too
      */
-    public function checkMany(array $domains): array
+    public function checkMany(array $domains, bool $fresh = false): array
     {
+        $held = rescue(fn () => Domain::held(array_values($domains))->pluck('name')->flip()->all(), [], false);
         $results = [];
         $pending = [];
 
@@ -78,7 +84,15 @@ class DomainAvailability
                 $results[$i] = ['domain' => $domain, 'tld' => null, 'status' => self::STATUS_UNSUPPORTED];
                 continue;
             }
+            if (isset($held[$domain])) {
+                $results[$i] = ['domain' => $domain, 'tld' => $split[1], 'status' => self::STATUS_REGISTERED];
+
+                continue;
+            }
             $cached = Cache::get($this->cacheKey($domain));
+            if ($fresh && $cached === self::STATUS_AVAILABLE) {
+                $cached = null;
+            }
             $results[$i] = ['domain' => $domain, 'tld' => $split[1], 'status' => $cached ?? self::STATUS_UNKNOWN];
             if (! $cached) {
                 $pending[$i] = $domain;
@@ -86,6 +100,10 @@ class DomainAvailability
         }
 
         foreach ($this->lookupMany($pending) as $i => $status) {
+            // A name that answers in DNS has an owner, also when its registry is silent or says otherwise.
+            if (($status === self::STATUS_UNKNOWN || ($fresh && $status === self::STATUS_AVAILABLE)) && $this->ns->nameservers($pending[$i])) {
+                $status = self::STATUS_REGISTERED;
+            }
             $results[$i]['status'] = $status;
             if ($status !== self::STATUS_UNKNOWN) {
                 Cache::put($this->cacheKey($pending[$i]), $status, (int) config('ambition.domains.cache_seconds', 600));
@@ -168,22 +186,35 @@ class DomainAvailability
     /**
      * Public RDAP, one request per name, concurrently. Each name goes straight to its registry's RDAP server (IANA
      * bootstrap file, cached for a day), which avoids the rate limits of the shared rdap.org proxy; names the registry
-     * leaves unanswered are retried once through ambition.domains.rdap_endpoint (rdap.org).
+     * leaves unanswered are retried once through ambition.domains.rdap_endpoint (rdap.org). An extension without an RDAP server is
+     * asked by WHOIS (WhoisLookup); with neither it stays unknown, because rdap.org answers 404 there too.
      *
      * @param  array<int,string>  $domains  @return array<int,string>
      */
     protected function rdap(array $domains): array
     {
         $fallback = (string) config('ambition.domains.rdap_endpoint');
-        $direct = [];
+        $out = $direct = $whois = [];
         foreach ($domains as $i => $domain) {
-            $direct[$i] = $this->registryRdap($domain) ?? $fallback.$domain;
+            $out[$i] = self::STATUS_UNKNOWN;
+            if ($url = $this->registryRdap($domain)) {
+                $direct[$i] = $url;
+            } elseif (WhoisLookup::supports($domain)) {
+                $whois[$i] = $domain;
+            } elseif (! $this->bootstrap()) {
+                $direct[$i] = $fallback.$domain;
+            }
         }
-        $out = $this->rdapRequests($direct);
+        if ($whois) {
+            $out = array_replace($out, array_map($this->status(...), $this->whois->available($whois)));
+        }
+        if ($direct) {
+            $out = array_replace($out, $this->rdapRequests($direct));
+        }
 
         $retry = [];
         foreach ($out as $i => $status) {
-            if ($status === self::STATUS_UNKNOWN && $direct[$i] !== $fallback.$domains[$i]) {
+            if ($status === self::STATUS_UNKNOWN && isset($direct[$i]) && $direct[$i] !== $fallback.$domains[$i]) {
                 $retry[$i] = $fallback.$domains[$i];
             }
         }

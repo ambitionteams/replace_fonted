@@ -15,6 +15,7 @@ use App\Services\Billing\WalletService;
 use App\Services\Cart\Cart;
 use App\Services\Cart\Promotions;
 use App\Services\Domains\DomainAvailability;
+use App\Services\Domains\DomainOrderRule;
 use App\Services\Domains\PrimaryDomain;
 use App\Services\Pricing\PricingService;
 use App\Services\Provisioning\Provisioner;
@@ -198,8 +199,13 @@ class OrderManager
         $built = collect();
         $whmcs = $order->legacy_whmcs_order_id && ! WhmcsSync::closed(); // WHMCS decides about its live services
         $accepted = $order->accepted_at !== null;
+        // Coming back from cancelled is ordering again: a domain registered meanwhile (with us or elsewhere) stays cancelled.
+        $taken = $this->takenMeanwhile($order);
+        if ($taken && ! $order->invoices()->billable()->whereIn('status', ['paid', 'partially_refunded'])->exists()) {
+            throw ValidationException::withMessages(['order' => 'Order '.$order->number.' stays cancelled. '.implode(' ', $taken).' Place a new order without it.']);
+        }
         // What was live before comes back as it was; what was never activated waits for Accept again.
-        OrderGate::allow(fn () => DB::transaction(function () use ($order, &$built, $whmcs, $accepted) {
+        OrderGate::allow(fn () => DB::transaction(function () use ($order, &$built, $whmcs, $accepted, $taken) {
             if (in_array($order->status, ['cancelled', 'fraud'], true)) {
                 $order->invoices()->billable()->where('status', 'cancelled')->whereDoesntHave('payments', fn ($q) => $q->where('status', 'captured'))
                     ->update(['status' => 'unpaid']);
@@ -212,7 +218,7 @@ class OrderManager
                     }
                 }
                 foreach ($order->domains()->where('status', 'cancelled')->get() as $domain) {
-                    if (! $this->billing->liveDomainExists($domain->name)) {
+                    if (! isset($taken[$domain->name])) {
                         $domain->update(['status' => $domain->registered_at && $accepted ? 'active' : 'pending']);
                     }
                 }
@@ -220,7 +226,7 @@ class OrderManager
             $paid = $order->invoices()->billable()->whereIn('status', ['paid', 'partially_refunded'])->exists();
             $order->forceFill(['status' => $paid ? 'paid' : 'pending', 'accepted_at' => null, 'accepted_by_id' => null])->save();
         }));
-        $notes = [];
+        $notes = array_map(fn ($t) => $t.' It stays cancelled on this order.', array_values($taken));
         foreach ($built as $service) {
             $notes[] = $this->provisioner->unsuspend($service)
                 ? $service->name().' is active again.'
@@ -232,6 +238,22 @@ class OrderManager
         Audit::log('order.pending', $order, ['number' => $order->number, 'notes' => $notes]);
 
         return $notes;
+    }
+
+    /** @return array<string, string> cancelled domains of a cancelled order that someone registered meanwhile: name => why it cannot come back */
+    private function takenMeanwhile(Order $order): array
+    {
+        if (! in_array($order->status, ['cancelled', 'fraud'], true)) {
+            return [];
+        }
+        $lines = [];
+        foreach ($order->domains()->where('status', 'cancelled')->get() as $domain) {
+            $item = \App\Models\InvoiceItem::where('domain_id', $domain->id)->where('kind', 'new_domain')->first();
+            // Registered through this very order: the registry rightly calls it registered, so only our own records count.
+            $lines[] = ['domain' => $domain->name, 'action' => $domain->registered_at ? 'transfer' : ($item?->meta['action'] ?? 'register')];
+        }
+
+        return $lines ? app(DomainOrderRule::class)->errors($lines, null, strict: false) : [];
     }
 
     /** Deletes a cancelled / fraud order with its cancelled items and never-paid invoices. Paid invoices are kept (tax records). */
@@ -415,8 +437,9 @@ class OrderManager
 
                 continue;
             }
-            if ($this->billing->liveDomainExists($name)) {
-                $errors["domains.$i.name"] = $name.' is already on an account with us.';
+            $problem = app(DomainOrderRule::class)->errors([['domain' => $name, 'action' => $action]], null, strict: false);
+            if ($problem) {
+                $errors["domains.$i.name"] = $problem[$name];
 
                 continue;
             }

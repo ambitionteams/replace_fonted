@@ -89,6 +89,17 @@ function transferLink(box, r, cls) {
     return a;
 }
 
+/** An extension we do not sell, or a registry that stays silent: the sales team looks into it. */
+function salesLink(box, r, cls) {
+    const url = box.closest('[data-sales-url]')?.dataset.salesUrl;
+    if (!url) return null;
+    const a = el('a', cls, 'Contact our sales team');
+    a.href = `${url}${encodeURIComponent(` ${r.domain}`)}`;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+}
+
 function exactCard(box, r, code) {
     const available = r.status === 'available' && r.register;
     const card = el('div', `relative overflow-hidden p-5 sm:p-6 ${available ? 'bg-linear-to-br from-emerald-tint via-paper to-paper' : 'bg-linear-to-br from-cloud via-paper to-paper'}`);
@@ -106,7 +117,7 @@ function exactCard(box, r, code) {
         head.append(pill(r.status));
         if (r.status === 'registered') head.append(el('span', 'text-ink-soft', 'Someone already owns this name'));
         if (r.status === 'unknown') head.append(el('span', 'text-ink-soft', 'The registry did not answer. Try again in a minute.'));
-        if (r.status === 'unsupported') head.append(el('span', 'text-ink-soft', 'We do not sell this extension yet'));
+        if (r.status === 'unsupported') head.append(el('span', 'text-ink-soft', 'We do not offer this extension online. Please contact our sales team.'));
     }
     left.append(head, domainName(r, 'mt-2 text-2xl sm:text-3xl', 'var(--color-cobalt)'));
     row.append(left);
@@ -121,6 +132,9 @@ function exactCard(box, r, code) {
         row.append(price, cartButton(r, true));
     } else if (r.status === 'registered') {
         const link = transferLink(box, r, 'btn-outline shrink-0 gap-2 px-5 py-2.5');
+        if (link) row.append(link);
+    } else {
+        const link = salesLink(box, r, 'btn-outline shrink-0 gap-2 px-5 py-2.5');
         if (link) row.append(link);
     }
     card.append(row);
@@ -212,6 +226,10 @@ async function addDomain(btn) {
             body: JSON.stringify({ type: 'domain', domain: btn.dataset.addDomain, action: 'register' }),
         });
         const data = await res.json();
+        if (res.status === 422) { // registered meanwhile: say so, there is nothing to try again
+            (btn.closest('[data-cart-actions]') ?? btn).replaceWith(el('p', 'max-w-sm text-sm font-medium text-danger', data.message));
+            return;
+        }
         if (!res.ok) throw new Error(data.message);
         if (buyNow && data.checkout_url) {
             window.location.assign(data.checkout_url);

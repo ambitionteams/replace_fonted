@@ -28,6 +28,7 @@ class OrdersTest extends BillingTestCase
         parent::setUp();
         config(['admin.require_two_factor' => false]);
         Mail::fake();
+        Http::fake(['rdap.org/*' => Http::response('', 404)]); // the names ordered here are free
     }
 
     private function admin(): User

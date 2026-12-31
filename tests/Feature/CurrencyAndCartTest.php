@@ -80,6 +80,7 @@ class CurrencyAndCartTest extends TestCase
 
     public function test_add_domain_to_cart(): void
     {
+        Http::fake(['*' => Http::response('', 404)]); // free at the registry
         $this->postJson(route('cart.add'), ['type' => 'domain', 'domain' => 'https://www.MyBrand.co.in/', 'years' => 2])
             ->assertOk()->assertJson(['count' => 1, 'cart_url' => route('cart.index'), 'checkout_url' => route('checkout')]); // Buy now goes to checkout_url
 

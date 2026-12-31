@@ -52,9 +52,9 @@ class ContactController extends Controller
             'user_agent' => Str::limit((string) $request->userAgent(), 250, ''),
         ]);
 
-        // The enquiry is already saved; a mail failure must not lose it or show an error.
+        // Every form goes to one mailbox, support (owner 2026-12-31). The enquiry is already saved; a mail failure must not lose it or show an error.
         try {
-            Mail::to(config('ambition.contact.inquiry_recipient'))->send(new InquiryReceived($inquiry));
+            Mail::to(config('ambition.contact.support_email'))->send(new InquiryReceived($inquiry));
         } catch (Throwable $e) {
             Log::warning('Inquiry notification failed', ['inquiry' => $inquiry->id, 'error' => $e->getMessage()]);
         }

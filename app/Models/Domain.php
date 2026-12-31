@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -53,6 +54,20 @@ class Domain extends Model
                 Order::closeIfDead($record->order_id);
             }
         });
+    }
+
+    /**
+     * Live records of a name: someone already holds it or has it on order with us. A cancelled one can be ordered again; an expired
+     * one only after its grace period, because until then its owner can still renew it.
+     *
+     * @param  string|list<string>  $name
+     */
+    public function scopeHeld(Builder $query, string|array $name, ?int $except = null): void
+    {
+        $graceStart = today()->subDays((int) config('registrars.renewal_grace_days'));
+        $query->whereIn('name', (array) $name)->when($except, fn ($q) => $q->whereKeyNot($except))
+            ->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'expired'])
+                ->orWhere(fn ($w) => $w->where('status', 'expired')->whereDate('expires_at', '>=', $graceStart)));
     }
 
     /** Rule 2: the day the client may ask for the EPP code (config registrars.epp_lock_days after the purchase). */

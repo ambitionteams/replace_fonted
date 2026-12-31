@@ -182,6 +182,8 @@ return [
         'rdap_endpoint' => env('DOMAIN_RDAP_ENDPOINT', 'https://rdap.org/domain/'),
         // IANA list of registry RDAP servers: names go straight to their registry (rdap_endpoint only as a retry). Empty = off.
         'rdap_bootstrap' => env('DOMAIN_RDAP_BOOTSTRAP', 'https://data.iana.org/rdap/dns.json'),
+        // Registries without an RDAP server: their own WHOIS (port 43) answers. rdap.org says 404 for these, which means "no such server", not "free".
+        'whois' => ['io' => 'whois.nic.io', 'me' => 'whois.nic.me', 'co' => 'whois.registry.co', 'us' => 'whois.nic.us', 'it' => 'whois.nic.it'],
         'cache_seconds' => 600,
         'timeout' => 6,
         'hero_tlds' => ['in', 'com', 'co.in'],

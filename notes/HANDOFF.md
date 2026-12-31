@@ -1,6 +1,6 @@
 # AmbitionHost: काम कहाँ तक पहुँचा (handoff)
 
-> आख़िरी अपडेट: 30 दिसंबर 2026. हर काम के बाद यह file और `PROGRESS.md` (पूरी technical history) अपडेट होती है।
+> आख़िरी अपडेट: 31 दिसंबर 2026. हर काम के बाद यह file और `PROGRESS.md` (पूरी technical history) अपडेट होती है।
 > नियम: `CLAUDE.md`. इस file में password, key, wallet address या company का GSTIN / पता कभी न लिखें (repository public है)।
 
 ## यह क्या है
@@ -41,7 +41,16 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - Mail में `'` या `&` वाले नाम / company अब ठीक छपते हैं।
 - Features की पूरी सूची: `notes/FEATURES.md` और `notes/AmbitionHost-Features.pdf`।
 
-## पूरी जाँच (30 दिसंबर 2026 की रात, अभी push नहीं)
+## 31 दिसंबर 2026
+
+- **Registered domain का order दोबारा कभी नहीं लगता:** cart, checkout, staff order, cancelled order को वापस pending करना, हर जगह रोक; दो client एक साथ करें तो भी एक ही order।
+- Search की गलती ठीक: registered .it (और registrar API न चले तो .io .co .me .us) "available" दिखता था।
+- जो extension हम नहीं बेचते, वहाँ "contact our sales team" और WhatsApp button।
+- Contact form के mail सिर्फ़ support वाले पते पर।
+- Symfony, Guzzle, phpseclib, email-validator के security update लग गए।
+- TLD के दाम: ambitionhost.in/pricings के 40 extension बिल्कुल same; WHMCS cart की list में 17 के दाम अलग और 22 extension ज़्यादा (owner तय करेंगे)।
+
+## पूरी जाँच (30 दिसंबर 2026 की रात)
 
 एक developer agent ने काम किया, manager ने हर बदलाव पढ़कर दोबारा और अलग तरीके से जाँचा (MariaDB पर भी, जो live server का database है)। मिली और ठीक हुई मुख्य गलतियाँ:
 
@@ -59,10 +68,10 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - **गलत रकम का payment:** पहले सिर्फ़ "failed" लिखा जाता था; अब To refund में दिखता है।
 - **WHMCS बंद करने की rehearsal** (बनावटी data, 21 दिन): बंद करते समय 0 mail, 0 suspension, 0 नई invoice; पहली सुबह सबसे ज़्यादा mail।
 
-सिर्फ़ local commit हैं। असली gateway, registrar, server और captcha यहाँ नहीं जाँचे जा सकते।
+असली gateway, registrar, server और captcha यहाँ नहीं जाँचे जा सकते।
 ## Owner को करना है
 
-1. Push की अनुमति देना। फिर server पर: database backup, pull, `php artisan migrate --force`, `php artisan optimize`।
+1. Server पर: database backup, pull, `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`, `php artisan optimize`।
 2. WHMCS बंद करना: `notes/WHMCS-MIGRATION.md` का step 9, उसी क्रम में।
 3. असली जाँच जो सिर्फ़ live पर हो सकती है: हर चालू gateway पर एक छोटा payment, हर registrar पर एक nameserver बदलाव, 1-2 account suspend / unsuspend।
 4. CA से पूछना: बिना GSTIN वाले invoice पर 18% GST कैसे दिखाना है।

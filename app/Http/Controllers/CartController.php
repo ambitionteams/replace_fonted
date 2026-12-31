@@ -6,6 +6,7 @@ use App\Models\PromoCode;
 use App\Services\Cart\Cart;
 use App\Services\Cart\Promotions;
 use App\Services\Domains\DomainAvailability;
+use App\Services\Domains\DomainOrderRule;
 use App\Services\Pricing\PricingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -151,13 +152,17 @@ class CartController extends Controller
             $domain = DomainAvailability::normalise($input['domain']);
             $split = $domain ? app(DomainAvailability::class)->split($domain) : null;
             if (! $split || str_contains($split[0], '.')) {
-                throw ValidationException::withMessages(['domain' => 'Enter a domain with an extension we offer, like example.in.']);
+                throw ValidationException::withMessages(['domain' => 'Enter a domain with an extension we offer, like example.in. For any other extension, please contact our sales team.']);
             }
             $tld = $this->pricing->tld($split[1]);
             $years = $this->pricing->tldTerm($split[1], isset($input['years']) ? (int) $input['years'] : null);
             $action = $input['action'] ?? 'register';
             if ($action === 'transfer') {
                 $years = 1; // a transfer always adds exactly one year
+            }
+            // Owner 2026-12-31: a registered domain is never ordered again. The checkout asks once more.
+            if ($errors = app(DomainOrderRule::class)->errors([['domain' => $domain, 'action' => $action]], $request->user(), final: false, strict: false)) {
+                throw ValidationException::withMessages(['domain' => array_values($errors)]);
             }
             $this->cart->addDomain($domain, $split[1], $action, $years, $input['epp_code'] ?? null);
             $message = $action === 'transfer' ? "Transfer of {$domain} added to your cart." : $domain.' added to your cart.';
