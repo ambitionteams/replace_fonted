@@ -274,6 +274,9 @@
 
     /* Colour & motion (homepage, owner request 2026-12-12). Light surfaces only; every animation is ambient and stops
        under prefers-reduced-motion (global rule in @layer base). */
+    /* Light rising behind the dotted horizon of the Super Intelligence page (drawn by horizon.js). */
+    .horizon-glow { position: absolute; inset: auto 0 0; height: 75%; z-index: -20; pointer-events: none; background: radial-gradient(60% 75% at 50% 100%, rgb(99 102 241 / .28), rgb(236 72 153 / .10) 55%, transparent 80%); }
+
     .aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
     .aurora > span { position: absolute; border-radius: 9999px; will-change: transform; animation: aurora-drift 18s ease-in-out infinite alternate; }
     .aurora > span:nth-child(1) { width: 46rem; height: 46rem; right: -14rem; top: -18rem; background: radial-gradient(circle, rgb(99 102 241 / .26), transparent 65%); }

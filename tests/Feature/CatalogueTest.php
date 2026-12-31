@@ -229,5 +229,8 @@ class CatalogueTest extends TestCase
         // Like the live site: AI VPS in the primary nav next to VPS, Agency in the footer; AI Hosting is retired (301).
         $this->get('/')->assertSeeInOrder([route('hosting.agent'), route('hosting.agency')], false)->assertDontSee('/ai-hosting', false);
         $this->get('/ai-hosting')->assertRedirect(route('hosting.agent'))->assertStatus(301);
+        // Owner 2026-12-31: Super Intelligence stands next to Email and opens a coming soon page.
+        $this->get('/')->assertSee(route('super-intelligence'), false);
+        $this->get(route('super-intelligence'))->assertOk()->assertSee('Super Intelligence is coming soon')->assertSee('data-horizon', false);
     }
 }

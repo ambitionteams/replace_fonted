@@ -50,6 +50,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - Symfony, Guzzle, phpseclib, email-validator के security update लग गए।
 - TLD के दाम: ambitionhost.in/pricings के 40 extension बिल्कुल same; WHMCS cart की list में 17 के दाम अलग और 22 extension ज़्यादा। Owner का फ़ैसला: `/pricings` वाली list सही है।
 - Report और dashboard में **Total sales** और **Total refund** अलग-अलग दिखते हैं; refund से sale नहीं घटती।
+- Header में Email के बगल में **Super Intelligence** और उसका Coming soon page (`/super-intelligence`)। असली product owner बताएँगे।
 
 ## पूरी जाँच (30 दिसंबर 2026 की रात)
 

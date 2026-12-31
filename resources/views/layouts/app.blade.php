@@ -62,12 +62,12 @@
 
     {{-- ============================== HEADER ============================== --}}
     <header class="glass sticky top-0 z-50 print:hidden">
-        <div class="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 md:pb-1.5 lg:flex-nowrap lg:py-3 xl:gap-6">
+        <div class="relative mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 md:pb-1.5 xl:flex-nowrap xl:gap-6 xl:py-3">
             <a href="{{ route('home') }}" aria-label="{{ config('ambition.brand') }} home" class="shrink-0"><x-logo /></a>
 
-            {{-- Primary nav, like the live site: Domains, Hosting, VPS, AI VPS, Email. Inline from lg up, its own row under the logo on tablets (md), and on phones only in the menu drawer (owner, 2026-12-12). Agency is in the footer. --}}
-            <nav aria-label="Primary" class="order-last max-md:hidden -mx-2 w-[calc(100%+1rem)] overflow-x-auto lg:order-none lg:mx-0 lg:w-auto lg:overflow-visible">
-                <ul class="flex items-center justify-between gap-0 whitespace-nowrap sm:gap-0.5 text-[15px] font-semibold text-ink max-[400px]:text-sm sm:justify-center sm:text-base lg:justify-start">
+            {{-- Primary nav, like the live site: Domains, Hosting, VPS, AI VPS, Email, Super Intelligence. Inline from xl up, its own row under the logo from md to xl, and on phones only in the menu drawer (owner, 2026-12-12). Agency is in the footer. --}}
+            <nav aria-label="Primary" class="order-last max-md:hidden -mx-2 w-[calc(100%+1rem)] overflow-x-auto lg:overflow-visible xl:order-none xl:mx-0 xl:w-auto">
+                <ul class="flex items-center justify-between gap-0 whitespace-nowrap sm:gap-0.5 text-[15px] font-semibold text-ink max-[400px]:text-sm sm:justify-center sm:text-base xl:justify-start">
                     <li data-menu-item>
                         <button type="button" data-menu-trigger aria-expanded="false" aria-controls="menu-domains"
                                 class="flex h-9.5 items-center gap-0.5 whitespace-nowrap rounded-lg px-[0.3rem] transition-colors min-[400px]:px-2 sm:px-2.5 hover:bg-cloud hover:text-cobalt aria-expanded:bg-cloud aria-expanded:text-cobalt 2xl:px-3">
@@ -111,6 +111,11 @@
                         </a>
                     </li>
                     @include('layouts.partials.menu-panels', ['keys' => ['security']])
+                    <li>
+                        <a href="{{ route('super-intelligence') }}" @class(['flex h-9.5 items-center whitespace-nowrap rounded-lg px-[0.3rem] transition-colors min-[400px]:px-2 sm:px-2.5 hover:bg-cloud hover:text-cobalt 2xl:px-3', 'text-cobalt' => request()->routeIs('super-intelligence')]) @if (request()->routeIs('super-intelligence')) aria-current="page" @endif>
+                            Super Intelligence
+                        </a>
+                    </li>
                 </ul>
             </nav>
 
@@ -172,6 +177,11 @@
                             </details>
                         </li>
                     @endforeach
+                    <li>
+                        <a href="{{ route('super-intelligence') }}" class="flex min-h-13 items-center gap-3 py-2 font-display text-lg font-semibold text-ink hover:text-cobalt" @if (request()->routeIs('super-intelligence')) aria-current="page" @endif>
+                            <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide name="sparkles" class="size-4.5" /></span>Super Intelligence
+                        </a>
+                    </li>
                     <li>
                         <a href="{{ route('sales') }}" class="flex min-h-13 items-center gap-3 py-2 font-display text-lg font-semibold text-ink hover:text-cobalt">
                             <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-cobalt-tint text-cobalt"><x-lucide name="headset" class="size-4.5" /></span>Contact sales

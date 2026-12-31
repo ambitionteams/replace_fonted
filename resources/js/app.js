@@ -10,3 +10,6 @@ initDomainSearch();
 initUi();
 initCookieBar();
 initUiKit();
+
+const horizon = document.querySelector('[data-horizon]');
+if (horizon) import('./horizon').then(({ initHorizon }) => initHorizon(horizon));

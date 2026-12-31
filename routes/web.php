@@ -37,6 +37,7 @@ Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.manage
 Route::get('/ai-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.ai-hosting');
 Route::get('/agent-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.agent-hosting'); // live ambitionhost.in URL (owner 2026-12-18: page now /ai-vps)
 Route::view('/ai-vps', 'hosting.agent-vps')->name('hosting.agent'); // AI Agent VPS (nav: AI VPS)
+Route::view('/super-intelligence', 'pages.super-intelligence')->name('super-intelligence'); // coming soon (nav, next to Email; owner 2026-12-31)
 Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency'); // Agency hosting (owner, 2026-12-10; was retired, now sold again)
 // Addresses follow the page names (owner 2026-12-26); the earlier ones 301 (ambition.live_redirects, legacy_path).
 Route::view('/business-email', 'products.email')->name('email');

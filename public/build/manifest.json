@@ -56,7 +56,7 @@
     "src": "node_modules/@fontsource/hanken-grotesk/files/hanken-grotesk-latin-700-normal.woff2"
   },
   "resources/css/app.css": {
-    "file": "assets/app-G3N37uZI.css",
+    "file": "assets/app-C6RpLywc.css",
     "name": "app",
     "names": [
       "app.css"
@@ -81,9 +81,18 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-C_W_tBLd.js",
+    "file": "assets/app-BYo3hFMs.js",
     "name": "app",
     "src": "resources/js/app.js",
-    "isEntry": true
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/horizon.js"
+    ]
+  },
+  "resources/js/horizon.js": {
+    "file": "assets/horizon-fysEfsuv.js",
+    "name": "horizon",
+    "src": "resources/js/horizon.js",
+    "isDynamicEntry": true
   }
 }

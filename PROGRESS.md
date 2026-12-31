@@ -28,6 +28,8 @@
 
 ## Current status
 
+**2026-12-31 (Super Intelligence, coming soon).** (a) Route `super-intelligence` (`/super-intelligence`), `pages/super-intelligence`, `resources/js/horizon.js`, link in the header and the phone menu. (b) Header is on two rows below 1280px: seven items do not fit beside the logo. (c) Next step (owner): pull, `php artisan optimize`; say what Super Intelligence will be.
+
 **2026-12-31 (Total sales and Total refund side by side; TLD prices confirmed).** (a) `SalesReport::{SOLD,refunds()}`, sales report page + CSV, dashboard revenue cards, paid sum of the invoice list. No route, no migration. (b) Before, any refund took the whole invoice out of the sales. WHMCS-refunded invoices have no credit note: counted in full on the day they were paid.
 Owner: ambitionhost.in/pricings is the right TLD list; compared again the same day, 40 of 40 equal. Five more are sold here only: .org.in .firm.in .dev .app .cloud. (c) Next step (owner): pull, `php artisan optimize`, then the live tests (gateways, registrars, suspend / unsuspend).
 
