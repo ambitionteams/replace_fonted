@@ -23,7 +23,7 @@ class DashboardController extends Controller
     public function __invoke(Request $request): View
     {
         $currencies = array_keys(app(\App\Services\Pricing\PricingService::class)->currencies());
-        $paid = fn ($from, $to = null) => Invoice::billable()->where('status', 'paid')->where('paid_at', '>=', $from)
+        $paid = fn ($from, $to = null) => Invoice::billable()->whereIn('status', SalesReport::SOLD)->where('paid_at', '>=', $from)
             ->when($to, fn ($q) => $q->where('paid_at', '<', $to))
             ->selectRaw('currency, sum(total) as total, sum(subtotal) as net, count(*) as invoices')
             ->groupBy('currency')->get()->keyBy('currency');
@@ -53,6 +53,8 @@ class DashboardController extends Controller
         $rates = collect(app(\App\Services\Pricing\PricingService::class)->currencies())->map(fn ($m) => (float) ($m['exchange_rate'] ?? 1) ?: 1.0)->all();
         $thisMonth = $paid(now()->startOfMonth());
         $lastMonth = $paid(now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth());
+        // Refunds are shown next to the sales, never taken off them (owner 2026-12-31).
+        $refunds = collect(SalesReport::refunds(now()->startOfMonth()))->map(fn ($r) => (object) $r);
         $unpaid = Invoice::billable()->where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency');
         $sum = function ($rows, string $field, string $to) use ($rates): float {
             $total = 0.0;
@@ -67,6 +69,7 @@ class DashboardController extends Controller
             $combined[$code] = [
                 'now' => $sum($thisMonth, 'total', $code),
                 'net' => $sum($thisMonth, 'net', $code),
+                'refunds' => $sum($refunds, 'total', $code),
                 'before' => $sum($lastMonth, 'total', $code),
                 'unpaid' => $sum($unpaid, 'total', $code),
                 'unpaid_count' => (int) $unpaid->sum('invoices'),

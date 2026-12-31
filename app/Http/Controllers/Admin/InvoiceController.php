@@ -314,7 +314,7 @@ class InvoiceController extends Controller
             'byStatus' => $rows->groupBy('status')->map(fn ($r) => (int) $r->sum('n'))->sortDesc()->all(),
             'byCurrency' => $sales->groupBy('currency')->map(fn ($r) => [
                 'total' => round((float) $r->sum('amount'), 2),
-                'paid' => round((float) $r->where('status', 'paid')->sum('amount'), 2),
+                'paid' => round((float) $r->whereIn('status', \App\Services\Reports\SalesReport::SOLD)->sum('amount'), 2), // refunded ones were paid too
                 'unpaid' => round((float) $r->where('status', 'unpaid')->sum('amount'), 2),
             ])->all(),
         ];

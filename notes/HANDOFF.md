@@ -48,7 +48,8 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - जो extension हम नहीं बेचते, वहाँ "contact our sales team" और WhatsApp button।
 - Contact form के mail सिर्फ़ support वाले पते पर।
 - Symfony, Guzzle, phpseclib, email-validator के security update लग गए।
-- TLD के दाम: ambitionhost.in/pricings के 40 extension बिल्कुल same; WHMCS cart की list में 17 के दाम अलग और 22 extension ज़्यादा (owner तय करेंगे)।
+- TLD के दाम: ambitionhost.in/pricings के 40 extension बिल्कुल same; WHMCS cart की list में 17 के दाम अलग और 22 extension ज़्यादा। Owner का फ़ैसला: `/pricings` वाली list सही है।
+- Report और dashboard में **Total sales** और **Total refund** अलग-अलग दिखते हैं; refund से sale नहीं घटती।
 
 ## पूरी जाँच (30 दिसंबर 2026 की रात)
 

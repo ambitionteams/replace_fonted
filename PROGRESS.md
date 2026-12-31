@@ -28,10 +28,13 @@
 
 ## Current status
 
+**2026-12-31 (Total sales and Total refund side by side; TLD prices confirmed).** (a) `SalesReport::{SOLD,refunds()}`, sales report page + CSV, dashboard revenue cards, paid sum of the invoice list. No route, no migration. (b) Before, any refund took the whole invoice out of the sales. WHMCS-refunded invoices have no credit note: counted in full on the day they were paid.
+Owner: ambitionhost.in/pricings is the right TLD list; compared again the same day, 40 of 40 equal. Five more are sold here only: .org.in .firm.in .dev .app .cloud. (c) Next step (owner): pull, `php artisan optimize`, then the live tests (gateways, registrars, suspend / unsuspend).
+
 **2026-12-31 (a registered domain is never ordered again; security updates; contact form mailbox).** (a) `Services/Domains/{DomainOrderRule,Lookup/WhoisLookup}`, `Domain::scopeHeld()`, `DomainAvailability::checkMany(fresh:)`, lock per name in `BillingService::placeOrder()`, `OrderManager::takenMeanwhile()`, `DomainOrderRuleTest`. No route, no migration.
 (b) Found on the way: without a registrar API answer the search called registered .io / .co / .me / .us / .it names available (rdap.org answers 404 for registries it does not know); these now ask the registry's WHOIS. On the live site only .it was wrong (Namecheap answers the others). `composer update` of symfony, guzzle, phpseclib, email-validator, commonmark, carbon, nette: no advisory left. Extension we do not sell = "contact our sales team" + WhatsApp. Contact form mails go to support@.
 Prices compared 2026-12-31: all 40 extensions of ambitionhost.in/pricings are the same here (register, renew, transfer). The WHMCS cart list (66 extensions) differs from that page in 17 and has 22 more: owner decides which list is right.
-(c) Next step (owner): database backup, pull, `composer install --no-dev`, `migrate --force`, `optimize`; say which TLD price list counts. WHMCS features still not built: database backup command, files of old tickets, ticket replies by mail, saved replies / staff notes, cPanel disk and bandwidth, extra contacts, announcements.
+(c) Next step (owner): database backup, pull, `composer install --no-dev`, `migrate --force`, `optimize`. WHMCS features still not built: database backup command, files of old tickets, ticket replies by mail, saved replies / staff notes, cPanel disk and bandwidth, extra contacts, announcements.
 
 **2026-12-31 (night audit, three rounds).** One developer agent worked, the manager read every change and tested again on MariaDB.
 (a) New: `Support/StaffAccess`, `Middleware/AuthenticateSession`, `OldClientAddressController`, `TransactionIds::once()`, `DomainOperations::{buyOnce,nameserverResult}`, `WhmcsSync::{busy,seen,settleImported}`,

@@ -76,8 +76,9 @@
                 @endif
             </div>
 
-            <dl class="mt-4 grid grid-cols-3 gap-2 border-y border-line-sky py-3 text-xs">
+            <dl class="mt-4 grid grid-cols-2 gap-x-2 gap-y-3 border-y border-line-sky py-3 text-xs">
                 <div class="min-w-0"><dt>Before tax</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$all['net']" :currency="$code" /></dd></div>
+                <div class="min-w-0"><dt>Total refund this month</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$all['refunds']" :currency="$code" /></dd></div>
                 <div class="min-w-0"><dt>Last month</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$before" :currency="$code" /></dd></div>
                 <div class="min-w-0"><dt>Unpaid ({{ $all['unpaid_count'] }})</dt><dd class="price mt-0.5 truncate text-sm font-semibold text-ink"><x-money :amount="$all['unpaid']" :currency="$code" /></dd></div>
             </dl>

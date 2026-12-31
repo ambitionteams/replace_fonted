@@ -112,6 +112,34 @@ class SalesReportTest extends BillingTestCase
         $this->assertStringContainsString('USD,Plan', $csv);
     }
 
+    /** Owner 2026-12-31: a refund never takes a sale out of the report; it is shown as its own total. */
+    public function test_refunds_are_shown_beside_the_sales_and_never_taken_off(): void
+    {
+        $s = $this->service('shared-plus', 'shared');
+        $line = [['kind' => 'new_service', 'service_id' => $s->id, 'amount' => 1000]];
+        $part = $this->invoice('INR', $line, now()->subMinutes(5));
+        $full = $this->invoice('INR', $line, now()->subMinutes(5));
+        $old = $this->invoice('INR', $line, now()->subDays(100));
+        $whmcs = $this->invoice('INR', $line, now()->subMinutes(5));
+        $whmcs->update(['status' => 'refunded', 'legacy_whmcs_invoice_id' => 77]); // refunded in WHMCS: no credit note
+        $admin = $this->staff('administrator');
+        foreach ([[$part, 1], [$part, 9], [$full, 1000], [$old, 50]] as [$invoice, $amount]) {
+            app(\App\Services\Billing\RefundService::class)->issue($invoice, $admin, $amount, 'upi', 'Test');
+        }
+
+        $week = app(SalesReport::class)->sales('7d')['INR'];
+        $this->assertEquals([3000, 2060], [$week['totals']['total'], $week['totals']['refunds']]); // the old sale is not of this week, its refund is
+        $this->assertEquals(0, app(SalesReport::class)->sales('7d')['USD']['totals']['refunds']);
+
+        $this->actingAs($admin)->get(route('admin.reports.sales', ['period' => '7d']))->assertOk()
+            ->assertSeeInOrder(['Total sales', '3,000.00', 'Total refund', '2,060.00']);
+        $dashboard = $this->get(route('admin.dashboard'))->assertOk()->assertSee('Total refund this month');
+        $this->assertEquals(2060, $dashboard->viewData('combined')['INR']['refunds']);
+        $csv = $this->get(route('admin.reports.sales.export', ['period' => '7d']))->streamedContent();
+        $this->assertStringContainsString('Total refund (not taken off the total)', $csv);
+        $this->assertStringContainsString('2060.00', $csv);
+    }
+
     public function test_status_report_and_filtered_service_lists(): void
     {
         $soon = $this->service('shared-plus', 'shared', attrs: ['domain' => 'soon.in', 'next_due_at' => now()->addDays(5)]);

@@ -2,7 +2,9 @@
 
 namespace App\Services\Reports;
 
+use App\Models\CreditNote;
 use App\Models\Domain;
+use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\User;
 use App\Services\Pricing\PricingService;
@@ -13,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  * Plan-wise sales (blueprint §6) and the client/service status report for the admin dashboard and /{admin}/reports/sales.
  * Sales come from paid GST invoices only (invoices.type = tax, the same rule as Invoice::billable(), so a "Pay all"
  * combined payment never counts twice) and are kept per currency: INR, USD and EUR are never added together.
+ * Owner 2026-12-31: a refund is never taken off the sales. A refunded invoice stays a sale in full; what went back is shown
+ * next to it as Total refund (refunds()), in the period the refund was made.
  * Amounts are the taxable value of each invoice line (before GST); promo discounts are reported as their own line.
  * One grouped query per report, portable across SQLite and MySQL.
  */
@@ -29,6 +33,9 @@ class SalesReport
 
     /** Invoice item kinds that are a sale; "discount" is read alongside them. */
     public const KINDS = ['new_service', 'renew_service', 'upgrade_service', 'new_domain', 'renew_domain'];
+
+    /** Invoice statuses that are a sale: paid, also when some or all of it was refunded later. */
+    public const SOLD = ['paid', 'partially_refunded', 'refunded'];
 
     public function __construct(private readonly PricingService $pricing) {}
 
@@ -54,7 +61,7 @@ class SalesReport
             ->leftJoin('services as s', 's.id', '=', 'ii.service_id')
             ->leftJoin('domains as d', 'd.id', '=', 'ii.domain_id')
             ->where('i.type', 'tax')
-            ->where('i.status', 'paid')
+            ->whereIn('i.status', self::SOLD)
             ->where('i.paid_at', '>=', self::since($period))
             ->whereIn('ii.kind', [...self::KINDS, 'discount'])
             ->select('i.currency', 'ii.kind', 's.group as plan_group', 's.plan_slug', 'd.tld')
@@ -102,6 +109,11 @@ class SalesReport
             unset($row);
         }
 
+        $refunds = self::refunds(self::since($period));
+        foreach ($refunds as $code => $sum) {
+            $report[$code] ??= ['rows' => [], 'totals' => $this->blankTotals()];
+        }
+
         foreach ($report as $code => $data) {
             $rows = array_values($data['rows']);
             usort($rows, fn ($a, $b) => [$b['total'], $b['new_units']] <=> [$a['total'], $a['new_units']]);
@@ -110,11 +122,36 @@ class SalesReport
                     $data['totals'][$field] += $row[$field];
                 }
             }
+            $data['totals']['refunds'] = $refunds[$code]['net'] ?? 0.0;
             $data['totals'] = array_map(fn ($v) => is_float($v) ? round($v, 2) : $v, $data['totals']);
             $report[$code] = ['rows' => $rows, 'totals' => $data['totals']];
         }
 
         return $report;
+    }
+
+    /**
+     * Money that went back, per currency: credit notes by the day they were issued, and invoices WHMCS refunded (it sends no
+     * credit note, so in full on the day they were paid).
+     *
+     * @return array<string, array{net: float, total: float, count: int}> currency => before tax, with tax, how many
+     */
+    public static function refunds(CarbonInterface $from, ?CarbonInterface $to = null): array
+    {
+        $between = fn (string $column) => fn ($q) => $q->where($column, '>=', $from)->when($to, fn ($w) => $w->where($column, '<', $to));
+        $sums = 'currency, sum(subtotal) as net, sum(total) as total, count(*) as n';
+        $out = [];
+        foreach ([
+            CreditNote::query()->where($between('issued_at')),
+            Invoice::billable()->where('status', 'refunded')->whereDoesntHave('creditNotes')->where($between('paid_at')),
+        ] as $query) {
+            foreach ($query->toBase()->selectRaw($sums)->groupBy('currency')->get() as $row) {
+                $old = $out[$row->currency] ?? ['net' => 0.0, 'total' => 0.0, 'count' => 0];
+                $out[$row->currency] = ['net' => round($old['net'] + (float) $row->net, 2), 'total' => round($old['total'] + (float) $row->total, 2), 'count' => $old['count'] + (int) $row->n];
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -155,6 +192,9 @@ class SalesReport
             if ($data['totals']['discounts'] != 0) {
                 $out[] = [$code, 'Discount', '', 'Promo codes', '', '', '', '', '', '', self::money($data['totals']['discounts'])];
             }
+            if ($data['totals']['refunds'] != 0) {
+                $out[] = [$code, 'Total refund (not taken off the total)', '', '', '', '', '', '', '', '', self::money($data['totals']['refunds'])];
+            }
             if ($data['rows']) {
                 $t = $data['totals'];
                 $out[] = [$code, 'Total', '', '', $t['new_units'], self::money($t['new_revenue']), $t['renewals'], self::money($t['renewal_revenue']),
@@ -187,7 +227,7 @@ class SalesReport
     private function blankTotals(): array
     {
         return ['new_units' => 0, 'new_revenue' => 0.0, 'renewals' => 0, 'renewal_revenue' => 0.0, 'upgrades' => 0,
-            'upgrade_revenue' => 0.0, 'discounts' => 0.0, 'total' => 0.0];
+            'upgrade_revenue' => 0.0, 'discounts' => 0.0, 'total' => 0.0, 'refunds' => 0.0];
     }
 
     private static function money(float $amount): string
