@@ -37,7 +37,7 @@ class PowerDnsDriver implements DnsDriver
             ]);
         }
 
-        return ['id' => $id, 'nameservers' => $ns];
+        return ['id' => $id, 'nameservers' => $ns, 'existed' => (bool) $existing];
     }
 
     public function deleteZone(string $zoneId, string $zone): void
@@ -106,7 +106,7 @@ class PowerDnsDriver implements DnsDriver
 
                 return (int) $r['priority'].' '.(int) $weight.' '.(int) $port.' '.$host($target);
             })(),
-            'TXT' => str_starts_with(trim($r['content']), '"') ? trim($r['content']) : '"'.str_replace('"', '\"', $r['content']).'"',
+            'TXT' => \App\Services\Dns\RecordRules::quoteTxt(\App\Services\Dns\RecordRules::joinTxt(trim($r['content']))),
             default => trim($r['content']),
         };
     }
@@ -121,7 +121,7 @@ class PowerDnsDriver implements DnsDriver
             $content = rtrim($content, '.');
         }
         if ($type === 'TXT') {
-            $content = stripcslashes(trim($content, '"'));
+            $content = \App\Services\Dns\RecordRules::joinTxt(trim($content));
         }
 
         return ['type' => $type, 'name' => $name, 'content' => $content, 'ttl' => $ttl, 'priority' => $priority === null ? null : (int) $priority, 'proxied' => false, 'remote_id' => null];
@@ -147,7 +147,7 @@ class PowerDnsDriver implements DnsDriver
         try {
             $response = Http::withHeaders(['X-API-Key' => $this->provider->credentials])->acceptJson()->asJson()->timeout(20)->{$method}($url, $data);
         } catch (\Throwable $e) {
-            throw new DnsException('Could not reach PowerDNS: '.$e->getMessage());
+            throw new DnsException('Could not reach PowerDNS: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             throw new DnsException('PowerDNS: '.($response->json('error') ?? 'HTTP '.$response->status()));

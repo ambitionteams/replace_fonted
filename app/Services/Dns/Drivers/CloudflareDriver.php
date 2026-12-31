@@ -31,7 +31,7 @@ class CloudflareDriver implements DnsDriver
             'account' => $this->provider->account_id ? ['id' => $this->provider->account_id] : null,
         ]))['result'];
 
-        return ['id' => (string) $result['id'], 'nameservers' => array_values($result['name_servers'] ?? [])];
+        return ['id' => (string) $result['id'], 'nameservers' => array_values($result['name_servers'] ?? []), 'existed' => $found !== null];
     }
 
     public function deleteZone(string $zoneId, string $zone): void
@@ -55,7 +55,8 @@ class CloudflareDriver implements DnsDriver
     public function push(string $zoneId, string $zone, array $records): array
     {
         $remote = collect($this->remote($zoneId))
-            ->reject(fn ($r) => $r['type'] === 'SOA' || ($r['type'] === 'NS' && $r['name'] === $zone))
+            // Types we do not manage here (HTTPS, SVCB...) are not ours to delete.
+            ->reject(fn ($r) => ! in_array($r['type'], \App\Models\DnsRecord::TYPES, true) || ($r['type'] === 'NS' && $r['name'] === $zone))
             ->keyBy('id');
         $ids = [];
         $kept = [];
@@ -173,7 +174,7 @@ class CloudflareDriver implements DnsDriver
         try {
             $response = $this->http()->{$method}(self::API.$path, $data);
         } catch (\Throwable $e) {
-            throw new DnsException('Could not reach Cloudflare: '.$e->getMessage());
+            throw new DnsException('Could not reach Cloudflare: '.\App\Support\ErrorText::of($e));
         }
         $body = (array) $response->json();
         if (! $response->successful() || ! ($body['success'] ?? false)) {

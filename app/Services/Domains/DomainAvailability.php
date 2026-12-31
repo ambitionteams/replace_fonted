@@ -49,6 +49,9 @@ class DomainAvailability
     /** Splits "example.co.in" into ['example', 'co.in'] using the TLDs we sell (longest match). */
     public function split(string $domain): ?array
     {
+        if ($this->pricing->tld($domain)) {
+            return null; // "co.in" is an extension itself, not a name under .in
+        }
         $parts = explode('.', $domain);
         for ($i = 1; $i < count($parts); $i++) {
             $tld = implode('.', array_slice($parts, $i));
@@ -134,7 +137,7 @@ class DomainAvailability
                 $results[$domain] = $answers === null ? $rdap[$i] : $this->status($answers[$domain] ?? null);
             }
         } catch (Throwable $e) {
-            $error = $e->getMessage();
+            $error = \App\Support\ErrorText::of($e);
         }
 
         return ['source' => $this->settings->label(), 'results' => $results, 'error' => $error, 'ms' => (int) round((microtime(true) - $started) * 1000)];
@@ -156,7 +159,7 @@ class DomainAvailability
         try {
             $answers = $checker->checkAvailability(array_values($domains));
         } catch (Throwable $e) {
-            Log::warning('Domain search API failed, using '.($this->settings->fallback() ? 'RDAP' : 'no answer').': '.$e->getMessage());
+            Log::warning('Domain search API failed, using '.($this->settings->fallback() ? 'RDAP' : 'no answer').': '.\App\Support\ErrorText::of($e));
         }
 
         $out = [];

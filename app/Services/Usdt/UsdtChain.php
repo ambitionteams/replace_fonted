@@ -51,7 +51,7 @@ class UsdtChain
                 $network === 'trc20' ? $this->tron($address, now()->subHour()) : $this->bsc($address, 100, false);
                 $done[] = "{$name}: connected";
             } catch (Throwable $e) {
-                return ['ok' => false, 'message' => "{$name}: the public chain did not answer (".mb_substr($e->getMessage(), 0, 160).').'];
+                return ['ok' => false, 'message' => "{$name}: the public chain did not answer (".mb_substr(\App\Support\ErrorText::of($e), 0, 160).').'];
             }
         }
 
@@ -174,7 +174,7 @@ class UsdtChain
                 }
                 $error = null;
             } catch (Throwable $e) {
-                $error = $e->getMessage();
+                $error = \App\Support\ErrorText::of($e);
             }
         }
         if ($error !== null) {

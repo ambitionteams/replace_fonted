@@ -51,7 +51,7 @@
                                     <span class="font-semibold">{{ $themes[$activeTheme] ?? $activeTheme }}</span>
                                     <a href="{{ route('admin.themes') }}" class="font-semibold text-cobalt hover:underline">Change in Themes</a>
                                 </p>
-                                <p class="text-sm">Preview, activate or upload themes in the theme gallery; billing and APIs are unaffected.</p>
+                                <p class="text-sm">Preview or activate themes in the theme gallery; billing and APIs are unaffected.</p>
                             </div>
                         @else
                             <x-form.field :name="$key" :id="'s-'.$key" :label="$label" :type="$type" :value="$values[$key]" :required="$key === 'brand_name'" />

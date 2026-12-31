@@ -40,6 +40,16 @@ class EmailOrderAlerts
         ], $service);
     }
 
+    /** Any product: a paid upgrade / downgrade that no panel of ours carries out. */
+    public function planByHand(Service $service): void
+    {
+        $this->send('Change a plan by hand: '.$this->title($service), [
+            'Client: '.$this->client($service),
+            'New plan: '.$service->name().($service->domain ? ' · '.$service->domain : ''),
+            'The client paid for the change. This service is not on a panel that changes it by itself: change it on the server or at the provider, then save its Product details once.',
+        ], $service, tag: 'Plan');
+    }
+
     public function activated(Service $service, ?string $note = null): void
     {
         $lines = [
@@ -65,7 +75,7 @@ class EmailOrderAlerts
     }
 
     /** @param list<string> $lines */
-    private function send(string $headline, array $lines, Service $service, bool $mail = true): void
+    private function send(string $headline, array $lines, Service $service, bool $mail = true, string $tag = 'Email'): void
     {
         $link = null;
         try {
@@ -86,7 +96,7 @@ class EmailOrderAlerts
         try {
             $to = array_values(array_unique(array_filter([...$this->settings->salesEmails(), (string) config('ambition.contact.support_email')])));
             if ($to) {
-                Mail::to($to)->queue(new StaffAlert('[Email] '.$headline, $lines, $link));
+                Mail::to($to)->queue(new StaffAlert('['.$tag.'] '.$headline, $lines, $link));
             }
         } catch (Throwable $e) {
             report($e);

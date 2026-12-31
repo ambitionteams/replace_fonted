@@ -137,12 +137,14 @@ class ExpiryReminders
         [$query, $column, $legacy] = $type === 'domain'
             ? [Domain::query()->whereIn('status', ['active', 'expired'])->withoutPendingRenewal(), 'expires_at', 'legacy_whmcs_domain_id']
             : [Service::query()->where(fn (Builder $q) => $q->where('status', 'active')
-                ->orWhere(fn ($w) => $w->where('status', 'suspended')->where('suspension_reason', Provisioner::OVERDUE_REASON))), 'next_due_at', 'legacy_whmcs_service_id'];
+                ->orWhere(fn ($w) => $w->where('status', 'suspended')->whereNotNull('suspension_reason'))), 'next_due_at', 'legacy_whmcs_service_id'];
 
         $from = self::today()->addDays(min(0, min($stages)) - (int) config('billing.expiry_catch_up_days'));
         $to = self::today()->addDays(max(0, max($stages)));
         $items = $query->with('user')->when(! $whmcs, fn ($q) => $q->whereNull($legacy))
-            ->whereDate($column, '>=', $from)->whereDate($column, '<=', $to)->orderBy($column)->get();
+            ->whereDate($column, '>=', $from)->whereDate($column, '<=', $to)->orderBy($column)->get()
+            // A suspended service only when it is suspended for not paying: paying lifts that, never an abuse case.
+            ->reject(fn ($item) => $item instanceof Service && $item->status === 'suspended' && ! Provisioner::meansUnpaid((string) $item->suspension_reason));
         // A date moved by a few days (registrar sync, WHMCS) is still the same expiry: ten days either way count as sent.
         $sent = ExpiryReminder::where('item_type', $type)
             ->whereDate('expires_on', '>=', $from->copy()->subDays(10))->whereDate('expires_on', '<=', $to->copy()->addDays(10))

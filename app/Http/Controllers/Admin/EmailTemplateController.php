@@ -113,7 +113,12 @@ class EmailTemplateController extends Controller
             'plan_name' => 'VPS KVM 4',
             'service_domain' => 'node1.example.com',
             'ip_address' => '203.0.113.10',
+            'domain' => 'example.com',
+            'service' => 'Premium Hosting (example.com)',
+            'expiry_date' => now()->addDays(7)->format('j M Y'),
+            'when' => 'in 7 days',
             'support_email' => (string) config('ambition.contact.support_email'),
+            'sales_email' => (string) config('ambition.contact.sales_email'),
         ];
     }
 }

@@ -63,7 +63,7 @@ class WhmcsImporter
     public const DOMAIN_STATUSES = ['active', 'pending', 'pending registration', 'pending transfer', 'grace', 'redemption'];
 
     /** Raised when rows already imported must be read again: the next live sync after the update then reads everything once. */
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     /** Count keys shown in every report, in this order. */
     public const COUNT_KEYS = ['created', 'updated', 'skipped', 'errors'];
@@ -77,6 +77,9 @@ class WhmcsImporter
 
     /** @var array<int, string> WHMCS currency id => our code */
     private array $currencies = [];
+
+    /** @var array<int, ?string> WHMCS client id => currency, for clients merged into another account */
+    private array $mergedCurrency = [];
 
     /** @var callable|null fn(string $step, int $done, int $total) */
     private $progress = null;
@@ -325,18 +328,17 @@ class WhmcsImporter
 
             DB::transaction(function () use ($rows, $ownerPasswords, $hasTaxId, $hasCredit, $wallet, &$floor) {
                 $byLegacy = User::whereIn('legacy_whmcs_client_id', $rows->pluck('id'))->get()->keyBy('legacy_whmcs_client_id');
-                $byEmail = User::whereIn('email', $rows->map(fn ($r) => strtolower(trim((string) $r->email))))->get()->keyBy('email');
 
                 foreach ($rows as $row) {
-                    $this->attempt('clients', "Client {$row->id}", function () use ($row, $byLegacy, $byEmail, $ownerPasswords, $hasTaxId, $hasCredit, $wallet, &$floor) {
+                    $this->attempt('clients', "Client {$row->id}", function () use ($row, $byLegacy, $ownerPasswords, $hasTaxId, $hasCredit, $wallet, &$floor) {
                         $email = strtolower(trim((string) $row->email));
                         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                             return $this->skip('clients', "Client {$row->id}: invalid email \"{$email}\".");
                         }
                         $user = $byLegacy[$row->id] ?? null;
-                        // Not in the batch lookup: an account created earlier in this same batch (WHMCS has the same email twice,
-                        // sometimes in another letter case) or one the database collation matches. Checked here so it is skipped, not an error.
-                        if (! $user && ($existing = $byEmail[$email] ?? User::where('email', $email)->first())) {
+                        // Asked now, not for the whole batch at once: an account created earlier in this same batch may have this email (WHMCS
+                        // has it twice, sometimes in another letter case), or one that had it may just have taken another.
+                        if (! $user && ($existing = User::where('email', $email)->first())) {
                             if ($existing->legacy_whmcs_client_id) {
                                 // Same inbox as another WHMCS client (often only the letter case differs): merge into that account,
                                 // so this client's services, domains, invoices and tickets are not lost.
@@ -346,12 +348,19 @@ class WhmcsImporter
                                     $this->note('info', "Client {$row->id} (".trim((string) $row->email).") has the same email as WHMCS client {$existing->legacy_whmcs_client_id}: merged into that account (Client #{$existing->client_number}).");
                                 }
 
+                                if ($hasCredit) {
+                                    $this->walletCredit($wallet, $existing, (float) $row->credit, (int) $row->id, $this->currencies[(int) $row->currency] ?? null);
+                                }
+
                                 return $this->count('clients', 'merged');
                             }
                             $user = $existing; // an account created here before the import: link it
                             $this->note('info', "Client {$row->id}: linked to the existing account {$email}.");
                         }
                         $isNew = ! $user;
+                        // Someone signed up here with this email and never confirmed it: it may not be the client, so the account
+                        // takes the WHMCS password like a new one before the client's services appear in it.
+                        $unconfirmed = $user && ! $user->legacy_whmcs_client_id && ! $user->email_verified_at && ! $user->isStaff();
                         $user ??= new User;
 
                         // The WHMCS client id stays the client number. Someone else holding it (an account made here
@@ -366,10 +375,10 @@ class WhmcsImporter
                         $taxId = $hasTaxId ? strtoupper(preg_replace('/\s/', '', (string) $row->tax_id)) : '';
                         $gstin = preg_match('/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', $taxId) && Gstin::checksumOk($taxId) ? $taxId : null;
                         $legacyPassword = $ownerPasswords[$row->id] ?? $row->password ?? null;
-                        $company = Str::limit(trim((string) $row->companyname), 120, '') ?: null;
+                        $company = Str::limit($this->text($row->companyname), 120, '') ?: null;
 
                         $user->forceFill([
-                            'name' => Str::limit(trim("{$row->firstname} {$row->lastname}") ?: ($company ?: Str::before($email, '@')), 120, ''),
+                            'name' => Str::limit($this->text("{$row->firstname} {$row->lastname}") ?: ($company ?: Str::before($email, '@')), 120, ''),
                             'email' => $email,
                             'company' => $company,
                             'account_type' => $company || $gstin ? 'business' : 'personal',
@@ -377,10 +386,10 @@ class WhmcsImporter
                             // A VAT / tax number from outside India (an invalid "GSTIN" from India is dropped).
                             'tax_id' => ! $gstin && $country !== 'IN' && $taxId !== '' ? Str::limit($taxId, 40, '') : null,
                             'phone' => Str::limit(preg_replace('/[^\d+]/', '', (string) $row->phonenumber), 20, '') ?: null,
-                            'address_line1' => Str::limit((string) $row->address1, 160, '') ?: null,
-                            'address_line2' => Str::limit((string) $row->address2, 160, '') ?: null,
-                            'city' => Str::limit((string) $row->city, 80, '') ?: null,
-                            'state' => $country === 'IN' ? $this->stateCode((string) $row->state) : (Str::limit((string) $row->state, 80, '') ?: null),
+                            'address_line1' => Str::limit($this->text($row->address1), 160, '') ?: null,
+                            'address_line2' => Str::limit($this->text($row->address2), 160, '') ?: null,
+                            'city' => Str::limit($this->text($row->city), 80, '') ?: null,
+                            'state' => $country === 'IN' ? $this->stateCode($this->text($row->state)) : (Str::limit($this->text($row->state), 80, '') ?: null),
                             'postcode' => Str::limit((string) $row->postcode, 12, '') ?: null,
                             'country' => $country,
                             'currency' => $this->currencies[(int) $row->currency] ?? null,
@@ -388,6 +397,13 @@ class WhmcsImporter
                             'legacy_whmcs_client_id' => $row->id,
                             'client_number' => $row->id,
                         ]);
+                        if ($user->isStaff()) {
+                            $user->status = $user->getOriginal('status'); // a closed client record never locks a staff member out
+                        }
+                        if ($unconfirmed) {
+                            $user->forceFill(['password' => $this->unusablePassword(), 'legacy_password' => $legacyPassword ?: null,
+                                'remember_token' => null, 'email_verified_at' => now()]);
+                        }
                         if ($isNew) {
                             $user->forceFill([
                                 'password' => $this->unusablePassword(),
@@ -419,12 +435,17 @@ class WhmcsImporter
     }
 
     /** WHMCS credit balance -> one "imported" wallet line (a re-run writes only a change). */
-    private function walletCredit(WalletService $wallet, User $user, float $credit, int $clientId): void
+    private function walletCredit(WalletService $wallet, User $user, float $credit, int $clientId, ?string $merged = null): void
     {
         $reference = "WHMCS-CREDIT-{$clientId}";
         $currency = $user->wallet_currency ?: ($user->currency ?? $this->tax->currencyFor($user->country));
         $first = ! \App\Models\WalletTransaction::where('reference', $reference)->where('source', 'imported')->exists();
         if ($first && $credit <= 0) {
+            return;
+        }
+        if ($merged !== null && $merged !== $currency) { // one currency per wallet
+            $this->note('warn', "Client {$clientId}: wallet credit {$credit} {$merged} not added, because the account it was merged into has a {$currency} wallet. Add it by hand.");
+
             return;
         }
         try {
@@ -552,7 +573,7 @@ class WhmcsImporter
                                 'active' => 'active', 'suspended' => 'suspended', 'pending' => 'pending',
                                 'terminated', 'completed' => 'terminated', default => 'cancelled', // Cancelled, Fraud
                             },
-                            'currency' => $user->currency ?? $this->tax->currencyFor($user->country),
+                            'currency' => $this->currencyOf((int) $row->userid, $user),
                             'recurring_amount' => $recurring ? $amount : 0,
                             'first_payment_amount' => $hasFirst ? round((float) $row->firstpaymentamount, 2) : $amount,
                             'activated_at' => $this->date($row->regdate),
@@ -647,13 +668,14 @@ class WhmcsImporter
                                 'pending', 'pending registration' => 'pending',
                                 'grace', 'redemption', 'expired' => 'expired', default => 'cancelled',
                             },
-                            'currency' => $user->currency ?? $this->tax->currencyFor($user->country),
+                            'currency' => $this->currencyOf((int) $row->userid, $user),
                             'recurring_amount' => round((float) $row->recurringamount / $years, 2), // per year here
                             'first_payment_amount' => $hasFirst ? round((float) $row->firstpaymentamount, 2) : round((float) $row->recurringamount, 2),
                             'auto_renew' => ! (bool) $row->donotrenew,
                             'registered_at' => $this->date($row->registrationdate),
                             'expires_at' => $this->date($row->expirydate) ?? $this->date($row->nextduedate),
-                            'registrar_id' => $registrarId,
+                            // Domain mapping here knows the exact account; WHMCS only the registrar's name.
+                            'registrar_id' => $domain->mapped_at ? $domain->registrar_id : ($registrarId ?? $domain->registrar_id),
                             'order_id' => $orders[$row->orderid ?? 0] ?? $domain->order_id,
                             'legacy_whmcs_domain_id' => $row->id,
                         ]);
@@ -755,11 +777,29 @@ class WhmcsImporter
                                 'legacy_whmcs_item_id' => $line->id,
                             ])->save();
                         }
+                        // Lines taken off the invoice in WHMCS (or moved by "Merge") must not be renewed or bought here.
+                        if ($lines = ($items[$row->id] ?? collect())->pluck('id')->all()) {
+                            InvoiceItem::where('invoice_id', $invoice->id)->whereNotNull('legacy_whmcs_item_id')->whereNotIn('legacy_whmcs_item_id', $lines)->delete();
+                        }
                     });
                 }
             });
             $this->tick('invoices', $done += $rows->count(), $total);
         });
+        $this->cancelInvoicesGoneInWhmcs();
+    }
+
+    /** An unpaid invoice that was merged into another or deleted in WHMCS is no longer owed: without this it would be asked twice. */
+    private function cancelInvoicesGoneInWhmcs(): void
+    {
+        Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', 'unpaid')->whereDoesntHave('payments', fn ($q) => $q->where('status', 'captured')->where('gateway', '!=', 'whmcs'))
+            ->select(['id', 'legacy_whmcs_invoice_id'])->chunkById(500, function (Collection $ours) {
+                $there = $this->source()->table('tblinvoices')->whereIn('id', $ours->pluck('legacy_whmcs_invoice_id'))->pluck('id')->flip();
+                foreach ($ours->reject(fn ($i) => $there->has($i->legacy_whmcs_invoice_id)) as $gone) {
+                    $gone->forceFill(['status' => 'cancelled'])->save();
+                    $this->note('info', "Invoice {$gone->legacy_whmcs_invoice_id}: no longer in WHMCS (merged or deleted there), cancelled here.");
+                }
+            });
     }
 
     /**
@@ -811,7 +851,7 @@ class WhmcsImporter
                         $order->forceFill([
                             'user_id' => $user->id,
                             'number' => $number,
-                            'currency' => $invoice?->currency ?? $user->currency ?? $this->tax->currencyFor($user->country ?: 'IN'),
+                            'currency' => $invoice?->currency ?? $this->currencyOf((int) $row->userid, $user),
                             'status' => $status,
                             'total' => round((float) $row->amount, 2),
                             'ip_address' => filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null,
@@ -889,6 +929,33 @@ class WhmcsImporter
             });
             $this->tick('payments', $done += $rows->count(), $total);
         });
+        $this->partPaymentsGivenBack();
+    }
+
+    /** A part payment that WHMCS gave back is owed again: on an open invoice only what WHMCS kept counts. */
+    private function partPaymentsGivenBack(): void
+    {
+        if (! $this->source()->getSchemaBuilder()->hasColumn('tblaccounts', 'amountout')) {
+            return;
+        }
+        Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', 'unpaid')->whereHas('payments', fn ($q) => $q->where('gateway', 'whmcs'))
+            ->select(['id', 'legacy_whmcs_invoice_id'])->chunkById(500, function (Collection $open) {
+                $lines = $this->source()->table('tblaccounts')->whereIn('invoiceid', $open->pluck('legacy_whmcs_invoice_id'))->orderByDesc('id')
+                    ->get(['id', 'invoiceid', 'amountin', 'amountout'])->groupBy('invoiceid');
+                foreach ($lines as $rows) {
+                    $back = round((float) $rows->sum('amountout'), 2);
+                    if ($back <= 0) {
+                        continue;
+                    }
+                    foreach ($rows->where('amountin', '>', 0) as $row) {
+                        $in = round((float) $row->amountin, 2);
+                        $taken = min($in, $back);
+                        $back = round($back - $taken, 2);
+                        Payment::where('gateway_payment_id', "whmcs-{$row->id}")->update($taken >= $in
+                            ? ['amount' => $in, 'status' => 'refunded'] : ['amount' => round($in - $taken, 2), 'status' => 'captured']);
+                    }
+                }
+            });
     }
 
     private function tickets(int $chunk): void
@@ -929,7 +996,7 @@ class WhmcsImporter
     {
         $guestEmail = strtolower(trim((string) ($row->email ?? '')));
         $user = $users[$row->userid] ?? ($guestEmail !== '' ? ($byEmail[$guestEmail] ?? null) : null);
-        $guestName = trim((string) ($row->name ?? '')) ?: ($guestEmail ?: 'Guest');
+        $guestName = $this->text($row->name ?? '') ?: ($guestEmail ?: 'Guest');
         $senderName = $user?->name ?? $guestName;
         $senderEmail = $user?->email ?? $guestEmail;
         $ticket = $existing[$row->id] ?? new Ticket;
@@ -1008,7 +1075,7 @@ class WhmcsImporter
             'user_id' => $user->id,
             'number' => $number,
             'status' => $status,
-            'currency' => $user->currency ?? $this->tax->currencyFor($country),
+            'currency' => $this->currencyOf((int) $row->userid, $user),
             'tax_type' => $type,
             'tax_rate' => round($rate, 2),
             'subtotal' => round((float) $row->subtotal, 2),
@@ -1031,7 +1098,7 @@ class WhmcsImporter
     {
         $message = new TicketMessage([
             'ticket_id' => $ticket->id, 'user_id' => $author?->id, 'is_staff' => $staff,
-            'author_name' => Str::limit($name, 120, '') ?: 'Support',
+            'author_name' => Str::limit($this->text($name), 120, '') ?: 'Support',
             'body' => trim(html_entity_decode(strip_tags(str_ireplace(['<br>', '<br/>', '<br />', '</p>'], "\n", $body)))) ?: '(empty message)',
         ]);
         $message->forceFill(['legacy_whmcs_reply_id' => $legacyId, 'created_at' => $this->date($date) ?? now()])->save();
@@ -1117,6 +1184,26 @@ class WhmcsImporter
         }
 
         return $users;
+    }
+
+    /** The currency a WHMCS client is billed in; one merged into another account keeps its own. */
+    private function currencyOf(int $clientId, User $user): string
+    {
+        $own = $user->currency ?? $this->tax->currencyFor($user->country ?: 'IN');
+        if ((int) $user->legacy_whmcs_client_id === $clientId) {
+            return $own;
+        }
+        if (! array_key_exists($clientId, $this->mergedCurrency)) {
+            $this->mergedCurrency[$clientId] = $this->currencies[(int) $this->source()->table('tblclients')->where('id', $clientId)->value('currency')] ?? null;
+        }
+
+        return $this->mergedCurrency[$clientId] ?? $own;
+    }
+
+    /** WHMCS stores text with HTML entities ("Shah &amp; Sons"). */
+    private function text(mixed $value): string
+    {
+        return trim(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5));
     }
 
     /** Indian state name (or code) from WHMCS -> GST state code. */

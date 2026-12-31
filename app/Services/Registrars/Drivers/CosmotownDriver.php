@@ -107,7 +107,7 @@ class CosmotownDriver implements RegistrarDriver
             $http = Http::withToken((string) $this->registrar->credential('api_key'))->acceptJson()->timeout(60)->connectTimeout(10);
             $response = $method === 'GET' ? $http->get($url) : $http->asJson()->post($url, $body);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Cosmotown: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Cosmotown: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful() || data_get($response->json(), 'success') === false) {
             throw new RegistrarException("Cosmotown {$action} failed: ".(data_get($response->json(), 'message') ?: data_get($response->json(), 'error') ?: "HTTP {$response->status()}"));

@@ -12,6 +12,7 @@ use App\Services\Orders\OrderGate;
 use App\Services\Provisioning\ProvisioningException;
 use App\Services\Provisioning\Provisioner;
 use App\Support\Audit;
+use App\Support\PasswordRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -33,7 +34,8 @@ class ServiceDetailsController extends Controller
             'server_id' => ['nullable', 'integer', Rule::exists('servers', 'id')],
             'domain' => ['nullable', 'string', 'max:253', 'regex:/^[A-Za-z0-9.-]+$/'],
             'username' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/'],
-            'password' => ['nullable', 'string', 'min:6', 'max:128'],
+            // A password that goes to the server follows the one rule for new passwords; one that is only noted here may be older.
+            'password' => ['nullable', 'string', 'max:128', $request->boolean('push_password') ? PasswordRules::account() : 'min:6'],
             'ip_address' => ['nullable', 'ip'],
             'status' => ['required', Rule::in(array_keys(self::STATUSES))],
             'push_package' => ['boolean'],
@@ -84,6 +86,9 @@ class ServiceDetailsController extends Controller
         $passwordChanged = filled($data['password'] ?? null);
         if ($passwordChanged) {
             $service->password = $data['password'];
+        }
+        if (str_contains((string) $service->provisioning_error, Provisioner::PLAN_BY_HAND)) {
+            $service->provisioning_error = null;
         }
         $service->save();
         $invoices->offer($service, $before['domain'], $oldName);

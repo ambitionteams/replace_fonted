@@ -1,5 +1,5 @@
 @extends('layouts.app', [
-    'title' => 'Fast Web, Cloud & AI Hosting in India',
+    'title' => 'Fast Web, Cloud & VPS Hosting in India',
     'description' => 'LiteSpeed NVMe Gen4 hosting from an Indian data center with Imunify360 security, free SSL, free migration, UPI payments and simple invoices.',
 ])
 
@@ -123,7 +123,7 @@
                     ['Server location', 'map-pin', 'India', ['Also', 'USA, Canada, Europe and Singapore'], 'var(--color-rose)'],
                     ['Account isolation', 'boxes', 'CloudLinux limits per account', ['Others', 'One busy site slows all'], 'var(--color-violet)'],
                     ['Malware protection', 'shield-check', 'Imunify360, real-time scanning', ['Others', 'Paid add-on'], 'var(--color-emerald-strong)'],
-                    ['Backups', 'archive-restore', 'JetBackup, self-service restore', ['Also', 'Weekly backups'], 'var(--color-cyan)'],
+                    ['Backups', 'archive-restore', 'JetBackup, self-service restore', ['Also', 'Daily, kept for 7 days'], 'var(--color-cyan)'],
                     ['Payments', 'badge-indian-rupee', 'UPI, RuPay, net banking', ['Also', 'International cards'], 'var(--color-indigo)'],
                     ['Support', 'headset', 'Engineers in India, Hindi and English', ['Others', 'Outsourced chat'], 'var(--color-cobalt-hover)'],
                 ] as [$row, $icon, $us, [$label, $them], $colour])
@@ -158,7 +158,7 @@
 <section class="bg-paper py-16 md:py-20" aria-labelledby="home-faq-title">
     <div class="mx-auto grid max-w-7xl gap-10 px-4 lg:grid-cols-[1fr_1.6fr] lg:gap-14 [&>*]:min-w-0">
         <div class="lg:sticky lg:top-28 lg:self-start">
-            <x-section-heading id="home-faq-title" title="Questions before you switch?" intro="Can't find your answer here? Our team replies within a few hours." />
+            <x-section-heading id="home-faq-title" title="Questions before you switch?" intro="Can't find your answer here? Our team replies within 30 minutes during business hours." />
             <div class="mt-6 flex flex-wrap gap-3">
                 <x-ui.button :href="route('contact')" variant="outline" icon="message-circle">Contact us</x-ui.button>
                 <x-ui.button :href="route('sales')" variant="secondary" icon="phone">Talk to sales</x-ui.button>

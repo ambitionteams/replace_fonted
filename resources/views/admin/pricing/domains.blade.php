@@ -2,6 +2,8 @@
 
 @php
     $fmt = fn ($v) => $v === null ? '' : rtrim(rtrim(number_format((float) $v, 2, '.', ''), '0'), '.');
+    // After a refused save the page shows what was typed, not what is stored.
+    $typed = is_array(old('tlds'));
     $defaultCurrency = $currencies->firstWhere('is_default', true)?->code ?? 'INR';
 @endphp
 
@@ -9,6 +11,12 @@
 <x-ui.page-header icon="globe" tone="rose" title="Domain pricing" :breadcrumb="[['Products & pricing', route('admin.pricing')], ['Domain pricing']]" description="Register, renew and transfer prices for every extension, and the exchange rates used where a price is left empty." />
 
 @include('admin.pricing.nav')
+
+@if ($errors->any())
+    <x-ui.alert variant="destructive" title="Nothing was saved. Please correct this and save again:" class="mb-6">
+        <ul class="list-disc pl-5">@foreach (array_slice(array_unique($errors->all()), 0, 12) as $message)<li>{{ $message }}</li>@endforeach</ul>
+    </x-ui.alert>
+@endif
 
 <form method="POST" action="{{ route('admin.pricing.tlds') }}" id="tlds" class="card scroll-mt-32 overflow-hidden" novalidate>
     @csrf
@@ -37,8 +45,8 @@
                 @foreach ($tlds as $tld)
                     <tr>
                         <th scope="row" class="sticky left-0 z-[5] bg-paper text-sm font-semibold text-ink">.{{ $tld->tld }}</th>
-                        <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_active]" value="1" class="ui-checkbox" @checked($tld->is_active) aria-label=".{{ $tld->tld }} active"></td>
-                        <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_featured]" value="1" class="ui-checkbox" @checked($tld->is_featured) aria-label=".{{ $tld->tld }} featured"></td>
+                        <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_active]" value="1" class="ui-checkbox" @checked($typed ? old("tlds.{$tld->id}.is_active") : $tld->is_active) aria-label=".{{ $tld->tld }} active"></td>
+                        <td><input type="checkbox" name="tlds[{{ $tld->id }}][is_featured]" value="1" class="ui-checkbox" @checked($typed ? old("tlds.{$tld->id}.is_featured") : $tld->is_featured) aria-label=".{{ $tld->tld }} featured"></td>
                         <td>
                             @php $sold = old("tlds.{$tld->id}.years", $tld->saleYears()); @endphp
                             <fieldset class="flex gap-1" data-sale-years>
@@ -58,11 +66,16 @@
                             <td>
                                 <div class="flex gap-1.5">
                                     @foreach (['register', 'renew', 'transfer'] as $action)
-                                        @php $main = "tld-{$tld->id}-{$defaultCurrency}-{$action}"; @endphp
+                                        @php
+                                            $main = "tld-{$tld->id}-{$defaultCurrency}-{$action}";
+                                            $key = "tlds.{$tld->id}.prices.{$currency->code}.{$action}";
+                                            $shown = $typed ? old($key) : ($row ? $fmt($row->{$action}) : '');
+                                            $wrong = $errors->has($key);
+                                        @endphp
                                         @if ($currency->is_default)
-                                            <input id="{{ $main }}" name="{{ $n }}[{{ $action }}]" value="{{ $row ? $fmt($row->{$action}) : '' }}" inputmode="decimal" @if ($action !== 'register') placeholder="same" @endif class="h-8 w-20 rounded-md border border-input bg-paper px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-ink-soft/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label=".{{ $tld->tld }} {{ $currency->code }} {{ $action }}">
+                                            <input id="{{ $main }}" name="{{ $n }}[{{ $action }}]" value="{{ $shown }}" @if ($wrong) aria-invalid="true" style="border-color: var(--color-danger)" @endif inputmode="decimal" @if ($action !== 'register') placeholder="same" @endif class="h-8 w-20 rounded-md border border-input bg-paper px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:text-ink-soft/60 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label=".{{ $tld->tld }} {{ $currency->code }} {{ $action }}">
                                         @else
-                                            <input name="{{ $n }}[{{ $action }}]" value="{{ $row ? $fmt($row->{$action}) : '' }}" inputmode="decimal" data-auto-from="{{ $main }}" @if ($action !== 'register') data-auto-fallback="tld-{{ $tld->id }}-{{ $defaultCurrency }}-register" @endif data-rate="{{ (float) $currency->exchange_rate }}" class="h-8 w-20 rounded-md border border-input bg-ice/70 px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:italic placeholder:text-ink-soft focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label=".{{ $tld->tld }} {{ $currency->code }} {{ $action }} (empty = converted from {{ $defaultCurrency }})">
+                                            <input name="{{ $n }}[{{ $action }}]" value="{{ $shown }}" @if ($wrong) aria-invalid="true" style="border-color: var(--color-danger)" @endif inputmode="decimal" data-auto-from="{{ $main }}" @if ($action !== 'register') data-auto-fallback="tld-{{ $tld->id }}-{{ $defaultCurrency }}-register" @endif data-rate="{{ (float) $currency->exchange_rate }}" class="h-8 w-20 rounded-md border border-input bg-ice/70 px-2 text-right text-sm tabular-nums text-ink shadow-xs outline-none transition-[color,box-shadow,border-color] placeholder:italic placeholder:text-ink-soft focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25" aria-label=".{{ $tld->tld }} {{ $currency->code }} {{ $action }} (empty = converted from {{ $defaultCurrency }})">
                                         @endif
                                     @endforeach
                                 </div>

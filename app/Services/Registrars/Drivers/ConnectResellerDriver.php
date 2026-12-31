@@ -253,7 +253,7 @@ class ConnectResellerDriver implements ChecksAvailability, ManagesDns, Registrar
             $response = Http::timeout(60)->connectTimeout(10)->acceptJson()
                 ->get(self::BASE.$endpoint, ['APIKey' => $this->registrar->credential('api_key')] + $params);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach ConnectReseller: '.$e->getMessage());
+            throw new RegistrarException('Could not reach ConnectReseller: '.\App\Support\ErrorText::of($e));
         }
         $json = $response->json();
         $status = (int) data_get($json, 'responseMsg.statusCode', $response->status());

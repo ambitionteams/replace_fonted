@@ -29,8 +29,8 @@
     <x-ui.card title="Limits" description="How often and when it can be used.">
         <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
             <x-form.field name="max_uses" label="Total uses allowed (optional)" type="number" min="1" :value="$coupon->max_uses" :hint="$coupon->exists ? 'Used '.$coupon->used_count.' times so far.' : 'Leave empty for unlimited.'" />
-            <x-form.field name="starts_at" label="Starts (optional)" type="date" :value="$coupon->starts_at?->format('Y-m-d')" />
-            <x-form.field name="expires_at" label="Expires (optional)" type="date" :value="$coupon->expires_at?->format('Y-m-d')" />
+            <x-form.field name="starts_at" label="Starts (optional)" type="date" :value="$coupon->starts_at?->timezone('Asia/Kolkata')->format('Y-m-d')" />
+            <x-form.field name="expires_at" label="Expires (optional)" type="date" :value="$coupon->expires_at?->timezone('Asia/Kolkata')->format('Y-m-d')" />
         </div>
         <div class="mt-6 grid gap-4 border-t border-line-sky pt-5 sm:grid-cols-2">
             <x-ui.switch name="once_per_client" value="1" id="f-once" label="Once per client" description="A client can use the code on one order only." :checked="old('once_per_client', $coupon->once_per_client)" />

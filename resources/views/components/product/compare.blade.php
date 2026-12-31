@@ -32,7 +32,7 @@
 <div class="mx-auto max-w-7xl px-4">
     <x-section-heading :id="$id.'-title'" :title="$title" :intro="$intro">
         <x-slot:actions>
-            <p class="flex items-center gap-2 text-sm text-ink-soft"><x-lucide name="info" class="size-4 text-cobalt" />Prices per {{ $unit === '/yr' ? 'year' : 'month' }} at the longest term. <x-tax-note /></p>
+            <p class="flex items-center gap-2 text-sm text-ink-soft"><x-lucide name="info" class="size-4 text-cobalt" />Prices per {{ $unit === '/yr' ? 'year' : 'month' }}. <x-tax-note /></p>
         </x-slot:actions>
     </x-section-heading>
     <div class="relative mt-10 overflow-x-auto rounded-xl border border-line-sky bg-paper shadow-[var(--shadow-card)] lg:overflow-visible" role="region" aria-label="{{ $title }}" tabindex="0">

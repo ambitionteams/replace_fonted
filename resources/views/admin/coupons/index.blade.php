@@ -23,7 +23,7 @@
             <td><span class="font-semibold text-ink">{{ $coupon->label() }}</span>@if ($coupon->min_subtotal)<span class="block text-xs">Min. <x-money :amount="$coupon->min_subtotal" :currency="$coupon->currency" /></span>@endif</td>
             <td class="text-sm">{{ $coupon->applies_to ? implode(', ', $coupon->applies_to) : 'Whole cart' }}</td>
             <td class="num">{{ $coupon->used_count }}{{ $coupon->max_uses !== null ? ' / '.$coupon->max_uses : '' }}</td>
-            <td class="whitespace-nowrap">{{ $coupon->expires_at?->format('j M Y') ?? 'Never' }}</td>
+            <td class="whitespace-nowrap">{{ $coupon->expires_at?->timezone('Asia/Kolkata')->format('j M Y') ?? 'Never' }}</td>
             <td><x-status :status="$status" /></td>
             <td class="text-right"><x-ui.button variant="outline" size="sm" icon="pencil" :href="route('admin.coupons.edit', $coupon)">Edit<span class="sr-only"> {{ $coupon->code }}</span></x-ui.button></td>
         </tr>

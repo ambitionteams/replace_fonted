@@ -8,7 +8,7 @@
     <li>Phishing, malware, botnets, or hosting stolen credentials or data.</li>
     <li>Unsolicited bulk email, or sending email from purchased lists.</li>
     <li>Attacks on other systems, including port scanning, brute-forcing and denial-of-service.</li>
-    <li>Cryptocurrency mining on shared, WordPress, cloud or reseller plans.</li>
+    <li>Cryptocurrency mining on shared, WordPress, cloud or agency plans.</li>
     <li>Child sexual abuse material, which we report to the authorities.</li>
 </ul>
 

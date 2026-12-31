@@ -9,7 +9,7 @@ This message is to confirm that your domain transfer has been successful. The de
 This message is to confirm that your domain purchase has been successful. The details of the domain purchase are below:
 @endif
 
-{{ $action === 'transfer' ? 'Transfer date' : 'Registration date' }}: {{ $action === 'transfer' ? now('Asia/Kolkata')->format('l, j F Y') : ($domain->registered_at ?? now())->format('l, j F Y') }}
+{{ $action === 'transfer' ? 'Transfer date' : 'Registration date' }}: {{ $action === 'transfer' ? now('Asia/Kolkata')->format('l, j F Y') : ($domain->registered_at ?? now())->timezone('Asia/Kolkata')->format('l, j F Y') }}
 Domain: {{ $domain->name }}
 {{ $action === 'transfer' ? 'Period added' : 'Registration period' }}: {{ $years }} {{ \Illuminate\Support\Str::plural('year', $years) }}
 Amount: {{ $money }}

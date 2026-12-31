@@ -4,6 +4,9 @@
     $plan = $service->plan();
     $panelLabel = $service->hasPanel() ? ($service->server->moduleLabel() === 'DirectAdmin' ? 'DirectAdmin' : 'cPanel') : null;
     $canRenew = in_array($service->status, ['active', 'suspended'], true) && $service->isRecurring();
+    // Paying lifts a suspension only when it was for not paying.
+    $restore = ! \App\Services\Provisioning\Provisioner::meansUnpaid((string) $service->suspension_reason) ? 'Contact our support team to restore it.'
+        : ($service->status === 'suspended' && $service->openInvoice('renew_service') ? 'Pay the open invoice to restore it.' : 'Renew the service to restore it.');
 @endphp
 
 @section('client')
@@ -23,7 +26,7 @@
             <p class="text-sm">Username <span class="font-mono font-semibold text-ink">{{ $service->username }}</span>
                 @if ($service->status === 'active') · opens in a new tab with a one-time link. No password needed.@endif</p>
             @unless ($service->status === 'active')
-                <p class="mt-1 text-sm font-medium text-amber-strong">Control panel login is paused while the service is suspended. Pay the open invoice to restore it.</p>
+                <p class="mt-1 text-sm font-medium text-amber-strong">Control panel login is paused while the service is suspended. {{ $restore }}</p>
             @endunless
         </div>
         @if ($service->status === 'active')
@@ -149,7 +152,7 @@
             </div>
         </div>
         @unless ($service->status === 'active')
-            <p class="mt-3 text-sm font-medium text-amber-strong">The server is suspended. Pay the open invoice to restore access.</p>
+            <p class="mt-3 text-sm font-medium text-amber-strong">The server is suspended. {{ $restore }}</p>
         @endunless
         <dl class="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>IP address</dt><dd class="mt-0.5"><x-copy :value="$service->ip_address" /></dd></div>
@@ -202,7 +205,7 @@
                 <div class="min-w-0 flex-1">
                     <h2 id="h-email-login" class="font-display text-lg font-semibold text-ink">Your business email</h2>
                     <p class="text-sm">{{ $service->quantity }} {{ str($seatWord)->plural((int) $service->quantity) }} on <span class="font-semibold text-ink">{{ $service->domain }}</span>.
-                        @if ($service->status === 'suspended')<span class="font-medium text-amber-strong">Paused while the service is suspended. Pay the open invoice to restore it.</span>@endif</p>
+                        @if ($service->status === 'suspended')<span class="font-medium text-amber-strong">Paused while the service is suspended. {{ $restore }}</span>@endif</p>
                 </div>
                 @if ($service->status === 'active')
                     <div class="flex flex-col gap-2 sm:flex-row">
@@ -336,6 +339,10 @@
                         </li>
                         @endforeach
                     </ul>
+                @elseif ($service->status === 'active' && $pendingPlan)
+                    <p class="text-sm">A plan change is already booked, see below. Upgrades open again after it.</p>
+                @elseif ($service->status === 'active' && (! $plan || str_starts_with((string) $service->plan_slug, 'whmcs-')))
+                    <p class="text-sm">This plan is no longer sold, so it has no online upgrade. <a href="{{ route('dashboard.tickets.create', ['service' => $service->id]) }}" class="font-semibold text-cobalt hover:underline">Ask us</a> and we will find the right plan for you.</p>
                 @elseif ($service->status === 'active')
                     <p class="text-sm">You're on the largest plan in this range. For more power, <a href="{{ route('hosting.vps') }}" class="font-semibold text-cobalt hover:underline">look at VPS</a> or <a href="{{ route('dashboard.tickets.create', ['service' => $service->id]) }}" class="font-semibold text-cobalt hover:underline">ask us</a>.</p>
                 @else

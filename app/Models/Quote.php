@@ -46,12 +46,13 @@ class Quote extends Model
     {
         return $this->valid_until !== null
             && $this->valid_until->lt(today())
-            && ! in_array($this->status, ['converted', 'accepted'], true);
+            && ! in_array($this->status, ['converted', 'accepted', 'declined'], true);
     }
 
+    /** The client accepts only a quote that was sent; a draft is still staff work. */
     public function canAccept(): bool
     {
-        return in_array($this->status, ['sent', 'draft'], true) && ! $this->isExpired() && $this->invoice_id === null;
+        return $this->status === 'sent' && ! $this->isExpired() && $this->invoice_id === null;
     }
 
     public function canConvert(): bool

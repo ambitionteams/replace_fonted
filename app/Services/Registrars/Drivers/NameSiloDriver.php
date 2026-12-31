@@ -130,7 +130,7 @@ class NameSiloDriver implements ManagesDns, RegistrarDriver
             $response = Http::acceptJson()->timeout(60)->connectTimeout(10)
                 ->get($base.$operation, ['version' => 1, 'type' => 'json', 'key' => (string) $this->registrar->credential('api_key')] + $params);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach NameSilo: '.$e->getMessage());
+            throw new RegistrarException('Could not reach NameSilo: '.\App\Support\ErrorText::of($e));
         }
 
         $reply = (array) data_get($response->json(), 'reply', []);

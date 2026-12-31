@@ -89,7 +89,7 @@ class OrderController extends Controller
     {
         $data = $request->validate([
             'bulk_action' => ['required', Rule::in(['accept', 'cancel', 'fraud'])],
-            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids' => ['required', 'array', 'min:1', 'max:'.max(\App\Support\AdminTable::PER_PAGE)],
             'ids.*' => ['integer'],
         ], [
             'ids.required' => 'Select at least one order first.',

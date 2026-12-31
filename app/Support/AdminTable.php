@@ -47,11 +47,13 @@ class AdminTable
     /** Advanced search: $column between the "{$key}_from" and "{$key}_to" dates (inclusive, either may be empty). */
     public static function dateRange(QueryBuilder $query, Request $request, string $column, string $key): void
     {
+        // Moments (created, paid) are saved in UTC and searched by Indian days; the other columns hold plain dates.
+        $zone = in_array($column, ['created_at', 'paid_at'], true) ? 'Asia/Kolkata' : 'UTC';
         if ($from = self::day($request, $key.'_from')) {
-            $query->where($column, '>=', $from->copy()->startOfDay());
+            $query->where($column, '>=', $from->shiftTimezone($zone)->startOfDay()->utc());
         }
         if ($to = self::day($request, $key.'_to')) {
-            $query->where($column, '<=', $to->copy()->endOfDay());
+            $query->where($column, '<=', $to->shiftTimezone($zone)->endOfDay()->utc());
         }
     }
 
@@ -98,11 +100,11 @@ class AdminTable
             $out = fopen('php://output', 'w');
             // UTF-8 BOM so Microsoft Excel opens Rupee/Unicode characters cleanly.
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, $headers);
+            fputcsv($out, $headers, ',', '"', '');
 
             $iter = is_callable($rows) ? $rows() : $rows;
             foreach ($iter as $row) {
-                fputcsv($out, array_map(fn ($v) => self::csvSafe($v), $row));
+                fputcsv($out, array_map(fn ($v) => self::csvSafe($v), $row), ',', '"', ''); // no backslash escape: \" would end the cell early
             }
 
             fclose($out);

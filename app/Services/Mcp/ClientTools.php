@@ -387,6 +387,7 @@ class ClientTools
         }
         $before = $domain->nameservers;
         $domain->forceFill(['nameservers' => $ns, 'ns_checked_at' => null])->save();
+        $ops->settleNameserverRequest($domain); // an older request still waiting for the team must not undo this
 
         return [['domain' => $domain->name, 'nameservers' => $ns, 'message' => $ops->nameserverResult($domain, $ns, forClient: true)[1]],
             $domain, ['before' => $before, 'after' => $ns]];

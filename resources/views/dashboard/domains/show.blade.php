@@ -2,7 +2,7 @@
 
 @php
     $ns = old('ns', $domain->ns_requested ?: ($domain->nameservers ?: $defaultNameservers));
-    $ns = array_pad(array_slice(array_values($ns), 0, 4), 4, '');
+    $ns = array_map(fn ($v) => is_scalar($v) ? (string) $v : '', array_pad(array_slice(array_values((array) $ns), 0, 4), 4, ''));
     $active = $domain->status === 'active';
     $renewal = $domain->renewal();
     $live = $nsStatus['current'];

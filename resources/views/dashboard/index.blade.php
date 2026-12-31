@@ -182,7 +182,7 @@
                 <tr>
                     <td>
                         <a href="{{ route('dashboard.invoices.show', $invoice) }}" class="font-semibold text-ink hover:text-cobalt">{{ $invoice->displayNumber() }}</a>
-                        <span class="block text-xs">{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->timezone('Asia/Kolkata')->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
+                        <span class="block text-xs">{{ $invoice->dateLine() }}</span>
                     </td>
                     <td><x-status :status="$invoice->status" /></td>
                     <td class="num font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>

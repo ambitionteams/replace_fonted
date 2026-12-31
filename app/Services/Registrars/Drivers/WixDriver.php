@@ -147,7 +147,7 @@ class WixDriver implements ManagesDns, RegistrarDriver
             $http = Http::withHeaders(['Authorization' => $key, 'wix-account-id' => $account])->acceptJson()->timeout(30)->connectTimeout(10);
             $response = $method === 'get' ? $http->get(self::API.$path, $data) : $http->asJson()->{$method}(self::API.$path, $data);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Wix: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Wix: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             $message = data_get($response->json(), 'message') ?: data_get($response->json(), 'details.applicationError.description') ?: "HTTP {$response->status()}";

@@ -201,7 +201,7 @@ class GoDaddyDriver implements ChecksAvailability, ManagesDns, RegistrarDriver
             $http = Http::withHeaders($headers)->acceptJson()->timeout(60)->connectTimeout(10);
             $response = $method === 'get' ? $http->get($url, $data) : $http->asJson()->{$method}($url, $data);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach GoDaddy: '.$e->getMessage());
+            throw new RegistrarException('Could not reach GoDaddy: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             $code = (string) data_get($response->json(), 'code', '');

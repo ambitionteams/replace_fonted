@@ -30,7 +30,9 @@ class QuoteController extends Controller
             'perPage' => $perPage,
             'perPageOptions' => AdminTable::perPageOptions(),
             'quotes' => Quote::with('user', 'invoice')
-                ->when($status !== '', fn ($query) => $query->where('status', $status))
+                // "Expired" is worked out from the date (Quote::isExpired()), it is never stored.
+                ->when($status === 'expired', fn ($query) => $query->whereDate('valid_until', '<', today())->whereNotIn('status', ['converted', 'accepted', 'declined']))
+                ->when($status !== '' && $status !== 'expired', fn ($query) => $query->where('status', $status))
                 ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w
                     ->where('number', 'like', "%{$q}%")
                     ->orWhere('subject', 'like', "%{$q}%")
@@ -70,10 +72,14 @@ class QuoteController extends Controller
             'currency' => ['nullable', 'string', 'size:3'],
             'notes' => ['nullable', 'string', 'max:3000'],
             'items' => ['required', 'array', 'min:1', 'max:10'],
-            'items.*.description' => ['nullable', 'string', 'max:255'],
+            'items.*' => ['array'],
+            'items.*.description' => ['nullable', 'required_with:items.*.amount', 'string', 'max:255'],
             'items.*.sac' => ['nullable', 'string', 'max:8'],
-            'items.*.amount' => ['nullable', 'numeric', 'min:0.01', 'max:9999999.99'],
+            'items.*.amount' => ['nullable', 'required_with:items.*.description', 'numeric', 'min:0.01', 'max:9999999.99'],
             'send_now' => ['nullable', 'boolean'],
+        ], [
+            'items.*.description.required_with' => 'Every line with an amount needs a description.',
+            'items.*.amount.required_with' => 'Every line with a description needs an amount.',
         ]);
 
         $validItems = array_values(array_filter($data['items'], fn ($r) => filled($r['description'] ?? null) && (float) ($r['amount'] ?? 0) > 0));

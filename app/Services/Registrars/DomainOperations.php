@@ -228,11 +228,17 @@ class DomainOperations
     {
         $years = max(1, (int) ($domain->pending_years ?: 1));
         $nameservers = $domain->expectedNameservers();
+        $nsError = null;
         try {
             if (! $domain->user) {
                 throw new RegistrarException('The domain has no client account to use as the registrant contact.');
             }
             $this->driver($registrar)->register($domain, $years, $nameservers, $domain->user);
+            if ($registrar->module === 'cloudflare') { // always its own nameservers: keep the real ones, not ours
+                $nameservers = rescue(fn () => $this->driver($registrar)->info($domain)['nameservers'] ?? null, null, false);
+            }
+        } catch (NameserversNotSet $e) {
+            $nsError = $e->getMessage(); // bought: only the nameservers are left to do
         } catch (Throwable $e) {
             return $this->autoPurchaseFailed($domain, $registrar, 'registration', $e, $alert);
         }
@@ -242,14 +248,17 @@ class DomainOperations
             'registrar_id' => $registrar->id,
             'registered_at' => $domain->registered_at ?? now(),
             'expires_at' => now()->addYears($years)->startOfDay(),
-            'nameservers' => $nameservers,
+            'nameservers' => $nsError === null ? $nameservers : null,
             'pending_action' => null,
             'pending_years' => null,
             'pending_since' => null,
             'sync_error' => null,
         ])->save();
+        if ($nsError !== null) {
+            $this->raiseManualTask($domain, 'Registered at '.$registrar->label().', but the nameservers were not accepted: set '.implode(', ', $nameservers));
+        }
         $this->purchaseMail($domain, 'register', $years);
-        Audit::log('domain.auto_purchased', $domain, ['registrar' => $registrar->module, 'years' => $years, 'nameservers' => $nameservers]);
+        Audit::log('domain.auto_purchased', $domain, array_filter(['nameserver_error' => $nsError]) + ['registrar' => $registrar->module, 'years' => $years, 'nameservers' => $nameservers]);
 
         return [true, 'Your domain is registered and active.'];
     }

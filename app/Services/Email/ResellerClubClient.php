@@ -89,7 +89,7 @@ class ResellerClubClient
                 default => $request->withBody($query, 'application/x-www-form-urlencoded')->send(strtoupper($method), $url.'?'.$query),
             };
         } catch (Throwable $e) {
-            throw new EmailProviderException($this->clean('Could not reach ResellerClub: '.$e->getMessage(), $key));
+            throw new EmailProviderException($this->clean('Could not reach ResellerClub: '.\App\Support\ErrorText::of($e), $key));
         }
 
         $data = $response->json();

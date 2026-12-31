@@ -9,6 +9,7 @@ use App\Services\Pricing\PricingService;
 use App\Support\Audit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -93,7 +94,12 @@ class CouponController extends Controller
             'currency.required' => 'Pick the currency for a fixed amount or a minimum spend.',
         ]);
 
+        // The days are Indian days: a code works from the first minute of the start day to the last minute of the end day.
+        $day = fn (string $key) => filled($data[$key] ?? null) ? Carbon::parse($data[$key], 'Asia/Kolkata') : null;
+
         return array_merge($data, [
+            'starts_at' => $day('starts_at')?->startOfDay()->utc(),
+            'expires_at' => $day('expires_at')?->endOfDay()->utc(),
             'applies_to' => array_values($data['applies_to'] ?? []) ?: null,
             'once_per_client' => $request->boolean('once_per_client'),
             'is_active' => $request->boolean('is_active'),

@@ -40,7 +40,7 @@ class CpanelDriver implements ServerDriver
             'plan' => $package,
             'password' => $password,
             'contactemail' => $email,
-        ]);
+        ], post: true); // a form post: the password never sits in an address (server logs, error messages)
     }
 
     public function suspend(Service $service, string $reason): void
@@ -154,7 +154,7 @@ class CpanelDriver implements ServerDriver
                 ? $this->http($timeout)->asForm()->post('/json-api/'.$function.'?api.version=1', $params)
                  : $this->http($timeout)->get('/json-api/'.$function, ['api.version' => 1] + $params);
         } catch (Throwable $e) {
-            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
+            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             throw new ProvisioningException("WHM answered HTTP {$response->status()} to {$function}.");

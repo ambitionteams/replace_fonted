@@ -113,7 +113,7 @@ class RazorpayGateway implements PaymentGateway
 
             return ['ok' => false, 'message' => 'Razorpay returned HTTP '.$res->status().': '.$res->json('error.description', 'Check Key ID and Key Secret.')];
         } catch (Throwable $e) {
-            return ['ok' => false, 'message' => 'Could not reach Razorpay: '.$e->getMessage()];
+            return ['ok' => false, 'message' => 'Could not reach Razorpay: '.\App\Support\ErrorText::of($e)];
         }
     }
 

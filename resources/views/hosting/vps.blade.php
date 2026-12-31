@@ -104,7 +104,7 @@
         </div>
     @endif
     <div @class(['mx-auto max-w-7xl px-4 pb-10 md:pb-12', 'pt-10 md:pt-14' => $nextStep, 'pt-16 md:pt-20' => ! $nextStep])>
-        <x-section-heading title="One platform. Four ways to cloud." :intro="count($vpsPlans).' Linux VPS plans in '.$locations->join(', ', ' and ').'. Compare clear specifications, switch the location where available, and pick your plan.'">
+        <x-section-heading title="One platform. Five ways to cloud." :intro="count($vpsPlans).' Linux VPS plans in '.$locations->join(', ', ' and ').'. Compare clear specifications, switch the location where available, and pick your plan.'">
             <x-slot:actions><x-cycle-toggle :cycles="\App\Services\Pricing\CatalogCompiler::STANDARD_CYCLES" selected="monthly" name="vps-cycle" class="bg-paper" /></x-slot:actions>
         </x-section-heading>
     </div>
@@ -190,7 +190,6 @@
                 @foreach ([
                     ['database-zap', 'Faster databases', 'MySQL, PostgreSQL and Redis spend less time waiting on disk.'],
                     ['shield', 'Mirrored for safety', 'RAID-10 keeps your server running if a drive fails.'],
-                    ['history', 'Snapshots you can roll back', 'Weekly or daily snapshots, restored from the client area.'],
                 ] as [$icon, $t, $d])
                     <li class="flex gap-4">
                         <span class="grid size-10 shrink-0 place-items-center rounded-lg bg-paper text-cobalt shadow-[var(--shadow-card)] ring-1 ring-inset ring-line-sky" aria-hidden="true"><x-lucide :name="$icon" class="size-5" /></span>

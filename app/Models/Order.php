@@ -89,7 +89,7 @@ class Order extends Model
     public static function settle(?int $id): void
     {
         $order = $id ? self::find($id) : null;
-        if (! $order || $order->status !== 'paid' || $order->legacy_whmcs_order_id) {
+        if (! $order || $order->status !== 'paid' || self::followsWhmcs($order)) {
             return;
         }
         $services = $order->services()->whereNotIn('status', ['cancelled', 'terminated'])->get();
@@ -106,17 +106,22 @@ class Order extends Model
 
     /**
      * The other way round (owner 2026-12-25): when staff cancel the last thing in an order (hosting, VPS, email or domain), the order is cancelled too,
-     * with its unpaid invoice. Imported orders follow WHMCS.
+     * with its unpaid invoice. Imported orders follow WHMCS until it is closed.
      */
     public static function closeIfDead(?int $id): void
     {
         $order = $id ? self::find($id) : null;
-        if (! $order || $order->legacy_whmcs_order_id || in_array($order->status, ['cancelled', 'fraud'], true)
+        if (! $order || self::followsWhmcs($order) || in_array($order->status, ['cancelled', 'fraud'], true)
             || $order->services()->whereNotIn('status', ['cancelled', 'terminated'])->exists()
             || $order->domains()->whereNotIn('status', ['cancelled', 'expired'])->exists()) {
             return;
         }
         app(\App\Services\Orders\OrderManager::class)->cancel($order);
+    }
+
+    private static function followsWhmcs(self $order): bool
+    {
+        return $order->legacy_whmcs_order_id && ! \App\Support\WhmcsSync::closed();
     }
 
     /** The first (tax) invoice: the one the order raised. */

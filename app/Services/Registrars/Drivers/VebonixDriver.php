@@ -197,7 +197,7 @@ class VebonixDriver implements ManagesDns, RegistrarDriver
                 ? $http->get($base.$path.'.json?'.$query)
                 : $http->withBody($query, 'application/x-www-form-urlencoded')->post($base.$path.'.json');
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach the Vebonix (LogicBoxes) API: '.$e->getMessage());
+            throw new RegistrarException('Could not reach the Vebonix (LogicBoxes) API: '.\App\Support\ErrorText::of($e));
         }
 
         $json = $response->json();

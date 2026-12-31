@@ -232,6 +232,16 @@ class Invoice extends Model
         return $this->type === 'tax' && $this->number !== null && ! $this->legacy_whmcs_invoice_id;
     }
 
+    /** "Paid 3 Dec 2026" (also when it was refunded later), "Due …" only while it is unpaid, else the day it was raised. */
+    public function dateLine(): string
+    {
+        if ($this->wasPaid() && $this->paid_at) {
+            return 'Paid '.$this->paid_at->timezone('Asia/Kolkata')->format('j M Y');
+        }
+
+        return $this->status === 'unpaid' ? 'Due '.$this->due_at?->format('j M Y') : 'Raised '.$this->created_at?->timezone('Asia/Kolkata')->format('j M Y');
+    }
+
     /** Paid once, also when it was refunded later. */
     public function wasPaid(): bool
     {
@@ -267,7 +277,7 @@ class Invoice extends Model
     public function transactions(): array
     {
         $row = fn ($at, string $gateway, string $id, float $amount) => ['date' => (string) $at?->copy()->timezone('Asia/Kolkata')->format('l, F jS, Y'), 'gateway' => $gateway, 'id' => $id, 'amount' => $amount];
-        $rows = $this->payments->where('status', 'captured')->map(fn (Payment $p) => $row($p->updated_at, $p->methodLabel(), $p->reference(), (float) $p->amount))->values()->all();
+        $rows = $this->payments->where('status', 'captured')->map(fn (Payment $p) => $row($p->gateway === 'whmcs' ? $p->created_at : $p->updated_at, $p->methodLabel(), $p->reference(), (float) $p->amount))->values()->all();
         if ($t = $this->topUp) {
             $rows[] = $row($t->created_at, WalletTransaction::METHODS[$t->method] ?? 'Payment', (string) $t->reference, (float) $this->total);
         }
@@ -279,6 +289,12 @@ class Invoice extends Model
     public function partlyPaid(): bool
     {
         return $this->status === 'unpaid' && (float) $this->payments->where('status', 'captured')->sum('amount') > 0;
+    }
+
+    /** A part was paid, or covered by credit in WHMCS: what is left is asked as it was billed. */
+    public function hasPartSettled(): bool
+    {
+        return $this->partlyPaid() || ($this->legacy_whmcs_invoice_id && $this->creditApplied() > 0);
     }
 
     /** What is still to pay. Every gateway charges this, never the total. */

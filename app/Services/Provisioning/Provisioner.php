@@ -63,12 +63,13 @@ class Provisioner
     /**
      * Creates the control panel account (cPanel / DirectAdmin) or the virtual machine (server_module = vps) for a newly
      * paid service. Returns false when it failed: the error is recorded and the service goes back to "pending" until
-     * staff retry from /admin/services ("Retry provisioning"). Success activates it.
+     * staff retry from /admin/services ("Retry provisioning"). Success activates it. $retry: staff pressed it for this one
+     * service, after they looked in the panel (see VPS_UNSURE).
      */
-    public function create(Service $service): bool
+    public function create(Service $service, bool $retry = false): bool
     {
         // The request that took the payment, the queue and staff may all ask for the same account: one at a time, on fresh data.
-        $lock = Cache::lock('provision-service:'.$service->id, 180);
+        $lock = Cache::lock('provision-service:'.$service->id, 960); // longer than the queue worker may take (900 s)
         try {
             $lock->block(45);
         } catch (LockTimeoutException) {
@@ -76,6 +77,9 @@ class Provisioner
         }
         try {
             $service->refresh();
+            if ($retry && self::unsure($service)) {
+                $service->forceFill(['provisioning_error' => null])->save();
+            }
 
             return $this->createNow($service);
         } finally {
@@ -138,6 +142,9 @@ class Provisioner
         }
 
         $service->forceFill(['server_id' => $server->id, 'username' => $username, 'password' => $password, 'provisioning_error' => null])->save();
+        if (! $this->stillWanted($service)) {
+            return false;
+        }
         $this->activate($service);
         Audit::log('service.provisioned', $service, ['server' => $server->name, 'username' => $username]);
         $this->hostingReady($service);
@@ -148,18 +155,49 @@ class Provisioner
     /** hosting_plans.server_module for plans whose services are virtual machines on a VPS node (VpsManager). */
     public const VPS_MODULE = 'vps';
 
+    /** The panel never confirmed the build: only staff may start another one, after a look in the panel. */
+    public const VPS_UNSURE = 'The build was started, but the panel has not confirmed it. Wait a few minutes, then look in the panel: if the server is there, link it to this service (VPS node and VM id). If it is not, press Retry provisioning.';
+
+    public static function unsure(Service $service): bool
+    {
+        return str_contains((string) $service->provisioning_error, self::VPS_UNSURE);
+    }
+
+    /** Staff may cancel while the panel is working: then the new account is kept on record, but nothing becomes active. */
+    private function stillWanted(Service $service): bool
+    {
+        $service->refresh();
+        if (! in_array($service->status, ['cancelled', 'terminated'], true)) {
+            return true;
+        }
+
+        return $this->fail($service, 'create', 'The service was cancelled while its account was being made. The account exists on the server: press Terminate to delete it there.');
+    }
+
     /** Builds the VM; the client gets a "server ready" email that sends them to the panel to set the root password. */
     private function createVps(Service $service, string $package): bool
     {
         if ($service->vps_node_id && filled($service->vm_id)) {
+            $this->activate($service);
+
             return true;
         }
+        if (self::unsure($service)) {
+            return false;
+        }
+        // Saved before the build: when this process is killed half way, nothing starts a second server by itself.
+        $service->forceFill(['provisioning_error' => now('Asia/Kolkata')->format('Y-m-d H:i').' create: '.self::VPS_UNSURE])->save();
         try {
             app(VpsManager::class)->provision($service, $package);
         } catch (VirtualizationException|InvalidArgumentException $e) {
-            return $this->fail($service, 'create', $e->getMessage(), pending: true);
+            $late = preg_match('/timed?\s?-?out|still running/i', $e->getMessage()) === 1; // it may have been built all the same
+
+            return $this->fail($service, 'create', $e->getMessage().($late ? ' '.self::VPS_UNSURE : ''), pending: true);
         }
         $service->forceFill(['provisioning_error' => null])->save();
+        if (! $this->stillWanted($service)) {
+            return false;
+        }
         $this->activate($service);
         Audit::log('service.provisioned', $service, ['vps_node_id' => $service->vps_node_id, 'vm_id' => $service->vm_id]);
 
@@ -310,9 +348,23 @@ class Provisioner
         return true;
     }
 
+    /** A cancelled service whose account or VM is still on the server (and not taken over by another service): staff can delete it. */
+    public function accountLeft(Service $service): bool
+    {
+        if ($service->status !== 'cancelled') {
+            return false;
+        }
+        if (app(VpsManager::class)->manages($service)) {
+            return ! Service::whereKeyNot($service->id)->where('vps_node_id', $service->vps_node_id)->where('vm_id', $service->vm_id)->whereNotIn('status', ['cancelled', 'terminated'])->exists();
+        }
+
+        return $this->hasPanelAccount($service)
+            && ! Service::whereKeyNot($service->id)->where('server_id', $service->server_id)->where('username', $service->username)->whereNotIn('status', ['cancelled', 'terminated'])->exists();
+    }
+
     public function terminate(Service $service): bool
     {
-        if (in_array($service->status, ['terminated', 'cancelled'], true)) {
+        if ($service->status === 'terminated' || ($service->status === 'cancelled' && ! $this->accountLeft($service))) {
             return true;
         }
         if (! $this->run($service, 'terminate', fn (ServerDriver $d) => $d->terminate($service), fn (VpsManager $v) => $v->lifecycle($service, 'terminate'))) {
@@ -322,6 +374,22 @@ class Provisioner
         Audit::log('service.terminated', $service);
 
         return true;
+    }
+
+    /** Text of the note on a service whose paid plan change must be done by hand; saving its Product details takes it away. */
+    public const PLAN_BY_HAND = 'The client paid for a plan change and this service is not changed automatically.';
+
+    /** True when changePackage() really changes something on a server. */
+    public function changesItself(Service $service, string $toSlug): bool
+    {
+        $auto = $this->automation($service, $toSlug);
+        if (! $auto || EmailProvisioner::handles($auto['module'])) {
+            return false;
+        }
+
+        return $auto['module'] === self::VPS_MODULE
+            ? app(VpsManager::class)->canResize($service, $auto['package'])
+            : $this->hasPanelAccount($service);
     }
 
     /** Moves the account to the package of $toSlug (upgrade now, or a downgrade at renewal). */

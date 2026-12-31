@@ -176,7 +176,7 @@ class NameComDriver implements ManagesDns, RegistrarDriver
                 default => $http->asJson()->{$method}($url, $data === [] ? new \stdClass : $data),   // :lock / :unlock take {}
             };
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach name.com: '.$e->getMessage());
+            throw new RegistrarException('Could not reach name.com: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             $message = data_get($response->json(), 'message') ?: "HTTP {$response->status()}";

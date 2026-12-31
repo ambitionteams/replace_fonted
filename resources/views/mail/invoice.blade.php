@@ -21,6 +21,10 @@ Total: {{ $money($invoice->total) }}
 @if ($invoice->isPaid())
 Status: Paid
 @else
+@if ($invoice->balance() < (float) $invoice->total)
+Already paid: {{ $money((float) $invoice->total - $invoice->balance()) }}
+Amount due: {{ $money($invoice->balance()) }}
+@endif
 Due date: {{ $invoice->due_at->format('j M Y') }}
 Status: Unpaid
 

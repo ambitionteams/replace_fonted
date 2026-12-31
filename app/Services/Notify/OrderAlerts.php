@@ -42,9 +42,15 @@ class OrderAlerts
             return;
         }
         $order->refresh();
-        $paid = $order->status === 'paid' && Order::whereKey($order->id)->whereNull('paid_alerted_at')->update(['paid_alerted_at' => now()]) > 0;
+        $paid = $this->isPaid($order) && Order::whereKey($order->id)->whereNull('paid_alerted_at')->update(['paid_alerted_at' => now()]) > 0;
 
         $this->announce($order, $paid ? 'paid' : 'new');
+    }
+
+    /** By its invoice: an automatic plan may already have made the order active when the alert goes out. */
+    private function isPaid(Order $order): bool
+    {
+        return $order->status === 'paid' || in_array(Invoice::where('order_id', $order->id)->billable()->oldest('id')->value('status'), ['paid', 'partially_refunded'], true);
     }
 
     /** InvoicePaid: the payment alert for the first (tax) invoice of an order. */
@@ -168,7 +174,7 @@ class OrderAlerts
             'email' => (string) $order->user?->email,
             'company' => (string) ($order->user?->company ?? ''),
             'placed_by' => $order->placed_by_id ? (string) ($order->placedBy?->name ?? 'staff') : null, // admin "Add new order"
-            'paid' => $order->status === 'paid',
+            'paid' => $this->isPaid($order),
             'total' => $this->pricing->format((float) ($invoice?->total ?? $order->total), $order->currency, 2),
             'items' => $items->reject(fn ($i) => $i->kind === 'discount' || ($i->meta['setup'] ?? false))->pluck('description')->values()->all(),
             'discount' => $items->firstWhere('kind', 'discount')?->description,

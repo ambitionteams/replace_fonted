@@ -68,7 +68,7 @@ class Telegram
                 }
                 $error = 'HTTP '.$response->status().': '.($response->json('description') ?? Str::limit($response->body(), 200));
             } catch (Throwable $e) {
-                $error = $e->getMessage();
+                $error = \App\Support\ErrorText::of($e);
             }
 
             $ok = false;

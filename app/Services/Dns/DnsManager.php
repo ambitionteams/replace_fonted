@@ -44,7 +44,11 @@ class DnsManager
         }
 
         try {
-            $zone = $this->driver($provider)->createZone($domain->name);
+            $driver = $this->driver($provider);
+            $zone = $driver->createZone($domain->name);
+            // The zone may already serve the live website and mail (a cPanel account makes one): read it first, because push()
+            // makes the provider match our records exactly. When it cannot be read, nothing is published.
+            $live = ($zone['existed'] ?? true) ? $driver->records($zone['id'], $domain->name) : [];
         } catch (DnsException $e) {
             $domain->update(['dns_error' => $e->getMessage()]);
             Audit::log('dns.zone_failed', $domain, ['provider' => $provider->name, 'error' => $e->getMessage()]);
@@ -54,6 +58,7 @@ class DnsManager
 
         $domain->update(['dns_provider_id' => $provider->id, 'dns_zone_id' => $zone['id'], 'dns_nameservers' => $zone['nameservers'], 'dns_error' => null]);
         Audit::log('dns.zone_created', $domain, ['provider' => $provider->name, 'nameservers' => $zone['nameservers']]);
+        $this->keepLiveRecords($domain, $live);
         if (! $domain->dnsRecords()->exists()) {
             $this->applyTemplate($domain);
         }
@@ -70,6 +75,30 @@ class DnsManager
         }
 
         return [$ok, $ok ? trim('DNS zone created at '.$provider->name.'. '.$nsMessage) : $message];
+    }
+
+    /**
+     * Takes the records of a zone that existed before us into our table. Where both have an address, alias or SPF for one name, ours
+     * is the newer wish and stays alone.
+     *
+     * @param  array<int, array>  $live
+     */
+    private function keepLiveRecords(Domain $domain, array $live): void
+    {
+        $ours = $domain->dnsRecords()->get();
+        $spf = fn ($r) => $r['type'] === 'TXT' && str_starts_with(strtolower($r['content']), 'v=spf1');
+        $add = array_filter($live, fn ($r) => in_array($r['type'], DnsRecord::TYPES, true) && ! $ours->contains(fn ($o) => $o->name === $r['name'] && (
+            $o->type === 'CNAME' || $r['type'] === 'CNAME'
+            || ($o->type === $r['type'] && (in_array($r['type'], ['A', 'AAAA'], true) || $o->content === $r['content'] || ($spf($o) && $spf($r))))
+        )));
+        DB::transaction(function () use ($domain, $add) {
+            foreach ($add as $r) {
+                $domain->dnsRecords()->create($r);
+            }
+        });
+        if ($add) {
+            Audit::log('dns.imported', $domain, ['records' => count($add), 'from' => 'existing zone']);
+        }
     }
 
     /** Pushes every record of the domain to its zone (or to the registrar DNS when the domain has no zone). */
@@ -212,7 +241,7 @@ class DnsManager
                 'CNAME', 'NS' => $abs($r->content),
                 'MX' => $r->priority.' '.$abs($r->content),
                 'SRV' => $r->priority.' '.preg_replace_callback('/(\S+)$/', fn ($m) => $abs($m[1]), $r->content),
-                'TXT' => '"'.str_replace('"', '\"', $r->content).'"',
+                'TXT' => RecordRules::quoteTxt($r->content),
                 default => $r->content,
             };
             $lines[] = $r->name."\t".($r->ttl > 1 ? $r->ttl : 300)."\tIN\t{$r->type}\t{$content}";

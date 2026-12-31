@@ -13,7 +13,7 @@ interface DnsDriver
     /** @return array{ok: bool, message: string} */
     public function test(): array;
 
-    /** Creates (or finds) the zone. @return array{id: string, nameservers: string[]} */
+    /** Creates (or finds) the zone; 'existed' = it was there before (default true). @return array{id: string, nameservers: string[], existed?: bool} */
     public function createZone(string $zone): array;
 
     public function deleteZone(string $zoneId, string $zone): void;

@@ -13,12 +13,22 @@ use Throwable;
 /** Shared HTTP plumbing: base URL, TLS verification per node, timeouts and readable errors. */
 abstract class HttpDriver implements VpsDriverInterface
 {
+    /** Seconds one call may take; building a server gets more (VpsManager::provision). */
+    protected int $timeout = 25;
+
     public function __construct(protected readonly VpsNode $node) {}
+
+    public function patient(int $seconds): static
+    {
+        $this->timeout = $seconds;
+
+        return $this;
+    }
 
     protected function http(): PendingRequest
     {
         return Http::baseUrl($this->node->baseUrl())
-            ->timeout(25)->connectTimeout(8)->acceptJson()
+            ->timeout($this->timeout)->connectTimeout(8)->acceptJson()
             ->withOptions(['verify' => $this->node->verify_tls]);
     }
 
@@ -28,7 +38,7 @@ abstract class HttpDriver implements VpsDriverInterface
         try {
             $response = $request($this->http());
         } catch (Throwable $e) {
-            throw new VirtualizationException("Could not reach {$this->node->hostname} ({$what}): ".$e->getMessage());
+            throw new VirtualizationException("Could not reach {$this->node->hostname} ({$what}): ".\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             throw new VirtualizationException("{$this->node->driverLabel()} answered HTTP {$response->status()} to {$what}.");

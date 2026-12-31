@@ -121,7 +121,7 @@ class StripeGateway implements PaymentGateway
 
             return ['ok' => false, 'message' => 'Stripe returned HTTP '.$res->status().': '.$res->json('error.message', 'Check your Secret Key.')];
         } catch (Throwable $e) {
-            return ['ok' => false, 'message' => 'Could not reach Stripe: '.$e->getMessage()];
+            return ['ok' => false, 'message' => 'Could not reach Stripe: '.\App\Support\ErrorText::of($e)];
         }
     }
 }

@@ -142,7 +142,7 @@ class DodoGateway implements PaymentGateway
 
             return ['ok' => false, 'message' => 'Dodo Payments returned HTTP '.$res->status().': '.($res->json('message') ?? 'Check API Key and Test Mode.')];
         } catch (Throwable $e) {
-            return ['ok' => false, 'message' => 'Could not reach Dodo Payments: '.$e->getMessage()];
+            return ['ok' => false, 'message' => 'Could not reach Dodo Payments: '.\App\Support\ErrorText::of($e)];
         }
     }
 }

@@ -21,6 +21,9 @@ class ProvisionPaidInvoice implements ShouldQueue
 
     public int $tries = 1;
 
+    /** Seconds: a VPS clone alone may take minutes (config virtualization.task_timeout). Shorter than the lock of Provisioner::create(). */
+    public int $timeout = 900;
+
     public function __construct(private readonly Provisioner $provisioner, private readonly DomainOperations $domains) {}
 
     public function handle(InvoicePaid $event): void
@@ -32,7 +35,7 @@ class ProvisionPaidInvoice implements ShouldQueue
 
             match ($item->kind) {
                 'new_service' => $service && $this->provisioner->create($service),
-                'upgrade_service' => $service && $this->provisioner->changePackage($service, $service->plan_slug),
+                'upgrade_service' => $service && $this->changePlan($service),
                 'renew_service' => $service && $this->renewed($service, $meta),
                 'new_domain' => $domain && $this->domains->activate($domain, $meta['action'] ?? 'register', (int) ($meta['years'] ?? 1)),
                 'renew_domain' => $domain && $this->domains->renew($domain, (int) ($meta['years'] ?? 1)),
@@ -47,11 +50,21 @@ class ProvisionPaidInvoice implements ShouldQueue
             app(\App\Services\Email\EmailProvisioner::class)->renew($service);
         }
         if (isset($meta['to_plan'])) {
-            $this->provisioner->changePackage($service, $service->plan_slug);
+            $this->changePlan($service);
         }
         // Only a suspension for non-payment lifts on payment; staff suspensions (abuse etc.) stay.
-        if ($service->status === 'suspended' && in_array($service->suspension_reason, [null, Provisioner::OVERDUE_REASON], true)) {
+        if ($service->status === 'suspended' && ($service->suspension_reason === null || Provisioner::meansUnpaid($service->suspension_reason))) {
             $this->provisioner->unsuspend($service);
+        }
+    }
+
+    /** The paid plan change on the server, or a task for the team when this service is looked after by hand. */
+    private function changePlan(Service $service): void
+    {
+        if ($this->provisioner->changePackage($service, $service->plan_slug) && ! $this->provisioner->changesItself($service, $service->plan_slug)) {
+            $service->forceFill(['provisioning_error' => now('Asia/Kolkata')->format('Y-m-d H:i').' '.Provisioner::PLAN_BY_HAND
+                .' Give it the size of '.$service->name().', then save Product details once: this note goes away.'])->save();
+            app(\App\Services\Notify\EmailOrderAlerts::class)->planByHand($service);
         }
     }
 }

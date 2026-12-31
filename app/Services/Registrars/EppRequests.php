@@ -74,6 +74,18 @@ class EppRequests
         return true;
     }
 
+    /** The domain moved to another account: what the old owner asked for (EPP code, nameservers) no longer counts. */
+    public function ownerChanged(Domain $domain): void
+    {
+        $ticket = $domain->epp_ticket_id ? Ticket::find($domain->epp_ticket_id) : null;
+        $domain->forceFill(['epp_requested_at' => null, 'epp_ticket_id' => null])->saveQuietly();
+        if ($ticket && $ticket->status !== 'closed') {
+            $ticket->update(['status' => 'closed']);
+            Audit::log('domain.epp_request_dropped', $domain, ['why' => 'moved to another account', 'ticket' => $ticket->number]);
+        }
+        app(DomainOperations::class)->settleNameserverRequest($domain);
+    }
+
     public function ticket(Domain $domain): ?Ticket
     {
         return $domain->epp_ticket_id ? Ticket::where('user_id', $domain->user_id)->find($domain->epp_ticket_id) : null;

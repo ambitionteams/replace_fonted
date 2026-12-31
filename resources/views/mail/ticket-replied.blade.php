@@ -1,4 +1,4 @@
-Hello {{ $ticket->user->name }},
+Dear {{ $ticket->user->name }},
 
 @if ($opened ?? false)
 {{ $reply->author_name }} from {{ config('ambition.brand') }} support opened ticket #{{ $ticket->number }} ({{ $ticket->subject }}) for you:

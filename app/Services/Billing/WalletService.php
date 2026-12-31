@@ -33,8 +33,8 @@ class WalletService
     public function priceOf(Invoice $invoice): float
     {
         if (! $invoice->isMassPay()) {
-            if ($invoice->partlyPaid()) {
-                return $invoice->balance(); // the first part was paid with GST outside the wallet: the rest as billed
+            if ($invoice->hasPartSettled()) {
+                return $invoice->balance(); // the first part was paid with GST outside the wallet (or with WHMCS credit): the rest as billed
             }
 
             return $invoice->taxTotal() > 0 ? round((float) $invoice->subtotal, 2) : round((float) $invoice->total, 2);
@@ -156,7 +156,7 @@ class WalletService
 
             return;
         }
-        if ($invoice->taxTotal() <= 0 || $invoice->partlyPaid()) {
+        if ($invoice->taxTotal() <= 0 || $invoice->hasPartSettled()) {
             return; // export, untaxed or partly paid before: what is left is asked as it is
         }
         $price = $this->priceOf($invoice);

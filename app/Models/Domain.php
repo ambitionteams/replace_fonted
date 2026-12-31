@@ -53,6 +53,9 @@ class Domain extends Model
             if ($record->wasChanged('status') && $record->status === 'cancelled') {
                 Order::closeIfDead($record->order_id);
             }
+            if ($record->wasChanged('user_id')) {
+                app(\App\Services\Registrars\EppRequests::class)->ownerChanged($record);
+            }
         });
     }
 

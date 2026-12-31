@@ -19,7 +19,7 @@ class InvoiceEditor
     private const STATUSES = ['unpaid', 'paid', 'partially_refunded', 'refunded'];
 
     /** Lines whose amount staff may change (never a discount). */
-    private const PRICED = ['new_service', 'renew_service', 'new_domain', 'renew_domain', 'upgrade_service', 'custom'];
+    private const PRICED = ['new_service', 'renew_service', 'new_domain', 'renew_domain', 'upgrade_service', 'custom', 'quote'];
 
     public function __construct(private readonly TaxCalculator $tax, private readonly BillingService $billing) {}
 

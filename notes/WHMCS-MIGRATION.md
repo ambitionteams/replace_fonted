@@ -31,8 +31,8 @@ as "Left out" in the run report. A record already here always follows WHMCS (ter
 client, service, domain and invoice that came from WHMCS (`App\Support\WhmcsSync::onlyOurs()`), whether Live sync is on or off.
 
 **Not imported:** credit card data, WHMCS admin users (create staff at `/admin/staff`), product add-ons, configurable
-options, affiliates, quotes, email templates, the WHMCS "DNS management" / "ID protection" flags, refunds
-(`tblaccounts.amountout`) and guest tickets.
+options, affiliates, quotes, email templates, the WHMCS "DNS management" / "ID protection" flags, and refunds
+of paid invoices (`tblaccounts.amountout`; a part payment given back on an open invoice is owed again). Tickets of guests do come over.
 
 ## Steps
 
@@ -134,7 +134,8 @@ Before the day:
    ambitionhost.com, with the **same email and password**. This app mails no imported client before the switch.
 2. **Suspended accounts:** `/{admin}/servers/suspended`, one server at a time. Suspend one or two first and look at the site, then the rest.
 3. **Login emails:** `php artisan whmcs:verify` lists clients whose WHMCS login email differs from their profile email (here the profile email is
-   the login). Change it on the client page or tell them.
+   the login). Change the profile email **in WHMCS**, or tell them. A change on the client page here is overwritten by the next sync; it stays only
+   after "WHMCS is closed".
 4. **Open "pay all" and "add funds" invoices** of WHMCS do not come over (clients do both here again). A partly paid invoice does: only the rest is asked.
 5. Ticket attachments of WHMCS are not imported: keep its `attachments` folder.
 6. **Finish open orders in WHMCS:** `php artisan whmcs:verify` lists them ("not finished in WHMCS"). A service still Pending there does not come

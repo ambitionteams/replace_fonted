@@ -2,7 +2,7 @@
 
 @section('admin')
 <x-ui.page-header icon="life-buoy" tone="rose" title="Open ticket" :breadcrumb="[['Tickets', route('admin.tickets')], ['Open ticket']]"
-    description="Open a ticket for a client, like WHMCS Open Ticket. The client sees it in their client area and gets an email with a link to reply." />
+    description="Open a ticket for a client, like WHMCS Open Ticket. The client sees it in their client area and gets an email." />
 
 <section class="card p-6" aria-labelledby="h-client">
     <h2 id="h-client" class="flex items-center gap-3 font-display text-lg font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-cobalt-tint text-sm font-bold text-cobalt" aria-hidden="true">1</span>Client</h2>
@@ -55,7 +55,7 @@
         <x-ticket.attachments-input />
         <div class="flex flex-wrap items-end gap-4 border-t border-line-sky pt-4">
             <x-ui.field name="status" id="f-status" label="Then set status" type="select" :options="['answered' => 'Answered (waiting for the client)', 'open' => 'Open', 'closed' => 'Closed']" value="answered" />
-            <x-ui.switch name="send_email" value="1" id="f-email" label="Email the client" description="Sends the message and a link to the ticket." :checked="$errors->any() ? (bool) old('send_email') : true" />
+            <x-ui.switch name="send_email" value="1" id="f-email" label="Email the client" description="Sends the message to the client's email address." :checked="$errors->any() ? (bool) old('send_email') : true" />
             <x-ui.button variant="primary" icon="send" class="ml-auto">Open ticket</x-ui.button>
         </div>
     </form>

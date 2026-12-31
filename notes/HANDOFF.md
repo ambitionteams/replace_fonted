@@ -52,6 +52,22 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - Report और dashboard में **Total sales** और **Total refund** अलग-अलग दिखते हैं; refund से sale नहीं घटती।
 - Header में Email के बगल में **Super Intelligence** और उसका Coming soon page (`/super-intelligence`)। असली product owner बताएँगे।
 
+## दूसरी पूरी जाँच (31 दिसंबर 2026 की रात)
+
+आठ हिस्सों में जाँच: पैसा, orders, domains, security, WHMCS, website, admin, client area। जो गलती पहले से तय नियम के ख़िलाफ़ थी, वह ठीक कर दी। मुख्य:
+
+- **API key:** registrar या server से connection टूटने पर error में key लिखी रह सकती थी; अब नहीं, और पुराने error भी साफ़ होते हैं।
+- **VPS:** server बनने में देर हो तो दूसरा server अपने-आप नहीं बनता।
+- **Upgrade:** VPS का upgrade सिर्फ़ उसी देश में; 10 mailbox का upgrade 10 का ही बिल बनाता है।
+- **DNS:** पहला record जोड़ने पर चालू website और mail के पुराने record नहीं मिटते।
+- **Domain:** registrar सिर्फ़ nameserver मना करे तो domain "fail" नहीं गिना जाता; `co.in` जैसा extension खुद नहीं बिकता।
+- **WHMCS sync:** mapping नहीं बिगड़ती, हटाई हुई line या merge हुई invoice दोबारा नहीं माँगी जाती, merged client का credit और currency सही।
+- **Admin panel:** coupon पूरे भारतीय दिन चलता है; domain के दाम गलत लिखने पर साफ़ message आता है और दाम 0 नहीं हो सकता; एक साथ 250 rows; dashboard का महीना भारतीय समय से।
+- **Client area:** mail server बंद हो तो login पर error page नहीं; draft quote client को नहीं दिखता; हिस्सों में दिए payment की receipt सही; spam पर suspended service में "invoice भरो" नहीं लिखा आता।
+- **Website:** backup, support के समय, NVMe / SSD और AI VPS की बातें अब असली नियम से मिलती हैं।
+
+पूरे 115 test SQLite और MariaDB दोनों पर पास हैं। जिन बातों पर owner का फ़ैसला चाहिए: `notes/OPEN-QUESTIONS.md`।
+
 ## पूरी जाँच (30 दिसंबर 2026 की रात)
 
 एक developer agent ने काम किया, manager ने हर बदलाव पढ़कर दोबारा और अलग तरीके से जाँचा (MariaDB पर भी, जो live server का database है)। मिली और ठीक हुई मुख्य गलतियाँ:

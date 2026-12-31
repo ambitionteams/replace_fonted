@@ -2,7 +2,7 @@
     $invoice->loadMissing('items', 'user');
     $money = fn ($amount) => app(\App\Services\Pricing\PricingService::class)->format((float) $amount, $invoice->currency, 2);
 @endphp
-Hello {{ $invoice->billing['name'] ?? $invoice->user->name }},
+Dear {{ $invoice->billing['name'] ?? $invoice->user->name }},
 
 Thank you for your order {{ $order->number }}. Here is what it includes:
 
@@ -16,7 +16,7 @@ Status: paid. Thank you, we are setting it up and will email you when it is read
 @else
 Status: waiting for payment, due {{ $invoice->due_at->format('j M Y') }}.
 
-To pay online (UPI, cards, net banking or wallet), log in to your {{ config('ambition.brand') }} client area and open Invoices.
+To pay{{ $invoice->currency === 'INR' ? ' online (UPI, cards, net banking or wallet)' : '' }}, log in to your {{ config('ambition.brand') }} client area and open Invoices.
 @endif
 
 Your services and invoices are always in your {{ config('ambition.brand') }} client area.

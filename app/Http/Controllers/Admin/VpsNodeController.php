@@ -91,8 +91,9 @@ class VpsNodeController extends Controller
         $data = $request->validate([
             'vps_node_id' => ['nullable', 'integer', Rule::exists('vps_nodes', 'id')],
             'vm_id' => ['nullable', 'required_with:vps_node_id', 'string', 'max:64', 'regex:/^[A-Za-z0-9._\/:-]+$/'],
-        ]);
-        $service->forceFill(['vps_node_id' => $data['vps_node_id'] ?? null, 'vm_id' => filled($data['vps_node_id'] ?? null) ? $data['vm_id'] : null])->save();
+        ], ['vm_id.required_with' => "Enter the VM ID of service #{$service->id} on that node."]);
+        $service->forceFill(['vps_node_id' => $data['vps_node_id'] ?? null, 'vm_id' => filled($data['vps_node_id'] ?? null) ? $data['vm_id'] : null]
+            + (filled($data['vps_node_id'] ?? null) && \App\Services\Provisioning\Provisioner::unsure($service) ? ['provisioning_error' => null] : []))->save();
         Audit::log('service.vps_linked', $service, ['vps_node_id' => $service->vps_node_id, 'vm_id' => $service->vm_id]);
 
         return back()->with('status', $service->vps_node_id ? "Service #{$service->id} linked to VM {$service->vm_id}." : "Service #{$service->id} unlinked.");

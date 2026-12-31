@@ -119,7 +119,7 @@ class PorkbunDriver implements ManagesDns, RegistrarDriver
             ])->acceptJson()->timeout(60)->connectTimeout(10);
             $response = $method === 'GET' ? $http->get(self::BASE.$path) : $http->asJson()->post(self::BASE.$path, (object) $body);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Porkbun: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Porkbun: '.\App\Support\ErrorText::of($e));
         }
 
         $json = (array) ($response->json() ?? []);

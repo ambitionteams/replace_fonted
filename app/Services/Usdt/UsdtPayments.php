@@ -138,7 +138,7 @@ class UsdtPayments
 
             return $done;
         } catch (Throwable $e) {
-            Log::warning('USDT chain could not be read.', ['network' => $network, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            Log::warning('USDT chain could not be read.', ['network' => $network, 'error' => mb_substr(\App\Support\ErrorText::of($e), 0, 300)]);
 
             return 0; // tried again in a minute, from the same place
         } finally {
@@ -187,7 +187,7 @@ class UsdtPayments
                 $this->match($this->save($payment->network, $t));
             }
         } catch (Throwable $e) {
-            Log::warning('USDT transaction could not be read.', ['network' => $payment->network, 'error' => mb_substr($e->getMessage(), 0, 300)]);
+            Log::warning('USDT transaction could not be read.', ['network' => $payment->network, 'error' => mb_substr(\App\Support\ErrorText::of($e), 0, 300)]);
             throw ValidationException::withMessages(['tx' => 'The public chain is not answering right now. Try again in a minute.']);
         }
         if ($payment->refresh()->status === 'confirmed') {

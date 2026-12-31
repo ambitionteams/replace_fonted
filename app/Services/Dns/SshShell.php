@@ -55,7 +55,7 @@ class SshShell implements RemoteShell
             $ssh = new SSH2($host, $port, 15);
             $hostKey = $ssh->getServerPublicHostKey();
         } catch (Throwable $e) {
-            throw new DnsException("Could not reach {$host}:{$port} over SSH: ".$e->getMessage());
+            throw new DnsException("Could not reach {$host}:{$port} over SSH: ".\App\Support\ErrorText::of($e));
         }
         if (! $hostKey) {
             throw new DnsException("Could not reach {$host}:{$port} over SSH. Check the IP, the port and the firewall.");

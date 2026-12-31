@@ -37,8 +37,15 @@ class Notifications
         }
 
         $domains = $user->domains()->where('status', 'active')
-            ->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDays(30))->orderBy('expires_at')->get();
+            ->whereNotNull('expires_at')->where('expires_at', '<=', now()->addDays(30))->orderBy('expires_at')->get()
+            ->reject(fn ($domain) => $domain->pending_action === 'renew'); // paid: our team is renewing it
         foreach ($domains as $domain) {
+            if ($domain->expires_at->isPast()) {
+                $items->push(['tone' => 'bad', 'icon' => 'globe', 'text' => $domain->name.' expired on '.$domain->expires_at->format('j M Y').'. '
+                    .($domain->renewal()['open'] ? 'Renew it now to keep it.' : 'Contact our support team to ask if it can be restored.'), 'url' => route('dashboard.domains.show', $domain)]);
+
+                continue;
+            }
             $items->push(['tone' => 'warn', 'icon' => 'globe', 'text' => $domain->name.' expires '.$domain->expires_at->diffForHumans().'. Renew it before then to keep it.', 'url' => route('dashboard.domains.show', $domain)]);
         }
 
@@ -46,7 +53,7 @@ class Notifications
             $items->push(['tone' => 'info', 'icon' => 'message-square-reply', 'text' => 'New reply on #'.$ticket->number.': '.$ticket->subject, 'url' => route('dashboard.tickets.show', $ticket)]);
         }
 
-        if (! $user->hasTwoFactor()) {
+        if (! $user->hasTwoFactor() && ! $user->hasEmailTwoFactor()) {
             $items->push(['tone' => 'info', 'icon' => 'shield-check', 'text' => 'Protect your account with two-factor sign-in.', 'url' => route('dashboard.security')]);
         }
 

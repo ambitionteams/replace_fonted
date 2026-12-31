@@ -1,7 +1,7 @@
 @extends('layouts.client', ['title' => 'My services'])
 
 @section('client')
-<x-ui.page-header icon="server" tone="cobalt" title="My services" description="Shared, WordPress, VPS, cloud and AI hosting on your account.">
+<x-ui.page-header icon="server" tone="cobalt" title="My services" description="Shared, WordPress, VPS and cloud hosting on your account.">
     <x-slot:actions>
         <x-ui.button variant="outline" icon="plus" :href="route('dashboard.order')">Add a service</x-ui.button>
     </x-slot:actions>
@@ -31,7 +31,7 @@
                             <h2 class="font-display text-lg font-semibold text-ink"><a href="{{ route('dashboard.services.show', $service) }}" class="hover:text-cobalt">{{ $service->name() }}</a></h2>
                             <x-status :status="$service->status" />
                         </div>
-                        <p class="mt-0.5 truncate text-sm">{{ $service->domain ?: 'No domain set' }} · billed every {{ $service->cycleLabel() }}</p>
+                        <p class="mt-0.5 truncate text-sm">{{ $service->domain ?: 'No domain set' }} · {{ $service->isRecurring() ? 'billed every '.$service->cycleLabel() : $service->cycleLabel() }}</p>
                         @if ($plan && $plan['specs'])
                             <p class="mt-2 flex flex-wrap gap-1.5">
                                 @foreach (array_slice($plan['specs'], 0, 4, true) as $key => $spec)<x-ui.badge variant="muted">{{ $spec }} <span class="font-normal">{{ strtolower(config('ambition.spec_labels')[$key] ?? $key) }}</span></x-ui.badge>@endforeach

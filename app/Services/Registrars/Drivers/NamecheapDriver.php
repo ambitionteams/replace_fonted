@@ -203,7 +203,7 @@ class NamecheapDriver implements ChecksAvailability, ManagesDns, RegistrarDriver
         try {
             $response = Http::timeout(60)->connectTimeout(10)->asForm()->post($base, $auth + $params);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Namecheap: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Namecheap: '.\App\Support\ErrorText::of($e));
         }
 
         $previous = libxml_use_internal_errors(true);

@@ -48,7 +48,10 @@ class Promotions
                 return $fail('This welcome-back offer is for returning clients.');
             }
         }
-        if ($user && $promo->once_per_client && Order::where('user_id', $user->id)->where('promo_code_id', $promo->id)->where('status', '!=', 'cancelled')->exists()) {
+        if ($user && $promo->once_per_client && Order::where('user_id', $user->id)->where('promo_code_id', $promo->id)
+            // Cancelled before it was paid = never used; a paid order used it, whatever happened later.
+            ->where(fn ($q) => $q->whereNotIn('status', ['cancelled', 'fraud'])
+                ->orWhereHas('invoices', fn ($i) => $i->billable()->whereIn('status', ['paid', 'partially_refunded', 'refunded'])))->exists()) {
             return $fail('You have already used this code.');
         }
 

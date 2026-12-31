@@ -205,7 +205,11 @@ class VpsManager
             throw new VirtualizationException("{$node->name} has no OS template for ".config('virtualization.default_os').'. Fill in the node\'s operating systems.');
         }
 
-        $created = $this->driver($node)->create($this->spec($service, $panelPackage, (string) $template, $this->password()));
+        $driver = $this->driver($node);
+        if ($driver instanceof Drivers\HttpDriver) {
+            $driver->patient(max(25, (int) config('virtualization.task_timeout', 180)));
+        }
+        $created = $driver->create($this->spec($service, $panelPackage, (string) $template, $this->password()));
 
         $service->forceFill(['vps_node_id' => $node->id, 'vm_id' => $created->vmId, 'ip_address' => $created->ipAddress])->save();
         Cache::forget("vps-status:{$service->id}");
@@ -250,6 +254,12 @@ class VpsManager
         $driver->resize((string) $service->vm_id, $this->spec($service, $panelPackage, '', '', $toSlug));
         Cache::forget("vps-status:{$service->id}");
         Audit::log('vps.resized', $service, ['vm_id' => $service->vm_id, 'plan' => $toSlug, 'package' => $panelPackage]);
+    }
+
+    /** True when resize() really changes this VM; otherwise staff do it by hand. */
+    public function canResize(Service $service, string $package): bool
+    {
+        return $this->manages($service) && $this->for($service)->supports('resize') && self::packageFor($package, $service->vpsNode->driver) !== null;
     }
 
     /**

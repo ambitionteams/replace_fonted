@@ -5,7 +5,7 @@
     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$ticket->status" />
         <span>#{{ $ticket->number }} · {{ $ticket->departmentName() }} · {{ \App\Services\Support\TicketService::PRIORITIES[$ticket->priority] ?? ucfirst($ticket->priority) }} priority</span>
-        @if ($ticket->service)<span>· <a href="{{ route('dashboard.services.show', $ticket->service) }}" class="font-semibold text-cobalt hover:underline">{{ $ticket->service->name() }}</a></span>@endif
+        @if ($ticket->service && $ticket->service->user_id === $ticket->user_id)<span>· <a href="{{ route('dashboard.services.show', $ticket->service) }}" class="font-semibold text-cobalt hover:underline">{{ $ticket->service->name() }}</a></span>@endif
     </p>
     @if ($ticket->status !== 'closed')
         <x-slot:actions>

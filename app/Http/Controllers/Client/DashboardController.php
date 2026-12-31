@@ -35,7 +35,8 @@ class DashboardController extends Controller
             'services' => $user->services()->with('server', 'vpsNode')->whereIn('status', ['active', 'suspended', 'pending'])
                 ->orderByRaw("case status when 'active' then 0 when 'suspended' then 1 else 2 end")->latest()->take(6)->get(),
             'renewable' => $domains->filter(fn ($d) => in_array($d->status, ['active', 'expired'], true) && $d->expires_at && $d->expires_at->lte(now()->addDays(60)))
-                ->sortBy('expires_at')->take(5)->values(),
+                // Only what can be renewed now: not long expired, not already paid.
+                ->sortBy('expires_at')->lazy()->filter(fn ($d) => $d->renewal()['open'])->take(5)->collect()->values(),
             'invoices' => $user->invoices()->billable()->latest('id')->take(5)->get(),
             'tickets' => $user->tickets()->latest('last_reply_at')->take(5)->get(),
         ]);

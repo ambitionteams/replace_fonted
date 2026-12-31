@@ -41,7 +41,7 @@
     </x-slot:aside>
 </x-page-hero>
 
-<x-product.plans group="email" title="Business email plans" intro="Priced per mailbox, per month. Mix and match mailbox counts at checkout." />
+<x-product.plans group="email" title="Business email plans" intro="Priced per mailbox, per month. Choose the number of mailboxes in the cart." />
 
 <section class="relative overflow-hidden bg-paper py-20 md:py-24" aria-labelledby="inbox-title">
     <div aria-hidden="true" class="pointer-events-none absolute -right-32 top-0 size-[30rem] rounded-full bg-indigo/10 blur-[120px]"></div>

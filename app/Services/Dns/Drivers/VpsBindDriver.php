@@ -166,7 +166,7 @@ class VpsBindDriver implements DnsDriver
         $ns = $this->nameservers();
         $abs = fn (string $v) => str_ends_with($v, '.') ? $v : $v.'.';
         $lines = [
-            '; '.$zone.': managed by '.config('ambition.name').' DNS manager. Edit records there; changes made here are overwritten.',
+            '; '.$zone.': managed by '.config('ambition.brand').' DNS manager. Edit records there; changes made here are overwritten.',
             '$ORIGIN '.$zone.'.',
             '$TTL 3600',
             '@'."\t3600\tIN\tSOA\t".$abs($ns[0] ?? 'ns1.'.$zone).' hostmaster.'.$zone.'. ( '.time().' 3600 900 1209600 300 )',

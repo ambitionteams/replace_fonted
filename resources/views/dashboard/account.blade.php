@@ -80,7 +80,7 @@
 
         <x-ui.card title="Security" description="Two-factor sign-in protects your account even if your password leaks.">
             <div class="flex items-center justify-between gap-3">
-                <x-status :status="$user->hasTwoFactor() ? 'on' : 'off'" />
+                <x-status :status="$user->hasTwoFactor() || $user->hasEmailTwoFactor() ? 'on' : 'off'" />
                 <x-ui.button size="sm" variant="secondary" icon="shield-check" :href="route('dashboard.security')">Manage 2FA</x-ui.button>
             </div>
         </x-ui.card>

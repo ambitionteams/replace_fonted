@@ -34,6 +34,9 @@ class SalesReport
     /** Invoice item kinds that are a sale; "discount" is read alongside them. */
     public const KINDS = ['new_service', 'renew_service', 'upgrade_service', 'new_domain', 'renew_domain'];
 
+    /** Sales without a plan or extension: lines typed by staff, quotes, and WHMCS lines of any other type. Shown as one row. */
+    public const OTHER = ['custom', 'quote', 'other'];
+
     /** Invoice statuses that are a sale: paid, also when some or all of it was refunded later. */
     public const SOLD = ['paid', 'partially_refunded', 'refunded'];
 
@@ -63,7 +66,7 @@ class SalesReport
             ->where('i.type', 'tax')
             ->whereIn('i.status', self::SOLD)
             ->where('i.paid_at', '>=', self::since($period))
-            ->whereIn('ii.kind', [...self::KINDS, 'discount'])
+            ->whereIn('ii.kind', [...self::KINDS, ...self::OTHER, 'discount'])
             ->select('i.currency', 'ii.kind', 's.group as plan_group', 's.plan_slug', 'd.tld')
             ->selectRaw('count(*) as line_count, count(distinct ii.service_id) as service_count, count(distinct ii.domain_id) as domain_count, sum(ii.amount) as revenue')
             ->groupBy('i.currency', 'ii.kind', 's.group', 's.plan_slug', 'd.tld')
@@ -82,6 +85,13 @@ class SalesReport
             if ($line->kind === 'discount') {
                 $report[$code]['totals']['discounts'] += $revenue;
                 $report[$code]['totals']['total'] += $revenue;
+
+                continue;
+            }
+
+            if (in_array($line->kind, self::OTHER, true)) {
+                $report[$code]['rows']['other'] ??= $this->row('other', 'other', 'Other work and quotes', 'Other');
+                $report[$code]['rows']['other']['total'] += $revenue;
 
                 continue;
             }
@@ -185,7 +195,7 @@ class SalesReport
         $out = [['Currency', 'Type', 'Group', 'Item', 'New units', 'New revenue', 'Renewals', 'Renewal revenue', 'Upgrades', 'Upgrade revenue', 'Total (before tax)']];
         foreach ($this->sales($period) as $code => $data) {
             foreach ($data['rows'] as $row) {
-                $out[] = [$code, $row['type'] === 'tld' ? 'Domain' : 'Plan', self::cell($row['group']), self::cell($row['label']), $row['new_units'],
+                $out[] = [$code, ['tld' => 'Domain', 'other' => 'Other'][$row['type']] ?? 'Plan', self::cell($row['group']), self::cell($row['label']), $row['new_units'],
                     self::money($row['new_revenue']), $row['renewals'], self::money($row['renewal_revenue']), $row['upgrades'],
                     self::money($row['upgrade_revenue']), self::money($row['total'])];
             }

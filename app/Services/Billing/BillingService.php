@@ -202,11 +202,36 @@ class BillingService
     /** Unpaid renewal invoice for a service, reusing one that is already open. */
     public function renewService(Service $service): Invoice
     {
-        if ($open = $service->openInvoice('renew_service')) {
-            return $open;
-        }
+        return $this->oneAtATime($service->user_id, fn () => $service->openInvoice('renew_service')
+            ?? $this->raise($service->user, $service->currency, [$this->serviceRenewalLine($service)], dueAt: $service->next_due_at));
+    }
 
-        return $this->raise($service->user, $service->currency, [$this->serviceRenewalLine($service)], dueAt: $service->next_due_at);
+    /** Two clicks on Renew at once never make two invoices: the second waits, then finds the first one's. */
+    private function oneAtATime(int $userId, \Closure $make): Invoice
+    {
+        return DB::transaction(function () use ($userId, $make) {
+            User::whereKey($userId)->lockForUpdate()->first();
+
+            return $make();
+        });
+    }
+
+    /** The list renewal price of a plan for this service: email products are priced per mailbox. */
+    private function listRenewal(Service $service, string $slug): ?float
+    {
+        $price = $this->pricing->quote($slug, $service->cycle, $service->currency)['renewal'] ?? null;
+        $seats = in_array($service->group, Service::SEAT_GROUPS, true) ? max(1, (int) $service->quantity) : 1;
+
+        return $price === null ? null : round((float) $price * $seats, 2);
+    }
+
+    /** A server stays where it is: only plans of the same location can take it over. */
+    private function sameLocation(Service $service, array $plan): bool
+    {
+        $where = fn (?array $p) => strtolower(trim((string) ($p['resources']['location'] ?? $p['specs']['location'] ?? '')));
+        $current = $service->isServer() ? $where($this->pricing->plan($service->plan_slug)) : '';
+
+        return $current === '' || $where($plan) === $current;
     }
 
     /** Invoice line that renews a service for one more term. */
@@ -221,7 +246,7 @@ class BillingService
         // or edited by staff), so existing clients keep their price. A downgrade moves to the smaller plan's catalogue price.
         $amount = ! $downgrade && (float) $service->recurring_amount > 0
             ? (float) $service->recurring_amount
-            : ($this->pricing->quote($slug, $service->cycle, $service->currency)['renewal'] ?? (float) $service->recurring_amount);
+            : ($this->listRenewal($service, $slug) ?? (float) $service->recurring_amount);
         $months = BillingCycle::from($service->cycle)->months();
         $from = $service->next_due_at ?? now();
         $name = $downgrade
@@ -245,14 +270,13 @@ class BillingService
         if (! in_array($service->status, ['active', 'suspended'], true)) {
             return [];
         }
-        $current = $this->pricing->quote($service->plan_slug, $service->cycle, $service->currency)['renewal']
-            ?? (float) $service->recurring_amount;
+        $current = $this->listRenewal($service, $service->plan_slug) ?? (float) $service->recurring_amount;
 
         $options = [];
         foreach ($this->pricing->plans($service->group) as $plan) {
-            $quote = $this->pricing->quote($plan['slug'], $service->cycle, $service->currency);
-            if ($plan['slug'] !== $service->plan_slug && $quote && $quote['renewal'] < $current) {
-                $options[$plan['slug']] = ['name' => $plan['name'], 'renewal' => (float) $quote['renewal']];
+            $price = $this->listRenewal($service, $plan['slug']);
+            if ($plan['slug'] !== $service->plan_slug && $price !== null && $price < $current && $this->sameLocation($service, $plan)) {
+                $options[$plan['slug']] = ['name' => $plan['name'], 'renewal' => $price];
             }
         }
 
@@ -276,7 +300,11 @@ class BillingService
 
     public function renewDomain(Domain $domain, int $years = 1): Invoice
     {
-        $years = max(1, min((int) config('registrars.max_years', 10), $years));
+        return $this->oneAtATime($domain->user_id, fn () => $this->renewDomainNow($domain, max(1, min((int) config('registrars.max_years', 10), $years))));
+    }
+
+    private function renewDomainNow(Domain $domain, int $years): Invoice
+    {
         if ($open = $domain->openInvoice()) {
             // The client picked another number of years: replace the unpaid renewal invoice (only a plain one: one
             // line, nothing paid on it). Anything else is kept and shown as it is.
@@ -378,21 +406,20 @@ class BillingService
         if ($service->status !== 'active' || ! $service->next_due_at || $service->next_due_at->isPast()) {
             return [];
         }
-        $current = $this->pricing->quote($service->plan_slug, $service->cycle, $service->currency)['renewal']
-            ?? (float) $service->recurring_amount;
+        $current = $this->listRenewal($service, $service->plan_slug) ?? (float) $service->recurring_amount;
         $fraction = $this->remainingFraction($service);
 
         $options = [];
         foreach ($this->pricing->plans($service->group) as $plan) {
             $slug = $plan['slug'];
-            $quote = $this->pricing->quote($slug, $service->cycle, $service->currency);
-            if ($slug === $service->plan_slug || ! $quote || $quote['renewal'] <= $current) {
+            $price = $this->listRenewal($service, $slug);
+            if ($slug === $service->plan_slug || $price === null || $price <= $current || ! $this->sameLocation($service, $plan)) {
                 continue;
             }
             $options[$slug] = [
                 'name' => $plan['name'],
-                'charge' => round(($quote['renewal'] - $current) * $fraction, 2),
-                'renewal' => (float) $quote['renewal'],
+                'charge' => round(($price - $current) * $fraction, 2),
+                'renewal' => $price,
             ];
         }
 

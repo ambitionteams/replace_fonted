@@ -407,7 +407,7 @@ class DomainController extends Controller
                 'ID', 'Domain', 'TLD', 'Client #', 'Client Name', 'Client Email', 'Client Phone', 'Registrar', 'Status',
                 'Registered Date', 'Expiry Date', 'Registrar Lock', 'First Payment',
                 'Recurring Amount', 'Currency', 'Nameservers', 'DNS Provider', 'Pending Action', 'Live Nameservers', 'Nameserver Check', 'Checked At',
-            ]);
+            ], ',', '"', '');
 
             foreach ($query->cursor() as $domain) {
                 fputcsv($out, array_map(fn ($v) => $this->csvSafe($v), [
@@ -432,7 +432,7 @@ class DomainController extends Controller
                     implode(', ', (array) $domain->ns_live),
                     $domain->ns_status ? NameserverCheck::LABELS[$domain->ns_status][0] : 'Not checked yet',
                     $domain->ns_checked_at?->toDateTimeString() ?? '',
-                ]));
+                ]), ',', '"', '');
             }
             fclose($out);
         }, $filename, [

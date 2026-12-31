@@ -298,10 +298,11 @@ class VpsProvisioningTest extends BillingTestCase
         $this->assertTrue(app(Provisioner::class)->create($service->fresh()));
         $this->assertSame('active', $service->fresh()->status);
         Http::assertSent(function (HttpRequest $r) use ($user) {
-            parse_str((string) parse_url($r->url(), PHP_URL_QUERY), $q);
+            $q = $r->data();
 
-            return $r->method() === 'GET' && str_starts_with($r->url(), 'https://web1.example.net:2087/json-api/createacct?')
-                && $q['api_version'] === '1' && $q['username'] === 'myshop' && $q['domain'] === 'myshop.in' && $q['plan'] === 'ah_business'
+            // A form post: the new password is never part of the address.
+            return $r->method() === 'POST' && $r->url() === 'https://web1.example.net:2087/json-api/createacct?api.version=1'
+                && $q['username'] === 'myshop' && $q['domain'] === 'myshop.in' && $q['plan'] === 'ah_business'
                 && strlen($q['password']) === 18 && $q['contactemail'] === $user->email
                 && $r->header('Authorization')[0] === 'whm root:WHMTOKEN';
         });

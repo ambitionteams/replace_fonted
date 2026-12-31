@@ -32,7 +32,7 @@
     <ul class="mx-auto grid max-w-7xl gap-4 px-4 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ([
             ['network', 'Free DNS management', 'A, CNAME, MX, TXT and SRV records, edited from your dashboard.'],
-            ['lock', 'Transfer lock', 'Your domain stays locked against unauthorised transfers until you unlock it.'],
+            ['lock', 'Transfer lock', 'Your domain stays protected against unauthorised transfers. Our team unlocks it when you ask.'],
             ['refresh-cw', 'Renewal reminders', 'We email you 15, 7 and 1 day before expiry, so you never lose your name.'],
             ['forward', 'Email forwarding', 'Forward hello@yourbrand.in to the inbox you already use.'],
             ['badge-indian-rupee', 'Renewal price up front', 'The renewal rate is shown next to every price. No surprise in year two.'],

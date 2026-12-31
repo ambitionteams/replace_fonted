@@ -87,7 +87,7 @@ class EmailFormatTest extends TestCase
             'password' => 'monsoon#26rain', 'password_confirmation' => 'monsoon#26rain',
         ])->assertRedirect();
         $this->assertAuthenticated();
-        Mail::assertSent(WelcomeMail::class, fn ($m) => $m->hasTo('ravi@example.in') && str_contains($m->mailBody, 'Hi Ravi Kumar'));
+        Mail::assertSent(WelcomeMail::class, fn ($m) => $m->hasTo('ravi@example.in') && str_contains($m->mailBody, 'Dear Ravi Kumar'));
 
         // Switched off in Admin > Email templates: nothing is sent.
         EmailTemplate::create(['slug' => 'welcome_client', 'name' => 'Client Welcome Email', 'category' => 'general', 'subject' => 'x', 'body' => 'y', 'is_active' => false]);

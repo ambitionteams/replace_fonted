@@ -16,12 +16,15 @@ Sub total: {{ $money($invoice->subtotal) }}
 @endforeach
 Total: {{ $money($invoice->total) }}
 
-@if ($payment)
+@foreach ($payments as $payment)
 Payment method: {{ $payment->methodLabel() }}
 @if ($payment->reference() !== '')
 Transaction ID: {{ $payment->reference() }}
 @endif
+@if ($payments->count() > 1)
+Payment {{ $loop->iteration }}: {{ $money($payment->amount) }}
 @endif
+@endforeach
 Amount paid: {{ $money($invoice->total) }}
 Remaining balance: {{ $money(0) }}
 Status: Paid

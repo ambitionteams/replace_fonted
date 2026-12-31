@@ -52,7 +52,13 @@ class EmailVerificationController extends Controller
         if ($wait = $this->codes->waitSeconds($user)) {
             return back()->withErrors(['code' => "Please wait {$wait} seconds before asking for a new code."]);
         }
-        $this->codes->send($user);
+        try {
+            $this->codes->send($user);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Could not send the email verification code.', ['user' => $user->id, 'error' => $e->getMessage()]);
+
+            return back()->withErrors(['code' => 'We could not send the code just now. Please wait a minute and try again, or contact our support team.']);
+        }
 
         return back()->with('status', 'We sent a new code to '.$user->email.'.');
     }

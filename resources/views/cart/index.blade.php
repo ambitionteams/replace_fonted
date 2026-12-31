@@ -106,7 +106,9 @@
 
                                         <div class="mt-3 flex flex-wrap gap-2">
                                             @if ($isPlan)
-                                                <x-ui.badge variant="info" icon="map-pin">{{ $plan['specs']['location'] ?? config('ambition.server_location') }}</x-ui.badge>
+                                                @if ($place = $plan['specs']['location'] ?? (in_array($plan['group'], ['email', 'workspace', 'vps-managed'], true) ? null : config('ambition.server_location')))
+                                                    <x-ui.badge variant="info" icon="map-pin">{{ $place }}</x-ui.badge>
+                                                @endif
                                                 @foreach (array_slice(array_diff_key($plan['specs'] ?? [], ['location' => 1]), 0, 4, true) as $key => $value)
                                                     <x-ui.badge variant="muted">{{ $value }} <span class="font-normal">{{ strtolower($specLabels[$key] ?? $key) }}</span></x-ui.badge>
                                                 @endforeach

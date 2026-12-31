@@ -229,7 +229,7 @@
             <div class="grid overflow-hidden rounded-2xl border border-paper bg-paper shadow-[var(--shadow-card)] lg:grid-cols-[auto_1fr]">
                 <div class="flex items-center gap-3 bg-linear-to-r from-cobalt to-indigo px-6 py-5 text-paper">
                     <x-lucide name="headset" class="size-6" />
-                    <p class="leading-tight"><span class="block font-display text-lg font-semibold">Talk to a real person</span><span class="block text-sm text-paper/90">{{ $c['languages'] }}, day and night</span></p>
+                    <p class="leading-tight"><span class="block font-display text-lg font-semibold">Talk to a real person</span><span class="block text-sm text-paper/90">{{ $c['languages'] }}, tickets 24/7</span></p>
                 </div>
                 <ul class="grid gap-px bg-line-sky sm:grid-cols-2" role="list" aria-label="Get help">
                     @foreach (array_filter([

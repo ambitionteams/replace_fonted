@@ -384,7 +384,7 @@ class OrdersTest extends BillingTestCase
 
         $item = Invoice::latest('id')->first()->items()->firstOrFail();
         $this->assertSame('renew_domain', $item->kind);
-        $this->assertEquals(round($this->pricing()->tldPrice('in', 'renew', 'INR') * 2, 2), (float) $item->amount);
+        $this->assertEquals(1598.0, (float) $item->amount); // the domain's own renewal price, not the price list
     }
 
     public function test_client_gets_404_and_sales_gets_403_on_create(): void

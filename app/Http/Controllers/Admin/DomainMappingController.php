@@ -113,7 +113,7 @@ class DomainMappingController extends Controller
         ]);
 
         $name = strtolower(preg_replace('~^(?:https?://)?(?:www\.)?~i', '', rtrim($data['name'], '/')));
-        if ($existing = Domain::where('name', $name)->whereNotIn('status', ['cancelled', 'expired'])->first()) {
+        if ($existing = Domain::held($name)->first()) {
             return redirect()->route('admin.domains.mapping.show', $existing)->with('error', "{$name} is already here: map it on this page.");
         }
         $user = User::where('role', 'client')->where('email', $data['email'])->firstOrFail();

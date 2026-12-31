@@ -30,6 +30,8 @@ use Throwable;
  */
 class DynadotDriver implements ManagesDns, RegistrarDriver
 {
+    use SetsNameserversAfterwards;
+
     public function __construct(private readonly Registrar $registrar) {}
 
     public function testConnection(): array
@@ -47,9 +49,7 @@ class DynadotDriver implements ManagesDns, RegistrarDriver
     public function register(Domain $domain, int $years, array $nameservers, User $contact): void
     {
         $this->call('register', ['domain' => $domain->name, 'duration' => $years, 'currency' => 'USD']);
-        if ($nameservers) {
-            $this->setNameservers($domain, $nameservers);
-        }
+        $this->afterRegistration(fn () => $nameservers && $this->setNameservers($domain, $nameservers));
     }
 
     public function transfer(Domain $domain, string $eppCode, int $years, User $contact): void
@@ -147,7 +147,7 @@ class DynadotDriver implements ManagesDns, RegistrarDriver
             $response = Http::acceptJson()->timeout(60)->connectTimeout(10)
                 ->get($url, ['key' => (string) $this->registrar->credential('api_key'), 'command' => $command] + $params);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Dynadot: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Dynadot: '.\App\Support\ErrorText::of($e));
         }
 
         $json = (array) ($response->json() ?? []);

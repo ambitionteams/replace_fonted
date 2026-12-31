@@ -142,7 +142,7 @@ class EpikDriver implements ManagesDns, RegistrarDriver
             $http = Http::withToken((string) $this->registrar->credential('api_key'))->acceptJson()->timeout(60)->connectTimeout(10);
             $response = $method === 'GET' ? $http->get(self::BASE.$path) : $http->asJson()->send($method, self::BASE.$path, ['json' => (object) $body]);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Epik: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Epik: '.\App\Support\ErrorText::of($e));
         }
 
         $json = (array) ($response->json() ?? []);

@@ -70,9 +70,14 @@ class TransactionIds
         $id = self::sql('gateway_payment_id');
         $payment = Payment::with('invoice:id,number,type')->where('status', 'captured')
             ->where(fn ($q) => $q->whereRaw("{$id} = ?", [$key])
+                ->orWhere(fn ($m) => $m->where('gateway', 'whmcs')->whereRaw(self::sql('payload').' LIKE ?', ['%'.$key.'%']))
                 ->orWhere(fn ($m) => $m->where('gateway', 'manual')->whereRaw("SUBSTR({$id}, -".mb_strlen($key).') = ?', [$key])))
             ->get()
-            ->first(fn (Payment $p) => $p->gateway !== 'manual' || self::key((string) str($p->gateway_payment_id)->after('manual-'.$p->invoice_id.'-')) === $key);
+            ->first(fn (Payment $p) => match ($p->gateway) {
+                'manual' => self::key((string) str($p->gateway_payment_id)->after('manual-'.$p->invoice_id.'-')) === $key,
+                'whmcs' => self::key((string) ($p->payload['transaction_id'] ?? '')) === $key, // its bank reference in WHMCS
+                default => true,
+            });
 
         return $payment ? 'already recorded as the payment of invoice '.($payment->invoice?->displayNumber() ?? '#'.$payment->invoice_id) : null;
     }

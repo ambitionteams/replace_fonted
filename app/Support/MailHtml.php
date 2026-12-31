@@ -68,7 +68,14 @@ class MailHtml
                 continue;
             }
             $last = end($lines);
-            if ($lines[0] === '--' || ($i === count($blocks) - 1 && count($lines) <= 3 && $brand !== '' && str_contains($last, $brand) && mb_strlen($last) < 60)) {
+            $isLast = $i === count($blocks) - 1;
+            if ($lines[0] === '--' && ! $isLast) { // a line of dashes inside the text, not the signature: keep what follows
+                $lines = array_values(array_filter($lines, fn ($l) => $l !== '--'));
+                $html .= $lines ? self::block($lines, false) : '';
+
+                continue;
+            }
+            if ($lines[0] === '--' || ($isLast && count($lines) <= 3 && $brand !== '' && str_contains($last, $brand) && mb_strlen($last) < 60)) {
                 $signature = implode("\n", array_filter($lines, fn ($l) => $l !== '--'));
 
                 continue;
@@ -115,7 +122,7 @@ class MailHtml
 
         $pairs = [];
         foreach ($lines as $l) {
-            if (! preg_match('/^([A-Za-z][^:]{0,34}):\s+(\S.*)$/u', $l, $m) || str_contains($m[1], '.')) {
+            if (! preg_match('/^([A-Za-z][^:]{0,34}|\d{1,2}(?:\.\d+)?% GST):\s+(\S.*)$/u', $l, $m) || (str_contains($m[1], '.') && ! str_ends_with($m[1], '% GST'))) {
                 $pairs = null;
                 break;
             }

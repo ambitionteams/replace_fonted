@@ -1,4 +1,4 @@
-Hello {{ $recipient->name }},
+Dear {{ $recipient->name }},
 
 @switch($event)
 @case('requested')

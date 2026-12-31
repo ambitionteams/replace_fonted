@@ -139,7 +139,7 @@
                 @if ($staff->isAdministrator())
                     @php $onSalute = request()->routeIs('admin.salutehost*'); @endphp
                     <nav aria-label="Switch dashboard" class="mr-1 flex items-center rounded-lg border border-line-sky bg-ice p-0.5 text-sm font-semibold max-md:hidden">
-                        <a href="{{ route('admin.dashboard') }}" @if (! $onSalute) aria-current="page" @endif @class(['rounded-md px-2.5 py-1.5 transition-colors', 'bg-paper text-cobalt shadow-xs' => ! $onSalute, 'text-ink-soft hover:text-ink' => $onSalute])>{{ config('ambition.name') }}</a>
+                        <a href="{{ route('admin.dashboard') }}" @if (! $onSalute) aria-current="page" @endif @class(['rounded-md px-2.5 py-1.5 transition-colors', 'bg-paper text-cobalt shadow-xs' => ! $onSalute, 'text-ink-soft hover:text-ink' => $onSalute])>{{ config('ambition.brand') }}</a>
                         <a href="{{ route('admin.salutehost') }}" @if ($onSalute) aria-current="page" @endif title="SaluteHost reports (read-only)" @class(['rounded-md px-2.5 py-1.5 transition-colors', 'bg-paper text-cobalt shadow-xs' => $onSalute, 'text-ink-soft hover:text-ink' => ! $onSalute])>SaluteHost</a>
                     </nav>
                 @endif

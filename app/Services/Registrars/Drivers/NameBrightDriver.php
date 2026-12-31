@@ -30,6 +30,8 @@ use Throwable;
  */
 class NameBrightDriver implements ManagesDns, RegistrarDriver
 {
+    use SetsNameserversAfterwards;
+
     private const BASE = 'https://api.namebright.com/';
 
     /** Host record type => [path segment, list key in hostrecords/all, value field]. */
@@ -61,9 +63,7 @@ class NameBrightDriver implements ManagesDns, RegistrarDriver
     public function register(Domain $domain, int $years, array $nameservers, User $contact): void
     {
         $this->call('POST', 'purchase/register', ['domainName' => $domain->name, 'years' => $years]);
-        if ($nameservers) {
-            $this->setNameservers($domain, $nameservers);
-        }
+        $this->afterRegistration(fn () => $nameservers && $this->setNameservers($domain, $nameservers));
     }
 
     public function transfer(Domain $domain, string $eppCode, int $years, User $contact): void
@@ -157,7 +157,7 @@ class NameBrightDriver implements ManagesDns, RegistrarDriver
                 'client_secret' => (string) $this->registrar->credential('client_secret'),
             ]);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach NameBright: '.$e->getMessage());
+            throw new RegistrarException('Could not reach NameBright: '.\App\Support\ErrorText::of($e));
         }
         $token = $response->json('access_token');
         if (! $response->successful() || ! is_string($token) || $token === '') {
@@ -178,7 +178,7 @@ class NameBrightDriver implements ManagesDns, RegistrarDriver
                 default => $http->asJson()->send($method, self::BASE.$path, ['json' => (object) $body]),
             };
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach NameBright: '.$e->getMessage());
+            throw new RegistrarException('Could not reach NameBright: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             throw new RegistrarException('NameBright '.$method.' '.preg_replace('#^domains/[^/]+/?#', 'domain/', $path).' failed: '.$this->reason($response));

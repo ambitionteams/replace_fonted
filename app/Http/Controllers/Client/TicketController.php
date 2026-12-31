@@ -88,6 +88,9 @@ class TicketController extends Controller
         $this->own($ticket);
         abort_unless($attachment->message?->ticket_id === $ticket->id, 404);
 
-        return Storage::disk(config('billing.attachments.disk', 'local'))->download($attachment->path, $attachment->original_name);
+        $disk = Storage::disk(config('billing.attachments.disk', 'local'));
+        abort_unless($disk->exists($attachment->path), 404);
+
+        return $disk->download($attachment->path, $attachment->original_name);
     }
 }

@@ -39,7 +39,7 @@ class WinBackAndFraudTest extends BillingTestCase
         $csv = $this->get(route('admin.clients.export', ['usage' => 'none', 'offer' => $promo->id]))->assertOk()->streamedContent();
         $this->assertStringContainsString('Offer Code', $csv);
         $this->assertStringContainsString('idle@example.in', $csv);
-        $this->assertStringContainsString('Hi Ravi, we miss you', $csv);
+        $this->assertStringContainsString('Dear Ravi, we miss you at '.config('ambition.brand').'!', $csv);
         $this->assertStringContainsString('use code '.$promo->code, $csv);
         $this->assertStringNotContainsString('busy@example.in', $csv);
         $this->assertStringNotContainsString('http', $csv);

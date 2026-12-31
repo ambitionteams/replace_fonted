@@ -28,6 +28,8 @@
 
 ## Current status
 
+**2026-12-31 (second night audit, eight reviews).** (a) About 120 defects fixed in money, orders, provisioning, domains / DNS, security, WHMCS import, website text, admin panel, client area and mails; new `App\Support\ErrorText`, `Registrars\NameserversNotSet`, `Drivers\SetsNameserversAfterwards`, migration `2026_12_31_000001` (web addresses out of saved connection errors), `tests/Feature/Audit/*`. No new route. Tested: all 115 test files green on SQLite and on MariaDB 10.4 (750 tests, 14051 checks); guest, client and admin pages opened in a browser at phone and desktop size. (b) CLAUDE.md 4a "Night audit rules"; queue worker `--timeout=900`, `retry_after` 1200. `WhmcsImporter::VERSION` 4: the next sync reads all once. (c) Next step (owner): database backup, pull, `php artisan migrate --force`, `php artisan optimize`; answer `notes/OPEN-QUESTIONS.md`.
+
 **2026-12-31 (Super Intelligence, coming soon).** (a) Route `super-intelligence` (`/super-intelligence`), `pages/super-intelligence`, `resources/js/horizon.js`, link in the header and the phone menu. (b) Header is on two rows below 1280px: seven items do not fit beside the logo. (c) Next step (owner): pull, `php artisan optimize`; say what Super Intelligence will be.
 
 **2026-12-31 (Total sales and Total refund side by side; TLD prices confirmed).** (a) `SalesReport::{SOLD,refunds()}`, sales report page + CSV, dashboard revenue cards, paid sum of the invoice list. No route, no migration. (b) Before, any refund took the whole invoice out of the sales. WHMCS-refunded invoices have no credit note: counted in full on the day they were paid.

@@ -23,6 +23,9 @@ class DashboardController extends Controller
     public function __invoke(Request $request): View
     {
         $currencies = array_keys(app(\App\Services\Pricing\PricingService::class)->currencies());
+        // Months are Indian months; the database keeps UTC.
+        $ist = now('Asia/Kolkata')->startOfMonth();
+        $monthStart = $ist->copy()->utc();
         $paid = fn ($from, $to = null) => Invoice::billable()->whereIn('status', SalesReport::SOLD)->where('paid_at', '>=', $from)
             ->when($to, fn ($q) => $q->where('paid_at', '<', $to))
             ->selectRaw('currency, sum(total) as total, sum(subtotal) as net, count(*) as invoices')
@@ -42,8 +45,8 @@ class DashboardController extends Controller
         // Paid revenue per currency for the last six months (one query per month keeps it portable across SQLite and MySQL).
         $series = [];
         foreach (range(5, 0) as $back) {
-            $start = now()->subMonthsNoOverflow($back)->startOfMonth();
-            $month = $paid($start, $start->copy()->addMonthNoOverflow());
+            $start = $ist->copy()->subMonthsNoOverflow($back);
+            $month = $paid($start->copy()->utc(), $start->copy()->addMonthNoOverflow()->utc());
             foreach ($currencies as $code) {
                 $series[$code][] = ['label' => $start->format('M'), 'month' => $start->format('F Y'), 'total' => (float) ($month[$code]->total ?? 0), 'invoices' => (int) ($month[$code]->invoices ?? 0)];
             }
@@ -51,11 +54,16 @@ class DashboardController extends Controller
 
         // Every currency's figures converted into each card's currency (amount / rate[from] * rate[to]).
         $rates = collect(app(\App\Services\Pricing\PricingService::class)->currencies())->map(fn ($m) => (float) ($m['exchange_rate'] ?? 1) ?: 1.0)->all();
-        $thisMonth = $paid(now()->startOfMonth());
-        $lastMonth = $paid(now()->subMonthNoOverflow()->startOfMonth(), now()->startOfMonth());
+        $thisMonth = $paid($monthStart);
+        $lastMonth = $paid($ist->copy()->subMonthNoOverflow()->utc(), $monthStart);
         // Refunds are shown next to the sales, never taken off them (owner 2026-12-31).
-        $refunds = collect(SalesReport::refunds(now()->startOfMonth()))->map(fn ($r) => (object) $r);
+        $refunds = collect(SalesReport::refunds($monthStart))->map(fn ($r) => (object) $r);
         $unpaid = Invoice::billable()->where('status', 'unpaid')->selectRaw('currency, sum(total) as total, count(*) as invoices')->groupBy('currency')->get()->keyBy('currency');
+        // What is still open: part payments (WHMCS invoices) are taken off, like Invoice::balance().
+        $part = \App\Models\Payment::where('payments.status', 'captured')->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
+            ->whereIn('payments.invoice_id', Invoice::billable()->where('status', 'unpaid')->select('id'))
+            ->groupBy('invoices.currency')->selectRaw('invoices.currency as code, sum(payments.amount) as paid')->pluck('paid', 'code');
+        $unpaid->each(fn ($row, $code) => $row->total = max(0, round((float) $row->total - (float) ($part[$code] ?? 0), 2)));
         $sum = function ($rows, string $field, string $to) use ($rates): float {
             $total = 0.0;
             foreach ($rows as $from => $row) {
@@ -92,7 +100,7 @@ class DashboardController extends Controller
             'sales' => $report?->sales($period) ?? [],
             'salesStatus' => $report?->status() ?? [],
             'series' => $series,
-            'newClients' => User::where('role', 'client')->where('created_at', '>=', now()->startOfMonth())->count(),
+            'newClients' => User::where('role', 'client')->where('created_at', '>=', $monthStart)->count(),
             'thisMonth' => $thisMonth,
             'lastMonth' => $lastMonth,
             'unpaid' => $unpaid,

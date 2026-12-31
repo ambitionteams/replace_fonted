@@ -69,8 +69,8 @@ class OrderManager
         foreach ($paid->flatMap->items as $item) {
             $meta = $item->meta ?? [];
             if ($item->kind === 'new_service' && ! ($meta['setup'] ?? false) && ($service = Service::find($item->service_id))) {
-                if (in_array($service->status, ['cancelled', 'terminated'], true)) {
-                    continue;
+                if ($service->status !== 'pending') {
+                    continue; // running already (also one staff bought or built by hand): never a second purchase
                 }
                 if (! $this->provisioner->create($service)) {
                     $notes[] = 'Service #'.$service->id.': '.$service->fresh()->provisioning_error;
@@ -196,6 +196,27 @@ class OrderManager
      */
     public function setPending(Order $order): array
     {
+        // The same lock as a new order for these names, so nobody can order one between the check and the write.
+        $locks = [];
+        try {
+            foreach ($order->domains()->orderBy('name')->pluck('name')->unique() as $name) {
+                ($lock = \Illuminate\Support\Facades\Cache::lock('order-domain:'.$name, 60))->block(15);
+                $locks[] = $lock;
+            }
+
+            return $this->backToPending($order);
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            throw ValidationException::withMessages(['order' => 'Someone is ordering a domain of this order right now. Try again in a minute.']);
+        } finally {
+            foreach ($locks as $lock) {
+                $lock->release();
+            }
+        }
+    }
+
+    /** @return list<string> */
+    private function backToPending(Order $order): array
+    {
         $built = collect();
         $whmcs = $order->legacy_whmcs_order_id && ! WhmcsSync::closed(); // WHMCS decides about its live services
         $accepted = $order->accepted_at !== null;
@@ -209,6 +230,9 @@ class OrderManager
             if (in_array($order->status, ['cancelled', 'fraud'], true)) {
                 $order->invoices()->billable()->where('status', 'cancelled')->whereDoesntHave('payments', fn ($q) => $q->where('status', 'captured'))
                     ->update(['status' => 'unpaid']);
+                // A new chance to pay: with the old due date the overdue run would cancel it again the next morning.
+                $order->invoices()->billable()->where('status', 'unpaid')->whereNull('legacy_whmcs_invoice_id')->whereDate('due_at', '<', today())
+                    ->update(['due_at' => today()->addDays((int) config('billing.due_days')), 'overdue_notified_at' => null, 'overdue_alerted_at' => null]);
                 foreach ($order->services()->where('status', 'cancelled')->get() as $service) {
                     if (! $service->activated_at || (! $service->server_id && ! $service->vm_id && ! $service->provider_order_id)) {
                         $service->forceFill(['status' => 'pending', 'terminated_at' => null])->save();
@@ -356,7 +380,7 @@ class OrderManager
      */
     private function buildLines(User $client, array $input, string $currency): array
     {
-        $raw = $planDomains = $eppCodes = $renewals = $overrideFor = [];
+        $raw = $planDomains = $eppCodes = $renewals = $overrideFor = $hostingDomains = [];
         $errors = [];
         $availability = app(DomainAvailability::class);
 
@@ -383,11 +407,14 @@ class OrderManager
             }
             if (filled($p['domain'] ?? null)) {
                 $name = DomainAvailability::normalise((string) $p['domain']);
-                if (! $name || ! str_contains($name, '.')) {
+                if ($name && in_array($name, $hostingDomains, true) && Service::groupNeedsDomain($plan['group'] ?? null)) {
+                    $errors["products.$i.domain"] = 'Two hosting plans cannot share one domain. Give each plan its own main domain.';
+                } elseif (! $name || ! str_contains($name, '.')) {
                     $errors["products.$i.domain"] = 'Enter a domain like clientsite.in.';
                 } else {
                     $planDomains[$id] = $name;
                     if (Service::groupNeedsDomain($plan['group'] ?? null)) {
+                        $hostingDomains[] = $name;
                         if ($error = app(PrimaryDomain::class)->error($name, $client)) {
                             $errors["products.$i.domain"] = $error;
                         }
@@ -406,11 +433,19 @@ class OrderManager
             if ($action === 'renew') {
                 $domain = $client->domains()->find((int) $d['domain_id']);
                 $years = max(1, min(10, (int) ($d['years'] ?? 1)));
-                $price = $domain ? $this->pricing->tldPrice($domain->tld, 'renew', $currency) : null;
+                // The client's own yearly price first, as on every renewal; the list price only when there is none.
+                $price = $domain && (float) $domain->recurring_amount > 0 ? (float) $domain->recurring_amount
+                    : ($domain ? $this->pricing->tldPrice($domain->tld, 'renew', $currency) : null);
+                $renewal = $domain?->renewal();
+                // Past the grace period clients cannot renew any more, but staff can still order a restore.
+                $restore = $domain && in_array($domain->status, ['active', 'expired'], true) && ! $domain->pending_action
+                    && $domain->expires_at?->copy()->addDays((int) config('registrars.renewal_grace_days', 30))->isPast();
                 $error = match (true) {
                     ! $domain || in_array($domain->status, ['cancelled'], true) => 'Pick one of the client\'s domains.',
                     $domain->currency !== $currency => $domain->name.' is billed in '.$domain->currency.', not '.$currency.'.',
                     $domain->openInvoice() !== null => $domain->name.' already has an unpaid invoice.',
+                    ! $renewal['open'] && ! $restore => $domain->name.': '.$renewal['reason'],
+                    $years > $renewal['max_years'] && ! $restore => $domain->name.' can be renewed for '.$renewal['max_years'].' '.Str::plural('year', $renewal['max_years']).' at most now.',
                     $price === null => 'No renewal price for .'.$domain->tld.'.',
                     default => null,
                 };

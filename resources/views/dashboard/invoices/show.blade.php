@@ -9,7 +9,7 @@
 <x-ui.page-header icon="receipt-indian-rupee" tone="amber-strong" :title="$invoice->displayNumber()" :breadcrumb="[['Invoices', route('dashboard.invoices')], [$invoice->displayNumber()]]" class="print:hidden">
     <p class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         <x-status :status="$invoice->status" />
-        <span>{{ $invoice->isPaid() ? 'Paid '.$invoice->paid_at?->timezone('Asia/Kolkata')->format('j M Y') : 'Due '.$invoice->due_at->format('j M Y') }}</span>
+        <span>{{ $invoice->dateLine() }}</span>
     </p>
     <x-slot:actions>
         @if (! $invoice->isMassPay())

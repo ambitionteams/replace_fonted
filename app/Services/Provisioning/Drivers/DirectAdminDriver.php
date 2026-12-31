@@ -129,7 +129,7 @@ class DirectAdminDriver implements ServerDriver
                 'expiry' => '5m',
             ] + ($target === 'webmail' ? ['redirect-url' => '/evo/user/email/accounts'] : []));
         } catch (Throwable $e) {
-            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
+            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".\App\Support\ErrorText::of($e));
         }
         $url = $response->successful() ? $response->json('url') : null;
         if (! $url) {
@@ -144,7 +144,7 @@ class DirectAdminDriver implements ServerDriver
         try {
             $response = $this->http($timeout)->asForm()->post('/'.$command, $params);
         } catch (Throwable $e) {
-            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".$e->getMessage());
+            throw new ProvisioningException("Could not reach {$this->server->hostname}: ".\App\Support\ErrorText::of($e));
         }
 
         return $this->parse($command, $response);

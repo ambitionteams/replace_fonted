@@ -12,6 +12,8 @@
     $awaits = $blocked !== null;
     $unbuildable = \App\Services\Orders\OrderGate::reason($service, true) !== null;
     $imported = $service->legacy_whmcs_service_id && $service->status !== 'pending';
+    $canTerminate = in_array($service->status, ['active', 'suspended'], true) || app(\App\Services\Provisioning\Provisioner::class)->accountLeft($service);
+    $byHand = str_contains((string) $service->provisioning_error, \App\Services\Provisioning\Provisioner::PLAN_BY_HAND);
     $canProvision = $automation && ! $built && ! $imported && ! $unbuildable && in_array($service->status, ['active', 'pending'], true);
     if ($panel) {
         $pills = ['running' => ['Running', 'pill-good'], 'stopped' => ['Stopped', 'pill-muted'], 'suspended' => ['Suspended', 'pill-bad'], 'unknown' => ['Status unknown', 'pill-warn']]; // same classes ui.js writes on refresh
@@ -41,7 +43,7 @@
                 @if ($service->status === 'suspended')<x-ui.button variant="outline" name="action" value="unsuspend" icon="circle-play">Unsuspend</x-ui.button>@endif
             </form>
             @if ($service->status === 'active')<x-ui.button type="button" variant="outline" icon="circle-pause" data-dialog-open="svc-suspend">Suspend</x-ui.button>@endif
-            @if (in_array($service->status, ['active', 'suspended'], true))<x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="svc-terminate">Terminate</x-ui.button>@endif
+            @if ($canTerminate)<x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="svc-terminate">Terminate</x-ui.button>@endif
             @if (in_array($service->status, ['pending', 'active', 'suspended'], true))<x-ui.button type="button" variant="outline" icon="ban" data-dialog-open="svc-cancel">Cancel service</x-ui.button>@endif
             @if ($service->canBeDeleted())<x-ui.button type="button" variant="destructive-outline" icon="trash-2" data-dialog-open="svc-delete">Delete</x-ui.button>@endif
         </x-slot:actions>
@@ -59,7 +61,7 @@
             </div>
         </x-ui.dialog.confirm>
     @endif
-    @if (in_array($service->status, ['active', 'suspended'], true))
+    @if ($canTerminate)
         <x-ui.dialog.confirm id="svc-terminate" :title="'Terminate service #'.$service->id.'?'" :action="route('admin.services.action', $service)" confirm="Terminate service">
             {{ $isVps ? 'The virtual machine and its disks are deleted.' : 'The hosting account and its files are deleted.' }} This cannot be undone.
             <x-slot:fields><input type="hidden" name="action" value="terminate"></x-slot:fields>
@@ -82,7 +84,7 @@
 @endif
 
 @if ($service->provisioning_error)
-    <x-ui.alert variant="destructive" :title="$service->isEmail() ? 'Email order waiting for staff (the client is not told why)' : 'Provisioning failed'" class="mb-6"><span class="break-words">{{ $service->provisioning_error }}</span></x-ui.alert>
+    <x-ui.alert variant="destructive" :title="$byHand ? 'Paid plan change: do it by hand' : ($service->isEmail() ? 'Email order waiting for staff (the client is not told why)' : 'Provisioning failed')" class="mb-6"><span class="break-words">{{ $service->provisioning_error }}</span></x-ui.alert>
 @endif
 
 @include('admin.partials.accept-first', ['item' => $service])
@@ -246,7 +248,7 @@
                 <x-form.field name="username" id="d-username" label="Account username" :value="old('username', $service->username)" bag="details" autocomplete="off" placeholder="cPanel / DirectAdmin user" />
                 <x-form.field name="ip_address" id="d-ip" label="Dedicated IP (optional)" :value="old('ip_address', $service->ip_address)" bag="details" placeholder="103.0.0.10" />
                 <x-form.field name="password" id="d-password" label="Panel password" type="password" bag="details" autocomplete="new-password"
-                              :placeholder="filled($service->password) ? 'Saved: leave empty to keep it' : 'Not saved'" />
+                              :placeholder="filled($service->password) ? 'Saved: leave empty to keep it' : 'Not saved'" hint="To set it on the server: 12 characters or more, with a letter, a number and a special character." />
                 <div class="grid gap-1.5">
                     <x-ui.label for="d-package">Package on the server</x-ui.label>
                     <input id="d-package" name="server_package" list="d-packages" value="{{ $pkgNow }}" class="field" autocomplete="off" placeholder="WHM package name">

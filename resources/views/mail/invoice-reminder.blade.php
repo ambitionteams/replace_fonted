@@ -4,9 +4,9 @@
     $graceDays = (int) config('billing.automation.suspend_after_days');
     $suspendWhen = $graceDays > 0 ? $graceDays.' '.\Illuminate\Support\Str::plural('day', $graceDays).' after the due date' : 'on the due date';
     $due = $invoice->due_at->format('j M Y');
-    $left = $daysLeft === 1 ? 'tomorrow' : 'in '.$daysLeft.' days';
+    $left = match (true) { $daysLeft <= 0 => 'today', $daysLeft === 1 => 'tomorrow', default => 'in '.$daysLeft.' days' };
 @endphp
-Hello {{ $invoice->billing['name'] ?? $invoice->user->name }},
+Dear {{ $invoice->billing['name'] ?? $invoice->user->name }},
 
 @if ($kind === 'raised')
 Your renewal invoice {{ $invoice->displayNumber() }} is ready. It is due on {{ $due }} ({{ $left }}).
@@ -30,7 +30,7 @@ Unpaid services are suspended {{ $suspendWhen }}.
 Amount due: {{ app(\App\Services\Pricing\PricingService::class)->format($invoice->balance(), $invoice->currency, 2) }}
 Due date: {{ $due }}
 
-To pay online (UPI, cards, net banking or wallet), log in to your {{ config('ambition.brand') }} client area and open Invoices.
+To pay{{ $invoice->currency === 'INR' ? ' online (UPI, cards, net banking or wallet)' : '' }}, log in to your {{ config('ambition.brand') }} client area and open Invoices.
 
 This is a proforma invoice. The invoice with its number is issued when the payment is received.
 

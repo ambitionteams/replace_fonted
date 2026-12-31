@@ -1,5 +1,5 @@
 @if ($purpose === 'transfer_in')
-Hello {{ $user->name }},
+Dear {{ $user->name }},
 
 {{ $context['from'] ?? 'Another client' }} wants to move this into your {{ config('ambition.brand') }} account:
 

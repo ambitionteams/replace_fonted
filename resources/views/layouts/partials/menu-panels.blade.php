@@ -32,7 +32,7 @@
                                     <div class="flex flex-col justify-between gap-6 border-line-sky bg-cloud p-6 max-md:border-t md:border-l text-sm font-normal">
                                         <div>
                                             <p class="font-display text-base font-semibold text-ink">Not sure which plan fits?</p>
-                                            <p class="mt-2">Tell us about your site and traffic. An engineer replies within one working day.</p>
+                                            <p class="mt-2">Tell us about your site and traffic. We reply within 30 minutes during business hours.</p>
                                         </div>
                                         <a href="{{ route('sales') }}" class="btn-soft py-2 text-sm">Talk to sales</a>
                                     </div>

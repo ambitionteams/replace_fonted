@@ -60,9 +60,9 @@ class InvoiceController extends Controller
                         $invoice->user?->client_number ? '#'.$invoice->user->client_number : '',
                         $invoice->user?->name ?? '',
                         $invoice->user?->email ?? '',
-                        $invoice->created_at?->toDateString() ?? '',
+                        $invoice->created_at?->copy()->timezone('Asia/Kolkata')->toDateString() ?? '',
                         $invoice->due_at?->toDateString() ?? '',
-                        $invoice->paid_at?->toDateString() ?? '',
+                        $invoice->paid_at?->copy()->timezone('Asia/Kolkata')->toDateString() ?? '',
                         number_format((float) $invoice->subtotal, 2, '.', ''),
                         number_format((float) $invoice->cgst, 2, '.', ''),
                         number_format((float) $invoice->sgst, 2, '.', ''),
@@ -80,7 +80,7 @@ class InvoiceController extends Controller
     {
         $data = $request->validate([
             'bulk_action' => ['required', Rule::in(['remind', 'cancel'])],
-            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids' => ['required', 'array', 'min:1', 'max:'.max(AdminTable::PER_PAGE)],
             'ids.*' => ['integer'],
         ], [
             'ids.required' => 'Select at least one invoice first.',

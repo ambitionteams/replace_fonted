@@ -47,6 +47,11 @@ class RecordRules
         if ($type === 'CNAME' && $name === '@' && $domain->dnsProvider?->driver !== 'cloudflare') {
             $errors['name'] = 'A CNAME cannot sit on the domain itself. Use an A record for @.';
         }
+        $content = self::normaliseContent($type, trim($data['content']));
+        $priority = in_array($type, ['MX', 'SRV'], true) ? (int) $data['priority'] : null;
+        if (! $errors && (clone $clash)->where('type', $type)->get()->contains(fn ($r) => $r->content === $content && $r->priority === $priority)) {
+            $errors['content'] = 'This record is already in the list.';
+        }
         if ($errors) {
             throw \Illuminate\Validation\ValidationException::withMessages($errors)->errorBag($bag);
         }
@@ -56,9 +61,9 @@ class RecordRules
         return [
             'type' => $type,
             'name' => $name,
-            'content' => self::normaliseContent($type, trim($data['content'])),
+            'content' => $content,
             'ttl' => $proxied ? 1 : (int) $data['ttl'],
-            'priority' => in_array($type, ['MX', 'SRV'], true) ? (int) $data['priority'] : null,
+            'priority' => $priority,
             'proxied' => $proxied,
         ];
     }
@@ -74,12 +79,31 @@ class RecordRules
         return str_ends_with($name, '.'.$zone) ? substr($name, 0, -strlen($zone) - 1) : $name;
     }
 
+    /** TXT as providers hand it out, in quoted pieces ("part one" "part two"), is one value: the pieces are joined. */
+    public static function joinTxt(string $content): string
+    {
+        if (! preg_match('/^"(?:[^"\\\\]|\\\\.)*"(?:\s*"(?:[^"\\\\]|\\\\.)*")*$/', $content)) {
+            return $content;
+        }
+        preg_match_all('/"((?:[^"\\\\]|\\\\.)*)"/', $content, $m);
+
+        return implode('', array_map(fn ($part) => preg_replace('/\\\\(["\\\\])/', '$1', $part), $m[1]));
+    }
+
+    /** TXT for a zone file: pieces of at most 255 characters, quotes and backslashes escaped. */
+    public static function quoteTxt(string $content): string
+    {
+        return implode(' ', array_map(fn ($part) => '"'.addcslashes($part, '"\\').'"', str_split($content, 255) ?: ['']));
+    }
+
     private static function normaliseContent(string $type, string $content): string
     {
         return match ($type) {
             'CNAME', 'MX', 'NS' => strtolower(rtrim($content, '.')),
             'AAAA' => strtolower($content),
-            'TXT' => str_starts_with($content, '"') && str_ends_with($content, '"') && strlen($content) > 1 ? substr($content, 1, -1) : $content,
+            'TXT' => self::joinTxt($content),
+            // Always quoted: a bare ";" would start a comment in a zone file.
+            'CAA' => preg_replace('/^(\d+)\s+(\S+)\s+"?([^"\s]+)"?$/', '$1 $2 "$3"', $content),
             default => preg_replace('/\s+/', ' ', $content),
         };
     }

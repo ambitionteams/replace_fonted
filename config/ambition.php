@@ -8,7 +8,7 @@
 return [
     // White-label defaults. /admin/settings (site_settings table, BrandService) overrides every one of these at runtime.
     'brand' => env('AMBITION_BRAND', 'AmbitionHost'),
-    'tagline' => env('AMBITION_TAGLINE', 'Web, cloud and AI hosting on LiteSpeed and NVMe servers in an Indian Data Center, with support from people who answer.'),
+    'tagline' => env('AMBITION_TAGLINE', 'Web, cloud and VPS hosting on LiteSpeed and NVMe servers in an Indian Data Center, with support from people who answer.'),
     'logo_url' => env('AMBITION_LOGO_URL'),
     'theme' => env('AMBITION_THEME', 'default'),   // slug of a theme in resources/themes or storage/app/themes (ThemeManager, /admin/themes)
     'domain' => 'ambitionhost.com',
@@ -19,7 +19,7 @@ return [
     'invoice_address' => env('AMBITION_INVOICE_ADDRESS', ''), // on invoices of clients without a GSTIN; the three above are for GST invoices only
 
     'seo' => [
-        'description' => 'Fast LiteSpeed NVMe web, cloud and AI hosting from an Indian data center. Free SSL, Imunify360 security, UPI payments and simple invoices.',
+        'description' => 'Fast LiteSpeed NVMe web, cloud and VPS hosting from an Indian data center. Free SSL, Imunify360 security, UPI payments and simple invoices.',
         'og_image' => 'images/og-default.png',   // 1200x630, relative to /public
         'twitter' => env('AMBITION_TWITTER', ''), // e.g. @ambitionhost
         'same_as' => array_values(array_filter(explode(',', (string) env('AMBITION_SOCIAL_URLS', '')))), // comma-separated profile URLs
@@ -138,11 +138,11 @@ return [
             ['headset', 'Dedicated support', 'Our team supports every customer 24/7, in Hindi and English.'],
             ['lock', 'Free SSL certificate', 'Every web hosting plan comes with a free SSL certificate.'],
             ['database-backup', 'Regular backups', 'Your website is backed up automatically on eligible plans, for peace of mind.'],
-            ['hard-drive', 'Fast SSD storage', 'NVMe SSD storage on every hosting plan for the best speed and performance.'],
+            ['hard-drive', 'Fast SSD storage', 'SSD storage on every hosting plan, and faster NVMe on Premium, WordPress and Cloud plans.'],
         ],
         'values' => [
-            ['zap', 'Speed is a feature.', 'Every plan runs on LiteSpeed and NVMe storage, because a fast site sells more.'],
-            ['shield-check', 'Security is included, not upsold.', 'Imunify360 protection and free SSL come with every hosting plan.'],
+            ['zap', 'Speed is a feature.', 'LiteSpeed servers with NVMe storage on Premium, WordPress and Cloud plans, because a fast site sells more.'],
+            ['shield-check', 'Security is included, not upsold.', 'Free SSL comes with every hosting plan, and Imunify360 protection with Premium, WordPress and Cloud.'],
             ['scale', 'Prices should be honest.', 'Renewal prices are shown next to the first-term price on every plan.'],
             ['users', 'Support is people.', 'Our support team is in India and works in your time zone.'],
         ],
@@ -200,7 +200,6 @@ return [
         'services' => [
             'Web hosting (LiteSpeed)' => 'operational',
             'Cloud & VPS' => 'operational',
-            'AI Hosting' => 'operational',
             'Business email' => 'operational',
             'DNS' => 'operational',
             'Network & data center' => 'operational',
@@ -478,7 +477,7 @@ return [
             ],
             'faq' => [
                 ['What does managed VPS mean?', 'We handle the server administration for you: initial setup, OS updates, security patches, monitoring and troubleshooting, so you can focus on your business.'],
-                ['Do I buy a VPS separately?', 'Yes. Pick any VPS (Developer, Canada, Europe or Business NVMe), then add a management plan in the same order, or later for a VPS you already have. Every management plan is valid on all our VPS servers.'],
+                ['Do I buy a VPS separately?', 'Yes. Pick any VPS (Developer, Canada, Europe, Business SSD or Business NVMe), then add a management plan in the same order, or later for a VPS you already have. Every management plan is valid on all our VPS servers.'],
                 ['Can I just get cPanel or WHM on my VPS?', 'Yes. Every management plan includes the control panel installed and set up by our team. Basic Managed is the simplest way to get cPanel & WHM on a VPS.'],
                 ['Which plan should I choose?', 'Basic covers setup, a control panel, LiteSpeed and server team support. Standard adds Imunify360 and Softaculous. Advanced adds CloudLinux, a weekly report and 50 GB of backup.'],
                 ['Can I scale my server later?', 'Yes. Grow CPU, memory and NVMe storage as you need; contact sales to plan the upgrade.'],
@@ -592,13 +591,13 @@ return [
                 ['Virtualisation', 'Linux VPS with full root access and your own resources', 'box'],
                 ['Processor', 'vCPU cores as listed on each plan', 'cpu'],
                 ['Storage', 'SSD or NVMe, listed on each plan', 'hard-drive'],
-                ['Network', 'Monthly transfer listed per plan; 1 Gbps port on Business NVMe', 'network'],
+                ['Network', 'Monthly transfer as listed on the plan; 1 Gbps port on Business SSD and NVMe', 'network'],
                 ['Access', 'Full root, choice of Linux OS; Windows on request', 'terminal'],
                 ['Locations', 'USA, India, Canada and Europe; more on request', 'map-pin'],
             ],
             'managed_compare' => [
                 ['Root access', 'Yes', 'Yes, with our team managing the server'],
-                ['Control panel', 'Install your own', 'cPanel or DirectAdmin, set up for you'],
+                ['Control panel', 'Install your own', 'cPanel & WHM, set up for you'],
                 ['OS & security updates', 'You', 'Our team'],
                 ['Web server', 'Your choice', 'LiteSpeed, tuned by us'],
                 ['Setup and migration', 'You', 'Done by our server team'],
@@ -607,8 +606,8 @@ return [
             'faq' => [
                 ['Which operating systems can I install?', 'Ubuntu, Debian, AlmaLinux and Rocky Linux are one-click on deploy, and you can reinstall any time. Contact support for a custom ISO.'],
                 ['What is the difference between self-managed and fully managed?', 'A self-managed VPS is a clean server with full root access. Add a management plan and our server team sets up a control panel and LiteSpeed, applies updates and monitors it. See the comparison above.'],
-                ['Can I change the server location?', 'Developer Cloud and Business NVMe plans come in USA or India. Canada Cloud is hosted in Canada and Europe Cloud in Europe, with Standard and Pro tiers. Ask sales about other locations.'],
-                ['Are SSD and NVMe the same?', 'No. NVMe is faster. Each plan lists its storage type: Developer, Canada and the entry Europe Standard plan use SSD, the rest NVMe.'],
+                ['Can I change the server location?', 'Developer Cloud and Business plans come in USA or India. Canada Cloud is hosted in Canada and Europe Cloud in Europe, with Standard and Pro tiers. Ask sales about other locations.'],
+                ['Are SSD and NVMe the same?', 'No. NVMe is faster. Each plan lists its storage type, so check the card of the plan before you order.'],
                 ['Are Windows VPS plans available?', 'Yes. Contact our sales team for Windows VPS plans and larger configurations.'],
                 ['How fast is provisioning?', 'VPS servers are usually ready within 5 minutes of payment.'],
                 ['Can I upgrade without migrating?', 'Yes. Resize CPU, memory and storage from the client area; a reboot applies the change.'],
@@ -627,7 +626,7 @@ return [
                 ['hard-drive', 'NVMe storage pool', 'Fast NVMe storage shared across your accounts the way you need it.'],
                 ['trending-up', 'Grow when you are ready', 'Add paid accounts up to your plan\'s total, or move to the next plan.'],
                 ['truck', 'Free migrations', 'Our team moves your client sites from any provider.'],
-                ['headset', '24/7 expert support', 'Hosting engineers by chat, ticket and WhatsApp.'],
+                ['headset', '24/7 expert support', 'Hosting engineers by ticket at any hour, and on WhatsApp from 9:00 am to 11:59 pm IST.'],
             ],
             'faq' => [
                 ['How many client sites can I host?', 'Each plan includes a set number of cPanel accounts (20, 40, 80 or 160). You can buy more accounts up to the total shown on the plan, or move to a bigger plan.'],
@@ -677,8 +676,8 @@ return [
             'steps_title' => 'Choose. Configure. Connect.',
             'steps_intro' => 'The path from an empty server to a running workflow.',
             'steps' => [
-                ['Choose a plan', 'Pick the CPU, memory and storage your tools need and add it to your cart.', 'mouse-pointer-click'],
-                ['Get your server', 'Pay with UPI, card or net banking. Your Linux VPS is set up with full root access.', 'server'],
+                ['Choose a plan', 'Pick the CPU, memory and storage your tools need. The button opens the same plan on DeveloperJet.', 'mouse-pointer-click'],
+                ['Get your server', 'Complete the order on DeveloperJet. Your Linux VPS is set up with full root access.', 'server'],
                 ['Install your tools', 'Follow each project\'s documentation to install n8n, Hermes Agent, OpenClaw or your own stack.', 'download'],
                 ['Connect your apps', 'Add your AI provider keys and link the apps your workflows use.', 'plug'],
             ],
@@ -688,7 +687,7 @@ return [
                 ['Which plan should I choose?', 'Start from what your tools need. A single workflow tool runs on the smaller plans; running an agent and n8n together, or many workflows at once, is more comfortable on Prime or above. You can move to a larger plan later.'],
                 ['Can these plans run local AI models?', 'They have no GPU. Small models can run on the CPU, but local inference may be slow. Most agents call a hosted model API instead.'],
                 ['Is every tool open source and free?', 'Each tool has its own license, so check it before you use it commercially. For example, self-hosted n8n uses the Sustainable Use License.'],
-                ['Are prices monthly?', 'Yes, prices are per month. Any tax is worked out at checkout from your billing address, and you get an invoice for every payment.'],
+                ['Are prices monthly?', 'Yes, prices are per month. You order and pay on DeveloperJet, where their price, billing and terms apply.'],
             ],
         ],
         'email' => [
@@ -721,7 +720,7 @@ return [
             ],
             'faq' => [
                 ['Can I keep my website with another host?', 'Yes. Point only your MX and TXT records to us and your website keeps running where it is.'],
-                ['How is the price calculated?', 'Plans are priced per mailbox per month. Use the calculator above, then choose the number of mailboxes at checkout.'],
+                ['How is the price calculated?', 'Plans are priced per mailbox per month. Use the calculator above, then choose the number of mailboxes in the cart.'],
                 ['Can you move my existing email?', 'Yes. We import mail from Gmail, Google Workspace, Microsoft 365 or any IMAP server for free.'],
             ],
         ],
@@ -792,10 +791,10 @@ return [
             'items' => [
                 ['badge-indian-rupee', 'Free domain with yearly plans', 'Selected yearly plans include a free .in or .com for the first year, so your name and your website start together.'],
                 ['mouse-pointer-click', 'Super easy to use', 'cPanel with one-click installs for WordPress and 400+ apps. Email, databases and SSL take a few clicks.'],
-                ['headset', 'Support 24/7', 'Reach real people on WhatsApp, email or a ticket at any hour. Plain answers, not scripts.'],
+                ['headset', 'Support 24/7', 'Open a ticket at any hour, or write on WhatsApp from 9:00 am to 11:59 pm IST. Plain answers, not scripts.'],
                 ['lock', 'Free SSL on every site', 'Let\'s Encrypt certificates are issued and renewed automatically, so the padlock never lapses.'],
-                ['archive-restore', 'Backups twice a day', 'Files and databases are backed up twice daily, and you can restore them yourself whenever you need.'],
-                ['hard-drive', 'NVMe SSD on LiteSpeed', 'Every web hosting plan runs on NVMe SSD storage with LiteSpeed, so pages stay quick under load.'],
+                ['archive-restore', 'Backups every day', 'Files and databases are backed up daily and kept for 7 days, and you can restore them yourself whenever you need.'],
+                ['hard-drive', 'SSD storage on LiteSpeed', 'Every web hosting plan runs on SSD storage with LiteSpeed; Premium, WordPress and Cloud use faster NVMe drives.'],
             ],
         ],
         'domains' => [
@@ -805,7 +804,7 @@ return [
                 ['badge-indian-rupee', 'Best renewal rates', 'The renewal price is shown before you buy and stays fair in year two and beyond. No surprise bills.'],
                 ['settings-2', 'Easy to manage', 'Set nameservers, edit DNS records and turn on forwarding from one simple dashboard.'],
                 ['shield-check', 'Free WHOIS privacy', 'Where the registry allows it, your personal details are hidden from public WHOIS lookups at no cost.'],
-                ['lock', 'Domain lock', 'Lock your domain against accidental or unauthorised transfers. Unlock it only when you decide to move.'],
+                ['lock', 'Domain lock', 'Your domain is protected against unauthorised transfers. Ask our support team when you decide to move it.'],
                 ['arrow-right-left', 'Easy, fast transfers', 'Bring domains in with one year added to each, or move them out when you choose.'],
                 ['headset', 'Help with DNS 24/7', 'Our team helps with DNS, email records and transfers at any hour, in plain language.'],
             ],
@@ -814,10 +813,10 @@ return [
             'suffix' => ' for your VPS',
             'intro' => 'Clear specifications, fair INR pricing and real people behind every server.',
             'items' => [
-                ['list-checks', 'Clear specifications', 'vCPU, RAM, storage and bandwidth are listed for every plan. Compare and pick without guesswork.'],
+                ['list-checks', 'Clear specifications', 'vCPU, RAM and storage are listed for every plan. Compare and pick without guesswork.'],
                 ['globe', 'Four regions', 'Run your server in India, the USA, Canada or Europe, close to the people who use it.'],
                 ['terminal', 'Full root access', 'Your own kernel and root SSH. Install any stack, panel or tool your project needs.'],
-                ['hard-drive', 'NVMe storage', 'Fast NVMe drives on almost every plan, on a listed 1 Gbps network port.'],
+                ['hard-drive', 'SSD and NVMe storage', 'Each plan names its drive type; choose Business NVMe for the fastest disks.'],
                 ['indian-rupee', 'Pay in INR', 'UPI, RuPay, cards or net banking, with a proper invoice. For USD, talk to our sales team.'],
                 ['wrench', 'Management when you want it', 'Add cPanel & WHM and our server team to any VPS, now or later.'],
             ],

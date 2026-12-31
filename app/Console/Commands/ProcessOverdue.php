@@ -8,11 +8,13 @@ use App\Models\Domain;
 use App\Models\Invoice;
 use App\Models\Order;
 use App\Models\Service;
+use App\Services\Billing\ExpiryReminders;
 use App\Services\Notify\OverdueAlerts;
 use App\Services\Provisioning\Provisioner;
 use App\Support\Audit;
 use App\Support\WhmcsSync;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
@@ -61,9 +63,11 @@ class ProcessOverdue extends Command
                         $n['reminded']++;
                     }
                     if ($days >= $cfg['cancel_unpaid_new_after_days'] && ! $invoice->legacy_whmcs_invoice_id) { // WHMCS never cancelled its own: staff do
+                        if (! $dry && ! $this->cancelUnpaid($invoice)) {
+                            continue; // paid while this command was running
+                        }
                         $n['cancelled']++;
                         if (! $dry) {
-                            $invoice->update(['status' => 'cancelled']);
                             Service::whereIn('id', $invoice->items->where('kind', 'new_service')->pluck('service_id'))->where('status', 'pending')->update(['status' => 'cancelled']);
                             Domain::whereIn('id', $invoice->items->where('kind', 'new_domain')->pluck('domain_id'))->where('status', 'pending')->update(['status' => 'cancelled']);
                             Order::closeIfDead($invoice->order_id);
@@ -96,7 +100,7 @@ class ProcessOverdue extends Command
                     } elseif ($days >= $cfg['terminate_after_days'] && in_array($service->status, ['active', 'suspended'], true)) {
                         $n['terminated']++;
                         if (! $dry && $provisioner->terminate($service)) {
-                            $invoice->update(['status' => 'cancelled']);
+                            $this->cancelUnpaid($invoice);
                         }
                     } elseif ($service->status === 'active') {
                         $n['suspended']++;
@@ -129,11 +133,25 @@ class ProcessOverdue extends Command
             $n['alerted'] = count($staffAlert);
             $alerts->send($staffAlert);
 
-            $lapsed = WhmcsSync::onlyOurs(Domain::where('status', 'active')->whereNotNull('expires_at')->where('expires_at', '<', now())->withoutPendingRenewal(), 'legacy_whmcs_domain_id');
+            $lapsed = WhmcsSync::onlyOurs(Domain::where('status', 'active')->whereNotNull('expires_at')->whereDate('expires_at', '<', ExpiryReminders::today())->withoutPendingRenewal(), 'legacy_whmcs_domain_id');
             $n['expired'] = $lapsed->count();
             $dry || $lapsed->update(['status' => 'expired']);
 
             return ($dry ? 'Dry run: ' : '').collect($n)->map(fn ($v, $k) => "{$v} {$k}")->implode(', ').'.';
+        });
+    }
+
+    /** Cancels the invoice unless it was paid a moment ago (the list was read before). */
+    private function cancelUnpaid(Invoice $invoice): bool
+    {
+        return DB::transaction(function () use ($invoice) {
+            $fresh = Invoice::lockForUpdate()->find($invoice->id);
+            if ($fresh?->status !== 'unpaid') {
+                return false;
+            }
+            $fresh->update(['status' => 'cancelled']);
+
+            return true;
         });
     }
 

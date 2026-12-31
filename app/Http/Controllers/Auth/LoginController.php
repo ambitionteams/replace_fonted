@@ -104,9 +104,7 @@ class LoginController extends Controller
 
         if ($user->hasTwoFactor() || $user->hasEmailTwoFactor()) {
             $method = $user->hasTwoFactor() ? 'app' : 'email';
-            if ($method === 'email') {
-                app(OneTimeCode::class)->send($user, 'login');
-            }
+            $sent = $method !== 'email' || self::mailCode($user);
             $request->session()->put(self::CHALLENGE, [
                 'id' => $user->id,
                 'remember' => $request->boolean('remember'),
@@ -115,7 +113,7 @@ class LoginController extends Controller
                 'expires' => now()->addMinutes(10)->timestamp,
             ]);
 
-            return redirect()->route('two-factor.challenge');
+            return redirect()->route('two-factor.challenge')->with($sent ? [] : ['error' => self::CODE_NOT_SENT]);
         }
 
         return $this->complete($request, $user, $request->boolean('remember'), $staffOnly);
@@ -148,9 +146,26 @@ class LoginController extends Controller
         if ($wait = $codes->waitSeconds($user, 'login')) {
             return back()->with('error', "Please wait {$wait} seconds before asking for another code.");
         }
-        $codes->send($user, 'login');
 
-        return back()->with('status', 'We sent a new code. Check your inbox (and spam folder).');
+        return self::mailCode($user)
+            ? back()->with('status', 'We sent a new code. Check your inbox (and spam folder).')
+            : back()->with('error', self::CODE_NOT_SENT);
+    }
+
+    private const CODE_NOT_SENT = 'We could not send the code just now. Please wait a minute and ask for a new one, or contact our support team.';
+
+    /** A mail server that does not answer must not end in an error page. */
+    private static function mailCode(User $user): bool
+    {
+        try {
+            app(OneTimeCode::class)->send($user, 'login');
+
+            return true;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Could not send the login code.', ['user' => $user->id, 'error' => $e->getMessage()]);
+
+            return false;
+        }
     }
 
     private static function dummyHash(): string

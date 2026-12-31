@@ -77,7 +77,7 @@
                 :value="old('subject', 'Important service update | '.config('ambition.brand'))" required />
 
             <x-ui.field name="body" id="mm-body" type="textarea" rows="11" label="Message body"
-                :value="old('body', 'Hi {{client_name}},'.PHP_EOL.PHP_EOL.PHP_EOL.PHP_EOL.'Regards,'.PHP_EOL.'{{brand}}')" required />
+                :value="old('body', 'Dear {{client_name}},'.PHP_EOL.PHP_EOL.PHP_EOL.PHP_EOL.'Regards,'.PHP_EOL.'{{brand}}')" required />
 
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line-sky pt-4">
                 <p class="text-xs text-ink-soft">Sends to <strong>{{ number_format($recipientCount) }}</strong> matched {{ str('client')->plural($recipientCount) }} via queue.</p>

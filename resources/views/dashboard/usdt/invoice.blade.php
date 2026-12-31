@@ -5,7 +5,7 @@
 
 <x-ui.card as="section" class="max-w-2xl" aria-labelledby="h-net">
     <x-ui.card.header border>
-        <x-ui.card.title id="h-net">Invoice {{ $invoice->displayNumber() }}: <x-money :amount="$invoice->total" :currency="$invoice->currency" /></x-ui.card.title>
+        <x-ui.card.title id="h-net">Invoice {{ $invoice->displayNumber() }}: <x-money :amount="$invoice->balance()" :currency="$invoice->currency" /></x-ui.card.title>
         <x-ui.card.description>About {{ number_format($usdt, 2) }} USDT. Choose the network you send from; the exact amount and address come next.</x-ui.card.description>
     </x-ui.card.header>
     <form method="POST" action="{{ route('dashboard.usdt.invoice.store', $invoice) }}">

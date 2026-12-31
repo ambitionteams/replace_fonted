@@ -113,7 +113,7 @@ class RefundService
 
     private function nextNumber(): string
     {
-        $now = now();
+        $now = now('Asia/Kolkata'); // the financial year of the date printed on it
         $fyStart = $now->month >= 4 ? $now->year : $now->year - 1;
         $fy = $fyStart.'-'.substr((string) ($fyStart + 1), -2);
         $prefix = "CN/{$fy}/";

@@ -121,7 +121,7 @@ class ServerTools
         $cwd = $cwd !== '' ? $cwd : '~';
         $enter = $cwd === '~' ? 'cd ~' : 'cd '.SshShell::q($cwd).' 2>/dev/null || cd ~';
 
-        if (preg_match('/^\s*cd(?:\s+(.+?))?\s*$/', $command, $m)) {
+        if (preg_match('/^\s*cd(?:\s+("[^"$`]*"|\'[^\']*\'|[^\s;&|<>`$()"\']+))?\s*$/', $command, $m)) {
             $target = isset($m[1]) ? trim($m[1], " \t\"'") : '~';
             $go = in_array($target, ['', '~'], true) ? 'cd ~' : (str_starts_with($target, '~/') ? 'cd ~ && cd '.SshShell::q(substr($target, 2)) : 'cd '.SshShell::q($target));
             $script = "{$enter}\n{$go} && pwd";

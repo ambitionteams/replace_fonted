@@ -24,13 +24,14 @@ class QuoteController extends Controller
 
         return view('dashboard.quotes.index', [
             'q' => $q,
-            'quotes' => ClientSearch::quotes($request->user()->quotes()->with('invoice'), $q)->latest('id')->paginate(20)->withQueryString(),
+            'quotes' => ClientSearch::quotes($request->user()->quotes()->where('status', '!=', 'draft')->with('invoice'), $q)->latest('id')->paginate(20)->withQueryString(),
         ]);
     }
 
     public function show(Quote $quote): View
     {
         $this->own($quote);
+        abort_if($quote->status === 'draft', 404); // staff are still working on it
 
         return view('dashboard.quotes.show', [
             'quote' => $quote->load('invoice'),
@@ -54,7 +55,7 @@ class QuoteController extends Controller
     public function decline(Quote $quote): RedirectResponse
     {
         $this->own($quote);
-        abort_unless(in_array($quote->status, ['sent', 'draft'], true), 404);
+        abort_unless($quote->status === 'sent', 404);
         $quote->update(['status' => 'declined']);
         Audit::log('quote.declined_by_client', $quote);
 

@@ -36,8 +36,8 @@ class ServerController extends Controller
             'port' => (int) $service->providerData('vps.port', 22),
             'secret' => $secret,
             'secretLabel' => $secretLabel,
-            'loginTicket' => Ticket::where('service_id', $service->id)->where('subject', 'like', 'VPS login details%')->latest()->first(),
-            'restartTicket' => Ticket::where('service_id', $service->id)->where('subject', 'like', 'Force restart request%')
+            'loginTicket' => Ticket::where('service_id', $service->id)->where('user_id', $service->user_id)->where('subject', 'like', 'VPS login details%')->latest()->first(),
+            'restartTicket' => Ticket::where('service_id', $service->id)->where('user_id', $service->user_id)->where('subject', 'like', 'Force restart request%')
                 ->whereNotIn('status', ['closed'])->where('created_at', '>=', now()->subDay())->latest()->first(),
         ]);
     }

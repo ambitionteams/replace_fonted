@@ -39,14 +39,14 @@ class WhmDnsDriver implements DnsDriver
         }
 
         $zone = $this->cleanZone($zone);
-        if (! $this->zoneExists($zone)) {
+        if (! ($existed = $this->zoneExists($zone))) {
             $this->call('adddns', [
                 'domain' => $zone,
                 'ip' => (string) config('dns.default_ip', '127.0.0.1'),
             ]);
         }
 
-        return ['id' => $zone, 'nameservers' => $ns];
+        return ['id' => $zone, 'nameservers' => $ns, 'existed' => $existed]; // a new WHM zone holds only the WHM template
     }
 
     public function deleteZone(string $zoneId, string $zone): void
@@ -95,30 +95,35 @@ class WhmDnsDriver implements DnsDriver
     {
         $zone = $this->cleanZone($zone ?: $zoneId);
 
-        // Remove user-managed records in descending line order so earlier line numbers never shift.
-        $lines = [];
-        foreach ($this->rawRecords($zone) as $r) {
-            $type = strtoupper((string) ($r['type'] ?? ''));
-            if (! in_array($type, self::MANAGED_TYPES, true)) {
-                continue;
-            }
-            if ($type === 'NS' && $this->relativeName((string) ($r['name'] ?? ''), $zone) === '@') {
-                continue;
-            }
-            $line = (int) ($r['Line'] ?? ($r['line'] ?? 0));
-            if ($line > 0) {
-                $lines[] = $line;
-            }
-        }
-        rsort($lines, SORT_NUMERIC);
+        // Only the differences are written, new records before old ones go: when WHM refuses one, the live zone keeps answering.
+        $current = $this->managed($zone);
+        $wanted = array_map(fn ($r) => $this->identity($r), $records);
+        $have = array_map(fn ($r) => $this->identity($r), $current);
+        $add = $this->without($records, $wanted, $have);
+        $stale = $this->without($current, $have, $wanted);
 
-        foreach ($lines as $line) {
-            $this->call('removezonerecord', ['zone' => $zone, 'line' => $line]);
+        // An alias cannot stand beside another record, and a new TTL cannot stand beside the old one: those old records go first.
+        $first = array_filter($stale, fn ($old) => array_filter($add, fn ($new) => $new['name'] === $old['name']
+            && ($new['type'] === 'CNAME' || $old['type'] === 'CNAME' || $this->identity($new, ttl: false) === $this->identity($old, ttl: false))));
+        $this->removeLines($zone, $first);
+        try {
+            foreach ($add as $record) {
+                $this->call('addzonerecord', $this->buildAddParams($zone, $record));
+            }
+        } catch (DnsException $e) {
+            foreach ($first as $record) {
+                try {
+                    $this->call('addzonerecord', $this->buildAddParams($zone, $record)); // back as it was
+                } catch (DnsException) {
+                    // the first error is the one staff need
+                }
+            }
+            throw $e;
         }
 
-        foreach ($records as $record) {
-            $this->call('addzonerecord', $this->buildAddParams($zone, $record));
-        }
+        // Read again: line numbers move when records are added or removed.
+        $current = $this->managed($zone);
+        $this->removeLines($zone, $this->without($current, array_map(fn ($r) => $this->identity($r), $current), $wanted));
 
         return array_fill_keys(array_keys($records), null);
     }
@@ -126,6 +131,52 @@ class WhmDnsDriver implements DnsDriver
     public function supportsProxy(): bool
     {
         return false;
+    }
+
+    /** @return list<array> records of the zone that we manage, each with its line number */
+    private function managed(string $zone): array
+    {
+        return array_values(array_filter($this->records($zone, $zone), fn ($r) => (int) $r['remote_id'] > 0));
+    }
+
+    private function identity(array $r, bool $ttl = true): string
+    {
+        $content = trim((string) $r['content']);
+        if (in_array($r['type'], ['CNAME', 'MX', 'NS', 'AAAA', 'SRV'], true)) {
+            $content = strtolower(rtrim($content, '.'));
+        } elseif ($r['type'] === 'CAA') {
+            $content = str_replace('"', '', $content);
+        }
+
+        return implode('|', [$r['type'], strtolower((string) $r['name']), $content, in_array($r['type'], ['MX', 'SRV'], true) ? (int) $r['priority'] : '',
+            $ttl ? ((int) $r['ttl'] > 1 ? (int) $r['ttl'] : 3600) : '']);
+    }
+
+    /** The items whose key is not among $others; each of $others covers one item, so a doubled record is noticed. */
+    private function without(array $items, array $keys, array $others): array
+    {
+        $count = array_count_values($others);
+
+        return array_values(array_filter($items, function ($i) use ($keys, &$count) {
+            $key = $keys[$i];
+            if (($count[$key] ?? 0) > 0) {
+                $count[$key]--;
+
+                return false;
+            }
+
+            return true;
+        }, ARRAY_FILTER_USE_KEY));
+    }
+
+    /** Highest line first, so the numbers of the others do not move. */
+    private function removeLines(string $zone, array $records): void
+    {
+        $lines = array_map(fn ($r) => (int) $r['remote_id'], $records);
+        rsort($lines, SORT_NUMERIC);
+        foreach ($lines as $line) {
+            $this->call('removezonerecord', ['zone' => $zone, 'line' => $line]);
+        }
     }
 
     private function zoneExists(string $zone): bool
@@ -181,7 +232,7 @@ class WhmDnsDriver implements DnsDriver
                 rtrim(trim((string) ($r['exchange'] ?? ($r['record'] ?? ''))), '.'),
                 isset($r['preference']) ? (int) $r['preference'] : null,
             ],
-            'TXT' => [trim((string) ($r['txtdata'] ?? ($r['record'] ?? '')), '" '), null],
+            'TXT' => [trim(\App\Services\Dns\RecordRules::joinTxt(trim((string) ($r['txtdata'] ?? ($r['record'] ?? '')))), '" '), null],
             'NS' => [rtrim(trim((string) ($r['nsdname'] ?? ($r['record'] ?? ''))), '.'), null],
             'SRV' => [
                 trim(((int) ($r['weight'] ?? 0)).' '.((int) ($r['port'] ?? 0)).' '.rtrim((string) ($r['target'] ?? ''), '.')),
@@ -257,7 +308,7 @@ class WhmDnsDriver implements DnsDriver
         try {
             $response = $this->http()->get('/json-api/'.$function, ['api.version' => 1] + $params);
         } catch (Throwable $e) {
-            throw new DnsException('Could not reach WHM DNS server: '.$e->getMessage());
+            throw new DnsException('Could not reach WHM DNS server: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             throw new DnsException("WHM answered HTTP {$response->status()} to {$function}.");

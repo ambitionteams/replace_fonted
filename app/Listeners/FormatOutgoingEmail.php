@@ -32,6 +32,10 @@ class FormatOutgoingEmail
         $title = (string) ($message->getHeaders()->get('X-Mail-Title')?->getBody() ?? '');
         $message->getHeaders()->remove('X-Mail-Title');
         $text = MailHtml::stripUrls($text);
+        $subject = (string) $message->getSubject();
+        if (($clean = trim(MailHtml::stripUrls($subject))) !== $subject && $clean !== '') {
+            $message->subject($clean);
+        }
         $message->text($text, 'utf-8');
         $message->html(MailHtml::fromText($text, (string) $message->getSubject(), MailHtml::stripUrls($title)), 'utf-8');
     }

@@ -60,9 +60,9 @@ class WhmcsVerify extends Command
                 "here = accounts + {$merged} merged (same email); a client with no email is not imported"],
             ['Services (active / suspended)', (clone $whmcsLiveServices)->count(), Service::whereNotNull('legacy_whmcs_service_id')->whereIn('status', ['active', 'suspended'])->count(),
                 'of which WHMCS products not mapped to a plan: '.(clone $whmcsLiveServices)->whereNotIn('packageid', $mapped ?: [0])->count()],
-            ['Domains (live)', $src->table('tbldomains')->whereRaw($in('status', WhmcsImporter::DOMAIN_STATUSES))->count(), Domain::whereNotNull('legacy_whmcs_domain_id')->count(),
+            ['Domains (live)', $src->table('tbldomains')->whereRaw($in('status', WhmcsImporter::DOMAIN_STATUSES))->count(), Domain::whereNotNull('legacy_whmcs_domain_id')->where('status', '!=', 'cancelled')->count(),
                 'active, pending transfer, grace, redemption'],
-            ['Invoices (paid / unpaid / refunded)', $src->table('tblinvoices')->whereRaw($in('status', self::INVOICE_STATUSES))->count(), Invoice::whereNotNull('legacy_whmcs_invoice_id')->count(),
+            ['Invoices (paid / unpaid / refunded)', $src->table('tblinvoices')->whereRaw($in('status', self::INVOICE_STATUSES))->count(), Invoice::whereNotNull('legacy_whmcs_invoice_id')->where('status', '!=', 'cancelled')->count(),
                 'cancelled and draft are left out'],
         ];
         foreach (self::INVOICE_STATUSES as $status) {
@@ -199,7 +199,7 @@ class WhmcsVerify extends Command
 
             return;
         }
-        $this->warn($rows->count().' '.str('client')->plural($rows->count()).' sign in to WHMCS with another email. Here the login is the profile email: tell them, or change it on the client page.');
+        $this->warn($rows->count().' '.str('client')->plural($rows->count()).' sign in to WHMCS with another email. Here the login is the profile email: tell them, or change the profile email in WHMCS (a change made here is overwritten by the next sync until WHMCS is closed).');
         $this->table(['WHMCS client', 'Login in WHMCS', 'Login here'], $rows->map(fn ($r) => [$r->id, $r->login, $r->email])->all());
     }
 }

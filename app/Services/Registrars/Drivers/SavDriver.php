@@ -100,7 +100,7 @@ class SavDriver implements RegistrarDriver
             $response = Http::withHeaders(['APIKEY' => (string) $this->registrar->credential('api_key')])
                 ->acceptJson()->timeout(60)->connectTimeout(10)->get(self::BASE.$command, $params);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Sav: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Sav: '.\App\Support\ErrorText::of($e));
         }
         $json = (array) ($response->json() ?? []);
         if (! $response->successful() || ! empty($json['error_message'])) {

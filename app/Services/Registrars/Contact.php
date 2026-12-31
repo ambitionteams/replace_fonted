@@ -7,16 +7,31 @@ use App\Models\User;
 /** Registrant contact from the client's billing details, in the shapes registrars expect. */
 final class Contact
 {
+    /** @return array{0: string, 1: string} [country code, national number] */
+    private static function phone(string $phone, string $country): array
+    {
+        $codes = array_map(fn ($c) => preg_replace('/\D/', '', $c), config('dial_codes'));
+        $digits = preg_replace('/\D/', '', $phone);
+        $own = $codes[$country] ?? null;
+        if (str_starts_with(trim($phone), '+')) {
+            usort($codes, fn ($a, $b) => strlen($b) <=> strlen($a));
+            foreach (array_filter([$own, ...$codes]) as $code) {
+                if (str_starts_with($digits, $code)) {
+                    return [$code, substr($digits, strlen($code))];
+                }
+            }
+        }
+        $own ??= '1';
+
+        return [$own, strlen($digits) > 10 && str_starts_with($digits, $own) ? substr($digits, strlen($own)) : ltrim($digits, '0')];
+    }
+
     public static function from(User $user): array
     {
         $name = trim((string) $user->name);
         $first = strtok($name, ' ') ?: $name;
         $last = trim(substr($name, strlen($first))) ?: $first;
-        $digits = preg_replace('/\D/', '', (string) $user->phone);
-        $cc = ($user->country ?: 'IN') === 'IN' ? '91' : '1';
-        if (strlen($digits) > 10 && str_starts_with($digits, $cc)) {
-            $digits = substr($digits, strlen($cc));
-        }
+        [$cc, $digits] = self::phone((string) $user->phone, $user->country ?: 'IN');
 
         return [
             'first_name' => $first,

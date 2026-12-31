@@ -27,6 +27,10 @@ class RegisterRequest extends FormRequest
             'phone_country' => strtoupper((string) $this->input('phone_country', 'IN')),
             'tax_id' => strtoupper(str_replace(' ', '', (string) $this->input('tax_id'))) ?: null,
         ]);
+        // Personal: the company boxes are hidden, so what was left in them is neither checked nor kept.
+        if ($this->input('account_type') === 'personal') {
+            $this->merge(['company' => null, 'tax_id' => null]);
+        }
     }
 
     public function rules(): array

@@ -46,6 +46,9 @@ class CloudflareRegistrarDriver implements ManagesDns, RegistrarDriver
 
     public function register(Domain $domain, int $years, array $nameservers, User $contact): void
     {
+        if ($years > 1) {
+            throw new RegistrarException("Cloudflare registers for one year only and this order is paid for {$years} years. Register it at another registrar, or by hand and add the years there.");
+        }
         // Cloudflare registers for one year with the account's default registrant contact and its own nameservers.
         $this->call('post', $this->account().'/registrations', ['domain_name' => strtolower($domain->name)]);
     }
@@ -166,7 +169,7 @@ class CloudflareRegistrarDriver implements ManagesDns, RegistrarDriver
             $http = Http::withToken($token)->acceptJson()->timeout(30)->connectTimeout(10);
             $response = $method === 'get' ? $http->get(self::API.$path, $data) : $http->asJson()->{$method}(self::API.$path, $data);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Cloudflare: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Cloudflare: '.\App\Support\ErrorText::of($e));
         }
         $body = (array) ($response->json() ?? []);
         if (! $response->successful() || ($body['success'] ?? true) === false) {

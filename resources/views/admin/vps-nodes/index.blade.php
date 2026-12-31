@@ -5,6 +5,10 @@
     <x-slot:actions><x-ui.button variant="primary" icon="plus" :href="route('admin.vps-nodes.create')">Add VPS node</x-ui.button></x-slot:actions>
 </x-ui.page-header>
 
+@if ($errors->any())
+    <x-ui.alert variant="destructive" title="Not saved" class="mb-6">{{ $errors->first() }}</x-ui.alert>
+@endif
+
 <x-ui.card class="mb-6" title="Your own dedicated server for VPS, no licence" description="Until a node is added, VPS orders wait as pending and your team hands each one over with its root login on the service page (the client gets an SSH control panel and a ticket).">
     <ol class="grid gap-3 text-sm md:grid-cols-4">
         <li class="rounded-lg border border-line-sky bg-ice/60 p-3"><span class="font-semibold text-ink">1. Prepare the server.</span> Ubuntu 24.04 or Debian 12 on a dedicated server with virtualization on. Run <span class="font-mono">scripts/kvm-agent/install.sh</span>: it prints an API token.</li>

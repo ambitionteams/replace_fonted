@@ -137,7 +137,7 @@ class CatalogCompiler
                 'specs' => $plan->specs ?? [],
                 'features' => $plan->features ?? [],
                 'resources' => $plan->resources ?? [],
-                'free_domain' => $plan->free_domain,
+                'free_domain' => filled($plan->free_domain) ? '.'.ltrim((string) $plan->free_domain, '.') : null,
                 'featured' => $plan->is_featured,
                 'default_cycle' => $plan->default_cycle,
                 'sort' => $plan->sort_order,

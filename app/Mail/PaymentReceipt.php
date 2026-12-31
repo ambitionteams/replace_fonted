@@ -35,7 +35,7 @@ class PaymentReceipt extends Mailable
             'lines' => $this->invoice->billedItems()->map(fn (InvoiceItem $item) => [
                 str_replace(' | ', ' / ', $item->publicDescription()), (float) $item->amount,
             ])->all(),
-            'payment' => $this->invoice->payments->where('status', 'captured')->last(),
+            'payments' => $this->invoice->payments->where('status', 'captured')->values(),
         ]);
     }
 }

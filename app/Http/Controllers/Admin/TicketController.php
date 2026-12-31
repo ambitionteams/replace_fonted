@@ -111,7 +111,8 @@ Ticket $ticket): View
         $tickets->staffReply($ticket, $request->user(), $data['body'], $request->file('attachments', []), $data['status']);
         Audit::log('ticket.staff_reply', $ticket);
 
-        return redirect()->route('admin.tickets.show', $ticket)->with('status', 'Reply sent to the client.');
+        return redirect()->route('admin.tickets.show', $ticket)->with('status', $ticket->user ? 'Reply sent to the client.'
+            : 'Reply saved here only. This ticket has no client account, so no email was sent.');
     }
 
     public function update(Request $request, Ticket $ticket): RedirectResponse
@@ -131,6 +132,9 @@ Ticket $ticket): View
     {
         abort_unless($attachment->message?->ticket_id === $ticket->id, 404);
 
-        return Storage::disk(config('billing.attachments.disk', 'local'))->download($attachment->path, $attachment->original_name);
+        $disk = Storage::disk(config('billing.attachments.disk', 'local'));
+        abort_unless($disk->exists($attachment->path), 404);
+
+        return $disk->download($attachment->path, $attachment->original_name);
     }
 }

@@ -125,20 +125,36 @@ class PricingController extends Controller
     public function tlds(Request $request): RedirectResponse
     {
         $codes = Currency::pluck('code')->all();
+        $tlds = DomainTld::with('prices')->get()->keyBy('id');
+        $names = [];
+        foreach ($tlds as $id => $tld) {
+            foreach ($codes as $code) {
+                foreach (['register', 'renew', 'transfer'] as $action) {
+                    $names["tlds.{$id}.prices.{$code}.{$action}"] = ".{$tld->tld} {$code} {$action} price";
+                }
+            }
+        }
+        // A price of 0 would sell the domain for nothing, so an extension without a price is switched off instead.
+        $price = ['bail', 'nullable', 'numeric', 'gt:0', 'max:999999'];
         $data = $request->validate([
             'tlds' => ['required', 'array'],
-            'tlds.*.prices.*.register' => ['nullable', 'numeric', 'min:0', 'max:999999'],
-            'tlds.*.prices.*.renew' => ['nullable', 'numeric', 'min:0', 'max:999999'],
-            'tlds.*.prices.*.transfer' => ['nullable', 'numeric', 'min:0', 'max:999999'],
+            'tlds.*.prices.*.register' => $price,
+            'tlds.*.prices.*.renew' => $price,
+            'tlds.*.prices.*.transfer' => $price,
             'tlds.*.years' => ['nullable', 'array'],
             'tlds.*.years.*' => ['integer', Rule::in(DomainTld::YEAR_CHOICES)],
-        ]);
+        ], ['numeric' => 'The :attribute must be a number without commas, like 1299.', 'gt' => 'The :attribute must be more than 0. To stop selling it, untick Active.'], $names);
         $data['tlds'] = (array) $request->input('tlds'); // validated above (nested rules alone would drop the rest)
-        $tlds = DomainTld::with('prices')->get()->keyBy('id');
+        $main = Currency::where('is_default', true)->value('code');
         $missing = [];
         foreach (array_keys($data['tlds']) as $id) {
             if (($tld = $tlds->get((int) $id)) && $request->boolean("tlds.{$id}.years_shown") && empty($data['tlds'][$id]['years'])) {
                 $missing["tlds.{$id}.years"] = 'Tick at least one term for .'.$tld->tld.'.';
+            }
+            if ($tld && $main && $request->boolean("tlds.{$id}.is_active") && blank(array_key_exists($main, $data['tlds'][$id]['prices'] ?? [])
+                ? ($data['tlds'][$id]['prices'][$main]['register'] ?? null)
+                : $tld->prices->firstWhere('currency_code', $main)?->register)) {
+                $missing["tlds.{$id}.prices.{$main}.register"] = "Enter the {$main} register price of .{$tld->tld}. To stop selling it, untick Active.";
             }
         }
         if ($missing) {
@@ -279,11 +295,15 @@ class PricingController extends Controller
         $cycles = CatalogCompiler::fixedTerms($plan->group) ? ['monthly'] : array_column(BillingCycle::cases(), 'value');
         $perYear = (config("ambition_pricing.groups.{$plan->group}.per") ?? 'month') === 'year';
 
+        if ($active && $main && is_numeric($monthly = $input['prices'][$main]['monthly']['price'] ?? null) && (float) $monthly <= 0) {
+            throw ValidationException::withMessages(['prices' => "The monthly {$main} price of {$plan->name} must be more than 0. To stop selling it, untick On sale."]);
+        }
+
         DB::transaction(function () use ($plan, $input, $active, $featured, $module, $package, $codes, $cycles, $perYear) {
             $plan->update([
                 'name' => $input['name'],
                 'tagline' => $input['tagline'] ?? null,
-                'free_domain' => ($input['free_domain'] ?? null) ? ltrim($input['free_domain'], '.') : null,
+                'free_domain' => ($input['free_domain'] ?? null) ? '.'.ltrim($input['free_domain'], '.') : null,
                 'is_active' => $active,
                 'is_featured' => $featured,
                 'server_module' => $module,

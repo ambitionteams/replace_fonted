@@ -98,7 +98,7 @@ class ServiceController extends Controller
         $data = $request->validate([
             'bulk_action' => ['required', Rule::in(['provision', 'suspend', 'unsuspend'])],
             'all' => ['nullable', 'boolean'],
-            'ids' => ['required_unless:all,1', 'array', 'min:1', 'max:200'],
+            'ids' => ['required_unless:all,1', 'array', 'min:1', 'max:'.max(AdminTable::PER_PAGE)],
             'ids.*' => ['integer'],
         ], [
             'ids.required_unless' => 'Select at least one service first.',
@@ -196,7 +196,7 @@ class ServiceController extends Controller
             return back()->with('error', $blocked);
         }
         $ok = match ($data['action']) {
-            'provision' => $provisioner->create($service),
+            'provision' => $provisioner->create($service, retry: true),
             'suspend' => $provisioner->suspend($service, $data['reason'] ?: 'Suspended by staff'),
             'unsuspend' => $provisioner->unsuspend($service),
             'terminate' => $provisioner->terminate($service),

@@ -16,7 +16,7 @@ class BlockWhileImpersonating
     public const LOCKED = [
         'dashboard.account.password', 'dashboard.account.pin', 'dashboard.security.*', 'dashboard.mcp.*', 'mcp.oauth.decide',
         'dashboard.transfers.*', 'dashboard.domains.epp', 'dashboard.services.panel-password', 'dashboard.services.panel-login', 'dashboard.services.email-password', 'dashboard.services.email-admin',
-        'dashboard.services.server-password', 'dashboard.vps.password', 'dashboard.servers.password', 'dashboard.servers.saved-password',
+        'dashboard.services.server-password', 'dashboard.vps.password', 'dashboard.vps.reinstall', 'dashboard.servers.password', 'dashboard.servers.reveal', 'dashboard.servers.saved-password',
     ];
 
     public function handle(Request $request, Closure $next): Response

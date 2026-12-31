@@ -88,14 +88,14 @@ class ClientController extends Controller
         $promo = PromoCode::create([
             'code' => $code, 'description' => 'Welcome back offer', 'type' => 'percent', 'value' => $data['percent'],
             'currency' => null, 'applies_to' => null, 'once_per_client' => true, 'is_active' => true,
-            'starts_at' => now(), 'expires_at' => now()->addDays((int) $data['days'])->endOfDay(), 'audience' => 'no_active_service',
+            'starts_at' => now(), 'expires_at' => now('Asia/Kolkata')->addDays((int) $data['days'])->endOfDay()->utc(), 'audience' => 'no_active_service',
         ]);
         $count = $this->winBackClients()->count();
         Audit::log('coupon.win_back', $promo, ['percent' => (int) $data['percent'], 'days' => (int) $data['days'], 'clients' => $count]);
 
         try {
             app(\App\Services\Notify\Telegram::class)->toTeam('<b>Win-back offer '.e($code).'</b>: '.(int) $data['percent'].'% off till '
-                .$promo->expires_at->format('j M Y').' for '.number_format($count).' clients with no active service. Download the list in the admin: Clients, Using us "No active service or domain", Export CSV.');
+                .$promo->expires_at->timezone('Asia/Kolkata')->format('j M Y').' for '.number_format($count).' clients with no active service. Download the list in the admin: Clients, Using us "No active service or domain", Export CSV.');
         } catch (\Throwable) {
             // Telegram not set up: the list is still in the admin
         }
@@ -119,7 +119,7 @@ class ClientController extends Controller
         // Win-back: with ?offer= the list carries the code and a message the team can send (WhatsApp / email, no links).
         $offer = $request->query('usage') === 'none' && $request->filled('offer')
             ? PromoCode::where('audience', 'no_active_service')->find((int) $request->query('offer')) : null;
-        $brand = (string) config('ambition.name');
+        $brand = (string) config('ambition.brand');
 
         // Never export passwords, 2FA secrets, or support PINs in CSV spreadsheets.
         return AdminTable::streamCsv(
@@ -148,10 +148,10 @@ class ClientController extends Controller
                         $client->wallet_currency ?? '',
                         $client->created_at?->toDateString() ?? '',
                     ], $offer ? [
-                        $offer->code, $offer->label(), $offer->expires_at?->format('j M Y') ?? '',
-                        'Hi '.Str::of((string) $client->name)->before(' ')->trim().', we miss you at '.$brand.'! Come back with '.$offer->label()
+                        $offer->code, $offer->label(), $offer->expires_at?->timezone('Asia/Kolkata')->format('j M Y') ?? '',
+                        'Dear '.Str::of((string) $client->name)->before(' ')->trim().', we miss you at '.$brand.'! Come back with '.$offer->label()
                             .' on any hosting, VPS or domain: use code '.$offer->code.' at checkout on our website. Valid till '
-                            .($offer->expires_at?->format('j M Y') ?? 'soon').'.',
+                            .($offer->expires_at?->timezone('Asia/Kolkata')->format('j M Y') ?? 'soon').'.',
                     ] : []);
                 }
             }
@@ -162,7 +162,7 @@ class ClientController extends Controller
     {
         $data = $request->validate([
             'bulk_action' => ['required', Rule::in(['activate', 'deactivate', 'close'])],
-            'ids' => ['required', 'array', 'min:1', 'max:100'],
+            'ids' => ['required', 'array', 'min:1', 'max:'.max(AdminTable::PER_PAGE)],
             'ids.*' => ['integer'],
         ], [
             'ids.required' => 'Select at least one client first.',

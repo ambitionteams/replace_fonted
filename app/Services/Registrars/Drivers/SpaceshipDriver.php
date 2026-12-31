@@ -32,6 +32,8 @@ use Throwable;
  */
 class SpaceshipDriver implements ManagesDns, RegistrarDriver
 {
+    use SetsNameserversAfterwards;
+
     private const API = 'https://spaceship.dev/api/v1';
 
     public function __construct(private readonly Registrar $registrar) {}
@@ -55,6 +57,8 @@ class SpaceshipDriver implements ManagesDns, RegistrarDriver
             'privacyProtection' => ['level' => 'high', 'userConsent' => true],
             'contacts' => $this->contacts($contact),
         ]);
+        // The order takes no nameservers and is placed in the background: too early = a task for the domain team, not a failure.
+        $this->afterRegistration(fn () => $nameservers && $this->setNameservers($domain, $nameservers));
     }
 
     public function transfer(Domain $domain, string $eppCode, int $years, User $contact): void
@@ -193,7 +197,7 @@ class SpaceshipDriver implements ManagesDns, RegistrarDriver
             /** @var Response $response */
             $response = $method === 'get' ? $http->get(self::API.'/'.$path, $data) : $http->asJson()->{$method}(self::API.'/'.$path, $data);
         } catch (Throwable $e) {
-            throw new RegistrarException('Could not reach Spaceship: '.$e->getMessage());
+            throw new RegistrarException('Could not reach Spaceship: '.\App\Support\ErrorText::of($e));
         }
         if (! $response->successful()) {
             $detail = data_get($response->json(), 'detail') ?: data_get($response->json(), 'title') ?: "HTTP {$response->status()}";

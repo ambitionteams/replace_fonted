@@ -33,7 +33,8 @@ class PaidSetups
     public function retryPlan(string $planSlug): int
     {
         $waiting = $this->waiting($planSlug)->count(); // not the result of update(): MySQL counts only rows that really changed
-        $this->waiting($planSlug)->update(['provisioning_error' => null]);
+        $this->waiting($planSlug)->where(fn ($q) => $q->whereNull('provisioning_error')->orWhere('provisioning_error', 'not like', '%'.Provisioner::VPS_UNSURE.'%'))
+            ->update(['provisioning_error' => null]);
 
         return $waiting;
     }

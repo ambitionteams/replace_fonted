@@ -1,4 +1,4 @@
-Hello {{ $staffName }},
+Dear {{ $staffName }},
 
 You have been added to the {{ config('ambition.brand') }} team.
 

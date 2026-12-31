@@ -58,7 +58,7 @@ return [
             'body' => [
                 ['steps', [
                     'Pick a plan, or search for a domain, and add it to the cart.',
-                    'In the cart choose the billing period (monthly, yearly or longer).',
+                    'In the cart choose the billing period (1, 3, 6 or 12 months).',
                     'Add a coupon code if you have one. The discount is applied before tax.',
                     'Check out: sign in or create an account, add your billing address once, then pay.',
                 ]],
@@ -122,7 +122,7 @@ return [
                     'If USDT is offered, choose TRC20 or BEP20, send the exact amount shown to the address on the page, and it is added by itself after a few minutes.',
                     'Every movement is listed with the balance after it.',
                 ]],
-                ['note', 'Wallet top-ups carry no tax, and nothing is added on top when you pay with the wallet: you pay the price shown, and your invoice shows the tax inside it.'],
+                ['note', 'Wallet top-ups carry no tax, and nothing is added on top when you pay with the wallet: you pay the price shown, and that is the full amount on your invoice.'],
             ],
         ],
 
@@ -152,14 +152,14 @@ return [
             'links' => [['My domains', 'dashboard.domains']],
             'category' => 'domains',
             'title' => 'Nameservers, DNS and renewing a domain',
-            'summary' => 'Point your domain, edit DNS records, lock it and renew it.',
+            'summary' => 'Point your domain, edit DNS records and renew it.',
             'body' => [
                 ['h', 'Nameservers'],
-                ['p', 'Open the domain in My domains. Your domain uses our nameservers, so your website, email and DNS records work with no setup. When changing them is open for your domain, the page shows a form with Save nameservers; otherwise open a support ticket and our team changes them for you. A nameserver change can take up to 24 hours to work everywhere.'],
+                ['p', 'Open the domain in My domains. Your domain uses our nameservers, so your website, email and DNS records work with no setup. To use others, press Change nameservers on the domain page and enter 2 to 4 of them. Some domains change at once; for others the page shows Pending until our team has applied it. A nameserver change can take up to 24 hours to work everywhere.'],
                 ['h', 'DNS records'],
                 ['p', 'The DNS zone editor opens once the live nameservers of your domain point to ours. Until then the page says "Please wait: we are confirming your DNS". After that you can add, edit, delete and export records. DNS changes reach every network within about 24 hours.'],
                 ['h', 'Registrar lock'],
-                ['p', 'Keep the lock on unless you are moving the domain to another company. You can switch it from the domain page.'],
+                ['p', 'The lock protects your domain against transfers you did not ask for. If you are moving the domain to another company, open a support ticket and our team unlocks it.'],
                 ['h', 'Renew'],
                 ['p', 'Open the domain and choose Renew to pay for 1 or more years ahead (up to 10 years in total). After expiry you can still renew during a grace period of 30 days; after that the domain may be lost or cost more to restore.'],
             ],
@@ -206,11 +206,11 @@ return [
             'body' => [
                 ['h', 'Included'],
                 ['ul', [
-                    'cPanel control panel on LiteSpeed web servers with LSCache, on NVMe SSD storage.',
+                    'cPanel control panel on LiteSpeed web servers with LSCache, on SSD storage (NVMe on Premium, WordPress and Cloud plans).',
                     'Free SSL certificates for your domains.',
                     'Email accounts on your domain (webmail and mail apps).',
                     'CloudLinux limits, so another site cannot slow yours down.',
-                    'Imunify360 malware scanning and JetBackup self-service backups.',
+                    'JetBackup self-service backups, and Imunify360 malware scanning on Premium, WordPress and Cloud plans.',
                     'Free migration of your existing site by our engineers.',
                 ]],
                 ['p', 'The exact limits (storage, websites, CPU, RAM, inodes) are on each plan card under See full server specs.'],
