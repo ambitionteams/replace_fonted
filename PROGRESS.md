@@ -34,6 +34,7 @@
 - **Where:** header VPS menu (and phone menu), home product tiles, footer Hosting, VPS page (cross-sell), client Order page, sitemap, help article `/docs/windows-rdp`.
 - **Order to login:** our cart (not WhatsApp); paid orders wait for staff; the service page form hands over SSH or Remote Desktop; the client sees computer address, username, Show password and how to connect.
 - **Refund (owner 2027-01-01):** Windows RDP and Residential VPS are non-refundable once active; said on both pages, the FAQ and the help docs.
+- **Captcha box (owner 2027-01-01):** the frame is exactly as wide as Google's own box, no empty space and no shield icon, on every form (`x-captcha`). Refund policy and terms now name Windows RDP and Residential VPS as non-refundable.
 - **Linux on request:** form on the RDP page (`POST /windows-rdp/linux`, name, email, phone, requirement), mail to the support address.
 - **Sales places orders:** new permission `orders.create`, given to the Sales role by migration `2027_01_01_000003`; no price change, no Mark paid, no Accept.
 - **Architecture:** groups `rdp`, `residential` in `Service::SERVER_GROUPS` + `HAND_BUILT_GROUPS`; `usesRemoteDesktop()`, `desktopAddress()`, `hasShellControl()`.

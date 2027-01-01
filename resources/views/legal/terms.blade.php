@@ -85,7 +85,7 @@
 <p>If you don&apos;t pay the invoice after 7 days of the due date, your service will be terminated and all data will be deleted. You may dispute an invoice with {{ $brand }} prior to its due date. If you have any questions about a charge on your account, you may reach out to the billing department for assistance. Opening a dispute with your credit card company or initiating a chargeback is a violation of this agreement, and may incur an additional $75 chargeback fee.</p>
 
 <h2>Refund Eligibility</h2>
-<p>Refunds are available only for Shared (Premium &amp; Unlimited) and Cloud Hosting, for new customers only, as set out in our Refund Policy. VPS, Agency Hosting and domains are non-refundable once active.</p>
+<p>Refunds are available only for Shared (Premium &amp; Unlimited) and Cloud Hosting, for new customers only, as set out in our Refund Policy. VPS, Windows RDP, Residential VPS, Agency Hosting and domains are non-refundable once active.</p>
 <ul>
     <li><strong>New customers</strong>: report the issue to our support team within 30 days of your first purchase. If we confirm it and are unable to resolve it within 72 hours of receiving your report, you are eligible for a refund.</li>
     <li>If there is no issue from our end, a refund request is not accepted.</li>

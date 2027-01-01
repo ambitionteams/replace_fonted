@@ -25,7 +25,7 @@
 <h2>Non-Refundable Services</h2>
 <p>Please note that not all services are eligible for a refund. The following items are strictly non-refundable:</p>
 <ul>
-    <li><strong>VPS &amp; Agency Hosting</strong>: All services related to Virtual Private Servers (VPS) and Agency Hosting, including any associated add-ons, are strictly non-refundable once active.</li>
+    <li><strong>VPS, Windows RDP, Residential VPS &amp; Agency Hosting</strong>: All services related to Virtual Private Servers (VPS), Windows RDP, Residential VPS and Agency Hosting, including any associated add-ons, are strictly non-refundable once active.</li>
     <li><strong>Domain Name Registrations &amp; Renewals</strong>: Once a domain is active (registered, transferred, or renewed), the fee is non-refundable. Please double-check your domain name for typos before completing your purchase.</li>
     <li><strong>Setup Fees</strong>: Any one-time fees for account setup are non-refundable. Website migration to us is free.</li>
     <li><strong>Dedicated IP Addresses</strong>: The cost of a dedicated IP address is non-refundable.</li>
@@ -42,7 +42,7 @@
 <p>If you have any questions about a charge on your account, please contact our billing department for assistance. Initiating a chargeback or payment dispute with your credit card company or PayPal is a violation of our Terms of Service and will result in immediate account suspension and may incur an additional $75 chargeback fee.</p>
 <h3>Key Points</h3>
 <p><strong>New customers</strong>: 30 days from your first purchase on Shared &amp; Cloud Hosting, when we confirm the issue and cannot resolve it within 72 hours of your report. No issue from our end means no refund.</p>
-<p><strong>Non-Refundable Items</strong>: VPS, Agency Hosting, domains, and other one-time fees are not eligible for refunds.</p>
+<p><strong>Non-Refundable Items</strong>: VPS, Windows RDP, Residential VPS, Agency Hosting, domains, and other one-time fees are not eligible for refunds.</p>
 <p><strong>Cancellation Requests</strong>: Submit cancellation requests from your client area 7 days before renewal.</p>
 <p><strong>Processing Time</strong>: Approved refunds may take 5-7 business days to process.</p>
 @endsection
