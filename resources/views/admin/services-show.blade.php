@@ -163,7 +163,7 @@
         <form method="POST" action="{{ route('admin.services.renew-paid', $service) }}" class="space-y-5 p-6">
             @csrf
             @if ($errors->renew->any())<p class="field-error" role="alert">{{ $errors->renew->first() }}</p>@endif
-            <x-admin.payment-received id="rn" required :currency="$service->currency" :tax="$service->user->isIndian()" />
+            <x-admin.payment-received id="rn" :client="$service->user" required :currency="$service->currency" :tax="$service->user->isIndian()" />
             <x-ui.button variant="primary" icon="check">Record payment and renew</x-ui.button>
         </form>
     </x-ui.card>

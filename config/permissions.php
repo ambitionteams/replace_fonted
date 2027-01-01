@@ -107,17 +107,17 @@ return [
         // to existing system roles without removing boxes an administrator ticked.
         'support' => [
             'name' => 'Support',
-            'description' => 'Tickets and client issue resolution: client lookup, services, domains, DNS help and VPS power; adds clients, places and accepts their orders.',
+            'description' => 'Tickets and client issue resolution: client lookup, services, domains, DNS help and VPS power; adds clients, places and accepts their orders, adds money to their wallets.',
             'permissions' => [
-                'clients.view', 'orders.view', 'orders.create', 'orders.accept', 'services.view', 'domains.view', 'vps.control', 'dns.view', 'dns.manage',
+                'clients.view', 'orders.view', 'orders.create', 'orders.accept', 'wallet.view', 'wallet.topup', 'services.view', 'domains.view', 'vps.control', 'dns.view', 'dns.manage',
                 'tickets.view', 'tickets.reply', 'tickets.manage',
             ],
         ],
         'sales' => [
             'name' => 'Sales',
-            'description' => 'Sales figures on the dashboard; adds clients, places their orders at catalogue prices and accepts them with the transaction ID; hands over Windows RDP and Residential VPS; clients, invoices and prices read only.',
+            'description' => 'Sales figures on the dashboard; adds clients, places their orders at catalogue prices and accepts them with the transaction ID; adds money to client wallets; hands over Windows RDP and Residential VPS; clients, invoices and prices read only.',
             'permissions' => [
-                'reports.view', 'wallet.view',
+                'reports.view', 'wallet.view', 'wallet.topup',
                 'clients.view', 'orders.view', 'orders.create', 'orders.accept', 'invoices.view', 'quotes.view', 'coupons.view',
                 'pricing.view', 'services.view', 'domains.view',
             ],

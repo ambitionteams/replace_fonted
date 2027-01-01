@@ -29,7 +29,7 @@ class WalletTest extends BillingTestCase
     public function test_billing_staff_add_funds_only_with_a_unique_transaction_id(): void
     {
         $client = User::factory()->billedIn('27')->create();
-        $this->actingAs($this->staff('support'))->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 500, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'X1'])->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'staff', 'staff_role_id' => \App\Models\StaffRole::where('slug', 'managed')->value('id')]))->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 500, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'X1'])->assertForbidden();
         $this->actingAs(User::factory()->create())->get(route('admin.wallet'))->assertNotFound();
 
         $staff = $this->staff();

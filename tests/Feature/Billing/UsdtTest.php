@@ -159,7 +159,7 @@ class UsdtTest extends BillingTestCase
         $this->assertSame('review', $payment->refresh()->status);
         $this->assertSame(0.0, (float) $client->refresh()->wallet_balance);
 
-        $this->actingAs(User::factory()->create(['role' => 'support']))->post(route('admin.wallet.usdt.approve', $payment))->assertForbidden();
+        $this->actingAs(User::factory()->create(['role' => 'staff', 'staff_role_id' => \App\Models\StaffRole::where('slug', 'managed')->value('id')]))->post(route('admin.wallet.usdt.approve', $payment))->assertForbidden();
         $this->actingAs($client)->get(route('admin.wallet.usdt'))->assertNotFound();
         $staff = User::factory()->create(['role' => 'billing']);
         $this->actingAs($staff)->get(route('admin.wallet.usdt'))->assertOk()->assertSee($hash)->assertSee('Add to wallet')->assertDontSee('Received without a request');

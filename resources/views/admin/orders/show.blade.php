@@ -72,7 +72,7 @@
     <x-ui.dialog.confirm id="order-accept" class="w-[min(38rem,calc(100vw-2rem))]!" title="Accept order {{ $order->number }}" :action="route('admin.orders.status', $order)" variant="primary" icon="check" confirm="Record payment and accept">
         The client has paid? Enter how and the transaction ID. The invoice becomes paid and the order is accepted.
         <x-slot:fields><input type="hidden" name="action" value="accept"></x-slot:fields>
-        <x-admin.payment-received id="oa" class="mt-4" required :price="app(\App\Services\Billing\WalletService::class)->priceOf($payAndAccept)" :full="$payAndAccept->balance()" :currency="$payAndAccept->currency" :tax="$payAndAccept->taxTotal() > 0 && ! $payAndAccept->hasPartSettled()" />
+        <x-admin.payment-received id="oa" :client="$order->user" class="mt-4" required :price="app(\App\Services\Billing\WalletService::class)->priceOf($payAndAccept)" :full="$payAndAccept->balance()" :currency="$payAndAccept->currency" :tax="$payAndAccept->taxTotal() > 0 && ! $payAndAccept->hasPartSettled()" />
     </x-ui.dialog.confirm>
 @endif
 

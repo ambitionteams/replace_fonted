@@ -98,7 +98,7 @@ class StaffRolesTest extends BillingTestCase
         foreach (['tickets.view', 'tickets.reply', 'tickets.manage', 'clients.view', 'services.view', 'domains.view', 'dns.view', 'dns.manage', 'vps.control'] as $permission) {
             $this->assertContains($permission, $support, $permission);
         }
-        $this->assertNotContains('wallet.topup', $support);
+        $this->assertContains('wallet.topup', $support);
         $domains = StaffRole::where('slug', 'domains')->sole()->grants();
         foreach (['domains.view', 'domains.manage', 'dns.view', 'registrars.view'] as $permission) {
             $this->assertContains($permission, $domains, $permission);
@@ -129,7 +129,7 @@ class StaffRolesTest extends BillingTestCase
         $this->get(route('admin.dns.providers'))->assertForbidden();
     }
 
-    public function test_sales_sees_sales_figures_but_cannot_change_wallets_or_billing(): void
+    public function test_sales_sees_sales_figures_and_adds_wallet_money_but_cannot_change_billing(): void
     {
         $client = User::factory()->billedIn()->create();
         $this->withPlanInCart($client);
@@ -137,15 +137,15 @@ class StaffRolesTest extends BillingTestCase
         $invoice = Invoice::latest('id')->firstOrFail();
         $this->actingAs($this->member('sales'));
 
-        // Blueprint §2: sales data on the dashboard. Money into a wallet: administrators and billing only (owner 2027-01-01).
+        // Blueprint §2: sales data on the dashboard. Sales and support add money to a wallet too (owner 2027-01-01).
         $this->get(route('admin.dashboard'))->assertOk()->assertSee('Plan-wise sales')->assertSee('Status report');
         $this->get(route('admin.reports.sales'))->assertOk();
         $this->get(route('admin.wallet'))->assertOk();
         $this->get(route('admin.clients'))->assertOk();
-        $this->get(route('admin.clients.show', $client))->assertOk()->assertDontSee('Save to wallet')->assertDontSee('Save access');
+        $this->get(route('admin.clients.show', $client))->assertOk()->assertSee('Save to wallet')->assertDontSee('Save access');
         $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UPI-R1'])
-            ->assertForbidden();
-        $this->assertEquals(0, (float) $client->fresh()->wallet_balance);
+            ->assertSessionHasNoErrors();
+        $this->assertEquals(100, (float) $client->fresh()->wallet_balance);
         $this->get(route('admin.invoices'))->assertOk();
         $this->get(route('admin.pricing'))->assertOk();
         $this->get(route('admin.coupons'))->assertOk();
@@ -178,7 +178,7 @@ class StaffRolesTest extends BillingTestCase
         $this->get(route('admin.vps-nodes'))->assertForbidden();
         $this->get(route('admin.invoices'))->assertForbidden();
         $this->get(route('admin.reports.sales'))->assertForbidden();
-        $this->get(route('admin.wallet'))->assertForbidden();
+        $this->get(route('admin.wallet'))->assertOk();
         $this->get(route('admin.staff.roles'))->assertForbidden();
     }
 

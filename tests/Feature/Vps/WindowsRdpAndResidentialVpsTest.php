@@ -111,7 +111,8 @@ class WindowsRdpAndResidentialVpsTest extends BillingTestCase
         $this->get(route('admin.clients.create'))->assertOk();
 
         $client = User::factory()->billedIn('27')->create();
-        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 1299, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UTR-WA-0'])->assertForbidden(); // money into a wallet: administrators and billing
+        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 1299, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UTR-WA-0'])->assertSessionHasNoErrors(); // staff add money to a wallet too
+        $this->assertEquals(1299, (float) $client->fresh()->wallet_balance);
         $new = ['user_id' => $client->id, 'payment' => 'paid', 'method' => 'whatsapp', 'run_automation' => '1', 'products' => [['slug' => 'rdp-8-core', 'cycle' => 'monthly']]];
         $this->post(route('admin.orders.store'), $new + ['received' => 'price'])->assertSessionHasErrors('reference');
         $this->post(route('admin.orders.store'), $new + ['reference' => 'UTR-WA-1'])->assertSessionHasErrors('received');
@@ -134,14 +135,14 @@ class WindowsRdpAndResidentialVpsTest extends BillingTestCase
         $due = $service->fresh()->next_due_at->copy();
         $this->get(route('admin.services.show', $service))->assertSee('Record payment and renew');
         $this->post(route('admin.services.renew-paid', $service), ['method' => 'whatsapp', 'reference' => 'UTR-WA-1', 'received' => 'gst'])->assertSessionHas('error');
-        $this->assertSame(1, $client->invoices()->count());
+        $this->assertSame(1, $client->invoices()->where('type', 'tax')->count());
         $this->post(route('admin.services.renew-paid', $service), ['method' => 'whatsapp', 'reference' => 'UTR-WA-2', 'received' => 'gst'])->assertSessionHas('status');
         $this->assertSame($due->addMonthNoOverflow()->toDateString(), $service->fresh()->next_due_at->toDateString());
         $this->assertEquals(1532.82, (float) $client->invoices()->latest('id')->first()->total);
         $this->actingAs($client)->get(route('dashboard.services.show', $service))->assertOk()->assertSee('To renew, contact our team.')->assertDontSee('Raise renewal invoice');
         $this->get(route('dashboard.services'))->assertOk()->assertDontSee('Raise renewal invoice');
         $this->post(route('dashboard.services.renew', $service))->assertRedirect(route('dashboard.services.show', $service))->assertSessionHas('error');
-        $this->assertSame(2, $client->invoices()->count());
+        $this->assertSame(2, $client->invoices()->where('type', 'tax')->count());
 
         // Support staff work the same way.
         $support = StaffRole::where('slug', 'support')->firstOrFail();
@@ -170,6 +171,42 @@ class WindowsRdpAndResidentialVpsTest extends BillingTestCase
         $this->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'invoice', 'products' => [['slug' => $vps, 'cycle' => 'monthly']]])->assertSessionHasNoErrors();
         $other = Order::latest('id')->first();
         $this->put(route('admin.services.login-details', $other->services()->sole()), $login)->assertForbidden();
+    }
+
+    /** Owner 2027-01-01: staff give a GST invoice to the client who needs one, a normal invoice to everyone else. */
+    public function test_staff_type_the_gstin_of_a_client_who_needs_a_gst_invoice(): void
+    {
+        config(['admin.require_two_factor' => false, 'ambition.gstin' => '27AAPFU0939F1ZV']);
+        Mail::fake();
+        $role = StaffRole::where('slug', 'sales')->firstOrFail();
+        $this->actingAs(User::factory()->create(['role' => $role->legacyRole(), 'staff_role_id' => $role->id]));
+        $client = User::factory()->billedIn('27')->create(['gstin' => null]);
+        $order = ['user_id' => $client->id, 'products' => [['slug' => 'rdp-4-core', 'cycle' => 'monthly']], 'payment' => 'paid', 'method' => 'whatsapp', 'run_automation' => '1'];
+
+        $this->get(route('admin.orders.create', ['client' => $client->id]))->assertOk()->assertSee('GSTIN (for a GST invoice)');
+        foreach (['27AAPFU0939F1ZZ', '29AAPFU0939F1ZR'] as $wrong) { // check digit; another state
+            $this->post(route('admin.orders.store'), $order + ['reference' => 'UTR-G-1', 'received' => 'gst', 'gstin' => $wrong])->assertSessionHasErrors('gstin');
+        }
+        $this->post(route('admin.orders.store'), $order + ['reference' => 'UTR-G-1', 'received' => 'gst', 'gstin' => ['x']])->assertSessionHasErrors('gstin');
+        $this->assertSame(0, Order::count());
+
+        // Price only: a normal invoice, and the GSTIN box does not count.
+        $this->post(route('admin.orders.store'), $order + ['reference' => 'UTR-G-1', 'received' => 'price', 'gstin' => '27AAPFU0939F1ZV'])->assertSessionHasNoErrors();
+        $this->assertNull($client->fresh()->gstin);
+        $this->assertFalse($client->invoices()->sole()->isGst());
+
+        // An unpaid order accepted later, with the GSTIN typed in the dialog.
+        $this->post(route('admin.orders.store'), ['payment' => 'invoice'] + $order)->assertSessionHasNoErrors();
+        $open = Order::latest('id')->first();
+        $this->post(route('admin.orders.status', $open), ['action' => 'accept', 'method' => 'upi', 'reference' => 'UTR-G-2', 'received' => 'gst', 'gstin' => '27aapfu0939f1zv'])->assertSessionHas('status');
+        $invoice = $open->invoices()->sole();
+        $this->assertSame([true, '824.82', '27AAPFU0939F1ZV'], [$invoice->isGst(), (string) $invoice->total, $client->fresh()->gstin]);
+
+        // A GSTIN on the account is never replaced from here.
+        $this->get(route('admin.orders.create', ['client' => $client->id]))->assertSee('GST invoice for GSTIN')->assertDontSee('GSTIN (for a GST invoice)');
+        $this->post(route('admin.orders.store'), $order + ['reference' => 'UTR-G-3', 'received' => 'gst', 'gstin' => '29AAPFU0939F1ZR'])->assertSessionHasNoErrors();
+        $this->assertSame('27AAPFU0939F1ZV', $client->fresh()->gstin);
+        $this->assertTrue($client->invoices()->latest('id')->first()->isGst());
     }
 
     public function test_a_paid_rdp_order_is_handed_over_with_a_windows_login(): void

@@ -253,8 +253,12 @@ class ServiceController extends Controller
             'method' => ['required', Rule::in(array_keys(Payment::RECEIVED_BY))],
             'reference' => ['required', 'string', 'max:80'],
             'received' => [$service->user->isIndian() ? 'required' : 'nullable', Rule::in(['price', 'gst'])],
+            'gstin' => ['nullable', 'string', 'max:20'],
         ], OrderController::PAYMENT_MESSAGES);
         try {
+            if (($data['received'] ?? null) === 'gst') {
+                $orders->addGstin($service->user, $data['gstin'] ?? null);
+            }
             $invoice = $orders->recordPayment(fn () => $billing->renewService($service), $request->user(), $data['method'], $data['reference'], ($data['received'] ?? 'gst') !== 'price');
         } catch (ValidationException $e) {
             return back()->withInput()->with('error', $e->getMessage());

@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\PromoCode;
 use App\Models\Service;
 use App\Models\User;
+use App\Rules\Gstin;
 use App\Services\Billing\BillingService;
 use App\Services\Billing\TaxCalculator;
 use App\Services\Billing\WalletService;
@@ -27,6 +28,7 @@ use App\Support\WhmcsSync;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -102,6 +104,20 @@ class OrderManager
     public function recordPayment(Invoice|Closure $invoice, User $staff, string $method, string $reference, bool $withGst): Invoice
     {
         return TransactionIds::once($reference, fn () => $this->recordNow($invoice instanceof Closure ? $invoice() : $invoice, $staff, $method, $reference, $withGst));
+    }
+
+    /**
+     * Staff record a payment that includes GST and type the client's GSTIN: saved on the account, so this invoice (and later
+     * ones) is a GST invoice. Only fills an empty GSTIN, never replaces one. Call it before the invoice is paid.
+     */
+    public function addGstin(User $client, mixed $gstin): void
+    {
+        $gstin = strtoupper(str_replace(' ', '', is_string($gstin) ? $gstin : ''));
+        if ($gstin === '' || filled($client->gstin) || ! $client->isIndian()) {
+            return;
+        }
+        Validator::make(['gstin' => $gstin], ['gstin' => [new Gstin((string) $client->state)]])->validate();
+        $client->update(['gstin' => $gstin]);
     }
 
     private function recordNow(Invoice $invoice, User $staff, string $method, string $reference, bool $withGst): Invoice

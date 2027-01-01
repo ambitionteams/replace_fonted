@@ -143,7 +143,7 @@
             @error('payment')<p class="field-error">{{ $message }}</p>@enderror
         </fieldset>
         @if ($canMarkPaid)
-            <div class="mt-4 hidden rounded-lg border border-line-sky bg-cloud p-4 [form:has([name=payment][value=paid]:checked)_&]:block"><x-admin.payment-received id="f" :tax="$client->isIndian()" /></div>
+            <div class="mt-4 hidden rounded-lg border border-line-sky bg-cloud p-4 [form:has([name=payment][value=paid]:checked)_&]:block"><x-admin.payment-received id="f" :client="$client" :tax="$client->isIndian()" /></div>
         @endif
 
         <div class="mt-5 space-y-2">

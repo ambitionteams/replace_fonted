@@ -230,12 +230,16 @@ class OrderController extends Controller
             'method' => ['required', Rule::in(array_keys(Payment::RECEIVED_BY))],
             'reference' => ['required', 'string', 'max:80'],
             'received' => [$invoice->taxTotal() > 0 ? 'required' : 'nullable', Rule::in(['price', 'gst'])],
+            'gstin' => ['nullable', 'string', 'max:20'],
         ], self::PAYMENT_MESSAGES);
         if ($validator->fails()) {
             return $validator->errors()->first();
         }
         $data = $validator->validated();
         try {
+            if (($data['received'] ?? null) === 'gst') {
+                $this->orders->addGstin($invoice->user, $data['gstin'] ?? null);
+            }
             $this->orders->recordPayment($invoice, $request->user(), $data['method'], $data['reference'], ($data['received'] ?? 'gst') !== 'price');
         } catch (ValidationException $e) {
             return $e->getMessage();
@@ -312,6 +316,7 @@ class OrderController extends Controller
             'payment' => ['required', Rule::in(['invoice', 'wallet', 'paid'])],
             'method' => ['exclude_unless:payment,paid', 'required', Rule::in(array_keys(Payment::RECEIVED_BY))],
             'received' => ['exclude_unless:payment,paid', 'nullable', Rule::in(['price', 'gst'])],
+            'gstin' => ['exclude_unless:payment,paid', 'exclude_unless:received,gst', 'nullable', 'string', 'max:20'],
             'reference' => ['exclude_unless:payment,paid', 'required', 'string', 'max:80'],
             'send_email' => ['boolean'],
             'run_automation' => ['boolean'],
@@ -338,6 +343,7 @@ class OrderController extends Controller
         }
 
         try {
+            $this->orders->addGstin($client, $data['gstin'] ?? null);
             [$invoice, $notes] = $this->orders->placeForClient($client, $request->user(), $data, $request->ip());
         } catch (ValidationException $e) {
             return $this->backWithErrors($request, $e->errors());
