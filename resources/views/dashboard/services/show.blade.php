@@ -313,7 +313,15 @@
                     </x-ui.alert>
                 @endif
             </x-ui.card.content>
-            @if ($canRenew)
+            @if ($canRenew && $service->renewsThroughTeam())
+                @php $ask = ', I want to renew '.$service->name().' (service #'.$service->id.').'; @endphp
+                <x-ui.card.footer id="renew" class="scroll-mt-24">
+                    <p class="w-full text-sm"><strong class="text-ink">To renew, contact our team.</strong> Message sales or support on WhatsApp, or open a ticket. Pay there, send the screenshot, and we renew it for you.</p>
+                    @if ($to = config('ambition.contact.sales_whatsapp'))<x-ui.button icon="message-circle" :href="\App\Support\Phone::whatsapp($to, 'Hello Sales Team'.$ask)" target="_blank" rel="noopener">Sales WhatsApp</x-ui.button>@endif
+                    @if ($to = config('ambition.contact.whatsapp'))<x-ui.button variant="outline" icon="message-circle" :href="\App\Support\Phone::whatsapp($to, 'Hello Support Team'.$ask)" target="_blank" rel="noopener">Support WhatsApp</x-ui.button>@endif
+                    <x-ui.button variant="outline" icon="message-square-plus" :href="route('dashboard.tickets.create')">Open a ticket</x-ui.button>
+                </x-ui.card.footer>
+            @elseif ($canRenew)
                 <x-ui.card.footer>
                     <x-ui.button type="button" icon="refresh-cw" data-dialog-open="renew-service">Renew for {{ $service->cycleLabel() }}</x-ui.button>
                     <p class="text-sm">We raise an invoice; your renewal date moves forward once it's paid. After payment, please contact our support team. It is mandatory.</p>
@@ -360,6 +368,8 @@
                     <p class="text-sm">A plan change is already booked, see below. Upgrades open again after it.</p>
                 @elseif ($service->status === 'active' && (! $plan || str_starts_with((string) $service->plan_slug, 'whmcs-')))
                     <p class="text-sm">This plan is no longer sold, so it has no online upgrade. <a href="{{ route('dashboard.tickets.create', ['service' => $service->id]) }}" class="font-semibold text-cobalt hover:underline">Ask us</a> and we will find the right plan for you.</p>
+                @elseif ($service->status === 'active' && in_array($service->group, \App\Models\Service::HAND_BUILT_GROUPS, true))
+                    <p class="text-sm">For a bigger size, <a href="{{ route('sales') }}" class="font-semibold text-cobalt hover:underline">message our sales team</a> on WhatsApp.</p>
                 @elseif ($service->status === 'active')
                     <p class="text-sm">You're on the largest plan in this range. For more power, <a href="{{ route('hosting.vps') }}" class="font-semibold text-cobalt hover:underline">look at VPS</a> or <a href="{{ route('dashboard.tickets.create', ['service' => $service->id]) }}" class="font-semibold text-cobalt hover:underline">ask us</a>.</p>
                 @else

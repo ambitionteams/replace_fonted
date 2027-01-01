@@ -16,6 +16,7 @@
     <li>You must not have initiated a chargeback or dispute with your payment provider.</li>
     <li>Our support team must have had 1 free support resolution attempt.</li>
     <li>The refund applies only to yearly plans (the base hosting fee). Monthly, 3-month and 6-month plans are not refundable.</li>
+    <li>You must not have taken the free domain that comes with your yearly plan. Once the free domain is taken, the hosting plan is not refundable.</li>
 </ul>
 <p>Violating any part of our Terms of Service will automatically waive your right to a refund.</p>
 
@@ -41,7 +42,7 @@
 <h2>Billing Disputes &amp; Chargebacks</h2>
 <p>If you have any questions about a charge on your account, please contact our billing department for assistance. Initiating a chargeback or payment dispute with your credit card company or PayPal is a violation of our Terms of Service and will result in immediate account suspension and may incur an additional $75 chargeback fee.</p>
 <h3>Key Points</h3>
-<p><strong>New customers</strong>: 30 days from your first purchase on Shared &amp; Cloud Hosting, when we confirm the issue and cannot resolve it within 72 hours of your report. No issue from our end means no refund.</p>
+<p><strong>New customers</strong>: 30 days from your first purchase on Shared &amp; Cloud Hosting, when we confirm the issue and cannot resolve it within 72 hours of your report. No issue from our end means no refund, and no refund once the free domain of the plan is taken.</p>
 <p><strong>Non-Refundable Items</strong>: VPS, Windows RDP, Residential VPS, Agency Hosting, domains, and other one-time fees are not eligible for refunds.</p>
 <p><strong>Cancellation Requests</strong>: Submit cancellation requests from your client area 7 days before renewal.</p>
 <p><strong>Processing Time</strong>: Approved refunds may take 5-7 business days to process.</p>

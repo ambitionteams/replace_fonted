@@ -413,6 +413,9 @@ class BillingService
      */
     public function upgradeOptions(Service $service): array
     {
+        if (in_array($service->group, Service::HAND_BUILT_GROUPS, true)) {
+            return []; // a bigger size is ordered from the sales team, like the server itself (owner 2027-01-01)
+        }
         if ($service->status !== 'active' || ! $service->next_due_at || $service->next_due_at->isPast()) {
             return [];
         }

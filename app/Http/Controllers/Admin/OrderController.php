@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Support\WhmcsSync;
+use App\Models\Payment;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\Domain;
@@ -27,7 +29,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /**
  * WHMCS-style Orders: list (status filter + search), order detail, Accept / Cancel / Fraud / Pending / Delete, and
  * "Add new order" for a client. Permissions (config/permissions.php): admin.orders + admin.orders.show need orders.view,
- * everything else orders.manage; "Mark as paid" also needs invoices.mark_paid. All amounts come from OrderManager.
+ * Add new order orders.create, Accept orders.accept (with the payment's transaction ID), everything else orders.manage. All amounts come from OrderManager.
  */
 class OrderController extends Controller
 {
@@ -179,12 +181,16 @@ class OrderController extends Controller
             'cancel_domains' => ['boolean'],
         ]);
         $action = $data['action'];
+        abort_unless($request->user()->hasPermission('orders.manage') || ($action === 'accept' && Order::mayBeAcceptedBy($request->user())), 403, 'Your role cannot do this with an order.');
         $server = $data['server'] ?? 'suspend';
         // Deleting accounts for good needs the same right as Terminate on the service page.
         abort_if($server === 'terminate' && ! $request->user()->hasPermission('services.manage'), 403);
 
         switch ($action) {
             case 'accept':
+                if ($order->awaitsPayment() && $request->hasAny(['method', 'reference', 'received']) && ($error = $this->recordPayment($request, $order))) {
+                    return back()->withInput()->with('error', $error);
+                }
                 [$ok, $notes] = $this->orders->accept($order, $request->user());
 
                 return back()->with($ok ? 'status' : 'error', $ok
@@ -204,6 +210,45 @@ class OrderController extends Controller
                 return back()->with('status', trim('Order '.$order->number.($action === 'fraud' ? ' marked as fraud. ' : ' cancelled. ').implode(' ', $notes)));
         }
     }
+
+    /** "Accept order" on an unpaid order: staff enter how the client paid and the transaction ID first. Returns an error text or null. */
+    private function recordPayment(Request $request, Order $order): ?string
+    {
+        abort_unless(Order::mayRecordPayment($request->user()), 403, 'Your role cannot record a payment.');
+        if (in_array($order->status, ['cancelled', 'fraud'], true)) {
+            return 'Set the order back to pending before accepting it.';
+        }
+        if ($order->legacy_whmcs_order_id && ! WhmcsSync::closed()) {
+            return 'This order comes from WHMCS: record its payment there, the live sync brings it here.';
+        }
+        $open = $order->invoices()->billable()->where('status', 'unpaid')->get();
+        if ($open->count() !== 1) {
+            return 'This order has no single unpaid invoice. Open its invoices and record the payment there.';
+        }
+        $invoice = $open->first();
+        $validator = Validator::make($request->all(), [
+            'method' => ['required', Rule::in(array_keys(Payment::RECEIVED_BY))],
+            'reference' => ['required', 'string', 'max:80'],
+            'received' => [$invoice->taxTotal() > 0 ? 'required' : 'nullable', Rule::in(['price', 'gst'])],
+        ], self::PAYMENT_MESSAGES);
+        if ($validator->fails()) {
+            return $validator->errors()->first();
+        }
+        $data = $validator->validated();
+        try {
+            $this->orders->recordPayment($invoice, $request->user(), $data['method'], $data['reference'], ($data['received'] ?? 'gst') !== 'price');
+        } catch (ValidationException $e) {
+            return $e->getMessage();
+        }
+
+        return null;
+    }
+
+    public const PAYMENT_MESSAGES = [
+        'method.required' => 'Choose how the client paid.',
+        'reference.required' => 'Enter the transaction ID (UTR / UPI reference) of the payment.',
+        'received.required' => 'Choose what the client paid: the price only, or the price with GST.',
+    ];
 
     public function destroy(Order $order): RedirectResponse
     {
@@ -241,7 +286,8 @@ class OrderController extends Controller
             'groups' => $groups,
             'clientDomains' => $client ? $client->domains()->whereNotIn('status', ['cancelled'])->orderBy('name')->get(['id', 'name', 'currency', 'expires_at']) : collect(),
             'canManage' => $request->user()->hasPermission('orders.manage'),
-            'canMarkPaid' => $request->user()->hasPermission('invoices.mark_paid'),
+            'canMarkPaid' => Order::mayRecordPayment($request->user()),
+            'canAccept' => Order::mayBeAcceptedBy($request->user()),
         ]);
     }
 
@@ -264,29 +310,31 @@ class OrderController extends Controller
             'domains.*.override' => ['nullable', 'numeric', 'min:0', 'max:10000000'],
             'promo_code' => ['nullable', 'string', 'max:40'],
             'payment' => ['required', Rule::in(['invoice', 'wallet', 'paid'])],
-            'method' => ['exclude_unless:payment,paid', 'required', Rule::in(['bank', 'upi', 'cheque', 'cash'])],
+            'method' => ['exclude_unless:payment,paid', 'required', Rule::in(array_keys(Payment::RECEIVED_BY))],
+            'received' => ['exclude_unless:payment,paid', 'nullable', Rule::in(['price', 'gst'])],
             'reference' => ['exclude_unless:payment,paid', 'required', 'string', 'max:80'],
             'send_email' => ['boolean'],
             'run_automation' => ['boolean'],
-        ], [
-            'reference.required' => 'Enter the transaction ID (UTR / cheque number) of the payment.',
-        ]);
+        ], self::PAYMENT_MESSAGES);
         if ($validator->fails()) {
             return $this->backWithErrors($request, $validator->errors()->toArray());
         }
         $data = $validator->validated();
-        abort_if($data['payment'] === 'paid' && ! $request->user()->hasPermission('invoices.mark_paid'), 403, 'Your role cannot mark invoices paid.');
-        // orders.create (sales team, owner 2027-01-01): catalogue prices only, and the order waits for someone who may accept it.
+        abort_if($data['payment'] === 'paid' && ! Order::mayRecordPayment($request->user()), 403, 'Your role cannot record a payment.');
+        // orders.create (sales and support, owner 2027-01-01): catalogue prices only; orders.accept also accepts the paid order.
         if (! $request->user()->hasPermission('orders.manage')) {
             $typed = collect([...($data['products'] ?? []), ...($data['domains'] ?? [])])->contains(fn ($row) => filled($row['override'] ?? null));
             abort_if($typed, 403, 'Your role cannot change prices.');
-            $data['run_automation'] = false;
+            $data['run_automation'] = ($data['run_automation'] ?? false) && Order::mayBeAcceptedBy($request->user());
         }
 
         $client = User::where('role', 'client')->findOrFail($data['user_id']);
         if (! $client->hasBillingAddress()) {
             return back()->withInput($this->safeInput($request))
                 ->with('error', 'This client has no billing address yet, so GST cannot be worked out. Ask them to add it at checkout or in their account.');
+        }
+        if ($data['payment'] === 'paid' && $client->isIndian() && blank($data['received'] ?? null)) {
+            return $this->backWithErrors($request, ['received' => [self::PAYMENT_MESSAGES['received.required']]]);
         }
 
         try {
@@ -297,7 +345,7 @@ class OrderController extends Controller
 
         return redirect()->route('admin.orders.show', $invoice->order_id)
             ->with('status', 'Order '.$invoice->order->number.' placed for '.$client->name.' ('.match ($data['payment']) {
-                'wallet' => 'paid from the wallet', 'paid' => 'marked as paid', default => 'invoice raised',
+                'wallet' => 'paid from the wallet', 'paid' => 'payment recorded', default => 'waiting for payment',
             }.').'.($notes ? ' '.implode(' ', $notes) : ''));
     }
 

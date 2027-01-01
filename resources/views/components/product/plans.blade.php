@@ -11,7 +11,7 @@
     $cycle = $plans ? $pricing->defaultCycle($plans[0]['slug']) : null;
     $count = count($plans);
     // Trust strip under the cards (copy: ambition.cart_trust). The refund line covers Shared and Cloud hosting only.
-    $trust = array_values(array_filter(config("ambition.cart_trust", []), fn ($t, $i) => ($i > 0 && ! ($i === 1 && in_array($group, \App\Models\Service::HAND_BUILT_GROUPS, true))) || // built by hand: no "Instant setup"
+    $trust = array_values(array_filter(config("ambition.cart_trust", []), fn ($t, $i) => ($i > 0 && ! in_array($group, \App\Models\Service::HAND_BUILT_GROUPS, true)) || // built by hand, paid on WhatsApp: no "Instant setup", no gateways
         in_array($group, ["shared", "unlimited", "cloud"], true), ARRAY_FILTER_USE_BOTH));
 @endphp
 @if ($plans)

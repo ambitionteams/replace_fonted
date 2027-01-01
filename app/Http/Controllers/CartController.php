@@ -129,6 +129,13 @@ class CartController extends Controller
                 }],
                 'cycle' => ['nullable', 'string'],
             ]);
+            if ($this->cart->soldByTeam($input['slug'])) {
+                $message = 'This plan is ordered from our sales team on WhatsApp, not in the cart.';
+
+                return $request->expectsJson()
+                    ? response()->json(['message' => $message, 'errors' => ['slug' => [$message]]], 422)
+                    : redirect()->to($this->pricing->groupUrl($this->pricing->plan($input['slug'])['group']))->with('error', $message);
+            }
             $cycle = $input['cycle'] ?? $this->pricing->defaultCycle($input['slug']);
             if (! in_array($cycle, $this->pricing->cycles($input['slug']), true)) {
                 throw ValidationException::withMessages(['cycle' => 'Choose a billing period this plan offers.']);

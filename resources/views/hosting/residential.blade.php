@@ -16,6 +16,8 @@
 
 <x-product.plans group="residential" title="Residential VPS plans" :intro="$copy['plans_intro']" />
 
+<x-product.team-order name="Residential VPS" />
+
 <section id="systems" class="scroll-mt-20 bg-paper py-16 md:py-20" aria-labelledby="systems-title">
     <div class="mx-auto max-w-7xl px-4">
         <x-section-heading id="systems-title" :title="$copy['os_title']" :intro="$copy['os_intro']" />

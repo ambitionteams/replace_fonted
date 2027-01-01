@@ -128,6 +128,18 @@ class Service extends Model
         return $this->ip_address.($port !== 3389 ? ':'.$port : '');
     }
 
+    /** Windows RDP and Residential VPS are renewed through our team (WhatsApp or a ticket), never by the client online (owner 2027-01-01). */
+    public function renewsThroughTeam(): bool
+    {
+        return in_array($this->group, self::HAND_BUILT_GROUPS, true);
+    }
+
+    /** Sales (orders.create) and support (vps.control) staff hand over a Windows RDP / Residential VPS from the admin (owner 2027-01-01). */
+    public function loginMayBeSetBy(User $staff): bool
+    {
+        return $staff->hasPermission('services.manage') || ($staff->hasAnyPermission('orders.create', 'vps.control') && in_array($this->group, self::HAND_BUILT_GROUPS, true));
+    }
+
     /** SSH control panel (/dashboard/servers): only for a Linux server handed over with its root login. */
     public function hasShellControl(): bool
     {

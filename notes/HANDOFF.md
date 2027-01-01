@@ -26,6 +26,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 ## अभी-अभी पूरा हुआ (30 दिसंबर 2026)
 
+- **1 जनवरी 2027 (बाद में):** Windows RDP और Residential VPS सिर्फ monthly; order और payment सिर्फ WhatsApp से (cart में नहीं), staff (sales और support) admin से client बनाते हैं, order लगाकर transaction ID के साथ Accept करते हैं और login details भरते हैं। Wallet में पैसा सिर्फ Admin और Billing जोड़ते हैं। इन दोनों का renewal भी team से (WhatsApp या ticket)। Homepage पर domain दाम वाले section की जगह नया section `components/home/cloud-computer`। Yearly plan का free domain लेने पर hosting का refund नहीं।
 - **1 जनवरी 2027:** दो नए page, Windows RDP (`/windows-rdp`) और Residential VPS (`/residential-vps`): owner के दाम और configuration; VPS menu, homepage, footer में। Payment के बाद staff service page से login देते हैं (SSH या Remote Desktop)। Storage / bandwidth अभी नहीं मिला। RDP page पर Linux के लिए form (mail support पर)। Sales team admin से किसी भी client का order लगा सकती है (दाम बदलना, paid करना, Accept करना नहीं)।
 - GSTIN वाले client को GST invoice (registered company), बिना GSTIN वाले को normal invoice (brand + दूसरा पता)।
 - Invoice ठीक owner के PDF (#133818) जैसा: सिर्फ़ `18.00% GST` की एक line, CGST/SGST/IGST कहीं नहीं; एक page, website का logo; number admin से बदल सकते हैं।

@@ -139,9 +139,10 @@ class WalletService
 
     /**
      * Takes the GST off an unpaid invoice that is being paid from the wallet: ₹675 + 18% becomes ₹675, printed without any GST
-     * (owner 2026-12-25). Invoices paid through a gateway or by bank keep theirs. Runs inside payInvoice().
+     * (owner 2026-12-25). Invoices paid through a gateway or by bank keep theirs, except
+     * when staff record that the client paid the price only (OrderManager::recordPayment()). Runs inside a transaction.
      */
-    private function applyWalletPrice(Invoice $invoice): void
+    public function applyWalletPrice(Invoice $invoice): void
     {
         if ($invoice->isMassPay()) {
             foreach ($invoice->items as $item) {

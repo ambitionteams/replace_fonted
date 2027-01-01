@@ -92,6 +92,7 @@
     <li>Abuse or misuse has not occurred on your service (see Account Security and {{ $brand }} Systems, CPU, Bandwidth, and Disk Usage).</li>
     <li>You have not initiated a dispute or chargeback.</li>
     <li>The refund applies only to yearly plans (the base hosting fee). Monthly, 3-month and 6-month plans are not refundable.</li>
+    <li>You have not taken the free domain that comes with your yearly plan. Once the free domain is taken, the hosting plan is not refundable.</li>
 </ul>
 <p>Any violations of this agreement will waive your right to a refund.</p>
 
@@ -213,5 +214,5 @@
 <p><strong>Payments &amp; Billing</strong>: Services are billed in advance. Late payment may lead to suspension.</p>
 <p><strong>Prohibited Content</strong>: Illegal content, spamming tools, and high-risk financial schemes are not allowed.</p>
 <p><strong>Data &amp; Backups</strong>: You are responsible for your data. Our backups are a courtesy, not a guarantee.</p>
-<p><strong>Refunds</strong>: Shared &amp; Cloud Hosting yearly plans only, for new customers: issues reported within 30 days of the first purchase that we cannot resolve within 72 hours.</p>
+<p><strong>Refunds</strong>: Shared &amp; Cloud Hosting yearly plans only, for new customers: issues reported within 30 days of the first purchase that we cannot resolve within 72 hours. No refund once the free domain of the plan is taken.</p>
 @endsection

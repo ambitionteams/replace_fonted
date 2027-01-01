@@ -16,8 +16,6 @@
         ['vps-managed', 'server-cog', 'var(--color-amber-strong)'], ['rdp', 'monitor', 'var(--color-cobalt)'],
         ['residential', 'house-wifi', 'var(--color-cyan)'], ['agent', 'bot', 'var(--color-rose)'],
     ];
-    $tldColours = ['var(--color-cobalt)', 'var(--color-violet)', 'var(--color-emerald-strong)', 'var(--color-rose)', 'var(--color-cyan)', 'var(--color-amber-strong)'];
-    $tlds = array_slice($pricing->tlds(featuredOnly: true), 0, 6);
 @endphp
 
 @section('content')
@@ -84,32 +82,8 @@
 <x-product.plans group="shared" title="Choose your hosting plan" compact
     intro="Every hosting plan includes free SSL and free migration, and new customers get a 30-day refund policy on yearly shared and cloud plans if we cannot resolve an issue within 72 hours." />
 
-{{-- ============================== DOMAINS: coloured TLD cards on a soft violet wash ============================== --}}
-<section class="relative overflow-hidden border-b border-line-sky bg-linear-to-br from-indigo-tint via-paper to-cyan-tint py-16 md:py-20" aria-labelledby="tld-title">
-    <div class="relative mx-auto grid max-w-7xl gap-10 px-4 lg:grid-cols-[1fr_1.5fr] lg:items-center [&>*]:min-w-0">
-        <div>
-            <span class="inline-flex items-center gap-2 rounded-full bg-paper px-3 py-1 text-sm font-semibold text-violet shadow-xs ring-1 ring-violet/15"><x-lucide name="sparkles" class="size-4" />Domains</span>
-            <h2 id="tld-title" class="mt-4 text-balance text-3xl font-bold tracking-tight text-ink md:text-4xl">Your name on the internet, at a fair price</h2>
-            <p class="mt-3 text-lg text-ink-soft">Register a new domain or move the one you have. Free DNS management and the lock on, from day one.</p>
-            <div class="mt-6 flex flex-wrap gap-3">
-                <x-ui.button variant="primary" :href="route('domains.index')" icon="search">Search domains</x-ui.button>
-                <x-ui.button variant="outline" :href="route('domains.transfer')" icon="arrow-right-left">Transfer a domain</x-ui.button>
-            </div>
-        </div>
-        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            @foreach ($tlds as $i => $tld)
-                <li>
-                    <a href="{{ route('domains.pricing') }}" class="tile group block p-4" style="--tile: {{ $tldColours[$i % count($tldColours)] }}">
-                        <span aria-hidden="true" class="absolute inset-x-0 top-0 h-1 bg-(--tile)"></span>
-                        <span class="block font-display text-2xl font-bold text-(--tile)">.{{ $tld['tld'] }}</span>
-                        <span class="mt-2 block text-sm text-ink-soft"><x-tld-price :tld="$tld['tld']" class="font-display text-lg font-bold text-ink" />/yr</span>
-                        <span class="mt-1 block text-xs text-ink-soft">Renews at <x-tld-price :tld="$tld['tld']" action="renew" class="font-semibold text-ink-strong" /></span>
-                    </a>
-                </li>
-            @endforeach
-        </ul>
-    </div>
-</section>
+{{-- ============================== CLOUD COMPUTERS: Windows RDP + Residential VPS (took the place of the domain prices, owner 2027-01-01) ============================== --}}
+<x-home.cloud-computer />
 
 {{-- ============================== PERFORMANCE: interactive speed model + checklist ============================== --}}
 <section class="bg-paper py-16 md:py-20" aria-labelledby="perf-title">

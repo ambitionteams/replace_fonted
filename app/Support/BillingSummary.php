@@ -22,7 +22,7 @@ final class BillingSummary
         'test' => 'Test gateway',
     ];
 
-    private const METHODS = ['bank' => 'bank transfer', 'upi' => 'UPI', 'cheque' => 'cheque', 'cash' => 'cash'];
+    private const METHODS = ['whatsapp' => 'WhatsApp payment', 'bank' => 'bank transfer', 'upi' => 'UPI', 'cheque' => 'cheque', 'cash' => 'cash'];
 
     /**
      * @return array{registered: ?\Carbon\CarbonInterface, first_payment: ?float, recurring: float, currency: string,

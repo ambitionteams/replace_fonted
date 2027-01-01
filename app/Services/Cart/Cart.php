@@ -246,7 +246,14 @@ class Cart
 
     private function raw(): array
     {
-        return $this->session->get(self::KEY, []);
+        // Ordered from the sales team, never here (owner 2027-01-01): also gone from a cart filled before.
+        return array_filter($this->session->get(self::KEY, []), fn (array $item) => ($item['type'] ?? null) !== 'plan' || ! $this->soldByTeam($item['slug']));
+    }
+
+    /** Windows RDP and Residential VPS: order and payment go through WhatsApp, staff place the order. */
+    public function soldByTeam(string $slug): bool
+    {
+        return in_array($this->pricing->plan($slug)['group'] ?? null, Service::HAND_BUILT_GROUPS, true);
     }
 
     private function push(array $item): string

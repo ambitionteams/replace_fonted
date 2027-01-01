@@ -90,7 +90,7 @@ class CatalogueTest extends TestCase
             $this->assertNotContains('triennially', $pricing->cycles($slug), $slug);
         }
         // Hosting and VPS: 1, 3, 6 and 12 months; every term costs the monthly price x months.
-        foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent', 'rdp', 'residential'] as $group) {
+        foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'] as $group) {
             foreach ($pricing->plans($group) as $plan) {
                 $this->assertSame(['monthly', 'quarterly', 'semiannually', 'annually'], $pricing->cycles($plan['slug']), $plan['slug']);
                 foreach (['quarterly' => 3, 'semiannually' => 6, 'annually' => 12] as $cycle => $months) {

@@ -3,7 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Mail\VpsLoginReady;
+use App\Models\Payment;
+use App\Services\Billing\BillingService;
 use App\Services\Billing\InvoiceEditor;
+use App\Services\Orders\OrderManager;
+use Illuminate\Validation\ValidationException;
 use App\Services\Orders\OrderGate;
 use App\Services\Support\TicketService;
 use Illuminate\Support\Facades\Mail;
@@ -241,6 +245,25 @@ class ServiceController extends Controller
         return redirect()->route('admin.clients.show', $userId)->with('status', 'Service #'.$meta['id'].' deleted.');
     }
 
+    /** A Windows RDP / Residential VPS renewal the client paid on WhatsApp: the renewal invoice, its payment and the new date in one step (owner 2027-01-01). */
+    public function renewPaid(Request $request, Service $service, BillingService $billing, OrderManager $orders): RedirectResponse
+    {
+        abort_unless($service->renewsThroughTeam() && in_array($service->status, ['active', 'suspended'], true) && $service->isRecurring(), 404);
+        $data = $request->validateWithBag('renew', [
+            'method' => ['required', Rule::in(array_keys(Payment::RECEIVED_BY))],
+            'reference' => ['required', 'string', 'max:80'],
+            'received' => [$service->user->isIndian() ? 'required' : 'nullable', Rule::in(['price', 'gst'])],
+        ], OrderController::PAYMENT_MESSAGES);
+        try {
+            $invoice = $orders->recordPayment(fn () => $billing->renewService($service), $request->user(), $data['method'], $data['reference'], ($data['received'] ?? 'gst') !== 'price');
+        } catch (ValidationException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+        Audit::log('service.renewed_by_staff', $service, ['invoice' => $invoice->displayNumber(), 'until' => $service->fresh()->next_due_at?->toDateString()]);
+
+        return back()->with('status', 'Renewed until '.($service->fresh()->next_due_at?->format('j M Y') ?? '–').'. Invoice '.$invoice->displayNumber().' is paid.');
+    }
+
     /**
      * Owner 2026-12-14: a VPS built by hand (KVM, no panel link). Staff enter the IP, SSH port, username and root password
      * (write-only: blank keeps the saved one); "activate" turns a pending service active; "ticket" opens a support ticket
@@ -250,6 +273,7 @@ class ServiceController extends Controller
     public function loginDetails(Request $request, Service $service, TicketService $tickets, InvoiceEditor $editor): RedirectResponse
     {
         abort_unless($service->isServer() && ! $service->hasVpsControl(), 404);
+        abort_unless($service->loginMayBeSetBy($request->user()), 403, 'Your role cannot change this server.');
         $desktop = $service->group === 'rdp' || $request->input('protocol', $service->providerData('vps.protocol')) === 'rdp';
         $data = $request->validate([
             'protocol' => ['nullable', 'in:ssh,rdp'],

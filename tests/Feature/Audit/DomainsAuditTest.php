@@ -167,7 +167,7 @@ class DomainsAuditTest extends BillingTestCase
     {
         $c = User::factory()->billedIn()->create();
         $d = $this->dom($c, ['status' => 'pending', 'pending_action' => 'register', 'pending_years' => 1, 'registered_at' => null, 'expires_at' => null]);
-        $this->actingAs($this->admin())->post(route('admin.orders.store'), ['user_id' => $c->id, 'domains' => [['action' => 'renew', 'domain_id' => $d->id, 'years' => 2]], 'payment' => 'paid', 'method' => 'upi', 'reference' => 'UTR99887766']);
+        $this->actingAs($this->admin())->post(route('admin.orders.store'), ['user_id' => $c->id, 'domains' => [['action' => 'renew', 'domain_id' => $d->id, 'years' => 2]], 'payment' => 'paid', 'received' => 'gst', 'method' => 'upi', 'reference' => 'UTR99887766']);
         $this->assertSame('register', $d->fresh()->pending_action);
     }
 

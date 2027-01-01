@@ -45,6 +45,18 @@ class Order extends Model
         return $this->hasMany(Invoice::class);
     }
 
+    /** Who may press Accept: orders.manage, and sales / support staff (orders.accept, owner 2027-01-01). Never unpaid (OrderManager). */
+    public static function mayBeAcceptedBy(User $staff): bool
+    {
+        return $staff->hasAnyPermission('orders.manage', 'orders.accept');
+    }
+
+    /** Who may record the payment of an order with its transaction ID. */
+    public static function mayRecordPayment(User $staff): bool
+    {
+        return $staff->hasAnyPermission('orders.accept', 'invoices.mark_paid');
+    }
+
     public function services(): HasMany
     {
         return $this->hasMany(Service::class);

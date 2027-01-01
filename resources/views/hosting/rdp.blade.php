@@ -17,6 +17,8 @@
 
 <x-product.plans group="rdp" title="Windows RDP plans" :intro="$copy['plans_intro']" />
 
+<x-product.team-order name="Windows RDP" />
+
 <x-product.steps :steps="$copy['steps']" :title="$copy['steps_title']" :intro="$copy['steps_intro']" />
 
 <section id="connect" class="scroll-mt-20 border-y border-line-sky bg-cloud py-16 md:py-20" aria-labelledby="connect-title">

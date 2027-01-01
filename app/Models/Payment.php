@@ -17,6 +17,9 @@ class Payment extends Model
         return $this->belongsTo(Invoice::class);
     }
 
+    /** How staff say a payment outside the website came in (order Accept, staff order, mark paid). */
+    public const RECEIVED_BY = ['whatsapp' => 'WhatsApp payment', 'upi' => 'UPI (direct)', 'bank' => 'Bank transfer (NEFT/RTGS/IMPS)', 'cheque' => 'Cheque', 'cash' => 'Cash'];
+
     /** Readable method: an imported WHMCS payment shows the gateway it was paid with there (Razorpay, Bank transfer…). */
     public function methodLabel(): string
     {

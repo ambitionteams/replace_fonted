@@ -324,6 +324,7 @@ Route::middleware(['auth', 'staff'])->prefix(config('admin.path'))->name('admin.
         Route::delete('/services/{service}', [Admin\ServiceController::class, 'destroy'])->whereNumber('service')->name('services.destroy');
         Route::put('/services/{service}/email', [Admin\ServiceController::class, 'email'])->whereNumber('service')->name('services.email');
         Route::post('/services/{service}/email/find', [Admin\ServiceController::class, 'findEmailOrder'])->whereNumber('service')->middleware('throttle:20,1,admin.services.email-find')->name('services.email-find');
+        Route::post('/services/{service}/renew-paid', [Admin\ServiceController::class, 'renewPaid'])->whereNumber('service')->middleware('throttle:20,1,admin.services.renew-paid')->name('services.renew-paid');
         Route::put('/services/{service}/login-details', [Admin\ServiceController::class, 'loginDetails'])->whereNumber('service')->name('services.login-details');
         Route::get('/domains', [Admin\DomainController::class, 'index'])->name('domains');
         Route::get('/domains/export', [Admin\DomainController::class, 'export'])->name('domains.export');

@@ -234,7 +234,7 @@ class InvoiceController extends Controller
     {
         abort_unless($invoice->status === 'unpaid', 404);
         $data = $request->validate([
-            'method' => ['required', Rule::in(['bank', 'upi', 'cheque', 'cash'])],
+            'method' => ['required', Rule::in(array_keys(\App\Models\Payment::RECEIVED_BY))],
             'reference' => ['required', 'string', 'max:80'],
         ]);
         \App\Support\TransactionIds::once($data['reference'], fn () => $billing->markPaid($invoice, 'manual', 'manual-'.$invoice->id.'-'.$data['reference'], $invoice->balance(), $invoice->currency,

@@ -443,6 +443,9 @@ class ClientTools
         if (! in_array($service->status, ['active', 'suspended'], true) || ! $service->isRecurring()) {
             throw new ToolError('This service cannot be renewed from here. Open a ticket and our team will help.');
         }
+        if ($service->renewsThroughTeam()) {
+            throw new ToolError('This service is renewed by our sales or support team: message them on WhatsApp or open a ticket.');
+        }
         $invoice = app(BillingService::class)->renewService($service);
 
         return [['service' => $service->name(), 'invoice' => $this->invoiceRow($invoice), 'message' => 'Renewal invoice ready. Pay it to extend the service. After payment, please contact our support team. It is mandatory.'],

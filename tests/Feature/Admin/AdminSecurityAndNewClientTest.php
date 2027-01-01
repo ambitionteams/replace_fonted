@@ -82,8 +82,8 @@ class AdminSecurityAndNewClientTest extends BillingTestCase
             ->assertRedirect(route('admin.clients.show', User::where('email', 'ravi@example.in')->value('id')));
         $this->assertTrue(Hash::check('Welcome#12345', User::where('email', 'ravi@example.in')->value('password')));
 
-        // A support-only role cannot add clients.
-        $support = User::factory()->create(['role' => 'support', 'staff_role_id' => StaffRole::where('slug', 'support')->value('id')]);
-        $this->actingAs($support)->get(route('admin.clients.create'))->assertForbidden();
+        // A role without orders (managed services) cannot add clients.
+        $team = User::factory()->create(['role' => 'staff', 'staff_role_id' => StaffRole::where('slug', 'managed')->value('id')]);
+        $this->actingAs($team)->get(route('admin.clients.create'))->assertForbidden();
     }
 }

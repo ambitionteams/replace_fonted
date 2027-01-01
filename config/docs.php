@@ -286,7 +286,7 @@ return [
             'title' => 'Connect to Windows RDP or a Residential VPS',
             'summary' => 'Where your login is, and how to open the server from a PC or a Mac.',
             'body' => [
-                ['p', 'Our team sets up these servers after your payment. Your login details then show on the service page (My VPS > How to connect) and in a support ticket. We never send passwords by email.'],
+                ['p', 'Order these servers from our sales or support team on WhatsApp: pay there and send the payment screenshot. They are not sold in the website cart. Our team then sets up the server. Your login details then show on the service page (My VPS > How to connect) and in a support ticket. We never send passwords by email.'],
                 ['h', 'Windows: from a Windows PC'],
                 ['steps', ['Open the Start menu and search for Remote Desktop Connection.', 'Type the computer address from your service page.', 'Click Connect.', 'Enter your username and password.']],
                 ['h', 'Windows: from a Mac'],
@@ -381,7 +381,7 @@ return [
                     'For a website problem: when it started and any recent changes.',
                 ]],
                 ['h', 'Refunds and cancellation'],
-                ['p', 'Refunds are only for new customers on yearly Shared and Cloud hosting plans: report the issue to our support team within 30 days of your first purchase, and if we confirm it and cannot resolve it within 72 hours, you are eligible for a refund. VPS, Windows RDP, Residential VPS, Agency hosting and domains are non-refundable once active. The full rules are on our refund policy page.'],
+                ['p', 'Refunds are only for new customers on yearly Shared and Cloud hosting plans: report the issue to our support team within 30 days of your first purchase, and if we confirm it and cannot resolve it within 72 hours, you are eligible for a refund. If you have taken the free domain of your yearly plan, the hosting is not refundable. VPS, Windows RDP, Residential VPS, Agency hosting and domains are non-refundable once active. The full rules are on our refund policy page.'],
                 ['steps', [
                     'To cancel a service, open a support ticket.',
                     'Tell our team which service you want to cancel (for example: I want to cancel the hosting for mysite.com).',

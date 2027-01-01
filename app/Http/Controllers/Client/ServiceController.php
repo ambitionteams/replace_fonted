@@ -110,6 +110,9 @@ class ServiceController extends Controller
     {
         $this->own($service);
         abort_unless(in_array($service->status, ['active', 'suspended'], true) && $service->isRecurring(), 404);
+        if ($service->renewsThroughTeam()) {
+            return redirect()->route('dashboard.services.show', $service)->with('error', 'Please renew this service with our sales or support team on WhatsApp, or open a ticket.');
+        }
 
         return redirect()->route('dashboard.invoices.show', $this->billing->renewService($service))
             ->with('status', 'Renewal invoice ready. Pay it to extend your service.');

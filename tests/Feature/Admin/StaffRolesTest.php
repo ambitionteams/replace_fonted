@@ -88,7 +88,7 @@ class StaffRolesTest extends BillingTestCase
         $migration->up(); // idempotent
 
         $grants = $sales->fresh()->grants();
-        foreach (['reports.view', 'wallet.view', 'wallet.topup', 'clients.view', 'orders.view', 'pricing.view', 'audit.view'] as $permission) {
+        foreach (['reports.view', 'wallet.view', 'orders.accept', 'clients.view', 'orders.view', 'pricing.view', 'audit.view'] as $permission) {
             $this->assertContains($permission, $grants, $permission);
         }
         $this->assertSame(1, StaffRole::where('slug', 'sales')->count());
@@ -129,7 +129,7 @@ class StaffRolesTest extends BillingTestCase
         $this->get(route('admin.dns.providers'))->assertForbidden();
     }
 
-    public function test_sales_sees_sales_figures_and_tops_up_wallets_but_cannot_change_billing(): void
+    public function test_sales_sees_sales_figures_but_cannot_change_wallets_or_billing(): void
     {
         $client = User::factory()->billedIn()->create();
         $this->withPlanInCart($client);
@@ -137,17 +137,15 @@ class StaffRolesTest extends BillingTestCase
         $invoice = Invoice::latest('id')->firstOrFail();
         $this->actingAs($this->member('sales'));
 
-        // Blueprint §2: sales data on the dashboard + client wallet management.
+        // Blueprint §2: sales data on the dashboard. Money into a wallet: administrators and billing only (owner 2027-01-01).
         $this->get(route('admin.dashboard'))->assertOk()->assertSee('Plan-wise sales')->assertSee('Status report');
         $this->get(route('admin.reports.sales'))->assertOk();
         $this->get(route('admin.wallet'))->assertOk();
         $this->get(route('admin.clients'))->assertOk();
-        $this->get(route('admin.clients.show', $client))->assertOk()->assertSee('Save to wallet')->assertDontSee('Save access');
-        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi'])
-            ->assertSessionHasErrors('reference');
+        $this->get(route('admin.clients.show', $client))->assertOk()->assertDontSee('Save to wallet')->assertDontSee('Save access');
         $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 100, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UPI-R1'])
-            ->assertSessionHas('status');
-        $this->assertEquals(100, (float) $client->fresh()->wallet_balance);
+            ->assertForbidden();
+        $this->assertEquals(0, (float) $client->fresh()->wallet_balance);
         $this->get(route('admin.invoices'))->assertOk();
         $this->get(route('admin.pricing'))->assertOk();
         $this->get(route('admin.coupons'))->assertOk();

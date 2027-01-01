@@ -11,10 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class WalletTransaction extends Model
 {
     public const METHODS = [
+        'whatsapp' => 'WhatsApp payment',
         'upi' => 'UPI',
         'bank' => 'Bank transfer (NEFT / IMPS / RTGS)',
         'card' => 'Card',
         'cash' => 'Cash',
+        'cheque' => 'Cheque',
         'usdt' => 'USDT',
         'paypal' => 'PayPal',
         'other' => 'Other',

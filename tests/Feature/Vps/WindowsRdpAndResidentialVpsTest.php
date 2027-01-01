@@ -6,8 +6,9 @@ use App\Mail\InquiryReceived;
 use App\Mail\VpsLoginReady;
 use App\Models\HostingPlan;
 use App\Models\Inquiry;
-use App\Models\Invoice;
+use App\Models\Order;
 use App\Models\Service;
+use App\Models\StaffRole;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Services\Pricing\PricingService;
@@ -26,15 +27,17 @@ class WindowsRdpAndResidentialVpsTest extends BillingTestCase
         $pricing = app(PricingService::class);
         foreach (['rdp' => ['/windows-rdp', 'Windows 10'], 'residential' => ['/residential-vps', 'Linux or Windows']] as $group => [$path, $os]) {
             $page = $this->get($path)->assertOk()->assertSee('What it does, and what it does not')->assertSee('"@type":"FAQPage"', false)
-                ->assertDontSee('Instant setup')->assertDontSee('wa.me/917688855600?text=Hi', false);
+                ->assertDontSee('Instant setup')->assertSee('Order on WhatsApp')->assertSee('Order and pay through our team')->assertDontSee('name="slug"', false);
             $this->assertCount(3, $pricing->plans($group));
             foreach (self::SIZES as $size => [$cpu, $ram, $price]) {
                 $plan = $pricing->plan("{$group}-{$size}");
                 $this->assertSame([$cpu, $ram, $os, 'India'], [$plan['specs']['cpu'], $plan['specs']['ram'], $plan['specs']['os'], $plan['specs']['location']]);
                 $this->assertEquals($price, $pricing->quote("{$group}-{$size}", 'monthly', 'INR')['price']);
-                $page->assertSee('₹'.number_format($price))->assertSee('value="'.$group.'-'.$size.'"', false);
+                $page->assertSee('₹'.number_format($price))->assertSee(rawurlencode('I want to order '.$pricing->group($group)['name'].' '.$cpu.' for 1 month.'), false);
             }
-            $this->get('/')->assertSee($path, false);
+            $this->assertSame(['monthly'], $pricing->cycles("{$group}-8-core"));
+            $page->assertDontSee('data-cycle-option', false);
+            $this->get('/')->assertSee($path, false)->assertSee('Upgrade your PC anytime.')->assertSee('The benefit of a residential IP');
             $this->get(route('sitemap'))->assertSee($path, false);
         }
     }
@@ -73,14 +76,100 @@ class WindowsRdpAndResidentialVpsTest extends BillingTestCase
     {
         config(['admin.require_two_factor' => false]);
         Mail::fake();
-        $client = $this->withPlanInCart(User::factory()->billedIn('27')->create(), $plan, 'monthly');
-        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1'])->assertSessionHasNoErrors();
-        $this->post(route('invoices.test.complete', Invoice::latest('id')->first()), ['outcome' => 'success']);
+        $client = User::factory()->billedIn('27')->create();
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->post(route('admin.orders.store'), ['user_id' => $client->id, 'products' => [['slug' => $plan, 'cycle' => 'monthly']],
+            'payment' => 'paid', 'method' => 'upi', 'reference' => 'UTR-'.$plan, 'received' => 'price', 'run_automation' => '0'])->assertSessionHasNoErrors();
         $service = Service::where('user_id', $client->id)->sole();
         $this->assertSame('pending', $service->status); // paid, but never active before staff hand it over
-        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($client);
 
         return [$client, $service, $admin];
+    }
+
+    public function test_nobody_orders_them_on_the_website_not_even_from_an_older_cart(): void
+    {
+        $client = User::factory()->billedIn('27')->create();
+        foreach (['rdp-4-core' => 'hosting.rdp', 'residential-8-core' => 'hosting.residential'] as $slug => $page) {
+            $this->actingAs($client)->post(route('cart.add'), ['type' => 'plan', 'slug' => $slug, 'cycle' => 'monthly'])->assertRedirect(route($page))->assertSessionHas('error');
+            $this->postJson(route('cart.add'), ['type' => 'plan', 'slug' => $slug])->assertStatus(422);
+        }
+        $this->withSession(['cart.items' => ['old' => ['type' => 'plan', 'slug' => 'rdp-4-core', 'cycle' => 'monthly']]])
+            ->get(route('cart.index'))->assertOk()->assertDontSee('Windows RDP — 4 Core');
+        $this->withSession(['cart.items' => ['old' => ['type' => 'plan', 'slug' => 'rdp-4-core', 'cycle' => 'monthly']]])->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1']);
+        $this->assertSame(0, Order::count());
+    }
+
+    /** Paid on WhatsApp: sales makes the account, places the order with the transaction ID and hands over the login; support does the same. */
+    public function test_sales_and_support_staff_do_the_whole_order_and_the_renewal(): void
+    {
+        config(['admin.require_two_factor' => false]);
+        Mail::fake();
+        $role = StaffRole::where('slug', 'sales')->firstOrFail();
+        $sales = User::factory()->create(['role' => $role->legacyRole(), 'staff_role_id' => $role->id]);
+        $this->actingAs($sales)->get(route('admin.clients'))->assertOk()->assertSee('Add new client');
+        $this->get(route('admin.clients.create'))->assertOk();
+
+        $client = User::factory()->billedIn('27')->create();
+        $this->post(route('admin.clients.wallet', $client), ['action' => 'topup', 'amount' => 1299, 'currency' => 'INR', 'method' => 'upi', 'reference' => 'UTR-WA-0'])->assertForbidden(); // money into a wallet: administrators and billing
+        $new = ['user_id' => $client->id, 'payment' => 'paid', 'method' => 'whatsapp', 'run_automation' => '1', 'products' => [['slug' => 'rdp-8-core', 'cycle' => 'monthly']]];
+        $this->post(route('admin.orders.store'), $new + ['received' => 'price'])->assertSessionHasErrors('reference');
+        $this->post(route('admin.orders.store'), $new + ['reference' => 'UTR-WA-1'])->assertSessionHasErrors('received');
+        $this->assertSame(0, Order::count());
+        $this->post(route('admin.orders.store'), $new + ['reference' => 'UTR-WA-1', 'received' => 'price'])->assertSessionHasNoErrors();
+        $order = Order::sole();
+        $service = $order->services()->sole();
+        $this->assertSame(['active', 'pending'], [$order->status, $service->status]); // accepted; active only with its login
+        $invoice = $order->invoices()->sole();
+        $this->assertSame(['paid', 'none', '1299.00', false], [$invoice->status, $invoice->tax_type, (string) $invoice->total, $invoice->isGst()]);
+        $this->assertSame(['WhatsApp payment', 'UTR-WA-1'], [$invoice->payments()->sole()->methodLabel(), $invoice->payments()->sole()->reference()]);
+        $this->post(route('admin.orders.store'), $new + ['reference' => 'utr wa 1', 'received' => 'price'])->assertSessionHasErrors('reference'); // one payment, one order
+
+        $login = ['ip_address' => '203.0.113.40', 'ssh_port' => 3389, 'username' => 'Administrator', 'password' => self::PASSWORD, 'activate' => '1', 'ticket' => '1'];
+        $this->get(route('admin.services.show', $service))->assertOk()->assertSee('Save and activate')->assertDontSee('svc-terminate');
+        $this->put(route('admin.services.login-details', $service), $login)->assertSessionHasNoErrors();
+        $this->assertSame('active', $service->fresh()->status);
+
+        // Renewal: the client asks the team; staff record the payment and the date moves on.
+        $due = $service->fresh()->next_due_at->copy();
+        $this->get(route('admin.services.show', $service))->assertSee('Record payment and renew');
+        $this->post(route('admin.services.renew-paid', $service), ['method' => 'whatsapp', 'reference' => 'UTR-WA-1', 'received' => 'gst'])->assertSessionHas('error');
+        $this->assertSame(1, $client->invoices()->count());
+        $this->post(route('admin.services.renew-paid', $service), ['method' => 'whatsapp', 'reference' => 'UTR-WA-2', 'received' => 'gst'])->assertSessionHas('status');
+        $this->assertSame($due->addMonthNoOverflow()->toDateString(), $service->fresh()->next_due_at->toDateString());
+        $this->assertEquals(1532.82, (float) $client->invoices()->latest('id')->first()->total);
+        $this->actingAs($client)->get(route('dashboard.services.show', $service))->assertOk()->assertSee('To renew, contact our team.')->assertDontSee('Raise renewal invoice');
+        $this->get(route('dashboard.services'))->assertOk()->assertDontSee('Raise renewal invoice');
+        $this->post(route('dashboard.services.renew', $service))->assertRedirect(route('dashboard.services.show', $service))->assertSessionHas('error');
+        $this->assertSame(2, $client->invoices()->count());
+
+        // Support staff work the same way.
+        $support = StaffRole::where('slug', 'support')->firstOrFail();
+        $support = User::factory()->create(['role' => $support->legacyRole(), 'staff_role_id' => $support->id]);
+        $this->actingAs($support)->put(route('admin.services.login-details', $service), ['ip_address' => '203.0.113.41'] + $login)->assertSessionHasNoErrors();
+        $this->assertSame('203.0.113.41', $service->fresh()->ip_address);
+
+        // Unpaid: an order, but no Accept without the transaction ID and no login for the client.
+        $this->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'invoice', 'products' => [['slug' => 'residential-4-core', 'cycle' => 'monthly']]]);
+        $unpaid = Order::latest('id')->first();
+        $this->post(route('admin.orders.status', $unpaid), ['action' => 'accept'])->assertSessionHas('error');
+        $this->put(route('admin.services.login-details', $unpaid->services()->sole()), ['protocol' => 'rdp'] + $login)->assertSessionHas('error');
+        $this->assertSame('pending', $unpaid->services()->sole()->status);
+        $this->post(route('admin.orders.status', $unpaid), ['action' => 'cancel'])->assertForbidden();
+        $this->get(route('admin.orders.show', $unpaid))->assertOk()->assertSee('Record payment and accept')->assertSee('824.82');
+        $pay = ['action' => 'accept', 'method' => 'upi', 'reference' => 'UTR-WA-3'];
+        $this->post(route('admin.orders.status', $unpaid), $pay)->assertSessionHas('error'); // what was received is not said
+        $this->post(route('admin.orders.status', $unpaid), ['reference' => 'UTR-WA-2', 'received' => 'gst'] + $pay)->assertSessionHas('error'); // used already
+        $this->assertSame('pending', $unpaid->fresh()->orderStatus());
+        $this->post(route('admin.orders.status', $unpaid), $pay + ['received' => 'gst'])->assertSessionHas('status');
+        $this->assertSame('active', $unpaid->fresh()->status);
+        $this->assertEquals(824.82, (float) $unpaid->invoices()->sole()->total);
+
+        // Any other product is accepted the same way; its server login stays with the server team.
+        $vps = collect(app(PricingService::class)->plans('vps'))->first()['slug'];
+        $this->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'invoice', 'products' => [['slug' => $vps, 'cycle' => 'monthly']]])->assertSessionHasNoErrors();
+        $other = Order::latest('id')->first();
+        $this->put(route('admin.services.login-details', $other->services()->sole()), $login)->assertForbidden();
     }
 
     public function test_a_paid_rdp_order_is_handed_over_with_a_windows_login(): void

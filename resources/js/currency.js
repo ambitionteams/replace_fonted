@@ -6,6 +6,7 @@
  *   [data-amounts='{"monthly":{"INR":..},"annually":{..}}'][data-cycled]
  *                                                          -> price per cycle, follows nearest [data-cycle-scope]
  *   [data-cycle-text='{"monthly":"..","annually":".."}']   -> text that changes with the cycle
+ *   [data-cycle-href='{"monthly":"https://.."}']        -> link that changes with the cycle (order on WhatsApp)
  *   [data-currency-option="USD"]                           -> switcher option (an <a> with no-JS fallback href)
  *   [data-currency-show="INR"]                             -> only visible in that currency
  *   [data-reload-on-currency]                              -> page reloads on switch (cart/checkout totals)
@@ -56,6 +57,11 @@ function render(root = document) {
         const text = JSON.parse(el.dataset.cycleText)[cycleFor(el)];
         el.hidden = !text;
         if (text) el.textContent = text;
+    });
+
+    root.querySelectorAll('[data-cycle-href]').forEach((el) => {
+        const href = JSON.parse(el.dataset.cycleHref)[cycleFor(el)];
+        if (href) el.href = href;
     });
 
     root.querySelectorAll('[data-currency-show]').forEach((el) => {

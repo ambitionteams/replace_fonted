@@ -42,7 +42,7 @@
         </x-ui.card.header>
         <form method="POST" action="{{ route('admin.invoices.paid', $invoice) }}" class="flex flex-wrap items-end gap-4 p-6" novalidate data-confirm="Mark {{ $invoice->displayNumber() }} as paid?">
             @csrf
-            <x-ui.field name="method" id="p-method" label="Method" type="select" class="min-w-56" :options="['bank' => 'Bank transfer (NEFT/RTGS/IMPS)', 'upi' => 'UPI (direct)', 'cheque' => 'Cheque', 'cash' => 'Cash']" />
+            <x-ui.field name="method" id="p-method" label="Method" type="select" class="min-w-56" :options="\App\Models\Payment::RECEIVED_BY" />
             <x-form.field name="reference" label="Reference (UTR / cheque no.)" class="min-w-56 flex-1 sm:max-w-sm" required />
             <x-ui.button variant="primary" icon="check">Mark paid</x-ui.button>
         </form>

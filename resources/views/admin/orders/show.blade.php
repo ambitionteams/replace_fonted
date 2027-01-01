@@ -13,6 +13,10 @@
     $liveDomains = $fromWhmcs ? collect() : $order->domains->where('status', 'active');
     $awaitsPayment = $status === 'pending' && $order->awaitsPayment();
     $closed = in_array($status, ['cancelled', 'fraud'], true);
+    $canAccept = \App\Models\Order::mayBeAcceptedBy($staff);
+    // Accept with the transaction ID of a payment made outside the website (owner 2027-01-01).
+    $openInvoices = $order->invoices->where('type', 'tax')->where('status', 'unpaid');
+    $payAndAccept = $awaitsPayment && ! $fromWhmcs && $canAccept && \App\Models\Order::mayRecordPayment($staff) && $openInvoices->count() === 1 ? $openInvoices->first() : null;
     $fmt = fn ($at) => $at ? \Illuminate\Support\Carbon::parse($at)->timezone('Asia/Kolkata')->format('j M Y, H:i') : '–';
 @endphp
 
@@ -20,12 +24,24 @@
 <x-ui.page-header icon="shopping-cart" tone="cobalt" :title="'Order '.$order->number" :breadcrumb="[['Orders', route('admin.orders')], [$order->number]]"
     :description="'Placed '.$order->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i').($order->placedBy ? ' by staff: '.$order->placedBy->name : '').($order->accepted_at ? ' · accepted '.$order->accepted_at->timezone('Asia/Kolkata')->format('j M Y, H:i').($order->acceptedBy ? ' by '.$order->acceptedBy->name : '') : '')">
     <div class="mt-2 flex flex-wrap items-center gap-2"><x-status :status="$status" /><x-status :status="$payment" /></div>
+    @if (! $manage && $canAccept && ($payAndAccept || ($status === 'pending' && ! $awaitsPayment)))
+        <x-slot:actions>
+            @if ($payAndAccept)
+                <x-ui.button type="button" variant="primary" icon="check" data-dialog-open="order-accept">Accept order</x-ui.button>
+            @else
+                <form method="POST" action="{{ route('admin.orders.status', $order) }}">@csrf<x-ui.button variant="primary" name="action" value="accept" icon="check">Accept order</x-ui.button></form>
+            @endif
+        </x-slot:actions>
+    @endif
     @if ($manage)
         <x-slot:actions>
             <form id="order-status" method="POST" action="{{ route('admin.orders.status', $order) }}" class="flex flex-wrap gap-2">
                 @csrf
+                @if ($payAndAccept)
+                    <x-ui.button type="button" variant="primary" icon="check" data-dialog-open="order-accept">Accept order</x-ui.button>
+                @endif
                 @if ($awaitsPayment && $firstInvoice)
-                    <x-ui.button variant="primary" icon="receipt" :href="route('admin.invoices.show', $firstInvoice)">Open unpaid invoice</x-ui.button>
+                    <x-ui.button :variant="$payAndAccept ? 'outline' : 'primary'" icon="receipt" :href="route('admin.invoices.show', $firstInvoice)">Open unpaid invoice</x-ui.button>
                 @elseif ($status === 'pending' && ! $awaitsPayment)
                     <x-ui.button variant="primary" name="action" value="accept" icon="check">Accept order</x-ui.button>
                 @endif
@@ -52,13 +68,21 @@
     @endif
 </x-ui.page-header>
 
+@if ($payAndAccept)
+    <x-ui.dialog.confirm id="order-accept" class="w-[min(38rem,calc(100vw-2rem))]!" title="Accept order {{ $order->number }}" :action="route('admin.orders.status', $order)" variant="primary" icon="check" confirm="Record payment and accept">
+        The client has paid? Enter how and the transaction ID. The invoice becomes paid and the order is accepted.
+        <x-slot:fields><input type="hidden" name="action" value="accept"></x-slot:fields>
+        <x-admin.payment-received id="oa" class="mt-4" required :price="app(\App\Services\Billing\WalletService::class)->priceOf($payAndAccept)" :full="$payAndAccept->balance()" :currency="$payAndAccept->currency" :tax="$payAndAccept->taxTotal() > 0 && ! $payAndAccept->hasPartSettled()" />
+    </x-ui.dialog.confirm>
+@endif
+
 @if ($order->legacy_whmcs_order_id && ! \App\Support\WhmcsSync::closed())
     <x-ui.alert variant="info" class="mb-6">Imported from WHMCS (order ID {{ $order->legacy_whmcs_order_id }}). While WHMCS is still open, accept or cancel it in WHMCS: the live sync brings the change here.</x-ui.alert>
 @endif
 
 @if ($manage)
     @if ($awaitsPayment)
-        <x-ui.alert variant="warning" class="mb-6">This order is not paid yet, so it cannot be accepted. It moves on by itself when the client pays, or when you record the payment on its invoice.@if ($order->services->whereIn('status', ['active', 'suspended'])->isNotEmpty()) A service in it is already active: open it and set the status to Pending under Product details until it is paid.@endif</x-ui.alert>
+        <x-ui.alert variant="warning" class="mb-6">This order is not paid yet, so it cannot be accepted. It moves on by itself when the client pays online. Paid on WhatsApp, UPI or bank? Press Accept order and enter the transaction ID.@if ($order->services->whereIn('status', ['active', 'suspended'])->isNotEmpty()) A service in it is already active: open it and set the status to Pending under Product details until it is paid.@endif</x-ui.alert>
     @elseif ($status === 'pending')
         <x-ui.alert variant="info" class="mb-6">Accept runs the automation for paid items: hosting accounts and VPS are created, domains go to the domain team (or are bought at once when the TLD has auto-purchase on).</x-ui.alert>
     @endif
@@ -151,7 +175,7 @@
                         @if ($invoice->payments->isNotEmpty())
                             <ul class="mt-3 grid gap-1.5 border-t border-line-sky pt-3 text-sm">
                                 @foreach ($invoice->payments as $p)
-                                    <li class="flex flex-wrap items-center gap-2"><x-status :status="$p->status" /> {{ ucfirst($p->gateway) }}{{ ($p->payload['method'] ?? null) ? ' ('.$p->payload['method'].')' : '' }} · <x-money :amount="$p->amount" :currency="$p->currency" /> · {{ $p->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}@if ($p->gateway_payment_id)<span class="break-all font-mono text-xs">· {{ $p->gateway_payment_id }}</span>@endif</li>
+                                    <li class="flex flex-wrap items-center gap-2"><x-status :status="$p->status" /> {{ $p->methodLabel() }} · <x-money :amount="$p->amount" :currency="$p->currency" /> · {{ $p->created_at->timezone('Asia/Kolkata')->format('j M Y, H:i') }}@if ($p->gateway_payment_id)<span class="break-all font-mono text-xs">· {{ $p->gateway_payment_id }}</span>@endif</li>
                                 @endforeach
                             </ul>
                         @endif

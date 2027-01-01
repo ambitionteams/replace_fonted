@@ -126,7 +126,7 @@ class OrdersTest extends BillingTestCase
         $this->actingAs($this->member('sales'))->get(route('admin.orders.show', $order))->assertOk()
             ->assertSee('Detail Client')->assertSee('127.0.0.1')->assertSee('myshop.in')
             ->assertSee('First payment')->assertSee('Invoices and payments')->assertSee('Team alerts')->assertSee('Audit trail')
-            ->assertDontSee('Accept order'); // sales: orders.view only
+            ->assertDontSee('Cancel order'); // sales accepts, never cancels
     }
 
     public function test_accept_provisions_paid_items_and_respects_manual_domains(): void
@@ -162,7 +162,7 @@ class OrdersTest extends BillingTestCase
     public function test_an_unpaid_order_cannot_be_accepted(): void
     {
         $order = $this->checkoutOrder(User::factory()->billedIn()->create());
-        $this->actingAs($this->admin())->get(route('admin.orders.show', $order))->assertOk()->assertDontSee('Accept order')->assertSee('Open unpaid invoice');
+        $this->actingAs($this->admin())->get(route('admin.orders.show', $order))->assertOk()->assertSee('Record payment and accept')->assertSee('Open unpaid invoice');
         $this->post(route('admin.orders.status', $order), ['action' => 'accept'])->assertSessionHas('error');
         $this->post(route('admin.orders.bulk'), ['bulk_action' => 'accept', 'ids' => [$order->id]]);
         $this->assertSame(['pending', null], [$order->fresh()->status, $order->fresh()->accepted_at]);
@@ -344,7 +344,7 @@ class OrdersTest extends BillingTestCase
         $this->actingAs($admin)->post(route('admin.orders.store'), $line + ['payment' => 'paid', 'method' => 'bank'])->assertSessionHasErrors('reference');
         $this->assertSame(0, Order::count());
 
-        $this->post(route('admin.orders.store'), $line + ['payment' => 'paid', 'method' => 'bank', 'reference' => 'UTR-777'])->assertSessionHasNoErrors();
+        $this->post(route('admin.orders.store'), $line + ['payment' => 'paid', 'method' => 'bank', 'reference' => 'UTR-777', 'received' => 'gst'])->assertSessionHasNoErrors();
         $invoice = Invoice::latest('id')->first();
         $this->assertSame('paid', $invoice->status);
         $this->assertNotNull($invoice->number);
@@ -387,24 +387,24 @@ class OrdersTest extends BillingTestCase
         $this->assertEquals(1598.0, (float) $item->amount); // the domain's own renewal price, not the price list
     }
 
-    public function test_client_gets_404_and_support_gets_403_on_create(): void
+    public function test_client_gets_404_and_a_role_without_orders_gets_403_on_create(): void
     {
         $client = User::factory()->billedIn()->create();
         $this->actingAs($client)->get(route('admin.orders'))->assertNotFound();
         $this->actingAs($client)->get(route('admin.orders.create'))->assertNotFound();
 
-        $support = $this->member('support');
-        $this->actingAs($support)->get(route('admin.orders.create'))->assertForbidden();
-        $this->actingAs($support)->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'invoice'])->assertForbidden();
+        $team = $this->member('managed');
+        $this->actingAs($team)->get(route('admin.orders.create'))->assertForbidden();
+        $this->actingAs($team)->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'invoice'])->assertForbidden();
     }
 
-    /** Owner 2027-01-01: the sales team places an order for any client, for every product; price, payment and Accept stay with others. */
-    public function test_sales_places_orders_at_catalogue_prices_but_never_changes_a_price_marks_paid_or_accepts(): void
+    /** Owner 2027-01-01: the sales team places an order for any client, for every product; the price stays with others and nothing is accepted unpaid. */
+    public function test_sales_places_orders_at_catalogue_prices_and_never_changes_a_price(): void
     {
         $client = User::factory()->billedIn()->create();
         $sales = $this->member('sales');
         $this->actingAs($sales)->get(route('admin.orders'))->assertOk()->assertSee('Add new order');
-        $page = $this->get(route('admin.orders.create', ['client' => $client->id]))->assertOk()->assertDontSee('Price override')->assertDontSee('run the automation now');
+        $page = $this->get(route('admin.orders.create', ['client' => $client->id]))->assertOk()->assertDontSee('Price override')->assertSee('Accept the order now');
         foreach ($this->pricing()->groups() as $group => $info) {
             foreach ($this->pricing()->plans($group) as $plan) {
                 $page->assertSee('value="'.$plan['slug'].'"', false);
@@ -414,7 +414,6 @@ class OrdersTest extends BillingTestCase
         $order = fn (array $extra = [], array $row = []) => $this->post(route('admin.orders.store'), $extra + ['user_id' => $client->id, 'payment' => 'invoice', 'run_automation' => '1',
             'products' => [$row + ['slug' => 'rdp-8-core', 'cycle' => 'monthly']]]);
         $order([], ['override' => '0'])->assertForbidden();
-        $order(['payment' => 'paid', 'method' => 'upi', 'reference' => 'UTR-1'])->assertForbidden();
         $this->assertSame(0, Order::count());
 
         $order()->assertSessionHasNoErrors();
@@ -422,7 +421,8 @@ class OrdersTest extends BillingTestCase
         $service = $placed->services()->sole();
         $this->assertSame(['rdp-8-core', 'pending', $client->id], [$service->plan_slug, $service->status, $service->user_id]);
         $this->assertEquals(1299.0, (float) Invoice::latest('id')->first()->items()->first()->amount);
-        $this->post(route('admin.orders.status', $placed), ['action' => 'accept'])->assertForbidden();
+        $this->post(route('admin.orders.status', $placed), ['action' => 'accept'])->assertSessionHas('error'); // not paid
+        $this->assertSame('pending', $placed->fresh()->status);
 
         $this->actingAs($client)->get(route('dashboard.services'))->assertOk()->assertSee('Windows RDP');
         $this->get(route('dashboard.vps'))->assertSee('Being set up by our team');
@@ -450,7 +450,7 @@ class OrdersTest extends BillingTestCase
     public function test_a_used_transaction_id_cannot_pay_a_new_order(): void
     {
         $client = User::factory()->billedIn()->create();
-        $order = fn (string $domain, string $reference) => $this->actingAs($this->admin())->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'paid', 'method' => 'bank', 'reference' => $reference,
+        $order = fn (string $domain, string $reference) => $this->actingAs($this->admin())->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'paid', 'method' => 'bank', 'received' => 'gst', 'reference' => $reference,
             'products' => [['slug' => 'shared-plus', 'cycle' => 'annually', 'domain' => $domain]]]);
         $order('one.in', 'UTR 4455 66')->assertSessionHasNoErrors();
         $order('two.in', 'utr445566')->assertSessionHasErrors('reference');

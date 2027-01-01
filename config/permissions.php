@@ -24,7 +24,8 @@ return [
         ],
         'Orders' => [
             'orders.view' => 'View orders',
-            'orders.create' => 'Place orders for clients (catalogue prices, unpaid or from the wallet)',
+            'orders.create' => 'Add clients and place their orders (catalogue prices); hand over Windows RDP and Residential VPS',
+            'orders.accept' => 'Accept orders: record the client\'s payment with its transaction ID (also RDP and Residential VPS renewals)',
             'orders.manage' => 'Accept, activate and cancel orders',
         ],
         'Billing' => [
@@ -106,18 +107,18 @@ return [
         // to existing system roles without removing boxes an administrator ticked.
         'support' => [
             'name' => 'Support',
-            'description' => 'Tickets and client issue resolution: client lookup, services, domains, DNS help and VPS power.',
+            'description' => 'Tickets and client issue resolution: client lookup, services, domains, DNS help and VPS power; adds clients, places and accepts their orders.',
             'permissions' => [
-                'clients.view', 'services.view', 'domains.view', 'vps.control', 'dns.view', 'dns.manage',
+                'clients.view', 'orders.view', 'orders.create', 'orders.accept', 'services.view', 'domains.view', 'vps.control', 'dns.view', 'dns.manage',
                 'tickets.view', 'tickets.reply', 'tickets.manage',
             ],
         ],
         'sales' => [
             'name' => 'Sales',
-            'description' => 'Sales figures on the dashboard and client wallets (add funds with a transaction ID); places orders for clients at catalogue prices; clients, invoices and prices read only.',
+            'description' => 'Sales figures on the dashboard; adds clients, places their orders at catalogue prices and accepts them with the transaction ID; hands over Windows RDP and Residential VPS; clients, invoices and prices read only.',
             'permissions' => [
-                'reports.view', 'wallet.view', 'wallet.topup',
-                'clients.view', 'orders.view', 'orders.create', 'invoices.view', 'quotes.view', 'coupons.view',
+                'reports.view', 'wallet.view',
+                'clients.view', 'orders.view', 'orders.create', 'orders.accept', 'invoices.view', 'quotes.view', 'coupons.view',
                 'pricing.view', 'services.view', 'domains.view',
             ],
         ],
@@ -153,8 +154,8 @@ return [
         'admin.clients.emails.resend' => ['clients.edit', 'tickets.reply'],
         'admin.clients.show' => 'clients.view',
         'admin.clients.log' => 'clients.view',
-        'admin.clients.create' => ['clients.edit', 'orders.manage'],
-        'admin.clients.store' => ['clients.edit', 'orders.manage'],
+        'admin.clients.create' => ['clients.edit', 'orders.create', 'orders.manage'],
+        'admin.clients.store' => ['clients.edit', 'orders.create', 'orders.manage'],
         'admin.clients.pin' => 'clients.view',
         'admin.clients.bulk' => 'clients.edit',
         'admin.clients.win-back' => 'coupons.manage',
@@ -171,8 +172,9 @@ return [
         'admin.orders' => 'orders.view',
         'admin.orders.export' => 'orders.view',
         'admin.orders.show' => 'orders.view',
-        'admin.orders.create' => ['orders.create', 'orders.manage'], // owner 2027-01-01: the sales team places orders; price override and Accept stay with orders.manage
+        'admin.orders.create' => ['orders.create', 'orders.manage'], // owner 2027-01-01: sales and support place orders; the price override stays with orders.manage
         'admin.orders.store' => ['orders.create', 'orders.manage'],
+        'admin.orders.status' => ['orders.accept', 'orders.manage'], // orders.accept: only Accept (checked in the controller)
         'admin.orders.*' => 'orders.manage',               // create, store, bulk, status (accept / cancel / fraud / pending), destroy; mark paid also needs invoices.mark_paid
 
         'admin.invoices' => 'invoices.view',
@@ -200,6 +202,8 @@ return [
         'admin.services.show' => 'services.view',
         'admin.services.vps.reinstall' => 'vps.reinstall',
         'admin.services.vps.*' => 'vps.control',
+        'admin.services.login-details' => ['orders.create', 'vps.control', 'services.manage'], // orders.create and vps.control: RDP / Residential VPS only (checked in the controller)
+        'admin.services.renew-paid' => ['orders.accept', 'invoices.mark_paid'], // RDP / Residential VPS renewal paid on WhatsApp
         'admin.services.details' => 'services.manage',     // plan, server, username, status, password (Admin\ServiceDetailsController)
         'admin.services.billing' => 'services.manage',     // first payment, recurring amount, cycle, next due (Admin\ServiceBillingController)
         'admin.services.*' => 'services.manage',

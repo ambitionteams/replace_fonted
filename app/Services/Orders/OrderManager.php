@@ -24,6 +24,7 @@ use App\Services\Registrars\DomainOperations;
 use App\Support\Audit;
 use App\Support\TransactionIds;
 use App\Support\WhmcsSync;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -75,6 +76,8 @@ class OrderManager
                 }
                 if (! $this->provisioner->create($service)) {
                     $notes[] = 'Service #'.$service->id.': '.$service->fresh()->provisioning_error;
+                } elseif ($service->renewsThroughTeam()) {
+                    $notes[] = $service->name().': now open it and enter the IP address, username and password. It is active from then on.';
                 } elseif ($service->isHosting() && $service->fresh()->status === 'pending') {
                     $notes[] = 'Service #'.$service->id.': this plan has no automatic set-up, so no account was made. Create it on the server, then save the server, username and status Active under Product details (or set the plan to Automatic and press Create account).';
                 }
@@ -88,6 +91,37 @@ class OrderManager
         Audit::log('order.accepted', $order, ['number' => $order->number, 'notes' => $notes]);
 
         return [true, $notes];
+    }
+
+    /**
+     * A payment the client made outside the website (WhatsApp, UPI, bank), recorded by staff with its transaction ID (owner 2027-01-01).
+     * $withGst false = the client paid the price only: the invoice is a normal one without GST, like a payment from the wallet.
+     *
+     * @param  Invoice|Closure(): Invoice  $invoice  a closure raises it only after the transaction ID is found free
+     */
+    public function recordPayment(Invoice|Closure $invoice, User $staff, string $method, string $reference, bool $withGst): Invoice
+    {
+        return TransactionIds::once($reference, fn () => $this->recordNow($invoice instanceof Closure ? $invoice() : $invoice, $staff, $method, $reference, $withGst));
+    }
+
+    private function recordNow(Invoice $invoice, User $staff, string $method, string $reference, bool $withGst): Invoice
+    {
+        $reference = trim($reference);
+        $paid = DB::transaction(function () use ($invoice, $staff, $method, $reference, $withGst) {
+            $invoice = Invoice::lockForUpdate()->findOrFail($invoice->id);
+            if ($invoice->status !== 'unpaid') {
+                throw ValidationException::withMessages(['reference' => 'This invoice is not waiting for payment any more. Reload the page.']);
+            }
+            if (! $withGst) {
+                $this->wallet->applyWalletPrice($invoice);
+            }
+
+            return $this->billing->markPaid($invoice, 'manual', 'manual-'.$invoice->id.'-'.$reference, $invoice->balance(), $invoice->currency,
+                null, ['method' => $method, 'reference' => $reference, 'recorded_by' => $staff->id]);
+        });
+        Audit::log('invoice.marked_paid', $paid, ['method' => $method, 'reference' => $reference, 'with_gst' => $withGst, 'amount' => (float) $paid->total, 'order' => $paid->order?->number]);
+
+        return $paid;
     }
 
     /** What cancelling an order does with a hosting account or VPS that is already running. */
@@ -350,10 +384,7 @@ class OrderManager
         } elseif ($payment === 'wallet') {
             $invoice = $this->wallet->payInvoice($invoice);
         } elseif ($payment === 'paid') {
-            $reference = (string) $input['reference'];
-            $invoice = $this->billing->markPaid($invoice, 'manual', 'manual-'.$invoice->id.'-'.$reference, (float) $invoice->total, $invoice->currency,
-                null, ['method' => $input['method'] ?? 'bank', 'reference' => $reference, 'recorded_by' => $staff->id]);
-            Audit::log('invoice.marked_paid', $invoice, ['method' => $input['method'] ?? 'bank', 'reference' => $reference, 'order' => $order->number]);
+            $invoice = $this->recordNow($invoice, $staff, $input['method'] ?? 'bank', (string) $input['reference'], ($input['received'] ?? 'gst') !== 'price');
         }
 
         if (! empty($input['run_automation'])) {

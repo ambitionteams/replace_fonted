@@ -27,7 +27,7 @@
                 <x-ui.input id="find" name="find" type="search" icon="search" :value="$find" :placeholder="'Name, email, client ID'.($hasPin ? ' or support PIN' : '')" autofocus />
             </div>
             <x-ui.button variant="outline" icon="search">Search</x-ui.button>
-            @if (auth()->user()->hasAnyPermission('clients.edit', 'orders.manage'))<x-ui.button variant="secondary" icon="user-plus" :href="route('admin.clients.create')">New client</x-ui.button>@endif
+            @if (auth()->user()->hasAnyPermission('clients.edit', 'orders.create', 'orders.manage'))<x-ui.button variant="secondary" icon="user-plus" :href="route('admin.clients.create')">New client</x-ui.button>@endif
         </form>
         @if ($find !== '')
             <ul class="mt-4 divide-y divide-line-sky rounded-lg border border-line-sky" aria-label="Matching clients">
@@ -134,29 +134,24 @@
         <fieldset class="mt-5">
             <legend class="field-label">Payment</legend>
             <div class="mt-2 space-y-2">
-                <label class="flex items-start gap-3 rounded-lg border border-line-sky p-3 text-sm transition-colors hover:bg-ice has-checked:border-cobalt has-checked:bg-cobalt-tint/40"><input type="radio" name="payment" value="invoice" class="ui-radio mt-0.5" @checked(old('payment', 'invoice') === 'invoice')> <span><span class="font-semibold text-ink">Generate invoice</span> · the client pays online or from their wallet</span></label>
-                <label class="flex items-start gap-3 rounded-lg border border-line-sky p-3 text-sm transition-colors hover:bg-ice has-checked:border-cobalt has-checked:bg-cobalt-tint/40"><input type="radio" name="payment" value="wallet" class="ui-radio mt-0.5" @checked(old('payment') === 'wallet')> <span><span class="font-semibold text-ink">Pay from the client's wallet</span> · full amount incl. tax, same currency only</span></label>
+                <label class="flex items-start gap-3 rounded-lg border border-line-sky p-3 text-sm transition-colors hover:bg-ice has-checked:border-cobalt has-checked:bg-cobalt-tint/40"><input type="radio" name="payment" value="invoice" class="ui-radio mt-0.5" @checked(old('payment', 'invoice') === 'invoice')> <span><span class="font-semibold text-ink">Not paid yet</span> · raises the invoice; the order stays pending until it is paid</span></label>
+                <label class="flex items-start gap-3 rounded-lg border border-line-sky p-3 text-sm transition-colors hover:bg-ice has-checked:border-cobalt has-checked:bg-cobalt-tint/40"><input type="radio" name="payment" value="wallet" class="ui-radio mt-0.5" @checked(old('payment') === 'wallet')> <span><span class="font-semibold text-ink">Pay from the client's wallet</span> · the price only, no GST on top, same currency only</span></label>
                 @if ($canMarkPaid)
-                    <label class="flex items-start gap-3 rounded-lg border border-line-sky p-3 text-sm transition-colors hover:bg-ice has-checked:border-cobalt has-checked:bg-cobalt-tint/40"><input type="radio" name="payment" value="paid" class="ui-radio mt-0.5" @checked(old('payment') === 'paid')> <span><span class="font-semibold text-ink">Mark as paid</span> · payment already received by the sales team (transaction ID required)</span></label>
+                    <label class="flex items-start gap-3 rounded-lg border border-line-sky p-3 text-sm transition-colors hover:bg-ice has-checked:border-cobalt has-checked:bg-cobalt-tint/40"><input type="radio" name="payment" value="paid" class="ui-radio mt-0.5" @checked(old('payment') === 'paid')> <span><span class="font-semibold text-ink">Payment received</span> · WhatsApp, UPI or bank; enter the transaction ID</span></label>
                 @endif
             </div>
             @error('payment')<p class="field-error">{{ $message }}</p>@enderror
         </fieldset>
         @if ($canMarkPaid)
-            <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                <div>
-                    <label for="f-method" class="field-label">Payment method (mark as paid)</label>
-                    <select id="f-method" name="method" class="field h-9.5 py-1.5 text-sm">@foreach (['bank' => 'Bank transfer (NEFT/RTGS/IMPS)', 'upi' => 'UPI (direct)', 'cheque' => 'Cheque', 'cash' => 'Cash'] as $v => $l)<option value="{{ $v }}" @selected(old('method') === $v)>{{ $l }}</option>@endforeach</select>
-                </div>
-                <x-form.field name="reference" label="Transaction ID (UTR / cheque no.)" hint="Required for Mark as paid" />
-            </div>
+            <div class="mt-4 hidden rounded-lg border border-line-sky bg-cloud p-4 [form:has([name=payment][value=paid]:checked)_&]:block"><x-admin.payment-received id="f" :tax="$client->isIndian()" /></div>
         @endif
 
         <div class="mt-5 space-y-2">
             <input type="hidden" name="send_email" value="0">
             <label class="flex items-center gap-3 text-sm text-ink-strong"><input type="checkbox" name="send_email" value="1" class="ui-checkbox" @checked(old('send_email', '1') === '1')> Send the order confirmation email to the client</label>
             <input type="hidden" name="run_automation" value="0">
-            @if ($canManage)<label class="flex items-center gap-3 text-sm text-ink-strong"><input type="checkbox" name="run_automation" value="1" class="ui-checkbox" @checked(old('run_automation', '1') === '1')> Accept the order and run the automation now (when paid)</label>@else<p class="text-sm">The order shows in the client's account at once. After the payment, an order manager accepts it and the login details are added.</p>@endif
+            @if ($canAccept)<label class="flex items-center gap-3 text-sm text-ink-strong"><input type="checkbox" name="run_automation" value="1" class="ui-checkbox" @checked(old('run_automation', '1') === '1')> Accept the order now (when it is paid). Untick to leave it pending</label>
+            <p class="text-sm">Windows RDP and Residential VPS: after Accept, open the service and enter the IP address, username and password. It is active from then on.</p>@else<p class="text-sm">The order shows in the client's account at once. Someone with the right to accept orders accepts it after the payment.</p>@endif
         </div>
     </section>
 

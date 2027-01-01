@@ -50,12 +50,12 @@
                     </div>
                     <div class="flex gap-2">
                         @if (in_array($service->status, ['active', 'suspended'], true))
-                            <x-ui.button type="button" size="sm" variant="secondary" icon="refresh-cw" data-dialog-open="renew-{{ $service->id }}">Renew<span class="sr-only"> {{ $service->name() }}</span></x-ui.button>
+                            @if ($service->renewsThroughTeam())<x-ui.button size="sm" variant="secondary" icon="refresh-cw" :href="route('dashboard.services.show', $service).'#renew'">Renew<span class="sr-only"> {{ $service->name() }}</span></x-ui.button>@else<x-ui.button type="button" size="sm" variant="secondary" icon="refresh-cw" data-dialog-open="renew-{{ $service->id }}">Renew<span class="sr-only"> {{ $service->name() }}</span></x-ui.button>@endif
                         @endif
                         <x-ui.button size="sm" variant="outline" :href="route('dashboard.services.show', $service)">Manage<span class="sr-only"> {{ $service->name() }}</span></x-ui.button>
                     </div>
                 </div>
-            @if (in_array($service->status, ['active', 'suspended'], true))
+            @if (in_array($service->status, ['active', 'suspended'], true) && ! $service->renewsThroughTeam())
                 <x-ui.dialog.confirm :id="'renew-'.$service->id" :title="'Renew '.$service->name().'?'" :action="route('dashboard.services.renew', $service)"
                                      variant="primary" icon="refresh-cw" confirm="Raise renewal invoice">
                     We'll raise an invoice for the next {{ $service->cycleLabel() }} at <x-money :amount="$service->recurring_amount" :currency="$service->currency" class="font-semibold text-ink" /> + tax. Your renewal date moves forward once it's paid. <strong>After payment, please contact our support team. It is mandatory.</strong>

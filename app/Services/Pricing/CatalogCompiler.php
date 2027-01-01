@@ -42,12 +42,16 @@ class CatalogCompiler
 
     public static function sellsStandardCycles(?string $group): bool
     {
-        return in_array($group, [...Service::HOSTING_GROUPS, ...Service::VPS_GROUPS, ...Service::HAND_BUILT_GROUPS, 'vps-managed'], true);
+        return in_array($group, [...Service::HOSTING_GROUPS, ...Service::VPS_GROUPS, 'vps-managed'], true);
     }
 
     /** The terms a group is sold for when it has a monthly price (Business Email: ResellerClub sells 1 and 12 months). Null = its own price rows. */
     public static function fixedTerms(?string $group): ?array
     {
+        if (in_array($group, Service::HAND_BUILT_GROUPS, true)) {
+            return ['monthly']; // Windows RDP and Residential VPS: month by month only (owner 2027-01-01)
+        }
+
         return self::sellsStandardCycles($group) ? self::STANDARD_CYCLES : ($group === 'email' ? ['monthly', 'annually'] : null);
     }
 

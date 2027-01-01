@@ -152,6 +152,23 @@
     </x-ui.card>
 @endif
 
+@if ($service->renewsThroughTeam() && in_array($service->status, ['active', 'suspended'], true) && $service->isRecurring() && \App\Models\Order::mayRecordPayment($staff))
+    {{-- Owner 2027-01-01: the client asks for the renewal on WhatsApp or by ticket and pays there. --}}
+    @php $openRenewal = $service->openInvoice('renew_service'); @endphp
+    <x-ui.card as="section" id="renew" class="mb-6 min-w-0 scroll-mt-24" aria-labelledby="h-renew" :padding="false">
+        <x-ui.card.header border>
+            <x-ui.card.title id="h-renew" class="flex items-center gap-2"><x-lucide name="refresh-cw" class="size-5 text-cobalt" />Renew for {{ $service->cycleLabel() }}</x-ui.card.title>
+            <x-ui.card.description>The client paid the renewal on WhatsApp, UPI or bank? Enter it here: the invoice is made and paid, and the date moves on{{ $service->next_due_at ? ' from '.$service->next_due_at->format('j M Y') : '' }}. Price: <x-money :amount="$openRenewal?->subtotal ?? $service->recurring_amount" :currency="$service->currency" class="font-semibold text-ink" />.</x-ui.card.description>
+        </x-ui.card.header>
+        <form method="POST" action="{{ route('admin.services.renew-paid', $service) }}" class="space-y-5 p-6">
+            @csrf
+            @if ($errors->renew->any())<p class="field-error" role="alert">{{ $errors->renew->first() }}</p>@endif
+            <x-admin.payment-received id="rn" required :currency="$service->currency" :tax="$service->user->isIndian()" />
+            <x-ui.button variant="primary" icon="check">Record payment and renew</x-ui.button>
+        </form>
+    </x-ui.card>
+@endif
+
 @if ($isVps && ! $panel && ! $service->hasVpsControl())
     {{-- Owner 2026-12-14: a KVM VPS built by hand. Staff hand over the root login here; the client sees it on their service page. --}}
     @php
@@ -170,7 +187,7 @@
             </x-ui.card.description>
             @if ($loginSaved)<x-ui.card.action><x-ui.badge variant="success" icon="check">Handed over</x-ui.badge></x-ui.card.action>@endif
         </x-ui.card.header>
-        @if ($billing)
+        @if ($service->loginMayBeSetBy($staff))
             <form method="POST" action="{{ route('admin.services.login-details', $service) }}" novalidate>
                 @csrf @method('PUT')
                 <div class="grid grid-cols-1 gap-4 p-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_7rem_minmax(0,1fr)_minmax(0,1.2fr)]">
