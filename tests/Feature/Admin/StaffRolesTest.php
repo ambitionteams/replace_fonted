@@ -347,4 +347,51 @@ class StaffRolesTest extends BillingTestCase
         $this->actingAs($admin)->put(route('admin.staff.update', $teamLead), ['staff_role_id' => $adminRole->id])->assertSessionHas('status');
         $this->assertTrue($teamLead->fresh()->isAdministrator());
     }
+
+    /** Owner 2027-01-01, full check: a role never sees a link that only answers "Your role cannot open this page". */
+    public function test_no_page_links_to_something_the_role_cannot_open(): void
+    {
+        Http::fake();
+        $client = User::factory()->billedIn()->create();
+        $this->withPlanInCart($client);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
+        $invoice = Invoice::sole();
+        app(TicketService::class)->open($client, 'support', 'Help', 'Please');
+        $domain = $this->domain(['user_id' => $client->id]);
+        $coupon = \App\Models\PromoCode::create(['code' => 'TEST10', 'type' => 'percent', 'value' => 10, 'is_active' => true]);
+        $pages = [
+            route('admin.dashboard'), route('admin.clients'), route('admin.clients.show', $client), route('admin.orders'), route('admin.orders.show', $invoice->order_id),
+            route('admin.orders.create'), route('admin.services'), route('admin.services.show', Service::sole()), route('admin.domains'), route('admin.domains.show', $domain),
+            route('admin.domains.mapping'), route('admin.coupons'), route('admin.pricing.domains'), route('admin.invoices'), route('admin.invoices.show', $invoice),
+            route('admin.tickets'), route('admin.wallet'), route('admin.transactions'), route('admin.transfers'), route('admin.renewals'), route('admin.dns'), route('admin.servers'),
+        ];
+        $this->assertNotNull($coupon);
+
+        $blocked = [];
+        foreach (['sales', 'support', 'billing', 'domains', 'managed'] as $slug) {
+            $this->actingAs($staff = $this->member($slug));
+            $links = [];
+            foreach ($pages as $page) {
+                $response = $this->get($page);
+                if ($response->getStatusCode() !== 200) {
+                    continue; // this role cannot open the page itself
+                }
+                preg_match_all('/<a\s[^>]*href="([^"#?]+)/', $response->getContent(), $m);
+                foreach ($m[1] as $href) {
+                    $name = str_contains($href, '/admin') ? app('router')->getRoutes()->match(\Illuminate\Http\Request::create(html_entity_decode($href)))->getName() : null;
+                    if ($name) {
+                        $links[$name] ??= $page;
+                    }
+                }
+            }
+            $this->assertNotEmpty($links);
+            foreach ($links as $name => $page) {
+                $needs = Permissions::forRoute($name);
+                if ($needs && ! $staff->hasAnyPermission(...$needs)) {
+                    $blocked[] = "{$slug}: {$name} on {$page}";
+                }
+            }
+        }
+        $this->assertSame([], $blocked);
+    }
 }

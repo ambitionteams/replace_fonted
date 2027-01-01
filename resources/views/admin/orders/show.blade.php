@@ -41,7 +41,7 @@
                     <x-ui.button type="button" variant="primary" icon="check" data-dialog-open="order-accept">Accept order</x-ui.button>
                 @endif
                 @if ($awaitsPayment && $firstInvoice)
-                    <x-ui.button :variant="$payAndAccept ? 'outline' : 'primary'" icon="receipt" :href="route('admin.invoices.show', $firstInvoice)">Open unpaid invoice</x-ui.button>
+                    @can('invoices.view')<x-ui.button :variant="$payAndAccept ? 'outline' : 'primary'" icon="receipt" :href="route('admin.invoices.show', $firstInvoice)">Open unpaid invoice</x-ui.button>@endcan
                 @elseif ($status === 'pending' && ! $awaitsPayment)
                     <x-ui.button variant="primary" name="action" value="accept" icon="check">Accept order</x-ui.button>
                 @endif
@@ -128,7 +128,7 @@
                 @foreach ($order->services as $service)
                     <tr>
                         @if ($bulkDomains)<td></td>@endif
-                        <td class="min-w-52"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block break-all text-xs">{{ $service->domain }}</span>@endif
+                        <td class="min-w-52">@can('services.view')<a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@else<span class="font-semibold text-ink">{{ $service->name() }}</span>@endcan @if ($service->domain)<span class="block break-all text-xs">{{ $service->domain }}</span>@endif
                             @include('admin.partials.server-config')
                             @if ($service->provisioning_error)<span class="mt-1 block text-xs font-medium text-danger">{{ \Illuminate\Support\Str::limit($service->provisioning_error, 140) }}</span>
                             @elseif ($service->status === 'pending' && ! $service->isEmail() && ! $awaitsPayment && ! $fromWhmcs && ! app(\App\Services\Provisioning\Provisioner::class)->automation($service))<span class="mt-1 block text-xs font-medium text-amber-strong">{{ $service->isServer() ? 'Built by your team: accept the order, build this server, then enter its login details on the service page.' : 'This plan is set to Manual. Set it to Automatic (Products & pricing, Set-up) and it is created by itself.' }}</span>@endif</td>
@@ -168,7 +168,7 @@
                 @forelse ($order->invoices as $invoice)
                     <div class="rounded-lg border border-line-sky p-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
-                            <a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a>
+                            @can('invoices.view')<a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a>@else<span class="font-semibold text-ink">{{ $invoice->displayNumber() }}</span>@endcan
                             <span class="flex flex-wrap items-center gap-3"><x-money :amount="$invoice->total" :currency="$invoice->currency" class="price font-semibold text-ink" /><x-status :status="$invoice->status" /></span>
                         </div>
                         <p class="mt-1 text-sm">Subtotal <x-money :amount="$invoice->subtotal" :currency="$invoice->currency" />@if ($invoice->taxTotal() > 0) · tax <x-money :amount="$invoice->taxTotal()" :currency="$invoice->currency" />@endif · due {{ $invoice->due_at->format('j M Y') }}</p>

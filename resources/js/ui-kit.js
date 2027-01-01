@@ -122,7 +122,8 @@ function initBusySubmit() {
     document.addEventListener('submit', (e) => {
         const form = e.target;
         const btn = e.submitter;
-        if (e.defaultPrevented || !btn?.matches('[data-slot=button]') || (form.method || '').toLowerCase() !== 'post' || form.target === '_blank' || form.hasAttribute('data-no-busy')) return;
+        // getAttribute: a field named "method" (payment forms) hides form.method.
+        if (e.defaultPrevented || !btn?.matches('[data-slot=button]') || (form.getAttribute('method') || '').toLowerCase() !== 'post' || form.getAttribute('target') === '_blank' || form.hasAttribute('data-no-busy')) return;
         setTimeout(() => {
             btn.setAttribute('aria-busy', 'true');
             btn.disabled = true;

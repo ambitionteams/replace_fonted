@@ -4,7 +4,7 @@
 <x-ui.page-header icon="hard-drive" tone="cyan" title="Servers" description="cPanel/WHM and DirectAdmin servers that hosting accounts are created on. New accounts go to the server picked on the plan, or else the least-full active server of the plan's type.">
     <x-slot:actions>
         @can('services.manage')<x-ui.button variant="outline" icon="circle-pause" :href="route('admin.servers.suspensions')">Check suspended accounts</x-ui.button>@endcan
-        <x-ui.button variant="primary" icon="plus" :href="route('admin.servers.create')">Add server</x-ui.button>
+        @can('servers.manage')<x-ui.button variant="primary" icon="plus" :href="route('admin.servers.create')">Add server</x-ui.button>@endcan
     </x-slot:actions>
 </x-ui.page-header>
 
@@ -18,7 +18,7 @@
         <ol class="grid gap-3 text-sm md:grid-cols-3">
             <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">1. Add the WHM server</span><br>Press Add server, enter the hostname and a WHM API token, then Test connection.</li>
             <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">2. Load packages</span><br>Open the server's menu (…) and press Load packages to read the packages you made in WHM.</li>
-            <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">3. Assign them to plans</span><br>In <a href="{{ route('admin.pricing') }}" class="font-semibold text-cobalt hover:underline">Products &amp; pricing</a> open a plan, go to Set-up, choose Automatic, then pick the Server and its Package and save. A plan left on Manual is set up by your team.</li>
+            <li class="rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><span class="font-semibold text-ink">3. Assign them to plans</span><br>In @can('pricing.view')<a href="{{ route('admin.pricing') }}" class="font-semibold text-cobalt hover:underline">Products &amp; pricing</a>@else<span class="font-semibold text-ink">Products &amp; pricing</span>@endcan  open a plan, go to Set-up, choose Automatic, then pick the Server and its Package and save. A plan left on Manual is set up by your team.</li>
         </ol>
     </x-ui.card.content>
 </x-ui.card>

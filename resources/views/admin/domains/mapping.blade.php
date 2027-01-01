@@ -11,7 +11,7 @@
 
 @if ($apiRegistrars->isEmpty())
     <x-ui.alert variant="warning" icon="key-round" class="mb-6" title="No registrar API saved yet">
-        Open any domain with Map and use “Add a registrar account” (user name + API key), or save it under <a href="{{ route('admin.registrars') }}" class="font-semibold text-cobalt hover:underline">Registrars</a>. You can add as many accounts of one registrar as you have.
+        Open any domain with Map and use “Add a registrar account” (user name + API key), or save it under @can('registrars.view')<a href="{{ route('admin.registrars') }}" class="font-semibold text-cobalt hover:underline">Registrars</a>@else<span class="font-semibold text-ink">Registrars</span>@endcan. You can add as many accounts of one registrar as you have.
     </x-ui.alert>
 @endif
 

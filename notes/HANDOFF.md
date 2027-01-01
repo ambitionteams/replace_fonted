@@ -45,6 +45,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 ## 1 जनवरी 2027
 
+- **पूरी जाँच (browser में):** हर page, photo वाला ticket दोनों तरफ़ से, sign-up से paid invoice तक, staff का RDP order; दो गलतियाँ ठीक: staff के payment form का button एक click के बाद बंद नहीं होता था; staff को ऐसे link दिखते थे जो उनके role में खुलते नहीं।
 - **USDT** checkout और invoice के payment से हटा; सिर्फ़ Wallet > Add funds में (owner)।
 - Website पर जहाँ 2026 दिखता था (Terms, Acceptable use, Business Email का sample) वहाँ 2027। Footer का साल अपने-आप बदलता है।
 - पुरानी invoice की असली तारीख़ और financial year 2026-27 नहीं बदले।

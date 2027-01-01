@@ -31,7 +31,7 @@
             <x-ui.button variant="primary" icon="check">Save domain prices</x-ui.button>
         </div>
     </div>
-    <p class="px-6 pt-4 text-sm">Manual or automatic buying and the registrar of each extension are set under <a href="{{ route('admin.registrars') }}#buying" class="font-semibold text-cobalt hover:underline">Registrars: How each extension is bought</a>.</p>
+    <p class="px-6 pt-4 text-sm">Manual or automatic buying and the registrar of each extension are set under @can('registrars.view')<a href="{{ route('admin.registrars') }}#buying" class="font-semibold text-cobalt hover:underline">Registrars: How each extension is bought</a>@else<span class="font-semibold text-ink">Registrars: How each extension is bought</span>@endcan.</p>
     <div class="m-6 mt-4 max-h-[36rem] overflow-auto rounded-lg border border-line-sky" role="region" aria-label="Domain prices" tabindex="0">
         <table class="ui-table min-w-[72rem]" data-sticky>
             <caption class="sr-only">Domain prices</caption>

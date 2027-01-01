@@ -48,7 +48,7 @@
                 @endif
                 <fieldset class="rounded-lg border border-line-sky bg-ice/60 p-4 sm:p-5">
                     <legend class="px-1 text-sm font-semibold text-ink">{{ $ds['registrars']->isNotEmpty() ? 'Or add / update a registrar' : 'Add your registrar' }}</legend>
-                    <p class="text-sm">Pick the registrar and enter its API details. It is saved under <a href="{{ route('admin.registrars') }}" class="font-semibold text-cobalt hover:underline">Registrars</a> too and switched on.</p>
+                    <p class="text-sm">Pick the registrar and enter its API details. It is saved under @can('registrars.view')<a href="{{ route('admin.registrars') }}" class="font-semibold text-cobalt hover:underline">Registrars</a>@else<span class="font-semibold text-ink">Registrars</span>@endcan too and switched on.</p>
                     <div class="mt-3 grid gap-2 sm:grid-cols-3">
                         @foreach ($ds['setup'] as $module => $info)
                             <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border border-line-strong bg-paper px-3 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-cobalt/50 has-[:checked]:border-cobalt has-[:checked]:bg-cobalt-tint/60 has-[:checked]:ring-1 has-[:checked]:ring-cobalt has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/25">

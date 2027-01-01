@@ -49,7 +49,7 @@
                     <x-slot:head><th scope="col">Service</th><th scope="col">Registered</th><th scope="col" class="num">First payment</th><th scope="col" class="num">Recurring</th><th scope="col">Cycle</th><th scope="col">Next due</th><th scope="col">Status</th></x-slot:head>
                     @foreach ($services as $service)
                         <tr>
-                            <td class="min-w-44"><a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@if ($service->domain)<span class="block max-w-[16rem] truncate text-xs">{{ $service->domain }}</span>@endif @if ($service->legacy_whmcs_service_id)<span class="block text-xs">WHMCS #{{ $service->legacy_whmcs_service_id }}</span>@endif</td>
+                            <td class="min-w-44">@can('services.view')<a href="{{ route('admin.services.show', $service) }}" class="font-semibold text-cobalt hover:underline">{{ $service->name() }}</a>@else<span class="font-semibold text-ink">{{ $service->name() }}</span>@endcan @if ($service->domain)<span class="block max-w-[16rem] truncate text-xs">{{ $service->domain }}</span>@endif @if ($service->legacy_whmcs_service_id)<span class="block text-xs">WHMCS #{{ $service->legacy_whmcs_service_id }}</span>@endif</td>
                             <td class="whitespace-nowrap">{{ $service->created_at?->timezone('Asia/Kolkata')->format('j M Y') }}</td>
                             <td class="num whitespace-nowrap">@if ($service->first_payment_amount !== null)<x-money :amount="$service->first_payment_amount" :currency="$service->currency" />@else – @endif</td>
                             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></td>
@@ -71,7 +71,7 @@
                     @foreach ($domains as $domain)
                         <tr>
                             <td class="whitespace-nowrap font-semibold text-ink">
-                                @if (Route::has('admin.domains.show'))
+                                @if ($staff->hasPermission('domains.view'))
                                     <a href="{{ route('admin.domains.show', $domain) }}" class="text-cobalt hover:underline">{{ $domain->name }}</a>
                                 @else
                                     {{ $domain->name }}
@@ -96,7 +96,7 @@
                     <x-slot:head><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col" class="num">Total</th><th scope="col">Status</th></x-slot:head>
                     @foreach ($invoices as $invoice)
                         <tr>
-                            <td><a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a>@if ($invoice->legacy_whmcs_invoice_id)<span class="block text-xs">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</span>@endif</td>
+                            <td>@can('invoices.view')<a href="{{ route('admin.invoices.show', $invoice) }}" class="font-semibold text-cobalt hover:underline">{{ $invoice->displayNumber() }}</a>@else<span class="font-semibold text-ink">{{ $invoice->displayNumber() }}</span>@endcan @if ($invoice->legacy_whmcs_invoice_id)<span class="block text-xs">WHMCS #{{ $invoice->legacy_whmcs_invoice_id }}</span>@endif</td>
                             <td class="whitespace-nowrap">{{ $invoice->created_at->timezone('Asia/Kolkata')->format('j M Y') }}</td>
                             <td class="num whitespace-nowrap font-semibold text-ink"><x-money :amount="$invoice->total" :currency="$invoice->currency" /></td>
                             <td><x-status :status="$invoice->status" /></td>
@@ -111,7 +111,7 @@
                     <x-slot:head><th scope="col">Ticket</th><th scope="col">Status</th></x-slot:head>
                     @foreach ($tickets as $ticket)
                         <tr>
-                            <td><a href="{{ route('admin.tickets.show', $ticket) }}" class="font-semibold text-ink hover:text-cobalt hover:underline"><span class="text-cobalt">#{{ $ticket->number }}</span> {{ $ticket->subject }}</a></td>
+                            <td>@can('tickets.view')<a href="{{ route('admin.tickets.show', $ticket) }}" class="font-semibold text-ink hover:text-cobalt hover:underline"><span class="text-cobalt">#{{ $ticket->number }}</span> {{ $ticket->subject }}</a>@else<span class="font-semibold text-ink"><span>#{{ $ticket->number }}</span> {{ $ticket->subject }}</span>@endcan</td>
                             <td class="w-32"><x-status :status="$ticket->status" /></td>
                         </tr>
                     @endforeach
