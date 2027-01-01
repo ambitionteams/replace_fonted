@@ -16,7 +16,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 |---|---|
 | Website | Hosting, WordPress, Cloud, VPS, Windows RDP, Residential VPS, AI VPS, Email, Domains, Offers, Docs, Policies, Contact |
 | Cart और checkout | INR / USD / EUR, coupon, GST, primary domain जाँच, fraud score |
-| Payments | Razorpay, Stripe, Dodo, Bank / UPI, Wallet, USDT (TRC20 / BEP20), Sales WhatsApp |
+| Payments | Razorpay, Stripe, Dodo, Bank / UPI, Wallet, Sales WhatsApp; USDT (TRC20 / BEP20) सिर्फ़ wallet में fund जोड़ने के लिए |
 | Invoices | GST और normal invoice, sample जैसा एक page, PDF, credit note, wallet invoice, staff invoice बनाकर mail करना |
 | Client area | Services, domains, DNS, VPS control, invoices, wallet, tickets, transfer, AI assistants (MCP) |
 | Admin | Orders, clients, invoices, pricing, domains, servers, renewals, tickets, reports, staff roles, settings, client log |
@@ -45,6 +45,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 ## 1 जनवरी 2027
 
+- **USDT** checkout और invoice के payment से हटा; सिर्फ़ Wallet > Add funds में (owner)।
 - Website पर जहाँ 2026 दिखता था (Terms, Acceptable use, Business Email का sample) वहाँ 2027। Footer का साल अपने-आप बदलता है।
 - पुरानी invoice की असली तारीख़ और financial year 2026-27 नहीं बदले।
 - **Yearly plan का free domain:** cart और checkout client से कहते हैं "Please add your free .in domain" (या `.com`, जो plan पर लिखा है)। जोड़ने पर पहला साल ₹0; न जोड़े तो बाद में sales team दे सकती है (staff order में price override 0)। एक plan पर एक ही बार; monthly plan, दूसरे extension, transfer, VPS और WordPress plan पर नहीं। Plan card पर free domain सिर्फ़ 12 months चुनने पर लिखा आता है; 1 / 3 / 6 months पर लिखा है कि yearly plan पर मिलेगा।

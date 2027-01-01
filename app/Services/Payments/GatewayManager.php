@@ -2,7 +2,7 @@
 
 namespace App\Services\Payments;
 
-/** Picks the gateways that can take a payment in a currency: preferred first, offline/simulator last. */
+/** Picks the gateways that can take a payment in a currency: preferred first, offline/simulator last. USDT is not one: it only adds wallet funds (owner 2027-01-01). */
 class GatewayManager
 {
     /** @var array<string, PaymentGateway> */
@@ -14,14 +14,12 @@ class GatewayManager
         DodoGateway $dodo,
         OfflineGateway $offline,
         TestGateway $test,
-        UsdtGateway $usdt,
         private readonly SalesTeamGateway $sales,
     ) {
         $this->gateways = [
             'razorpay' => $razorpay,
             'stripe' => $stripe,
             'dodo' => $dodo,
-            'usdt' => $usdt,
             'offline' => $offline,
             'test' => $test,
         ];

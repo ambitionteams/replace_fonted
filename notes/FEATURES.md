@@ -25,8 +25,8 @@
 | Billing terms | 1, 3, 6, 12 महीने: महीने का दाम × महीने; RDP और Residential VPS सिर्फ़ monthly |
 | Yearly plan का free domain | Plan के हिसाब से `.in` या `.com`, पहला साल ₹0; cart और checkout याद दिलाते हैं; न ले तो बाद में sales से। Monthly और WordPress plan पर नहीं |
 | Checkout | पता, State और PIN की जाँच, GSTIN की जाँच, hosting का primary domain |
-| Payment के तरीके | Razorpay, Stripe, Dodo, Bank / UPI, Wallet, USDT, Sales WhatsApp |
-| Wallet | Top-up, पूरा हिसाब, एक transaction ID एक ही बार |
+| Payment के तरीके | Razorpay, Stripe, Dodo, Bank / UPI, Wallet, Sales WhatsApp |
+| Wallet | Top-up (Sales WhatsApp या USDT; USDT सिर्फ़ यहीं, checkout और invoice पर नहीं), पूरा हिसाब, एक transaction ID एक ही बार |
 | Fraud check | हर order का risk score, staff को दिखता है |
 
 ## 3. Invoice

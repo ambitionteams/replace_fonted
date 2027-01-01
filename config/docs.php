@@ -66,8 +66,7 @@ return [
                 ['ul', [
                     'UPI, RuPay and other cards, and net banking, through our payment gateway.',
                     'International cards for clients outside India.',
-                    'USDT on TRC20 or BEP20, when it is offered at checkout.',
-                    'Your :brand wallet balance, when it covers the full amount.',
+                    'Your :brand wallet balance, when it covers the full amount. If USDT is offered, it is under Add funds in your wallet.',
                     'Bank transfer: our sales team gives you the details on request.',
                 ]],
                 ['h', 'After you pay'],

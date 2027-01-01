@@ -46,20 +46,6 @@ class UsdtPayments
         return $this->open($user, $network, $usdt, $this->convert($usdt, 'USD', $currency), $currency);
     }
 
-    public function forInvoice(Invoice $invoice, string $network): UsdtPayment
-    {
-        $same = UsdtPayment::where(['invoice_id' => $invoice->id, 'network' => $network, 'status' => 'waiting', 'credit_amount' => $invoice->balance(), 'credit_currency' => $invoice->currency])
-            ->where('address', $this->settings->addresses()[$network] ?? '')->where('expires_at', '>', now()->addMinutes(10))->first();
-
-        return $same ?? $this->open($invoice->user, $network, $this->usdtFor($invoice), $invoice->balance(), $invoice->currency, $invoice);
-    }
-
-    /** What an invoice costs in USDT, rounded up to the cent. */
-    public function usdtFor(Invoice $invoice): float
-    {
-        return ceil(round($this->convert($invoice->balance(), $invoice->currency, 'USD', 6) * 100, 4)) / 100;
-    }
-
     public function convert(float $amount, string $from, string $to, int $decimals = 2): float
     {
         $rates = $this->pricing->currencies();
@@ -70,11 +56,11 @@ class UsdtPayments
         return round($amount / (float) $rates[$from]['exchange_rate'] * (float) $rates[$to]['exchange_rate'], $decimals);
     }
 
-    private function open(User $user, string $network, float $usdt, float $credit, string $currency, ?Invoice $invoice = null): UsdtPayment
+    private function open(User $user, string $network, float $usdt, float $credit, string $currency): UsdtPayment
     {
         $address = $this->settings->enabled() ? ($this->settings->addresses()[$network] ?? null) : null;
         if (! $address) {
-            throw ValidationException::withMessages(['network' => 'USDT on this network is not available right now. Choose another way to pay.']);
+            throw ValidationException::withMessages(['network' => 'USDT on this network is not available right now. Choose another way to add funds.']);
         }
         if (UsdtPayment::where('user_id', $user->id)->where('status', 'waiting')->where('expires_at', '>', now())->count() >= (int) config('usdt.max_open')) {
             throw ValidationException::withMessages(['amount' => 'You already have several open USDT payments. Finish one of them, or wait until its time is over.']);
@@ -85,11 +71,11 @@ class UsdtPayments
             $amount = number_format($usdt + random_int(1, $try < 30 ? 99 : 499) / 10000, 6, '.', '');
             try {
                 $payment = DB::transaction(fn () => UsdtPayment::create([
-                    'user_id' => $user->id, 'invoice_id' => $invoice?->id, 'network' => $network, 'address' => $address, 'amount' => $amount,
+                    'user_id' => $user->id, 'network' => $network, 'address' => $address, 'amount' => $amount,
                     'credit_amount' => $credit, 'credit_currency' => $currency, 'status' => 'waiting', 'open_key' => "{$network}:{$amount}",
                     'expires_at' => now()->addMinutes((int) config('usdt.valid_minutes')),
                 ]));
-                Audit::log('usdt.requested', $payment, ['network' => $network, 'amount' => $amount, 'credit' => $credit, 'currency' => $currency, 'invoice_id' => $invoice?->id]);
+                Audit::log('usdt.requested', $payment, ['network' => $network, 'amount' => $amount, 'credit' => $credit, 'currency' => $currency]);
 
                 return $payment;
             } catch (UniqueConstraintViolationException) {

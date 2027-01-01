@@ -177,8 +177,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/wallet', [Client\WalletController::class, 'index'])->name('wallet');
         // USDT on BEP20 / TRC20, confirmed from the public chain (owner 2026-12-25)
         Route::post('/usdt', [Client\UsdtController::class, 'store'])->middleware('throttle:10,1,dashboard.usdt.store')->name('usdt.store');
-        Route::get('/usdt/invoice/{invoice}', [Client\UsdtController::class, 'invoice'])->name('usdt.invoice');
-        Route::post('/usdt/invoice/{invoice}', [Client\UsdtController::class, 'storeInvoice'])->middleware('throttle:10,1,dashboard.usdt.invoice')->name('usdt.invoice.store');
         Route::get('/usdt/{payment}', [Client\UsdtController::class, 'show'])->whereNumber('payment')->name('usdt.show');
         Route::get('/usdt/{payment}/status', [Client\UsdtController::class, 'status'])->whereNumber('payment')->middleware('throttle:30,1,dashboard.usdt.status')->name('usdt.status');
         Route::post('/usdt/{payment}/transaction', [Client\UsdtController::class, 'claim'])->whereNumber('payment')->middleware('throttle:6,1,dashboard.usdt.claim')->name('usdt.claim');

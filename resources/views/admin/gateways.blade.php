@@ -259,7 +259,7 @@
     <x-ui.card as="section" id="gateway-usdt" class="scroll-mt-24" :padding="false" aria-labelledby="h-usdt">
         <x-ui.card.header border>
             <x-ui.card.title id="h-usdt" class="flex items-center gap-2"><x-lucide name="badge-check" class="size-5 text-cobalt" />USDT (TRC20 / BEP20)</x-ui.card.title>
-            <x-ui.card.description>Clients add wallet funds and pay invoices in USDT. Payments are confirmed from the public chain by themselves and go straight to your own wallet.</x-ui.card.description>
+            <x-ui.card.description>Clients add wallet funds in USDT, then pay from the wallet. Payments are confirmed from the public chain by themselves and go straight to your own wallet.</x-ui.card.description>
             <x-ui.card.action>
                 <x-ui.badge :variant="$usdt['configured'] && $usdt['enabled'] ? 'success' : 'muted'" dot>{{ $usdt['enabled'] ? ($usdt['configured'] ? 'Ready' : 'Add an address') : 'Off' }}</x-ui.badge>
             </x-ui.card.action>
@@ -269,7 +269,7 @@
             @csrf
             @method('PUT')
             <input type="hidden" name="enabled" value="0">
-            <x-ui.switch id="usdt-enabled" name="enabled" value="1" :checked="$usdt['enabled']" label="Accept USDT" description="Shown in the client's wallet, at checkout and on unpaid invoices." />
+            <x-ui.switch id="usdt-enabled" name="enabled" value="1" :checked="$usdt['enabled']" label="Accept USDT" description="Shown only in the client's wallet, under Add funds." />
             <x-ui.alert variant="warning">Enter only the receiving addresses. Never enter a private key or a seed phrase, here or anywhere else.</x-ui.alert>
             <x-ui.field name="trc20" id="usdt-trc20" bag="usdt" label="Your TRC20 address (Tron)" :value="$usdt['trc20']" input-class="font-mono" placeholder="T…" maxlength="64" autocomplete="off" spellcheck="false" hint="Empty = this network is not offered. The QR code is made from the address." />
             <x-ui.field name="bep20" id="usdt-bep20" bag="usdt" label="Your BEP20 address (BNB Smart Chain)" :value="$usdt['bep20']" input-class="font-mono" placeholder="0x…" maxlength="64" autocomplete="off" spellcheck="false" />

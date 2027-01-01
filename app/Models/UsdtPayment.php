@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** One request to pay in USDT: a wallet top-up, or an invoice. Written only by App\Services\Usdt\UsdtPayments. */
+/** One request to pay in USDT: a wallet top-up (an invoice only on requests made before 2027-01-01). Written only by App\Services\Usdt\UsdtPayments. */
 class UsdtPayment extends Model
 {
     protected $guarded = ['id'];

@@ -120,16 +120,38 @@ class UsdtTest extends BillingTestCase
         $this->actingAs($client)->get(route('dashboard.usdt.show', $payment))->assertOk()->assertDontSee('id="usdt-wait"', false)->assertSee('Money sent, but not added?');
     }
 
-    public function test_bep20_pays_an_invoice_with_gst_at_checkout(): void
+    /** Owner 2027-01-01: USDT only adds wallet funds; checkout and invoices never offer or accept it. */
+    public function test_usdt_is_only_in_the_wallet(): void
     {
-        $this->withPlanInCart($client = $this->client());
-        $this->get(route('checkout'))->assertOk()->assertSee('TRC20 or BEP20, confirmed automatically');
-        $this->post(route('checkout.store'), ['gateway' => 'usdt', 'terms' => '1', 'plan_domain' => $this->planDomains()])->assertSessionHasNoErrors();
+        $this->withPlanInCart($this->client());
+        $this->get(route('checkout'))->assertOk()->assertDontSee('USDT');
+        $order = ['terms' => '1', 'plan_domain' => $this->planDomains()];
+        $this->post(route('checkout.store'), $order + ['gateway' => 'usdt'])->assertSessionHasErrors('gateway');
+        $this->assertSame(0, Invoice::count());
+        $this->post(route('checkout.store'), $order + ['gateway' => 'test']);
         $invoice = Invoice::sole();
-        $this->get(route('dashboard.usdt.invoice', $invoice))->assertOk()->assertSee('USDT BEP20');
-        $this->post(route('dashboard.usdt.invoice.store', $invoice), ['network' => 'bep20'])->assertRedirect();
-        $this->post(route('dashboard.usdt.invoice.store', $invoice), ['network' => 'bep20']); // the same request again
-        $payment = UsdtPayment::sole();
+        $this->assertSame('unpaid', $invoice->status);
+        $this->get(route('dashboard.invoices.show', $invoice))->assertOk()->assertDontSee('USDT');
+        $this->post(route('invoices.pay', $invoice), ['gateway' => 'usdt'])->assertSessionHasErrors('gateway');
+        $this->get(route('dashboard.wallet'))->assertOk()->assertSee('USDT TRC20')->assertSee('USDT BEP20');
+        $this->assertSame(0, UsdtPayment::count());
+    }
+
+    /** An open request for an invoice from before 2027-01-01: the money may still be on its way. */
+    private function olderInvoiceRequest(User $client, string $network): array
+    {
+        $this->withPlanInCart($client);
+        $this->post(route('checkout.store'), ['gateway' => 'test', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
+        $invoice = Invoice::sole();
+        $payment = $this->request($client, $network);
+        $payment->forceFill(['invoice_id' => $invoice->id, 'credit_amount' => $invoice->balance(), 'credit_currency' => $invoice->currency])->save();
+
+        return [$invoice, $payment];
+    }
+
+    public function test_bep20_money_for_an_older_invoice_request_still_pays_it(): void
+    {
+        [$invoice, $payment] = $this->olderInvoiceRequest($client = $this->client(), 'bep20');
 
         $hash = '0x'.str_repeat('ab', 32);
         $wei = str_replace('.', '', $payment->amount).str_repeat('0', 12);
@@ -178,11 +200,7 @@ class UsdtTest extends BillingTestCase
 
     public function test_money_for_a_closed_invoice_goes_to_the_wallet_and_a_late_transfer_still_counts(): void
     {
-        $this->withPlanInCart($client = $this->client());
-        $this->post(route('checkout.store'), ['gateway' => 'usdt', 'terms' => '1', 'plan_domain' => $this->planDomains()]);
-        $invoice = Invoice::sole();
-        $this->post(route('dashboard.usdt.invoice.store', $invoice), ['network' => 'trc20']);
-        $payment = UsdtPayment::sole();
+        [$invoice, $payment] = $this->olderInvoiceRequest($client = $this->client(), 'trc20');
         $invoice->update(['status' => 'cancelled']);
 
         $this->travel(3)->hours();

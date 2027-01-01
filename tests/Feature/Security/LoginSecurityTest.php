@@ -65,7 +65,7 @@ class LoginSecurityTest extends TestCase
         $secret = \Illuminate\Support\Facades\Crypt::decryptString(session('two_factor.pending_secret'));
 
         $this->post(route('dashboard.security.confirm'), ['code' => '000000'])->assertSessionHasErrors('code');
-        $this->post(route('dashboard.security.confirm'), ['code' => $totp->code($secret)])->assertSessionHas('recovery_codes');
+        $this->post(route('dashboard.security.confirm'), ['code' => $used = $totp->code($secret)])->assertSessionHas('recovery_codes');
         $codes = session('recovery_codes');
         $this->assertCount(8, $codes);
         $this->assertTrue($user->refresh()->hasTwoFactor());
@@ -76,7 +76,7 @@ class LoginSecurityTest extends TestCase
         $this->post(route('login.store'), ['email' => 'tfa@client.in', 'password' => 'Password123'])->assertRedirect(route('two-factor.challenge'));
         $this->assertGuest();
         $this->get(route('two-factor.challenge'))->assertOk()->assertSee('Enter your sign-in code');
-        $this->post(route('two-factor.verify'), ['code' => $totp->code($secret)])->assertSessionHasErrors('code');
+        $this->post(route('two-factor.verify'), ['code' => $used])->assertSessionHasErrors('code');
         $this->assertGuest();
 
         // A recovery code works once.
