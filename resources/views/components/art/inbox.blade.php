@@ -1,7 +1,7 @@
 {{-- Webmail inbox preview for the email page (light), with authentication checks. Example messages. --}}
 @php
     $mail = [
-        ['Razorpay', 'Payment received for invoice AH-2026-0412', 'Your settlement is complete and on its way to your bank.', '09:42', true],
+        ['Razorpay', 'Payment received for invoice AH-2027-0412', 'Your settlement is complete and on its way to your bank.', '09:42', true],
         ['Priya Nair', 'Re: Proposal for Diwali campaign', 'Looks great. Can we move the launch to Friday?', '09:15', true],
         ['Accounts team', 'November statement is ready', 'Monthly summary attached for your records.', 'Yesterday', false],
         ['Team calendar', 'Weekly sync moved to 4 pm', 'Updated invitation from accounts@yourbrand.in', 'Mon', false],

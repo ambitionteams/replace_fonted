@@ -104,7 +104,7 @@ class EmailTemplateController extends Controller
             'client_name' => 'Asha Rao',
             'client_email' => 'asha@example.com',
             'client_number' => '#1042',
-            'order_number' => 'ORD-2026-0042',
+            'order_number' => 'ORD-2027-0042',
             'invoice_number' => 'AH/2026-27/00042',
             'total' => 'INR 1,180.00',
             'due_date' => now()->addDays(5)->format('j M Y'),

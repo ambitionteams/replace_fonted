@@ -1,6 +1,6 @@
 # AmbitionHost: काम कहाँ तक पहुँचा (handoff)
 
-> आख़िरी अपडेट: 31 दिसंबर 2026. हर काम के बाद यह file और `PROGRESS.md` (पूरी technical history) अपडेट होती है।
+> आख़िरी अपडेट: 1 जनवरी 2027. हर काम के बाद यह file और `PROGRESS.md` (पूरी technical history) अपडेट होती है।
 > नियम: `CLAUDE.md`. इस file में password, key, wallet address या company का GSTIN / पता कभी न लिखें (repository public है)।
 
 ## यह क्या है
@@ -40,6 +40,11 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - VPS हाथ से बनता है: payment, Accept, फिर staff login details देते हैं; order और service page पर CPU, RAM, storage, bandwidth, location, IP दिखते हैं।
 - Mail में `'` या `&` वाले नाम / company अब ठीक छपते हैं।
 - Features की पूरी सूची: `notes/FEATURES.md` और `notes/AmbitionHost-Features.pdf`।
+
+## 1 जनवरी 2027
+
+- Website पर जहाँ 2026 दिखता था (Terms, Acceptable use, Business Email का sample) वहाँ 2027। Footer का साल अपने-आप बदलता है।
+- पुरानी invoice की असली तारीख़ और financial year 2026-27 नहीं बदले।
 
 ## 31 दिसंबर 2026
 
