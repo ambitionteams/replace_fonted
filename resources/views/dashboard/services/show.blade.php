@@ -130,22 +130,31 @@
     @endif
 @endif
 
+{{-- ============================== RDP / RESIDENTIAL: what happens now ============================== --}}
+@if ($service->status === 'pending' && in_array($service->group, \App\Models\Service::HAND_BUILT_GROUPS, true) && ! $service->openInvoice('new_service'))
+    <x-ui.alert variant="info" icon="timer-reset" class="mb-6" data-server-setup>
+        <p class="font-semibold text-ink">Our team is setting up your server</p>
+        <p>Your login details will arrive in a support ticket and show on this page.@if ($service->group === 'residential') <a href="{{ route('dashboard.tickets.create', ['service' => $service->id]) }}" class="font-semibold text-cobalt hover:underline">Tell us which operating system you want</a>, if you have not yet.@endif</p>
+    </x-ui.alert>
+@endif
+
 {{-- ============================== SERVER LOGIN (VPS handed over by staff) ============================== --}}
 @if ($service->hasServerLogin())
     @php
         $sshPort = (int) $service->providerData('vps.port', 22);
         $sshCommand = 'ssh '.$service->username.'@'.$service->ip_address.($sshPort !== 22 ? ' -p '.$sshPort : '');
         $os = $service->providerData('vps.os');
+        $desktop = $service->usesRemoteDesktop();
     @endphp
     <section aria-labelledby="h-ssh" id="server-login" class="mb-6 scroll-mt-24 rounded-xl border border-cobalt/20 bg-paper p-5 shadow-[var(--shadow-card)] sm:p-6">
         <div class="flex flex-wrap items-start gap-4">
-            <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide name="terminal" class="size-6" /></span>
+            <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-cobalt-tint text-cobalt"><x-lucide :name="$desktop ? 'monitor' : 'terminal'" class="size-6" /></span>
             <div class="min-w-0 flex-1">
-                <h2 id="h-ssh" class="font-display text-lg font-semibold text-ink">Server login (SSH)</h2>
-                <p class="text-sm">Use these details in PuTTY or any SSH client.@if ($os) Operating system: <span class="font-semibold text-ink">{{ $os }}</span>.@endif</p>
+                <h2 id="h-ssh" class="font-display text-lg font-semibold text-ink">{{ $desktop ? 'Remote Desktop login' : 'Server login (SSH)' }}</h2>
+                <p class="text-sm">{{ $desktop ? 'Use these details in Remote Desktop on your PC or Mac.' : 'Use these details in PuTTY or any SSH client.' }}@if ($os) Operating system: <span class="font-semibold text-ink">{{ $os }}</span>.@endif</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <x-ui.button size="sm" icon="layout-dashboard" :href="route('dashboard.servers.show', $service)">Control panel</x-ui.button>
+                @if ($service->hasShellControl())<x-ui.button size="sm" icon="layout-dashboard" :href="route('dashboard.servers.show', $service)">Control panel</x-ui.button>@endif
                 @if ($loginTicket)
                     <x-ui.button variant="outline" size="sm" icon="life-buoy" :href="route('dashboard.tickets.show', $loginTicket)">Ticket #{{ $loginTicket->number }}</x-ui.button>
                 @endif
@@ -155,10 +164,10 @@
             <p class="mt-3 text-sm font-medium text-amber-strong">The server is suspended. {{ $restore }}</p>
         @endunless
         <dl class="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>IP address</dt><dd class="mt-0.5"><x-copy :value="$service->ip_address" /></dd></div>
-            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>SSH port</dt><dd class="mt-0.5 font-mono font-semibold text-ink">{{ $sshPort }}</dd></div>
+            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>{{ $desktop ? 'Computer address' : 'IP address' }}</dt><dd class="mt-0.5"><x-copy :value="$desktop ? $service->desktopAddress() : $service->ip_address" /></dd></div>
+            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>{{ $desktop ? 'RDP port' : 'SSH port' }}</dt><dd class="mt-0.5 font-mono font-semibold text-ink">{{ $desktop ? (int) $service->providerData('vps.port', 3389) : $sshPort }}</dd></div>
             <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>Username</dt><dd class="mt-0.5"><x-copy :value="$service->username" /></dd></div>
-            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>Root password</dt>
+            <div class="min-w-0 rounded-lg border border-line-sky bg-ice/60 px-4 py-3"><dt>{{ $desktop ? 'Password' : 'Root password' }}</dt>
                 <dd class="mt-0.5">
                     @if ($serverPassword)
                         <x-copy :value="$serverPassword" data-server-password />
@@ -174,11 +183,19 @@
         </dl>
         <div class="mt-4 rounded-lg border border-line-sky px-4 py-3 text-sm">
             <p class="font-semibold text-ink">Connect</p>
+            @if ($desktop)
+                <ul class="mt-1.5 space-y-1">
+                    <li><span class="font-semibold text-ink">Windows PC:</span> open the Start menu, search for Remote Desktop Connection, type the computer address and press Connect.</li>
+                    <li><span class="font-semibold text-ink">Mac:</span> install the Windows App from the Mac App Store, click +, choose Add PC and type the computer address.</li>
+                </ul>
+                <p class="mt-2">After your first login, change the Windows password. To restart a server that does not answer, open a support ticket.</p>
+            @else
             <ul class="mt-1.5 space-y-1">
                 <li><span class="font-semibold text-ink">PuTTY:</span> Host Name {{ $service->ip_address }}, Port {{ $sshPort }}, Connection type SSH, then log in as {{ $service->username }}.</li>
                 <li class="flex flex-wrap items-center gap-2"><span class="font-semibold text-ink">Terminal:</span> <x-copy :value="$sshCommand" /></li>
             </ul>
             <p class="mt-2">After your first login, change the password with <span class="font-mono font-semibold text-ink">passwd</span>.</p>
+            @endif
         </div>
     </section>
 @endif

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PromoCode;
 use App\Services\Cart\Cart;
+use App\Services\Cart\FreeDomains;
 use App\Services\Cart\Promotions;
 use App\Services\Domains\DomainAvailability;
 use App\Services\Domains\DomainOrderRule;
@@ -41,6 +42,7 @@ class CartController extends Controller
             'cycles' => $cycles,
             'domainYears' => collect($summary['lines'])->filter(fn ($l) => $l['type'] === 'domain' && $l['action'] === 'register')->mapWithKeys(fn ($l) => [$l['id'] => $this->pricing->tldYears($l['tld'])])->all(),
             'needsDomain' => $hasPlan && ! $hasDomain,
+            'freeDomains' => $this->unusedFreeDomains($summary['lines']),
             // A VPS without a management plan: offer cPanel & WHM + our server team as an add-on.
             'offerManagement' => array_intersect(\App\Models\Service::VPS_GROUPS, array_column($summary['lines'], 'group')) && ! in_array('vps-managed', array_column($summary['lines'], 'group'), true)
                 ? $this->pricing->plans('vps-managed') : [],
@@ -51,11 +53,12 @@ class CartController extends Controller
     public function cycle(Request $request, string $id): RedirectResponse
     {
         $cycle = (string) $request->validate(['cycle' => ['required', 'string']])['cycle'];
+        $free = $this->freeNames();
         if (! $this->cart->setCycle($id, $cycle)) {
             throw ValidationException::withMessages(['cycle' => 'Choose a billing period this plan offers.']);
         }
 
-        return redirect()->route('cart.index')->with('status', 'Billing period updated.');
+        return redirect()->route('cart.index')->with('status', 'Billing period updated.'.$this->noLongerFree($free));
     }
 
     /** POST /cart/{id}/years: how many years a domain registration line is bought for (only terms its extension offers). */
@@ -132,6 +135,9 @@ class CartController extends Controller
             }
             $this->cart->addPlan($input['slug'], $cycle);
             $message = $this->pricing->plan($input['slug'])['name'].' added to your cart.';
+            if ($ending = app(FreeDomains::class)->ending($input['slug'], $cycle)) {
+                $message .= " It includes a free .{$ending} domain for the first year.";
+            }
 
             // A management plan goes with a VPS: send them to pick the server it runs on.
             if (! $request->expectsJson() && $this->cart->needsServer($this->cart->lines(), $request->user())) {
@@ -177,8 +183,32 @@ class CartController extends Controller
 
     public function remove(string $id): RedirectResponse
     {
+        $free = $this->freeNames();
         $this->cart->remove($id);
 
-        return redirect()->route('cart.index')->with('status', 'Item removed from your cart.');
+        return redirect()->route('cart.index')->with('status', 'Item removed from your cart.'.$this->noLongerFree($free));
+    }
+
+    /** @return list<array{plan: string, ending: string}> yearly plans in the cart whose free domain is not chosen yet */
+    private function unusedFreeDomains(array $lines): array
+    {
+        return array_values(array_map(
+            fn ($l) => ['plan' => $this->pricing->plan($l['slug'])['name'], 'ending' => $l['free_domain']],
+            array_filter($lines, fn ($l) => isset($l['free_domain']) && $l['free_domain_name'] === null),
+        ));
+    }
+
+    /** @return list<string> domains that are free in the cart now */
+    private function freeNames(): array
+    {
+        return array_column(array_filter($this->cart->lines(), fn ($l) => isset($l['free_with'])), 'domain');
+    }
+
+    /** Tells the client when a change in the cart puts the normal price back on a domain that was free. */
+    private function noLongerFree(array $before): string
+    {
+        $paid = array_intersect(array_diff($before, $this->freeNames()), array_column($this->cart->lines(), 'domain'));
+
+        return $paid ? ' '.implode(', ', $paid).' is now at its normal price: a domain is free only with a yearly plan that includes it.' : '';
     }
 }

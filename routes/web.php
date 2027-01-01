@@ -37,6 +37,8 @@ Route::view('/hosting/managed-vps', 'hosting.managed-vps')->name('hosting.manage
 Route::get('/ai-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.ai-hosting');
 Route::get('/agent-hosting', fn () => redirect()->route('hosting.agent', [], 301))->name('legacy.agent-hosting'); // live ambitionhost.in URL (owner 2026-12-18: page now /ai-vps)
 Route::view('/ai-vps', 'hosting.agent-vps')->name('hosting.agent'); // AI Agent VPS (nav: AI VPS)
+Route::view('/windows-rdp', 'hosting.rdp')->name('hosting.rdp'); // owner 2027-01-01
+Route::view('/residential-vps', 'hosting.residential')->name('hosting.residential'); // owner 2027-01-01
 Route::view('/super-intelligence', 'pages.super-intelligence')->name('super-intelligence'); // coming soon (nav, next to Email; owner 2026-12-31)
 Route::view('/hosting/agency', 'hosting.agency')->name('hosting.agency'); // Agency hosting (owner, 2026-12-10; was retired, now sold again)
 // Addresses follow the page names (owner 2026-12-26); the earlier ones 301 (ambition.live_redirects, legacy_path).
@@ -78,6 +80,7 @@ foreach (array_keys(config('mcp_guides.guides', [])) as $mcpGuide) {
     Route::get('/mcp-server/'.$mcpGuide, [\App\Http\Controllers\McpPageController::class, 'guide'])->defaults('slug', $mcpGuide)->name('mcp.guide.'.$mcpGuide);
 }
 Route::post('/contact', [ContactController::class, 'store'])->middleware('throttle:5,1,contact.store')->name('contact.store');
+Route::post('/windows-rdp/linux', [ContactController::class, 'linuxRdp'])->middleware('throttle:5,1,rdp.linux')->name('rdp.linux'); // Linux request on the RDP page
 Route::view('/status', 'pages.status')->name('status');
 Route::view('/terms', 'legal.terms')->name('legal.terms');
 Route::view('/privacy', 'legal.privacy')->name('legal.privacy');

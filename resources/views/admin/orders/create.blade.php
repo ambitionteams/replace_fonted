@@ -27,7 +27,7 @@
                 <x-ui.input id="find" name="find" type="search" icon="search" :value="$find" :placeholder="'Name, email, client ID'.($hasPin ? ' or support PIN' : '')" autofocus />
             </div>
             <x-ui.button variant="outline" icon="search">Search</x-ui.button>
-            <x-ui.button variant="secondary" icon="user-plus" :href="route('admin.clients.create')">New client</x-ui.button>
+            @if (auth()->user()->hasAnyPermission('clients.edit', 'orders.manage'))<x-ui.button variant="secondary" icon="user-plus" :href="route('admin.clients.create')">New client</x-ui.button>@endif
         </form>
         @if ($find !== '')
             <ul class="mt-4 divide-y divide-line-sky rounded-lg border border-line-sky" aria-label="Matching clients">
@@ -57,7 +57,7 @@
 
     <section class="card p-6" aria-labelledby="h-products">
         <h2 id="h-products" class="flex items-center gap-3 font-display text-lg font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-cobalt-tint text-sm font-bold text-cobalt" aria-hidden="true">2</span>Hosting, VPS and other plans</h2>
-        <p class="mt-1 text-sm">Leave a row empty to skip it. The override replaces the first payment for that line (setup included); the renewal stays at the catalogue price and is audited with the original price.</p>
+        <p class="mt-1 text-sm">Leave a row empty to skip it. @if ($canManage)The override replaces the first payment for that line (setup included); the renewal stays at the catalogue price and is audited with the original price.@else Prices come from the catalogue.@endif</p>
         @for ($i = 0; $i < $productRows; $i++)
             <fieldset class="mt-4 grid grid-cols-1 gap-3 border-t border-line-sky pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.5fr)_minmax(0,1fr)]">
                 <legend class="sr-only">Plan {{ $i + 1 }}</legend>
@@ -82,14 +82,14 @@
                     @if ($err("products.$i.cycle"))<p class="field-error">{{ $err("products.$i.cycle") }}</p>@endif
                 </div>
                 <x-form.field name="products[{{ $i }}][domain]" id="p{{ $i }}-domain" label="Primary domain / hostname" placeholder="clientsite.in" hint="Needed for hosting" />
-                <x-form.field name="products[{{ $i }}][override]" id="p{{ $i }}-override" label="Price override ({{ $currency }})" type="number" step="0.01" min="0" inputmode="decimal" hint="Optional" />
+                @if ($canManage)<x-form.field name="products[{{ $i }}][override]" id="p{{ $i }}-override" label="Price override ({{ $currency }})" type="number" step="0.01" min="0" inputmode="decimal" hint="Optional" />@endif
             </fieldset>
         @endfor
     </section>
 
     <section class="card p-6" aria-labelledby="h-domains">
         <h2 id="h-domains" class="flex items-center gap-3 font-display text-lg font-semibold text-ink"><span class="grid size-7 shrink-0 place-items-center rounded-full bg-cobalt-tint text-sm font-bold text-cobalt" aria-hidden="true">3</span>Domains</h2>
-        <p class="mt-1 text-sm">Register a new name, transfer one in (EPP code needed, stored encrypted and never shown again) or renew one of the client's domains. Buying at the registrar stays with the domain team unless the TLD has auto-purchase on.</p>
+        <p class="mt-1 text-sm">Register a new name, transfer one in (EPP code needed, stored encrypted and never shown again) or renew one of the client's domains. Buying at the registrar stays with the domain team unless the TLD has auto-purchase on. A yearly plan and its free domain in one order: the first year is free by itself. Client asks for it later: register the name with price override 0 (the plan's service page shows whether it is still unused).</p>
         @for ($i = 0; $i < $domainRows; $i++)
             <fieldset class="mt-4 grid grid-cols-1 gap-3 border-t border-line-sky pt-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_6rem_minmax(0,1.2fr)_minmax(0,1fr)]">
                 <legend class="sr-only">Domain {{ $i + 1 }}</legend>
@@ -111,7 +111,7 @@
                 </div>
                 <x-form.field name="domains[{{ $i }}][years]" id="d{{ $i }}-years" label="Years" type="number" min="1" max="10" value="1" />
                 <x-form.field name="domains[{{ $i }}][epp]" id="d{{ $i }}-epp" label="EPP code" type="password" autocomplete="off" hint="Transfers only" />
-                <x-form.field name="domains[{{ $i }}][override]" id="d{{ $i }}-override" label="Price override ({{ $currency }})" type="number" step="0.01" min="0" inputmode="decimal" hint="Optional" />
+                @if ($canManage)<x-form.field name="domains[{{ $i }}][override]" id="d{{ $i }}-override" label="Price override ({{ $currency }})" type="number" step="0.01" min="0" inputmode="decimal" hint="Optional" />@endif
             </fieldset>
         @endfor
     </section>
@@ -156,7 +156,7 @@
             <input type="hidden" name="send_email" value="0">
             <label class="flex items-center gap-3 text-sm text-ink-strong"><input type="checkbox" name="send_email" value="1" class="ui-checkbox" @checked(old('send_email', '1') === '1')> Send the order confirmation email to the client</label>
             <input type="hidden" name="run_automation" value="0">
-            <label class="flex items-center gap-3 text-sm text-ink-strong"><input type="checkbox" name="run_automation" value="1" class="ui-checkbox" @checked(old('run_automation', '1') === '1')> Accept the order and run the automation now (when paid)</label>
+            @if ($canManage)<label class="flex items-center gap-3 text-sm text-ink-strong"><input type="checkbox" name="run_automation" value="1" class="ui-checkbox" @checked(old('run_automation', '1') === '1')> Accept the order and run the automation now (when paid)</label>@else<p class="text-sm">The order shows in the client's account at once. After the payment, an order manager accepts it and the login details are added.</p>@endif
         </div>
     </section>
 

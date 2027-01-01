@@ -1,8 +1,13 @@
 {{-- "Why choose {brand}" cards. set = a key of config('ambition.why_us') (hosting, domains, vps, managed, email).
      stats: show the trust strip (uptime, support, data center) from config('ambition.trust'). surface: bg-paper | bg-cloud. --}}
-@props(['set' => 'hosting', 'stats' => false, 'surface' => 'bg-paper'])
+@props([
+    'first' => null, // [icon, title, text] in place of the first card (WordPress plans bring no free domain)
+    'set' => 'hosting', 'stats' => false, 'surface' => 'bg-paper'])
 @php
     $why = config("ambition.why_us.$set");
+    if ($first && $why) {
+        $why['items'][0] = $first;
+    }
     $trust = config('ambition.trust');
 @endphp
 @if ($why)

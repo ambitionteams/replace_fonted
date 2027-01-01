@@ -100,6 +100,9 @@ function salesLink(box, r, cls) {
     return a;
 }
 
+/** The name can be the free domain of a yearly plan in the cart (the server decides the price). */
+const isFree = (box, r) => (box.closest('[data-free-tlds]')?.dataset.freeTlds ?? '').split(' ').includes(r.tld);
+
 function exactCard(box, r, code) {
     const available = r.status === 'available' && r.register;
     const card = el('div', `relative overflow-hidden p-5 sm:p-6 ${available ? 'bg-linear-to-br from-emerald-tint via-paper to-paper' : 'bg-linear-to-br from-cloud via-paper to-paper'}`);
@@ -127,6 +130,7 @@ function exactCard(box, r, code) {
         const amount = el('p', 'price font-display text-3xl font-bold text-ink', formatMoney(r.register[code], code));
         amount.append(el('span', 'ml-1 text-base font-medium text-ink-soft', '/yr'));
         price.append(amount);
+        if (isFree(box, r)) price.append(el('p', 'text-sm font-semibold text-emerald-strong', 'Free for the first year'));
         if (r.min_years > 1) price.append(el('p', 'text-sm font-semibold text-ink', `${r.min_years}-year minimum`));
         if (r.renew) price.append(el('p', 'text-sm text-ink-soft', `Renews at ${formatMoney(r.renew[code], code)}/yr`));
         row.append(price, cartButton(r, true));
@@ -160,6 +164,7 @@ function altRow(box, r, i, code) {
         const amount = el('p', 'price text-lg font-bold text-ink', formatMoney(r.register[code], code));
         amount.append(el('span', 'text-sm font-medium text-ink-soft', '/yr'));
         price.append(amount);
+        if (isFree(box, r)) price.append(el('p', 'text-xs font-semibold text-emerald-strong', 'Free for the first year'));
         if (r.min_years > 1) price.append(el('p', 'text-xs font-semibold text-ink', `${r.min_years}-year minimum`));
         if (r.renew) price.append(el('p', 'text-xs text-ink-soft', `Renews ${formatMoney(r.renew[code], code)}`));
         li.append(price, cartButton(r));

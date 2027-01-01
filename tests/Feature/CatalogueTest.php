@@ -90,7 +90,7 @@ class CatalogueTest extends TestCase
             $this->assertNotContains('triennially', $pricing->cycles($slug), $slug);
         }
         // Hosting and VPS: 1, 3, 6 and 12 months; every term costs the monthly price x months.
-        foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'] as $group) {
+        foreach (['unlimited', 'shared', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent', 'rdp', 'residential'] as $group) {
             foreach ($pricing->plans($group) as $plan) {
                 $this->assertSame(['monthly', 'quarterly', 'semiannually', 'annually'], $pricing->cycles($plan['slug']), $plan['slug']);
                 foreach (['quarterly' => 3, 'semiannually' => 6, 'annually' => 12] as $cycle => $months) {
@@ -111,7 +111,7 @@ class CatalogueTest extends TestCase
     public function test_page_addresses_match_their_names_and_old_ones_redirect(): void
     {
         $pages = ['unlimited' => '/hosting/unlimited', 'shared' => '/hosting/premium', 'wordpress' => '/hosting/wordpress', 'cloud' => '/hosting/cloud', 'vps' => '/hosting/vps',
-            'vps-managed' => '/hosting/managed-vps', 'agent' => '/ai-vps', 'agency' => '/hosting/agency', 'email' => '/business-email', 'workspace' => '/business-gmail'];
+            'vps-managed' => '/hosting/managed-vps', 'agent' => '/ai-vps', 'rdp' => '/windows-rdp', 'residential' => '/residential-vps', 'agency' => '/hosting/agency', 'email' => '/business-email', 'workspace' => '/business-gmail'];
         $this->assertSame(array_keys(config('ambition_pricing.groups')), array_keys($pages));
         foreach ($pages as $group => $path) {
             $this->assertSame(url($path), app(PricingService::class)->groupUrl($group));

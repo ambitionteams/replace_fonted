@@ -65,7 +65,7 @@ class OverhaulTest extends TestCase
 
         $this->assertNotNull($slug);
         $this->assertNotEmpty($pricing->plan($slug)['free_domain']);
-        $this->get('/')->assertSee('free '.$pricing->plan($slug)['free_domain'].' domain on '.$pricing->plan($slug)['name']);
+        $this->get('/')->assertSee('free '.$pricing->plan($slug)['free_domain'].' domain on yearly '.$pricing->plan($slug)['name']);
     }
 
     public function test_interactive_art_renders_on_its_pages(): void

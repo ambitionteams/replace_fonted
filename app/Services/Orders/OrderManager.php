@@ -13,6 +13,7 @@ use App\Services\Billing\BillingService;
 use App\Services\Billing\TaxCalculator;
 use App\Services\Billing\WalletService;
 use App\Services\Cart\Cart;
+use App\Services\Cart\FreeDomains;
 use App\Services\Cart\Promotions;
 use App\Services\Domains\DomainAvailability;
 use App\Services\Domains\DomainOrderRule;
@@ -312,11 +313,10 @@ class OrderManager
     private function placeNow(User $client, User $staff, array $input, ?string $ip): array
     {
         $currency = $this->billing->currencyFor($client, $input['currency'] ?? null);
-        [$lines, $eppCodes, $planDomains, $overrides] = $this->buildLines($client, $input, $currency);
+        $promo = filled($input['promo_code'] ?? null) ? PromoCode::findByCode($input['promo_code']) : null;
+        [$lines, $eppCodes, $planDomains, $overrides, $freeNotes] = $this->buildLines($client, $input, $currency, $promo);
 
-        $promo = null;
         if (filled($input['promo_code'] ?? null)) {
-            $promo = PromoCode::findByCode($input['promo_code']);
             $result = $promo ? app(Promotions::class)->evaluate($promo, $lines, $currency, $client) : ['error' => 'That code does not exist.'];
             if ($result['error']) {
                 throw ValidationException::withMessages(['promo_code' => $result['error']]);
@@ -344,9 +344,9 @@ class OrderManager
             Audit::log('order.price_override', $order, $o + ['number' => $order->number, 'currency' => $currency]);
         }
 
-        $notes = [];
+        $notes = $freeNotes;
         if ($invoice->isPaid()) {
-            $notes[] = 'Nothing to pay: the promo code covers the whole order.';
+            $notes[] = $promo ? 'Nothing to pay: the promo code covers the whole order.' : 'Nothing to pay on this order.';
         } elseif ($payment === 'wallet') {
             $invoice = $this->wallet->payInvoice($invoice);
         } elseif ($payment === 'paid') {
@@ -376,9 +376,9 @@ class OrderManager
     }
 
     /**
-     * @return array{0: list<array>, 1: array<string,string>, 2: array<string,string>, 3: list<array>} lines, EPP codes, plan domains, overrides
+     * @return array{0: list<array>, 1: array<string,string>, 2: array<string,string>, 3: list<array>, 4: list<string>} lines, EPP codes, plan domains, overrides, notes about free domains
      */
-    private function buildLines(User $client, array $input, string $currency): array
+    private function buildLines(User $client, array $input, string $currency, ?PromoCode $promo = null): array
     {
         $raw = $planDomains = $eppCodes = $renewals = $overrideFor = $hostingDomains = [];
         $errors = [];
@@ -513,8 +513,10 @@ class OrderManager
             throw ValidationException::withMessages(['products' => 'A management plan runs on a VPS. Add a VPS to this order, or the client needs one first.']);
         }
 
+        $lines = app(FreeDomains::class)->apply($lines, $promo); // as in the cart: a yearly plan and its free domain in one order
+
         // Staff price override: replaces the line's first payment (setup included). The renewal price is not changed.
-        $overrides = [];
+        $overrides = $freeNotes = $freeFor = [];
         foreach ($lines as $k => $line) {
             $value = $overrideFor[$line['id']] ?? null;
             if ($value === null || $value === '') {
@@ -526,9 +528,17 @@ class OrderManager
             if ($line['type'] === 'plan') {
                 $lines[$k]['price'] = $value;
                 $lines[$k]['setup'] = 0.0;
+            } elseif ($line['type'] === 'domain' && $line['action'] === 'register' && $value <= 0 && ! isset($line['free_with'])) {
+                // The free domain of a yearly plan the client bought earlier: noted on that plan, so that it is given only once.
+                if ($service = app(FreeDomains::class)->openFor($client, $line['tld'], $freeFor)) {
+                    $lines[$k]['free_service'] = $freeFor[] = $service->id;
+                    $freeNotes[] = $line['domain'].' is the free domain of '.$service->name().' (service #'.$service->id.').';
+                } else {
+                    $freeNotes[] = 'Check '.$line['domain'].': it was ordered at price 0, but this client has no paid yearly plan with an unused free .'.$line['tld'].' domain.';
+                }
             }
         }
 
-        return [$lines, $eppCodes, $planDomains, $overrides];
+        return [$lines, $eppCodes, $planDomains, $overrides, $freeNotes];
     }
 }

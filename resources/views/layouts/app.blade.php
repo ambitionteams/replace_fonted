@@ -12,7 +12,7 @@
     // Mega-menu: panel => product groups (URLs from PricingService::groupUrl(), config: ambition_pricing.groups.*.route).
     $menu = [
         'hosting' => ['label' => 'Hosting', 'groups' => ['shared', 'unlimited', 'wordpress', 'cloud']],
-        'cloud' => ['label' => 'VPS', 'groups' => ['vps', 'vps-managed', 'agent']],
+        'cloud' => ['label' => 'VPS', 'groups' => ['vps', 'vps-managed', 'rdp', 'residential', 'agent']],
         'security' => ['label' => 'Email', 'groups' => ['email', 'workspace']],
     ];
     $productLink = function (string $group) use ($pricing, $products) {
@@ -205,7 +205,7 @@
         $c = config('ambition.contact');
         $brandName = (string) config('ambition.brand');
         $footerLinks = [
-            ['Hosting', 'server', 'var(--color-cobalt)', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'agent'])
+            ['Hosting', 'server', 'var(--color-cobalt)', collect(['shared', 'unlimited', 'wordpress', 'cloud', 'agency', 'vps', 'vps-managed', 'rdp', 'residential', 'agent'])
                 ->map(fn ($g) => [$pricing->group($g)['name'], $pricing->groupUrl($g)])->all()],
             ['Domains & Email', 'globe', 'var(--color-violet)', [
                 ['Domain search', route('domains.index')], ['Domain pricing', route('domains.pricing')],

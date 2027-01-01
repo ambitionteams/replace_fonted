@@ -250,16 +250,19 @@ class ServiceController extends Controller
     public function loginDetails(Request $request, Service $service, TicketService $tickets, InvoiceEditor $editor): RedirectResponse
     {
         abort_unless($service->isServer() && ! $service->hasVpsControl(), 404);
+        $desktop = $service->group === 'rdp' || $request->input('protocol', $service->providerData('vps.protocol')) === 'rdp';
         $data = $request->validate([
+            'protocol' => ['nullable', 'in:ssh,rdp'],
             'ip_address' => ['required', 'ip'],
-            'ssh_port' => ['required', 'integer', 'between:1,65535'],
-            'username' => ['required', 'string', 'max:32', 'regex:/^[a-z_][a-z0-9_-]*$/'],
+            'ssh_port' => ['required', 'integer', 'between:1,65535', ...($desktop ? ['not_in:22'] : [])],
+            'username' => $desktop ? ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9][A-Za-z0-9 ._\\\\-]*$/'] : ['required', 'string', 'max:32', 'regex:/^[a-z_][a-z0-9_-]*$/'],
             'password' => [filled($service->password) ? 'nullable' : 'required', 'string', 'min:8', 'max:128'],
             'os' => ['nullable', 'string', 'max:60'],
             'hostname' => ['nullable', 'string', 'max:190'],
             'activate' => ['nullable', 'boolean'],
             'ticket' => ['nullable', 'boolean'],
-        ], ['username.regex' => 'Use a Linux user name such as root.']);
+        ], ['username.regex' => $desktop ? 'Use the Windows user name, such as Administrator.' : 'Use a Linux user name such as root.',
+            'ssh_port.not_in' => 'Port 22 is for SSH. Remote Desktop normally uses port 3389.']);
 
         // The client never gets a server before the order is paid and accepted.
         if ($service->status === 'pending' && (($data['activate'] ?? false) || ($data['ticket'] ?? false)) && ($blocked = OrderGate::reason($service))) {
@@ -270,7 +273,7 @@ class ServiceController extends Controller
             'ip_address' => $data['ip_address'],
             'username' => $data['username'],
             'domain' => ($data['hostname'] ?? null) ?: $service->domain,
-            'provider_data' => array_replace((array) $service->provider_data, ['vps' => ['port' => (int) $data['ssh_port'], 'os' => $data['os'] ?? null]]),
+            'provider_data' => array_replace((array) $service->provider_data, ['vps' => ['port' => (int) $data['ssh_port'], 'os' => $data['os'] ?? null, 'protocol' => $desktop ? 'rdp' : 'ssh']]),
         ];
         if (filled($data['password'] ?? null)) {
             $fill['password'] = $data['password'];
@@ -287,7 +290,7 @@ class ServiceController extends Controller
 
         $ticket = null;
         if ($data['ticket'] ?? false) {
-            $ticket = $tickets->openForClient($service->user, $request->user(), 'support', 'VPS login details: '.$service->ip_address,
+            $ticket = $tickets->openForClient($service->user, $request->user(), 'support', ($desktop ? 'RDP' : 'VPS').' login details: '.$service->ip_address,
                 $this->loginTicketBody($service, $request->user()->name), serviceId: $service->id, email: false);
             try {
                 Mail::to($service->user->email)->send(new VpsLoginReady($service, $ticket));
@@ -308,6 +311,27 @@ class ServiceController extends Controller
     {
         $port = (int) $service->providerData('vps.port', 22);
         $os = $service->providerData('vps.os');
+        if ($service->usesRemoteDesktop()) {
+            return implode("\n", array_filter([
+                'Hello '.$service->user->name.',',
+                '',
+                'Your Windows server '.$service->name().' is ready. This is your login details:',
+                '',
+                'Computer: '.$service->desktopAddress(),
+                'Username: '.$service->username,
+                'Password: '.$service->password,
+                $os ? 'Operating system: '.$os : null,
+                '',
+                'How to connect:',
+                '- Windows PC: open the Start menu, search for Remote Desktop Connection, type the computer address above, press Connect, then enter the username and password.',
+                '- Mac: install the Windows App from the Mac App Store, click + and Add PC, type the computer address above, then open it and enter the username and password.',
+                '',
+                'For your security, change the password after your first login and keep this ticket private.',
+                '',
+                'Regards,',
+                $staffName,
+            ], fn ($line) => $line !== null));
+        }
 
         return implode("\n", array_filter([
             'Hello '.$service->user->name.',',

@@ -112,7 +112,7 @@ class ServerController extends Controller
     private function manageable(Service $service, bool $active = false): void
     {
         $this->own($service);
-        abort_unless($service->hasServerLogin(), 404);
+        abort_unless($service->hasShellControl(), 404);
         if ($active) {
             abort_unless($service->status === 'active', 403, 'This server is suspended. Pay any overdue invoice or contact support.');
         }

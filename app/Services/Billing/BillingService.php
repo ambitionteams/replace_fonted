@@ -120,6 +120,7 @@ class BillingService
             $shares = $this->discountShares($lines, $promo, (float) ($discount ?? 0));
 
             $items = [];
+            $serviceOf = []; // plan line id => its service, to note which plan a free domain belongs to (FreeDomains)
             foreach ($lines as $i => $line) {
                 $first = round($line['amount'] - ($shares[$i] ?? 0), 2);
                 if ($line['type'] === 'renew') {
@@ -143,6 +144,7 @@ class BillingService
                         'recurring_amount' => $line['renewal'],
                         'first_payment_amount' => $first,
                     ]);
+                    $serviceOf[$line['id']] = $service->id;
                     $items[] = [
                         'kind' => 'new_service', 'service_id' => $service->id, 'amount' => $line['price'],
                         // Worded like WHMCS; the period is printed behind it (InvoiceItem::period()).
@@ -173,8 +175,16 @@ class BillingService
                     $items[] = [
                         'kind' => 'new_domain', 'domain_id' => $domain->id, 'amount' => $line['amount'],
                         'description' => 'Domain '.($line['action'] === 'transfer' ? 'Transfer' : 'Registration')." - {$line['domain']} - {$line['years']} Year/s",
-                        'meta' => ['action' => $line['action'], 'years' => $line['years']],
+                        'meta' => ['action' => $line['action'], 'years' => $line['years']]
+                            + (isset($line['free_with']) ? ['free_line' => $line['free_with']] : [])
+                            + (isset($line['free_service']) ? ['free_service' => $line['free_service']] : []),
                     ];
+                }
+            }
+            foreach ($items as $k => $item) { // the plan may come after its domain in the cart
+                if (isset($item['meta']['free_line'])) {
+                    $items[$k]['meta']['free_service'] = $serviceOf[$item['meta']['free_line']] ?? throw new \LogicException('A free domain without its plan.');
+                    unset($items[$k]['meta']['free_line']);
                 }
             }
 
@@ -571,8 +581,8 @@ class BillingService
             return [];
         }
         $groups = $promo->applies_to ?: null;
-        $eligible = array_filter($lines, fn ($l) => $groups === null
-            || in_array($l['type'] === 'plan' ? $l['group'] : Promotions::DOMAINS, $groups, true));
+        $eligible = array_filter($lines, fn ($l) => $l['amount'] > 0 && ($groups === null
+            || in_array($l['type'] === 'plan' ? $l['group'] : Promotions::DOMAINS, $groups, true)));
         $base = array_sum(array_column($eligible, 'amount'));
         if ($base <= 0) {
             return [];

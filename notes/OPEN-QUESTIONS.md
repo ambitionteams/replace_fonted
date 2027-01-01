@@ -5,7 +5,6 @@
 
 ## Money and orders
 
-1. **Free domain on yearly plans** is advertised (`.in` with yearly plans), but the cart charges it in full. (a) The cart makes one matching domain free for the first year; (b) the text says "contact sales to claim it".
 2. **Renewal price 0** (a free plan from WHMCS): Renew makes an unpaid invoice of 0.00 that cannot be paid. (a) Renew it without an invoice; (b) no Renew button, staff do it.
 3. **Invoice changed by staff while the client has it open:** the wallet takes the new amount, not the one on the page. (a) Ask the client once more when the amount changed; (b) leave it.
 4. **Suspending without a reason** (and bulk suspending) does not count as "not paid", so paying does not lift it. (a) Staff must choose Not paid / Abuse / Other; (b) blank = Overdue invoice.
@@ -36,7 +35,7 @@
 17. **"Your data stays in India"** (FAQ), but plans also run in USA, Canada and Europe. New wording?
 18. **Business Email:** stored in India or at Titan? The DNS records shown (`mx1...`) are not real ones. Who adds the MX records?
 19. **Activation time:** "within minutes" on some pages, "up to 48 hours" in the Terms; domains and hand-built VPS wait for staff. Which times are right?
-20. **Terms page** still has old WHMCS clauses (termination after 7 days, only ".COM" free, cancellation menu, 100% uptime). Align it with today's rules?
+20. **Terms page** still has old WHMCS clauses (termination after 7 days, cancellation menu, 100% uptime). Align it with today's rules?
 21. **AI assistants pages** say "ready" while the feature is off. Show "opening soon" until it is on?
 22. **Since 2018 or 2021?** Migration within 24 hours or a few hours? USD payment online or through sales? WordPress restore points 7 / 14 / 30 or 7 days?
 
@@ -47,3 +46,7 @@
 ## Client area
 
 24. **Suspension reason:** the client sees the reason exactly as staff typed it (bell, VPS pages). (a) Show only "Not paid" or "Contact support"; (b) keep the typed reason.
+
+## Windows RDP and Residential VPS
+
+25. **Storage, bandwidth, refund:** storage and bandwidth were not given, so the pages say to ask sales. The pages also say these servers are non-refundable once active, like a VPS. (a) Right, and send storage / bandwidth; (b) another refund rule.

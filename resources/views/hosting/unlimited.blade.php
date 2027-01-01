@@ -34,7 +34,7 @@
 <x-product.ladder current="unlimited" title="Need more speed?" surface="bg-cloud" :items="[
     ['unlimited', 'You are here', 'Personal sites, blogs and first business websites.', 'infinity'],
     ['shared', 'NVMe and LiteSpeed', 'Faster storage, LiteSpeed and Imunify360 for business sites.', 'zap'],
-    ['cloud', 'Busy stores and portals', '4 GB of memory for traffic spikes, with a free domain.', 'cloud'],
+    ['cloud', 'Busy stores and portals', '4 GB of memory for traffic spikes, and a free domain on yearly plans.', 'cloud'],
 ]" />
 
 <x-product.why-us set="hosting" :stats="true" />

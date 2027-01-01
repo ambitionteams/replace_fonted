@@ -56,6 +56,7 @@
             @unless ($perYear)<x-price :plan="$slug" :cycle="$cycle" all-cycles class="font-semibold text-ink" />/mo, <span data-cycle-text='@json($billed)'>{{ $billed[$cycle] ?? '' }}</span>. @endunless
             Renews at <x-price :plan="$slug" :cycle="$cycle" :field="$perYear ? 'renewal_per_unit' : 'renewal'" all-cycles class="font-semibold text-ink" /><span data-cycle-text='@json($suffix)'>{{ $suffix[$cycle] ?? $unit }}</span>. <x-tax-note />
         </p>
+        <x-product.free-domain :plan="$plan" :cycle="$cycle" class="mt-2.5" />
 
         @if ($partnerUrl = \App\Support\SetupLinks::getUrl($plan))
             {{-- AI Agent VPS: bought on DeveloperJet, same plan size (owner, 2026-12-18) --}}

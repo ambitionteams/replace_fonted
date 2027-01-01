@@ -11,7 +11,7 @@
             @endforeach
             <x-ui.button type="submit" variant="outline" icon="download">Export CSV</x-ui.button>
         </form>
-        @if ($canManage)
+        @if (auth()->user()->hasAnyPermission('orders.create', 'orders.manage'))
             <x-ui.button variant="primary" icon="plus" :href="route('admin.orders.create')">Add new order</x-ui.button>
         @endif
     </x-slot:actions>

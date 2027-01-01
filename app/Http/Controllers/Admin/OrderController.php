@@ -89,7 +89,7 @@ class OrderController extends Controller
     {
         $data = $request->validate([
             'bulk_action' => ['required', Rule::in(['accept', 'cancel', 'fraud'])],
-            'ids' => ['required', 'array', 'min:1', 'max:'.max(\App\Support\AdminTable::PER_PAGE)],
+            'ids' => ['required', 'array', 'min:1', 'max:'.max(AdminTable::PER_PAGE)],
             'ids.*' => ['integer'],
         ], [
             'ids.required' => 'Select at least one order first.',
@@ -240,6 +240,7 @@ class OrderController extends Controller
             'currencies' => array_keys($pricing->currencies()),
             'groups' => $groups,
             'clientDomains' => $client ? $client->domains()->whereNotIn('status', ['cancelled'])->orderBy('name')->get(['id', 'name', 'currency', 'expires_at']) : collect(),
+            'canManage' => $request->user()->hasPermission('orders.manage'),
             'canMarkPaid' => $request->user()->hasPermission('invoices.mark_paid'),
         ]);
     }
@@ -275,6 +276,12 @@ class OrderController extends Controller
         }
         $data = $validator->validated();
         abort_if($data['payment'] === 'paid' && ! $request->user()->hasPermission('invoices.mark_paid'), 403, 'Your role cannot mark invoices paid.');
+        // orders.create (sales team, owner 2027-01-01): catalogue prices only, and the order waits for someone who may accept it.
+        if (! $request->user()->hasPermission('orders.manage')) {
+            $typed = collect([...($data['products'] ?? []), ...($data['domains'] ?? [])])->contains(fn ($row) => filled($row['override'] ?? null));
+            abort_if($typed, 403, 'Your role cannot change prices.');
+            $data['run_automation'] = false;
+        }
 
         $client = User::where('role', 'client')->findOrFail($data['user_id']);
         if (! $client->hasBillingAddress()) {

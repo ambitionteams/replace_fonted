@@ -53,7 +53,7 @@
 
 <x-product.steps :steps="$copy['steps']" :title="$copy['steps_title']" />
 
-<x-product.why-us set="hosting" :stats="true" surface="bg-cloud" />
+<x-product.why-us set="hosting" :first="['truck', 'Free migration', 'Our team moves your WordPress site, database and email from your old host at no cost.']" :stats="true" surface="bg-cloud" />
 
 <x-product.use-cases :items="$copy['use_cases'] ?? []" surface="bg-paper" />
 

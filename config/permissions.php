@@ -24,6 +24,7 @@ return [
         ],
         'Orders' => [
             'orders.view' => 'View orders',
+            'orders.create' => 'Place orders for clients (catalogue prices, unpaid or from the wallet)',
             'orders.manage' => 'Accept, activate and cancel orders',
         ],
         'Billing' => [
@@ -113,10 +114,10 @@ return [
         ],
         'sales' => [
             'name' => 'Sales',
-            'description' => 'Sales figures on the dashboard and client wallets (add funds with a transaction ID); orders, clients, invoices and prices read only.',
+            'description' => 'Sales figures on the dashboard and client wallets (add funds with a transaction ID); places orders for clients at catalogue prices; clients, invoices and prices read only.',
             'permissions' => [
                 'reports.view', 'wallet.view', 'wallet.topup',
-                'clients.view', 'orders.view', 'invoices.view', 'quotes.view', 'coupons.view',
+                'clients.view', 'orders.view', 'orders.create', 'invoices.view', 'quotes.view', 'coupons.view',
                 'pricing.view', 'services.view', 'domains.view',
             ],
         ],
@@ -170,6 +171,8 @@ return [
         'admin.orders' => 'orders.view',
         'admin.orders.export' => 'orders.view',
         'admin.orders.show' => 'orders.view',
+        'admin.orders.create' => ['orders.create', 'orders.manage'], // owner 2027-01-01: the sales team places orders; price override and Accept stay with orders.manage
+        'admin.orders.store' => ['orders.create', 'orders.manage'],
         'admin.orders.*' => 'orders.manage',               // create, store, bulk, status (accept / cancel / fraud / pending), destroy; mark paid also needs invoices.mark_paid
 
         'admin.invoices' => 'invoices.view',

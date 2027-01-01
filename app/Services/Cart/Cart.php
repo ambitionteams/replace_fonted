@@ -174,11 +174,12 @@ class Cart
 
     /**
      * Priced lines in $currency (default: the visitor's active currency). Lines whose product vanished are dropped.
+     * The free domain of a yearly plan is already taken off (FreeDomains).
      * Each line carries its choice ('type', 'slug'/'cycle' or 'domain'/'tld'/'action'/'years'), never the EPP code.
      */
     public function lines(?string $currency = null): array
     {
-        return $this->priceItems($this->raw(), $currency);
+        return app(FreeDomains::class)->apply($this->priceItems($this->raw(), $currency), $this->promo());
     }
 
     /**

@@ -14,7 +14,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 | हिस्सा | क्या है |
 |---|---|
-| Website | Hosting, WordPress, Cloud, VPS, AI VPS, Email, Domains, Offers, Docs, Policies, Contact |
+| Website | Hosting, WordPress, Cloud, VPS, Windows RDP, Residential VPS, AI VPS, Email, Domains, Offers, Docs, Policies, Contact |
 | Cart और checkout | INR / USD / EUR, coupon, GST, primary domain जाँच, fraud score |
 | Payments | Razorpay, Stripe, Dodo, Bank / UPI, Wallet, USDT (TRC20 / BEP20), Sales WhatsApp |
 | Invoices | GST और normal invoice, sample जैसा एक page, PDF, credit note, wallet invoice, staff invoice बनाकर mail करना |
@@ -26,6 +26,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 ## अभी-अभी पूरा हुआ (30 दिसंबर 2026)
 
+- **1 जनवरी 2027:** दो नए page, Windows RDP (`/windows-rdp`) और Residential VPS (`/residential-vps`): owner के दाम और configuration; VPS menu, homepage, footer में। Payment के बाद staff service page से login देते हैं (SSH या Remote Desktop)। Storage / bandwidth अभी नहीं मिला। RDP page पर Linux के लिए form (mail support पर)। Sales team admin से किसी भी client का order लगा सकती है (दाम बदलना, paid करना, Accept करना नहीं)।
 - GSTIN वाले client को GST invoice (registered company), बिना GSTIN वाले को normal invoice (brand + दूसरा पता)।
 - Invoice ठीक owner के PDF (#133818) जैसा: सिर्फ़ `18.00% GST` की एक line, CGST/SGST/IGST कहीं नहीं; एक page, website का logo; number admin से बदल सकते हैं।
 - Owner का नियम: दिए हुए sample से अलग कुछ न जोड़ें, ज़रूरत हो तो पहले पूछें।
@@ -45,6 +46,8 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 - Website पर जहाँ 2026 दिखता था (Terms, Acceptable use, Business Email का sample) वहाँ 2027। Footer का साल अपने-आप बदलता है।
 - पुरानी invoice की असली तारीख़ और financial year 2026-27 नहीं बदले।
+- **Yearly plan का free domain:** cart और checkout client से कहते हैं "Please add your free .in domain" (या `.com`, जो plan पर लिखा है)। जोड़ने पर पहला साल ₹0; न जोड़े तो बाद में sales team दे सकती है (staff order में price override 0)। एक plan पर एक ही बार; monthly plan, दूसरे extension, transfer, VPS और WordPress plan पर नहीं। Plan card पर free domain सिर्फ़ 12 months चुनने पर लिखा आता है; 1 / 3 / 6 months पर लिखा है कि yearly plan पर मिलेगा।
+- Owner के फ़ैसले: बनी हुई invoice और उनका 18% GST नहीं बदलना; Super Intelligence अभी सिर्फ़ Coming soon page।
 
 ## 31 दिसंबर 2026
 
@@ -97,16 +100,13 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 1. Server पर: database backup, pull, `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`, `php artisan optimize`।
 2. WHMCS बंद करना: `notes/WHMCS-MIGRATION.md` का step 9, उसी क्रम में।
 3. असली जाँच जो सिर्फ़ live पर हो सकती है: हर चालू gateway पर एक छोटा payment, हर registrar पर एक nameserver बदलाव, 1-2 account suspend / unsuspend।
-4. CA से पूछना: बिना GSTIN वाले invoice पर 18% GST कैसे दिखाना है।
-5. ambitionhost.in domain को कभी expire न होने देना: clients के nameserver उसी पर हैं।
-6. Repository private: काम 100% होने पर (owner का फ़ैसला)। MCP अभी बंद रहेगा (owner)।
+4. ambitionhost.in domain को कभी expire न होने देना: clients के nameserver उसी पर हैं।
+5. Repository private: काम 100% होने पर (owner का फ़ैसला)। MCP अभी बंद रहेगा (owner)।
 ## बाकी काम
 
-- **Library updates:** symfony, phpseclib, guzzle, email-validator के security updates (`composer update`, owner की हाँ के बाद)।
 - Gateway की site से किया refund यहाँ अपने-आप नहीं दिखता; staff को लिखना होता है।
 - WHMCS की चीज़ें जो यहाँ नहीं: database backup command, पुराने ticket की files, mail से ticket reply, saved replies और staff notes, cPanel की disk / bandwidth, client के extra contacts, announcements (owner चुनेंगे)।
 - Permanent audit log एक subdomain पर (plan `PROGRESS.md` > Pending work)।
 - बिना API वाले Namecheap / BigRock accounts की mapping (owner से पूछा है)।
-- WordPress hosting refund में आती है या नहीं (owner बताएँगे)।
 - GST / normal invoice और currency का यही नियम DeveloperJet और SaluteHost में (अलग repositories, अभी नहीं किया)।
 - Chat का API (अभी रोका हुआ)।

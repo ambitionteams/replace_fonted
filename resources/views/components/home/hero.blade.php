@@ -23,7 +23,7 @@
                     <span class="inline-flex items-center gap-1 rounded-full bg-emerald-strong px-2.5 py-0.5 text-xs font-bold text-paper"><x-lucide name="tag" class="size-3.5" />Offer</span>
                     <span>Starting at <x-price :plan="$cheapest" class="font-bold text-ink" />/mo</span>
                     @if ($freeDomainPlan)
-                        <span class="text-emerald-strong">+ free {{ $pricing->plan($freeDomainPlan)['free_domain'] }} domain on {{ $pricing->plan($freeDomainPlan)['name'] }}</span>
+                        <span class="text-emerald-strong">+ free {{ $pricing->plan($freeDomainPlan)['free_domain'] }} domain on yearly {{ $pricing->plan($freeDomainPlan)['name'] }}</span>
                     @endif
                     <x-lucide name="arrow-right" class="size-4 text-emerald transition-transform group-hover:translate-x-0.5" />
                 </a>

@@ -51,6 +51,8 @@
                 <x-ui.card.footer>
                     @if ($service->hasVpsControl() && $service->vpsNode?->is_active)
                         <x-ui.button size="sm" icon="terminal" :href="route('dashboard.vps.show', $service)">Manage server</x-ui.button>
+                    @elseif ($service->hasServerLogin() && ! $service->hasShellControl())
+                        <x-ui.button size="sm" icon="monitor" :href="route('dashboard.services.show', $service).'#server-login'">How to connect</x-ui.button>
                     @elseif ($service->hasServerLogin())
                         <x-ui.button size="sm" icon="terminal" :href="route('dashboard.servers.show', $service)">Manage server</x-ui.button>
                     @elseif ($service->status === 'pending')

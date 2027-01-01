@@ -154,13 +154,16 @@
 
 @if ($isVps && ! $panel && ! $service->hasVpsControl())
     {{-- Owner 2026-12-14: a KVM VPS built by hand. Staff hand over the root login here; the client sees it on their service page. --}}
-    @php $loginSaved = filled($service->ip_address) && filled($service->password); @endphp
+    @php
+        $loginSaved = filled($service->ip_address) && filled($service->password);
+        $desktop = $service->usesRemoteDesktop();
+    @endphp
     <x-ui.card as="section" id="login-details" class="mb-6 min-w-0 scroll-mt-24" aria-labelledby="h-login" :padding="false">
         <x-ui.card.header border>
-            <x-ui.card.title id="h-login" class="flex items-center gap-2"><x-lucide name="terminal" class="size-5 text-cobalt" />VPS login details</x-ui.card.title>
+            <x-ui.card.title id="h-login" class="flex items-center gap-2"><x-lucide name="terminal" class="size-5 text-cobalt" />{{ $desktop ? 'RDP login details' : 'VPS login details' }}</x-ui.card.title>
             <x-ui.card.description>
                 @if ($service->status === 'pending')
-                    Build the server on your KVM node, then enter its IP and root login here and press Save and activate. The client gets a ticket with the login details for PuTTY / SSH.
+                    Build the server, then enter its IP and {{ $desktop ? 'Windows login' : 'root login' }} here and press Save and activate. The client gets a ticket with the login details and how to connect.
                 @else
                     The login the client sees on their service page. Leave the password empty to keep the saved one.
                 @endif
@@ -171,19 +174,28 @@
             <form method="POST" action="{{ route('admin.services.login-details', $service) }}" novalidate>
                 @csrf @method('PUT')
                 <div class="grid grid-cols-1 gap-4 p-6 md:grid-cols-2 xl:grid-cols-[minmax(0,1.2fr)_7rem_minmax(0,1fr)_minmax(0,1.2fr)]">
+                    @if ($service->group !== 'rdp')
+                        <div class="md:col-span-2 xl:col-span-4">
+                            <label for="vl-protocol" class="text-sm font-semibold text-ink">How does the client connect?</label>
+                            <select name="protocol" id="vl-protocol" class="field mt-1.5 w-full md:max-w-md">
+                                <option value="ssh" @selected(old('protocol', $desktop ? 'rdp' : 'ssh') === 'ssh')>SSH (Linux), port 22</option>
+                                <option value="rdp" @selected(old('protocol', $desktop ? 'rdp' : 'ssh') === 'rdp')>Remote Desktop (Windows), port 3389</option>
+                            </select>
+                        </div>
+                    @endif
                     <x-form.field name="ip_address" id="vl-ip" label="IP address" :value="old('ip_address', $service->ip_address)" placeholder="203.0.113.10" required spellcheck="false" />
-                    <x-form.field name="ssh_port" id="vl-port" label="SSH port" type="number" min="1" max="65535" :value="old('ssh_port', $service->providerData('vps.port', 22))" required />
-                    <x-form.field name="username" id="vl-user" label="Username" :value="old('username', $service->username ?: 'root')" required spellcheck="false" />
-                    <x-form.field name="password" id="vl-pass" type="password" label="Root password" autocomplete="new-password" :required="! $loginSaved"
+                    <x-form.field name="ssh_port" id="vl-port" :label="$service->group === 'rdp' ? 'RDP port' : 'Port'" type="number" min="1" max="65535" :value="old('ssh_port', $service->providerData('vps.port', $desktop ? 3389 : 22))" required />
+                    <x-form.field name="username" id="vl-user" label="Username" :value="old('username', $service->username ?: ($desktop ? 'Administrator' : 'root'))" required spellcheck="false" />
+                    <x-form.field name="password" id="vl-pass" type="password" :label="$desktop ? 'Password' : 'Root password'" autocomplete="new-password" :required="! $loginSaved"
                         :hint="$loginSaved ? 'Saved. Leave empty to keep it.' : null" />
-                    <x-form.field name="os" id="vl-os" label="Operating system (optional)" :value="old('os', $service->providerData('vps.os'))" placeholder="Ubuntu 24.04" />
+                    <x-form.field name="os" id="vl-os" label="Operating system (optional)" :value="old('os', $service->providerData('vps.os', $service->group === 'rdp' ? 'Windows 10' : null))" placeholder="Ubuntu 24.04" />
                     <x-form.field name="hostname" id="vl-host" label="Hostname (optional)" class="xl:col-span-2" :value="old('hostname', $service->domain)" placeholder="server1.example.com" spellcheck="false" />
                 </div>
                 <div class="grid gap-3 border-t border-line-sky px-6 py-4">
                     @if ($service->status === 'pending' && ! $awaits)
                         <x-ui.checkbox name="activate" value="1" id="vl-activate" :checked="true" label="Activate the service (the client can see it as active)" />
                     @endif
-                    <x-ui.checkbox name="ticket" value="1" id="vl-ticket" :checked="! $loginSaved && ! $awaits" :label="'Open a ticket for '.$service->user->name.' with these login details (PuTTY / SSH) and email them that it is there'" />
+                    <x-ui.checkbox name="ticket" value="1" id="vl-ticket" :checked="! $loginSaved && ! $awaits" :label="'Open a ticket for '.$service->user->name.' with these login details and email them that it is there'" />
                 </div>
                 <x-ui.card.footer><x-ui.button variant="primary" icon="check">{{ $service->status === 'pending' && ! $awaits ? 'Save and activate' : 'Save login details' }}</x-ui.button></x-ui.card.footer>
             </form>
@@ -279,6 +291,10 @@
             <div class="{{ $row }}"><dt>{{ $isVps ? 'Hostname' : 'Domain' }}</dt><dd class="break-all font-semibold text-ink">{{ $service->domain ?: '–' }}</dd></div>
             <div class="{{ $row }}"><dt>First payment</dt><dd class="price font-semibold text-ink"><x-money :amount="$service->first_payment_amount ?? $service->recurring_amount" :currency="$service->currency" /></dd></div>
             <div class="{{ $row }}"><dt>Recurring</dt><dd class="price font-semibold text-ink"><x-money :amount="$service->recurring_amount" :currency="$service->currency" /></dd></div>
+            @if ($freeEnding = app(\App\Services\Cart\FreeDomains::class)->includedIn($service))
+                @php $freeUsed = app(\App\Services\Cart\FreeDomains::class)->usedBy($service); @endphp
+                <div class="{{ $row }}"><dt>Free domain</dt><dd class="break-all font-semibold text-ink">{{ $freeUsed ? $freeUsed->name : '.'.$freeEnding.', not used yet' }}</dd></div>
+            @endif
             @if ($service->legacy_whmcs_service_id)<div class="{{ $row }}"><dt>Imported</dt><dd class="font-semibold text-ink">WHMCS #{{ $service->legacy_whmcs_service_id }}</dd></div>@endif
             <div class="{{ $row }}"><dt>Next due</dt><dd class="font-semibold text-ink">{{ $service->next_due_at?->format('j M Y') ?? '–' }}</dd></div>
             <div class="{{ $row }}"><dt>Automation</dt><dd class="font-semibold text-ink">{{ $automation ? $automation['module'].' · '.$automation['package'] : 'Manual (no module on the plan)' }}</dd></div>

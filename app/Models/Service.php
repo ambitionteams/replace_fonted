@@ -55,7 +55,10 @@ class Service extends Model
     }
 
     /** Groups listed under "VPS & Cloud Servers" in the client area. */
-    public const SERVER_GROUPS = ['vps', 'agent', 'cloud'];
+    public const SERVER_GROUPS = ['vps', 'agent', 'rdp', 'residential', 'cloud'];
+
+    /** Servers our team always builds by hand (owner 2027-01-01): no automatic set-up, no cPanel management plan. */
+    public const HAND_BUILT_GROUPS = ['rdp', 'residential'];
 
     /**
      * Web hosting: one control panel account (cPanel / DirectAdmin) for one primary domain. The order must name that
@@ -109,6 +112,26 @@ class Service extends Model
     {
         return $this->isServer() && ! $this->hasVpsControl() && filled($this->ip_address) && filled($this->username)
             && in_array($this->status, ['active', 'suspended'], true);
+    }
+
+    /** The handed-over login is a Windows Remote Desktop login, not SSH: staff choose it with the login details; Windows RDP plans always. */
+    public function usesRemoteDesktop(): bool
+    {
+        return $this->group === 'rdp' || $this->providerData('vps.protocol') === 'rdp';
+    }
+
+    /** What to type in Remote Desktop: the IP, with the port only when it is not the normal one. */
+    public function desktopAddress(): string
+    {
+        $port = (int) $this->providerData('vps.port', 3389);
+
+        return $this->ip_address.($port !== 3389 ? ':'.$port : '');
+    }
+
+    /** SSH control panel (/dashboard/servers): only for a Linux server handed over with its root login. */
+    public function hasShellControl(): bool
+    {
+        return $this->hasServerLogin() && ! $this->usesRemoteDesktop();
     }
 
     public function isEmail(): bool

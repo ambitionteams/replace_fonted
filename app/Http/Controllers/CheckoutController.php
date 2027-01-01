@@ -86,6 +86,7 @@ class CheckoutController extends Controller
             'walletPrice' => $walletPrice,
             'walletCanPay' => $this->wallet->canPay($user, $walletPrice, $currency),
             'hostingDomains' => $hostingDomains,
+            'freeDomains' => array_values(array_filter($lines, fn ($l) => isset($l['free_domain']) && $l['free_domain_name'] === null)),
             'suggestedDomain' => $domainsInCart[0] ?? null,
             'currencySwitched' => $currency !== $this->pricing->currency(),
         ]);

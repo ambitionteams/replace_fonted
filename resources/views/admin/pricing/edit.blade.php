@@ -71,7 +71,7 @@
                 </x-ui.card.header>
                 <div class="grid gap-5 p-6 md:grid-cols-2">
                     <x-form.field name="name" id="p-name" label="Plan name" :value="$plan->name" required />
-                    <x-form.field name="free_domain" id="p-free" label="Free domain with this plan" :value="$plan->free_domain" placeholder=".in" hint="An extension such as .in or .com. Empty = no free domain." />
+                    <x-form.field name="free_domain" id="p-free" label="Free domain with this plan" :value="$plan->free_domain" placeholder=".in" hint="An extension such as .in or .com, given with 12 months only. Empty = no free domain. Never for WordPress plans." />
                     <x-form.field class="md:col-span-2" name="tagline" id="p-tagline" label="Tagline" :value="$plan->tagline" hint="One short line under the plan name." />
                     <div class="flex flex-wrap gap-x-8 gap-y-3 md:col-span-2">
                         <label class="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-ink"><input type="checkbox" role="switch" name="is_active" value="1" class="ui-switch" @checked(old('is_active', $plan->is_active))> On sale (shown and can be ordered)</label>
@@ -141,9 +141,9 @@
                     <x-ui.card.description>What happens when a client pays for this plan.</x-ui.card.description>
                 </x-ui.card.header>
                 <div class="grid gap-6 p-6">
-                    @if ($kind === 'addon' && ! $modules)
+                    @if (in_array($kind, ['addon', 'manual'], true) && ! $modules)
                         <input type="hidden" name="setup" value="manual">
-                        <x-ui.alert variant="info" icon="hand">This is an add-on to a server the client already has, so your team always sets it up by hand. Paid orders appear under Orders.</x-ui.alert>
+                        <x-ui.alert variant="info" icon="hand">{{ $kind === 'addon' ? 'This is an add-on to a server the client already has, so your team always sets it up by hand.' : 'Your team builds this server by hand and enters its login details on the service page.' }} Paid orders appear under Orders.</x-ui.alert>
                     @else
                         <fieldset>
                             <legend class="mb-3 text-sm font-semibold text-ink">How is a paid order set up?</legend>

@@ -68,7 +68,7 @@ class ClientController extends Controller
             .(filled($data['password'] ?? null) ? '' : ' They can set their password with "Forgot password" on the login page.')
             .($welcome ? ' Welcome email sent.' : '');
 
-        if (($data['then'] ?? null) === 'order' && $request->user()->hasPermission('orders.manage')) {
+        if (($data['then'] ?? null) === 'order' && $request->user()->hasAnyPermission('orders.create', 'orders.manage')) {
             return redirect()->route('admin.orders.create', ['client' => $client->id])->with('status', $message);
         }
 

@@ -1,6 +1,6 @@
 @extends('layouts.admin', ['title' => 'Add new client'])
 
-@php $canOrder = auth()->user()->hasPermission('orders.manage') && Route::has('admin.orders.create'); @endphp
+@php $canOrder = auth()->user()->hasAnyPermission('orders.create', 'orders.manage') && Route::has('admin.orders.create'); @endphp
 
 @section('admin')
 <x-ui.page-header icon="user-plus" tone="cobalt" title="Add new client" description="Open an account for a client who does not have one yet. The address is needed for the GST invoice.">

@@ -36,7 +36,7 @@
         @if ($staff->hasPermission('tickets.view'))<x-ui.button variant="outline" icon="life-buoy" :href="route('admin.tickets')">Open tickets</x-ui.button>@endif
         @if ($staff->hasPermission('invoices.view'))<x-ui.button variant="outline" icon="receipt-indian-rupee" :href="route('admin.invoices')">Invoices</x-ui.button>@endif
         @if ($staff->hasPermission('coupons.manage') && Route::has('admin.coupons.create'))<x-ui.button variant="outline" icon="ticket-percent" :href="route('admin.coupons.create')">New coupon</x-ui.button>@endif
-        @if ($staff->hasPermission('orders.manage') && Route::has('admin.orders.create'))<x-ui.button variant="primary" icon="shopping-bag" :href="route('admin.orders.create')">New order</x-ui.button>@endif
+        @if ($staff->hasAnyPermission('orders.create', 'orders.manage') && Route::has('admin.orders.create'))<x-ui.button variant="primary" icon="shopping-bag" :href="route('admin.orders.create')">New order</x-ui.button>@endif
     </x-slot:actions>
 </x-ui.page-header>
 

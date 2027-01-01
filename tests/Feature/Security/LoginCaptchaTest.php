@@ -59,12 +59,13 @@ class LoginCaptchaTest extends TestCase
     {
         $this->captchaOn();
         Http::fake();
-        foreach (['register', 'password.request', 'contact'] as $page) {
+        foreach (['register', 'password.request', 'contact', 'hosting.rdp'] as $page) {
             $this->get(route($page))->assertOk()->assertSee('data-sitekey="'.self::SITE.'"', false);
         }
         $this->withSession(['password_reset.email' => 'a@b.test'])->post(route('password.email'), ['email' => 'a@b.test'])->assertSessionHasErrors('captcha');
         $this->post(route('password.update'), ['email' => 'a@b.test', 'code' => '123456', 'password' => 'Right-Pass-1234', 'password_confirmation' => 'Right-Pass-1234'])->assertSessionHasErrors('captcha');
         $this->post(route('contact.store'), ['department' => array_key_first(config('ambition.contact.departments')), 'name' => 'Asha', 'email' => 'a@b.test', 'subject' => 'Hello', 'message' => 'A message that is long enough.'])->assertSessionHasErrors('captcha');
+        $this->post(route('rdp.linux'), ['name' => 'Asha', 'email' => 'a@b.test', 'phone' => '9876543210', 'message' => 'A message that is long enough.'])->assertSessionHasErrors('captcha');
         $this->post(route('register.store'), ['account_type' => 'personal', 'name' => 'Asha Rao', 'email' => 'a@example.com', 'phone_country' => 'IN', 'phone' => '9876543210',
             'password' => 'Right-Pass-1234', 'password_confirmation' => 'Right-Pass-1234', 'terms' => '1'])->assertSessionHasErrors('captcha');
         $this->assertSame(0, User::count() + \App\Models\Inquiry::count());

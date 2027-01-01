@@ -233,6 +233,8 @@
 
 <x-product.cross-sell :items="['vps-managed', 'domains', 'email', 'workspace']" title="Complete your server setup" intro="Add management, a domain and business email to your VPS, all on one invoice." surface="bg-cloud" />
 
+<x-product.cross-sell :items="['rdp', 'residential', 'agent']" title="Need Windows or an Indian ISP IP?" intro="Servers for one job: a ready Windows computer, a residential IP, or AI agents." />
+
 <x-product.faq-section :items="$copy['faq']" title="VPS questions" surface="bg-paper" />
 
 <x-cta-band copy="vps" primary-href="#plans" :secondary-href="route('sales')" />

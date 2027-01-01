@@ -35,6 +35,11 @@
                             </div>
                         </div>
                     @endif
+                    @foreach ($freeDomains as $f)
+                        <x-ui.alert variant="success" icon="gift" class="mt-4" :title="'Your free .'.$f['free_domain'].' domain is not added yet'">
+                            It comes with your yearly {{ $pricing->plan($f['slug'])['name'] }} plan, free for the first year. <a href="{{ route('cart.index') }}">Add it in your cart</a>, or continue and ask our sales team for it later.
+                        </x-ui.alert>
+                    @endforeach
                     <ul class="mt-4 divide-y divide-line-sky">
                         @foreach ($lines as $line)
                             <li class="py-4">

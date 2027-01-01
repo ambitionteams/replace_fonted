@@ -100,6 +100,9 @@
                                                 @if ($isPlan && $line['list'] > $line['price'])
                                                     <p class="text-sm"><span class="sr-only">Was </span><x-money :amount="$line['list']" :currency="$currency" class="line-through decoration-1" /></p>
                                                 @endif
+                                                @isset($line['free_with'])
+                                                    <p class="text-sm"><span class="sr-only">Normal price </span><x-money :amount="$line['amount'] + $line['free_amount']" :currency="$currency" class="line-through decoration-1" /></p>
+                                                @endisset
                                                 <p class="text-xl font-bold text-ink"><x-money :amount="$line['amount']" :currency="$currency" /></p>
                                             </div>
                                         </div>
@@ -114,6 +117,7 @@
                                                 @endforeach
                                             @else
                                                 <x-ui.badge variant="muted">{{ $line['detail'] }}</x-ui.badge>
+                                                @isset($line['free_with'])<x-ui.badge variant="success" icon="gift">Free domain</x-ui.badge>@endisset
                                             @endif
                                         </div>
 
@@ -158,6 +162,8 @@
                                             </form>
                                         @endif
 
+                                        @if ($isPlan && $line['cycle'] !== 'annually')<x-product.free-domain :plan="$plan" :cycle="$line['cycle']" class="mt-3" />@endif
+
                                         @if (! $isPlan && count($domainYears[$line['id']] ?? []) > 1)
                                             @php $perYear = $pricing->tldPrice($line['tld'], 'register', $currency); @endphp
                                             <form method="POST" action="{{ route('cart.years', $line['id']) }}" class="mt-4" data-domain-years>
@@ -173,7 +179,7 @@
                                                                 'border-line-strong bg-paper text-ink hover:border-cobalt/60 hover:text-cobalt' => ! $on,
                                                             ])>
                                                                 {{ $y }} {{ \Illuminate\Support\Str::plural('year', $y) }}
-                                                                @if ($perYear !== null)<span class="price font-normal text-ink-soft">{{ $pricing->format($perYear * $y, $currency, 2) }}</span>@endif
+                                                                @if ($perYear !== null)<span class="price font-normal text-ink-soft">{{ $pricing->format($perYear * $y - ($line['free_amount'] ?? 0), $currency, 2) }}</span>@endif
                                                             </button>
                                                         @endforeach
                                                     </div>
@@ -223,7 +229,23 @@
                         </section>
                     @endif
 
-                    @if ($needsDomain)
+                    @if ($freeDomains)
+                        {{-- A yearly plan includes a domain that is not chosen yet (FreeDomains). Choosing it is optional. --}}
+                        @php $endings = array_values(array_unique(array_column($freeDomains, 'ending'))); @endphp
+                        <section class="card border-emerald p-5 ring-1 ring-emerald/40 sm:p-6" aria-labelledby="free-domain">
+                            <div class="flex items-start gap-4">
+                                <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-tint text-emerald-strong"><x-lucide name="gift" class="size-6" /></span>
+                                <div class="min-w-0 flex-1">
+                                    <h2 id="free-domain" class="text-xl font-bold">Please add your free .{{ implode(' and .', $endings) }} domain</h2>
+                                    @foreach ($freeDomains as $f)
+                                        <p class="mt-1 text-sm">Your yearly {{ $f['plan'] }} plan includes one new <span class="font-semibold text-ink">.{{ $f['ending'] }}</span> domain, free for the first year.</p>
+                                    @endforeach
+                                    <p class="mt-1 text-sm">Search for a name and add it: the first year is taken off in your cart. Not ready? Continue without it and ask our sales team for it later.@if ($needsDomain) Already own a domain? Enter it at checkout.@endif</p>
+                                </div>
+                            </div>
+                            <x-domain-search id="cart-domain" class="mt-5" :free-tlds="$endings" />
+                        </section>
+                    @elseif ($needsDomain)
                         {{-- Domain pairing: a hosting plan without a domain in the cart. --}}
                         <section class="card border-dashed p-5 sm:p-6" aria-labelledby="pair-domain">
                             <div class="flex items-start gap-4">

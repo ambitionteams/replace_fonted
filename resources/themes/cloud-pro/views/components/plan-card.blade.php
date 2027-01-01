@@ -37,6 +37,7 @@
             @endif
         </div>
         <p class="mt-1.5 min-h-12 text-[0.9375rem] text-ink-soft">{{ $plan['tagline'] }}</p>
+        <x-product.free-domain :plan="$plan" :cycle="$cycle" class="mt-2" />
         @if ($chips)
             <ul class="mt-4 flex min-h-[4.75rem] flex-wrap content-start gap-2" aria-label="Key resources">
                 @foreach ($chips as $key => $value)

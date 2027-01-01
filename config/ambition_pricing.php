@@ -145,6 +145,20 @@ foreach ([
         'rates' => $live($price),
     ];
 }
+/*
+| Windows RDP (group rdp) and Residential VPS (group residential): owner 2027-01-01, his two page files. Same sizes and the same
+| monthly prices for both. Storage and bandwidth were not given: never invent them, the pages say to ask sales.
+*/
+$desktopPlans = fn (string $prefix, array $taglines, string $os, array $features, array $extra = []) => array_map(fn (array $p, string $tagline) => [
+    'slug' => "{$prefix}-{$p[0]}-core",
+    'name' => "{$p[0]} Core",
+    'featured' => $p[0] === 8,
+    'tagline' => $tagline,
+    'specs' => ['cpu' => "{$p[0]} Core", 'ram' => "{$p[1]} GB", 'os' => $os, 'location' => 'India'] + $extra,
+    'features' => $features,
+    'rates' => $live($p[2]),
+], [[4, 8, 699], [8, 16, 1299], [16, 32, 2599]], $taglines);
+
 return [
 
     'default_currency' => env('AMBITION_DEFAULT_CURRENCY', 'INR'),
@@ -213,6 +227,8 @@ return [
         'vps' => ['name' => 'Self-Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.vps', 'legacy_path' => '/vps-hosting'],
         'vps-managed' => ['name' => 'Fully Managed VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.managed-vps', 'legacy_path' => '/managed-vps'],
         'agent' => ['name' => 'AI Agent VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agent'],
+        'rdp' => ['name' => 'Windows RDP', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.rdp'],
+        'residential' => ['name' => 'Residential VPS', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.residential'],
         'agency' => ['name' => 'Agency Hosting', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'hosting.agency', 'legacy_path' => '/agency.php'],
         'email' => ['name' => 'Business Email', 'per' => 'month', 'default_cycle' => 'monthly', 'route' => 'email', 'legacy_path' => '/email'],
         'workspace' => ['name' => 'Business Gmail', 'per' => 'year', 'default_cycle' => 'annually', 'route' => 'email.workspace'],
@@ -245,9 +261,9 @@ return [
             ],
             [
                 'slug' => 'unlimited-apex', 'name' => 'Apex', 'featured' => false,
-                'tagline' => 'Unlimited websites, plus a free .com on yearly plans.',
+                'tagline' => 'Unlimited websites on one account.',
                 'specs' => ['websites' => 'Unlimited', 'storage' => 'Unlimited SSD', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited'],
-                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'Control panel', 'Unlimited websites'],
+                'features' => ['Free SSL', 'Control panel', 'Unlimited websites'],
                 'free_domain' => '.com',
                 'rates' => $live(175),
             ],
@@ -273,18 +289,18 @@ return [
             ],
             [
                 'slug' => 'shared-plus', 'name' => 'Plus', 'featured' => true,
-                'tagline' => 'Ten websites and a free .in domain on yearly plans.',
+                'tagline' => 'Ten websites for a growing business.',
                 'specs' => ['websites' => '10', 'storage' => '35 GB NVMe', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited', 'email' => 'Unlimited'],
-                'features' => ['Free SSL', 'Free .in domain on yearly plans', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
+                'features' => ['Free SSL', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
                 'resources' => ['ram' => '2 GB', 'storage' => '35 GB NVMe SSD', 'security' => 'Imunify360'],
                 'free_domain' => '.in',
                 'rates' => $live(199),
             ],
             [
                 'slug' => 'shared-pro', 'name' => 'Pro', 'featured' => false,
-                'tagline' => 'Twenty-five websites and a free .com domain on yearly plans.',
+                'tagline' => 'Twenty-five websites with more storage.',
                 'specs' => ['websites' => '25', 'storage' => '50 GB NVMe', 'bandwidth' => 'Unlimited', 'subdomains' => 'Unlimited', 'email' => 'Unlimited'],
-                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
+                'features' => ['Free SSL', 'LiteSpeed web server', 'CloudLinux isolation', 'Imunify360 security'],
                 'resources' => ['ram' => '2 GB', 'storage' => '50 GB NVMe SSD', 'security' => 'Imunify360'],
                 'free_domain' => '.com',
                 'rates' => $live(269),
@@ -308,9 +324,8 @@ return [
                 'slug' => 'wp-business', 'name' => 'WP Business', 'featured' => true,
                 'tagline' => 'WooCommerce-ready with object caching.',
                 'specs' => ['websites' => '10', 'storage' => '100 GB NVMe', 'visits' => '~100,000 / mo', 'staging' => 'Yes', 'backups' => 'Daily'],
-                'features' => ['Everything in WP Starter', 'Redis object cache', 'WooCommerce optimised', 'Free .in domain for 1 year', 'Priority support'],
+                'features' => ['Everything in WP Starter', 'Redis object cache', 'WooCommerce optimised', 'Priority support'],
                 'resources' => ['cpu' => '2 cores', 'ram' => '3 GB DDR5', 'storage' => '100 GB NVMe Gen4', 'io' => '150 MB/s', 'iops' => '3,072', 'ep' => '40', 'nproc' => '120', 'php_workers' => '24', 'inodes' => '800,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily, 14 restore points', 'security' => 'Imunify360 + plugin vulnerability alerts'],
-                'free_domain' => '.in',
                 'list' => ['INR' => 549],
                 'rates' => [
                     'monthly' => ['INR' => [299, 429]],
@@ -323,7 +338,6 @@ return [
                 'specs' => ['websites' => '50', 'storage' => '200 GB NVMe', 'visits' => '~400,000 / mo', 'staging' => 'Yes', 'backups' => 'Daily + on-demand'],
                 'features' => ['Everything in WP Business', '4 CPU cores, 6 GB DDR5 RAM', 'Dedicated IP', 'White-label client reports'],
                 'resources' => ['cpu' => '4 cores', 'ram' => '6 GB DDR5', 'storage' => '200 GB NVMe Gen4', 'io' => '250 MB/s', 'iops' => '6,144', 'ep' => '80', 'nproc' => '200', 'php_workers' => '48', 'inodes' => '1,500,000', 'php' => '7.4 to 8.3', 'backups' => 'JetBackup daily + on demand, 30 restore points', 'security' => 'Imunify360 + Proactive Defense'],
-                'free_domain' => '.in',
                 'list' => ['INR' => 899],
                 'rates' => [
                     'monthly' => ['INR' => [499, 699]],
@@ -336,18 +350,18 @@ return [
         'cloud' => [
             [
                 'slug' => 'cloud-power', 'name' => 'Power', 'featured' => false,
-                'tagline' => 'One busy website on cloud resources, with a free .in domain.',
+                'tagline' => 'One busy website on cloud resources.',
                 'specs' => ['websites' => '1', 'storage' => '30 GB NVMe', 'ram' => '4 GB', 'bandwidth' => 'Unlimited', 'email' => 'Unlimited'],
-                'features' => ['Free SSL', 'Free .in domain on yearly plans', 'Unlimited subdomains', 'Unlimited email accounts'],
+                'features' => ['Free SSL', 'Unlimited subdomains', 'Unlimited email accounts'],
                 'resources' => ['ram' => '4 GB', 'storage' => '30 GB NVMe SSD'],
                 'free_domain' => '.in',
                 'rates' => $live(249),
             ],
             [
                 'slug' => 'cloud-advanced', 'name' => 'Advanced', 'featured' => true,
-                'tagline' => 'Two websites and a free .com domain.',
+                'tagline' => 'Two busy websites on cloud resources.',
                 'specs' => ['websites' => '2', 'storage' => '40 GB NVMe', 'ram' => '4 GB', 'bandwidth' => 'Unlimited', 'email' => 'Unlimited'],
-                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'Unlimited subdomains', 'Unlimited email accounts'],
+                'features' => ['Free SSL', 'Unlimited subdomains', 'Unlimited email accounts'],
                 'resources' => ['ram' => '4 GB', 'storage' => '40 GB NVMe SSD'],
                 'free_domain' => '.com',
                 'rates' => $live(299),
@@ -356,7 +370,7 @@ return [
                 'slug' => 'cloud-ultra', 'name' => 'Ultra', 'featured' => false,
                 'tagline' => 'Fifty websites for agencies and growing portfolios.',
                 'specs' => ['websites' => '50', 'storage' => '50 GB NVMe', 'ram' => '4 GB', 'bandwidth' => 'Unlimited', 'email' => 'Unlimited'],
-                'features' => ['Free SSL', 'Free .com domain on yearly plans', 'Unlimited subdomains', 'Unlimited email accounts'],
+                'features' => ['Free SSL', 'Unlimited subdomains', 'Unlimited email accounts'],
                 'resources' => ['ram' => '4 GB', 'storage' => '50 GB NVMe SSD'],
                 'free_domain' => '.com',
                 'rates' => $live(375),
@@ -393,6 +407,11 @@ return [
 
         // Live: https://www.ambitionhost.in/agent-hosting (10 self-managed VPS plans for AI agents; see $agentPlans above).
         'agent' => $agentPlans,
+
+        'rdp' => $desktopPlans('rdp', ['For everyday tasks.', 'For busy multitasking.', 'For demanding software.'], 'Windows 10',
+            ['Windows 10 already installed', 'Full admin access', 'Connect from a PC or Mac']),
+        'residential' => $desktopPlans('residential', ['For development, testing and small bots.', 'More room for several apps at once.', 'For heavier workloads.'], 'Linux or Windows',
+            ['Genuine ISP residential IP', 'Full root or admin access', 'Linux or Windows, your choice'], ['ip_type' => 'ISP residential']),
 
         // Agency plans (owner, 2026-12-10): cPanel accounts included (paid upgrade up to a cap), NVMe pool, per-account CPU / RAM, monthly.
         // Yearly = 12 x monthly, like the AI Agent VPS. USD / EUR follow currencies.exchange_rate until staff set them in /admin/pricing.

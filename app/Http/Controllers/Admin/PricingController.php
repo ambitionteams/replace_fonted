@@ -34,6 +34,7 @@ class PricingController extends Controller
         'vps' => 'vps', 'agent' => 'vps',
         'email' => 'email', 'workspace' => 'email',
         'vps-managed' => 'addon',
+        'rdp' => 'manual', 'residential' => 'manual',
     ];
 
     public function index(): View
@@ -364,7 +365,7 @@ class PricingController extends Controller
         $fit = match ($kind) {
             'vps' => array_intersect_key($all, [Provisioner::VPS_MODULE => 1]),
             'email' => EmailProvisioner::modules(),
-            'addon' => [],
+            'addon', 'manual' => [],
             default => array_map(fn ($m) => ['label' => $m['label']], Server::MODULES),
         };
         if ($current && isset($all[$current]) && ! isset($fit[$current])) {

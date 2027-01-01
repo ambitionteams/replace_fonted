@@ -144,7 +144,7 @@ return [
                     'Registrar lock to stop unwanted transfers.',
                     'Renewal reminders before it expires.',
                 ]],
-                ['note', 'Many yearly hosting plans include a free .in or .com domain for the first year. The plan card says when it does.'],
+                ['note', 'Many yearly hosting plans include a free .in or .com domain for the first year. The plan card says when it does. Add the name in the cart together with the yearly plan: the first year is free, further years and renewals cost the normal price. If you skip it, ask our sales team for it later.'],
             ],
         ],
 
@@ -277,6 +277,23 @@ return [
                 ['h', 'SSH keys'],
                 ['p', 'Add your public SSH keys on your server\'s page in My VPS. They are installed when you reinstall the server.'],
                 ['note', 'A self-managed VPS is yours to run. Add a management plan if you want cPanel & WHM and our server team to look after it.'],
+            ],
+        ],
+
+        'windows-rdp' => [
+            'links' => [['Windows RDP plans', 'hosting.rdp'], ['Residential VPS plans', 'hosting.residential'], ['My VPS', 'dashboard.vps']],
+            'category' => 'vps',
+            'title' => 'Connect to Windows RDP or a Residential VPS',
+            'summary' => 'Where your login is, and how to open the server from a PC or a Mac.',
+            'body' => [
+                ['p', 'Our team sets up these servers after your payment. Your login details then show on the service page (My VPS > How to connect) and in a support ticket. We never send passwords by email.'],
+                ['h', 'Windows: from a Windows PC'],
+                ['steps', ['Open the Start menu and search for Remote Desktop Connection.', 'Type the computer address from your service page.', 'Click Connect.', 'Enter your username and password.']],
+                ['h', 'Windows: from a Mac'],
+                ['steps', ['Install the Windows App by Microsoft from the Mac App Store.', 'Open it, click + and choose Add PC.', 'Type the computer address from your service page and save.', 'Open the saved PC and enter your username and password.']],
+                ['h', 'Residential VPS with Linux'],
+                ['p', 'After you order, tell us in a support ticket which system you want. A Linux server is opened with SSH, using the IP, port, username and password on your service page.'],
+                ['warn', 'Change the password after your first login. Spam, phishing, hacking, fraud and fake traffic are not allowed on any server.'],
             ],
         ],
 

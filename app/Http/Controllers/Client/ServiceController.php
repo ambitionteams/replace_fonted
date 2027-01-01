@@ -54,7 +54,7 @@ class ServiceController extends Controller
             'serverPassword' => $serverPassword,
             'panelLogin' => $panelLogin,
             'loginTicket' => $service->hasServerLogin()
-                ? \App\Models\Ticket::where('user_id', $service->user_id)->where('service_id', $service->id)->where('subject', 'like', 'VPS login details%')->latest('id')->first()
+                ? \App\Models\Ticket::where('user_id', $service->user_id)->where('service_id', $service->id)->where(fn ($t) => $t->where('subject', 'like', 'VPS login details%')->orWhere('subject', 'like', 'RDP login details%'))->latest('id')->first()
                 : null,
             'upgrades' => $service->pending_plan_slug ? [] : $this->billing->upgradeOptions($service),
             'downgrades' => $this->billing->downgradeOptions($service),

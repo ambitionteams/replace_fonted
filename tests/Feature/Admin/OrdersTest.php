@@ -85,7 +85,7 @@ class OrdersTest extends BillingTestCase
         $this->assertEquals($quote['price'] + $quote['setup'], (float) $service->first_payment_amount);
         $this->assertEquals($quote['renewal'], (float) $service->recurring_amount);
         $domain = Domain::first();
-        $this->assertEquals($this->pricing()->tldPrice('in', 'register', 'INR'), (float) $domain->first_payment_amount);
+        $this->assertEquals(0, (float) $domain->first_payment_amount); // the free .in of the yearly plan (FreeDomainTest)
         $this->assertEquals($this->pricing()->tldPrice('in', 'renew', 'INR'), (float) $domain->recurring_amount);
 
         // Shown on the client's service and domain pages and in admin.
@@ -387,16 +387,45 @@ class OrdersTest extends BillingTestCase
         $this->assertEquals(1598.0, (float) $item->amount); // the domain's own renewal price, not the price list
     }
 
-    public function test_client_gets_404_and_sales_gets_403_on_create(): void
+    public function test_client_gets_404_and_support_gets_403_on_create(): void
     {
         $client = User::factory()->billedIn()->create();
         $this->actingAs($client)->get(route('admin.orders'))->assertNotFound();
         $this->actingAs($client)->get(route('admin.orders.create'))->assertNotFound();
 
+        $support = $this->member('support');
+        $this->actingAs($support)->get(route('admin.orders.create'))->assertForbidden();
+        $this->actingAs($support)->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'invoice'])->assertForbidden();
+    }
+
+    /** Owner 2027-01-01: the sales team places an order for any client, for every product; price, payment and Accept stay with others. */
+    public function test_sales_places_orders_at_catalogue_prices_but_never_changes_a_price_marks_paid_or_accepts(): void
+    {
+        $client = User::factory()->billedIn()->create();
         $sales = $this->member('sales');
-        $this->actingAs($sales)->get(route('admin.orders'))->assertOk()->assertDontSee('Add new order');
-        $this->actingAs($sales)->get(route('admin.orders.create'))->assertForbidden();
-        $this->actingAs($sales)->post(route('admin.orders.store'), ['user_id' => $client->id, 'payment' => 'invoice'])->assertForbidden();
+        $this->actingAs($sales)->get(route('admin.orders'))->assertOk()->assertSee('Add new order');
+        $page = $this->get(route('admin.orders.create', ['client' => $client->id]))->assertOk()->assertDontSee('Price override')->assertDontSee('run the automation now');
+        foreach ($this->pricing()->groups() as $group => $info) {
+            foreach ($this->pricing()->plans($group) as $plan) {
+                $page->assertSee('value="'.$plan['slug'].'"', false);
+            }
+        }
+
+        $order = fn (array $extra = [], array $row = []) => $this->post(route('admin.orders.store'), $extra + ['user_id' => $client->id, 'payment' => 'invoice', 'run_automation' => '1',
+            'products' => [$row + ['slug' => 'rdp-8-core', 'cycle' => 'monthly']]]);
+        $order([], ['override' => '0'])->assertForbidden();
+        $order(['payment' => 'paid', 'method' => 'upi', 'reference' => 'UTR-1'])->assertForbidden();
+        $this->assertSame(0, Order::count());
+
+        $order()->assertSessionHasNoErrors();
+        $placed = Order::sole();
+        $service = $placed->services()->sole();
+        $this->assertSame(['rdp-8-core', 'pending', $client->id], [$service->plan_slug, $service->status, $service->user_id]);
+        $this->assertEquals(1299.0, (float) Invoice::latest('id')->first()->items()->first()->amount);
+        $this->post(route('admin.orders.status', $placed), ['action' => 'accept'])->assertForbidden();
+
+        $this->actingAs($client)->get(route('dashboard.services'))->assertOk()->assertSee('Windows RDP');
+        $this->get(route('dashboard.vps'))->assertSee('Being set up by our team');
     }
 
     public function test_admin_edits_service_billing_and_it_is_audited(): void

@@ -4,6 +4,7 @@
     'autorun' => false,
     'glow' => false,   // animated gradient ring around the search bar (homepage hero)
     'center' => false, // centre the TLD chips under the bar (centred hero)
+    'freeTlds' => [],  // endings a yearly plan in the cart gives free: results say "Free for the first year"
     'chips' => true,   // quick TLD chips under the bar (off where the page shows TLD cards instead)
 ])
 @php
@@ -11,7 +12,7 @@
     $showChips = $chips;
     $chips = array_filter(config('ambition.domains.hero_tlds'), fn ($t) => $pricing->tld($t));
 @endphp
-<div {{ $attributes }} data-cart-endpoint="{{ route('cart.add') }}" data-transfer-url="{{ route('domains.transfer') }}"
+<div {{ $attributes }} data-cart-endpoint="{{ route('cart.add') }}" data-transfer-url="{{ route('domains.transfer') }}" @if ($freeTlds) data-free-tlds="{{ implode(' ', $freeTlds) }}" @endif
      @if ($sales = \App\Support\Phone::whatsapp(config('ambition.contact.sales_whatsapp'), 'Hello Sales Team, I am looking for the domain')) data-sales-url="{{ $sales }}" @endif>
     <form action="{{ route('domains.index') }}" method="GET" role="search"
           data-domain-search data-endpoint="{{ route('domains.check') }}" data-results="{{ $id }}-results" @if ($autorun) data-autorun @endif>
@@ -28,7 +29,7 @@
                 @foreach ($chips as $tld)
                     <button type="button" data-tld-chip="{{ $tld }}" class="rounded-full border border-line-sky bg-paper/80 px-3 py-1.5 font-medium text-ink-soft shadow-xs transition-colors hover:border-cobalt hover:text-cobalt">
                         <span class="font-bold text-ink">.{{ $tld }}</span>
-                        <x-tld-price :tld="$tld" />
+                        @if (in_array($tld, $freeTlds, true))<span class="font-semibold text-emerald-strong">free</span>@else<x-tld-price :tld="$tld" />@endif
                     </button>
                 @endforeach
             </div>

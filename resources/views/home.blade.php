@@ -12,8 +12,9 @@
     $products = [
         ['unlimited', 'infinity', 'var(--color-cobalt)'], ['wordpress', 'layout-template', 'var(--color-indigo)'],
         ['cloud', 'cloud', 'var(--color-cyan)'], ['agency', 'briefcase', 'var(--color-violet)'],
-        ['vps', 'server', 'var(--color-emerald-strong)'], ['vps-managed', 'server-cog', 'var(--color-amber-strong)'],
-        ['agent', 'bot', 'var(--color-rose)'], ['email', 'mail', 'var(--color-cobalt-hover)'],
+        ['email', 'mail', 'var(--color-cobalt-hover)'], ['vps', 'server', 'var(--color-emerald-strong)'],
+        ['vps-managed', 'server-cog', 'var(--color-amber-strong)'], ['rdp', 'monitor', 'var(--color-cobalt)'],
+        ['residential', 'house-wifi', 'var(--color-cyan)'], ['agent', 'bot', 'var(--color-rose)'],
     ];
     $tldColours = ['var(--color-cobalt)', 'var(--color-violet)', 'var(--color-emerald-strong)', 'var(--color-rose)', 'var(--color-cyan)', 'var(--color-amber-strong)'];
     $tlds = array_slice($pricing->tlds(featuredOnly: true), 0, 6);
@@ -56,7 +57,7 @@
             </div>
             <x-payment-badges class="md:justify-end" />
         </div>
-        <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
             @foreach ($products as [$group, $icon, $colour])
                 @php $slug = $pricing->cheapestPlan($group); $url = $pricing->groupUrl($group); $per = ($pricing->group($group)['per'] ?? 'month') === 'year' ? '/yr' : '/mo'; @endphp
                 @if ($url)
