@@ -49,4 +49,4 @@
 
 ## Windows RDP and Residential VPS
 
-25. **Storage, bandwidth, refund:** storage and bandwidth were not given, so the pages say to ask sales. The pages also say these servers are non-refundable once active, like a VPS. (a) Right, and send storage / bandwidth; (b) another refund rule.
+25. **Storage and bandwidth:** not given yet, so the pages say to ask sales. Please send both for each size. (Refund answered by the owner 2027-01-01: Windows RDP and Residential VPS are non-refundable once active.)

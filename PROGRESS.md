@@ -33,6 +33,7 @@
 - **Pages:** `/windows-rdp` (`hosting.rdp`) and `/residential-vps` (`hosting.residential`) from the owner's pc.html and residential-vps.html, in our design. Plans 4 Core / 8 GB 699, 8 Core / 16 GB 1299, 16 Core / 32 GB 2599 INR a month on both; 1, 3, 6, 12 months. Migration `2027_01_01_000002`.
 - **Where:** header VPS menu (and phone menu), home product tiles, footer Hosting, VPS page (cross-sell), client Order page, sitemap, help article `/docs/windows-rdp`.
 - **Order to login:** our cart (not WhatsApp); paid orders wait for staff; the service page form hands over SSH or Remote Desktop; the client sees computer address, username, Show password and how to connect.
+- **Refund (owner 2027-01-01):** Windows RDP and Residential VPS are non-refundable once active; said on both pages, the FAQ and the help docs.
 - **Linux on request:** form on the RDP page (`POST /windows-rdp/linux`, name, email, phone, requirement), mail to the support address.
 - **Sales places orders:** new permission `orders.create`, given to the Sales role by migration `2027_01_01_000003`; no price change, no Mark paid, no Accept.
 - **Architecture:** groups `rdp`, `residential` in `Service::SERVER_GROUPS` + `HAND_BUILT_GROUPS`; `usesRemoteDesktop()`, `desktopAddress()`, `hasShellControl()`.

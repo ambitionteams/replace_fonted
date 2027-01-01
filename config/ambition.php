@@ -1045,7 +1045,7 @@ return [
         ['Where are your servers located?', 'In an Indian data center, so your visitors in India get lower latency and your data stays in the country.'],
         ['Which payment methods do you accept?', 'UPI, RuPay, Visa, Mastercard and net banking for INR payments, and international cards for USD. Every payment comes with an invoice.'],
         ['Do you migrate websites for free?', 'Yes. Our team moves your files, databases and email from your current host at no cost on every hosting plan.'],
-        ['Can I get a refund?', 'Yes, if you are a new customer on a yearly Shared (Premium and Unlimited) or Cloud hosting plan. Report the issue to our support team within 30 days of your first purchase; if we confirm it and cannot resolve it within 72 hours, you are eligible for a refund. VPS, Agency hosting and domains are non-refundable once active. See our refund policy for details.'],
+        ['Can I get a refund?', 'Yes, if you are a new customer on a yearly Shared (Premium and Unlimited) or Cloud hosting plan. Report the issue to our support team within 30 days of your first purchase; if we confirm it and cannot resolve it within 72 hours, you are eligible for a refund. VPS, Windows RDP, Residential VPS, Agency hosting and domains are non-refundable once active. See our refund policy for details.'],
         ['Can I pay in US dollars?', 'Yes. Use the currency switch at the top of any page and every price updates to USD.'],
     ],
 ];
