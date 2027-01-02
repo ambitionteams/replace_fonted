@@ -45,6 +45,7 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 
 ## 2 जनवरी 2027
 
+- **GST computation for CA:** Admin > GST computation for CA: महीना चुनो, sheet वहीं दिखती है, Excel download होता है। Terminal: `php artisan gst:check 2026-12 --list`। CA का client code page पर भरना है (git में नहीं)।
 - **Captcha** हर form पर owner के sample जैसा दिखता है; जाँच पीछे Google की असली ही है।
 - **Help docs > Windows RDP:** अपने PC की drive remote computer में न दिखे, उसके commands (चाहें तो), Copy button के साथ।
 

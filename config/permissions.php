@@ -145,6 +145,7 @@ return [
         'admin.ui' => [],                                  // UI kit style guide (read-only)
         'admin.profile*' => [],                            // own name + login email: every staff member
         'admin.security*' => [],                           // own password + two-step: every staff member
+        'admin.reports.gst*' => 'invoices.manage', // client names and GSTINs of a whole month: Administrator and Billing
         'admin.reports*' => 'reports.view',
         'admin.salutehost*' => 'staff.manage', // SaluteHost reports: the controller lets only Administrators in (owner 2026-12-16)
         'admin.staff*' => 'staff.manage',

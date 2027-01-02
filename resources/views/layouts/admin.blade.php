@@ -15,7 +15,8 @@
     $groups = [
         null => [
             ['admin.dashboard', 'Overview', 'layout-dashboard', 'admin.dashboard', [], null],
-            ['admin.reports.sales', 'Sales report', 'chart-column', 'admin.reports*', ['reports.view'], null],
+            ['admin.reports.sales', 'Sales report', 'chart-column', 'admin.reports.sales*', ['reports.view'], null],
+            ['admin.reports.gst', 'GST computation for CA', 'table', 'admin.reports.gst*', ['invoices.manage'], null],
             ['admin.salutehost', 'SaluteHost reports', 'building-2', 'admin.salutehost*', ['admin'], null], // Administrators only
         ],
         'Clients & billing' => [

@@ -75,6 +75,7 @@
 | Tickets, quotes, coupons | Win-back offer भी |
 | Reports | Sales report, SaluteHost report |
 | Staff और roles | 47 permissions, अपने roles, admin का पता बदलना |
+| GST computation for CA | महीने की GST sheet, CA के format में: page पर देखो, Excel download करो, 3 तरह की जाँच |
 | Settings | Brand, SMTP, captcha, payment, Telegram, invoice / order number |
 
 ## 6. अपने-आप होने वाले काम
