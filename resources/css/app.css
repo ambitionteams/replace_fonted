@@ -631,12 +631,29 @@
 @media (max-width: 359px) { .ui-table[data-fit='rows'] td[data-wide] { grid-column: 1 / -1; } }
 
 /* Printing an invoice: only the document, on plain white. */
-/* Captcha: one rounded panel in the colour of Google's box, so its grey frame disappears (only the 2px edge is cut). */
-.captcha-panel { width: fit-content; max-width: 100%; overflow: hidden; background: #f9f9f9; border: 1px solid var(--color-line-strong); border-radius: .75rem; transition: border-color .15s, box-shadow .15s; }
-.captcha-panel:hover, .captcha-panel:focus-within { border-color: var(--color-cobalt); box-shadow: 0 0 0 3px rgb(37 99 235 / .12); }
-.captcha-box { flex: none; width: 296px; height: 73px; overflow: hidden; }
-.captcha-box .g-recaptcha { margin: -2px 0 0 -2px; }
-.captcha-box:has([data-size='compact']) { width: 153px; height: 133px; }
+/* Captcha (owner's sample 2027-01-02): .captcha-face lies over Google's 304 x 78 box, its checkbox exactly on the real one; clicks go through. */
+.captcha-fit { position: relative; width: 100%; max-width: 306px; height: 80px; }
+.captcha-panel { position: absolute; inset: 0 auto auto 0; width: 306px; height: 80px; overflow: hidden; transform-origin: 0 0; background: var(--color-ice); border: 1px solid var(--color-line); border-radius: 1rem; transition: border-color .15s, box-shadow .15s; }
+.captcha-panel:hover { border-color: var(--color-line-strong); }
+.captcha-panel:focus-within { border-color: var(--color-indigo); box-shadow: 0 0 0 3px rgb(79 70 229 / .15); }
+.captcha-face { position: absolute; inset: 0; display: none; align-items: center; padding: 0 .75rem 0 12px; background: var(--color-ice); pointer-events: none; }
+.captcha-panel[data-ready]:not([data-state='plain']) .captcha-face { display: flex; }
+.captcha-check { display: grid; place-items: center; flex: none; width: 28px; height: 28px; background: var(--color-paper); border: 2px solid var(--color-line-strong); border-radius: .5rem; color: #fff; transition: background-color .15s, border-color .15s; }
+.captcha-check svg { width: 18px; height: 18px; opacity: 0; }
+.captcha-panel:hover .captcha-check { border-color: var(--color-indigo); }
+.captcha-panel[data-state='done'] .captcha-check { background: var(--color-emerald-strong); border-color: var(--color-emerald-strong); }
+.captcha-panel[data-state='done'] .captcha-check svg { opacity: 1; }
+.captcha-panel[data-state='busy'] .captcha-check { border-radius: 50%; border-color: var(--color-line-strong); border-top-color: var(--color-indigo); animation: captcha-spin .8s linear infinite; }
+@keyframes captcha-spin { to { transform: rotate(1turn); } }
+.captcha-label { flex: 1; padding-left: .75rem; font-weight: 700; font-size: .9375rem; color: var(--color-ink); white-space: nowrap; }
+.captcha-brand { display: grid; justify-items: center; gap: 1px; padding-left: .75rem; border-left: 1px solid var(--color-line); font-size: .6875rem; line-height: 1.2; color: var(--color-ink-soft); }
+.captcha-brand b { font-weight: 700; color: var(--color-ink-strong); }
+.captcha-shield { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--color-indigo-tint); color: var(--color-indigo); }
+.captcha-shield svg { width: 15px; height: 15px; }
+.captcha-links { white-space: nowrap; font-size: .625rem; }
+.captcha-links a { pointer-events: auto; }
+.captcha-links a:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .captcha-panel[data-state='busy'] .captcha-check { animation-duration: 3s; } }
 
 /* Cookie bar: slides up from the bottom edge. */
 .cookie-bar { animation: cookie-bar-in .35s ease-out; }

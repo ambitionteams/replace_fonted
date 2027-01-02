@@ -94,7 +94,7 @@ Domain खरीदना और renew करना default में हाथ 
 
 ## 7. Security
 
-- Captcha (login, sign-up, password reset, contact form, Linux form), staff का two-step login।
+- Captcha, owner का design (login, sign-up, password reset, contact form, Linux form), staff का two-step login।
 - Password बदलते ही बाकी सारे browser से logout।
 - Administrator का account सिर्फ़ Administrator बदल सकता है।
 - Roles, audit log, server और registrar के passwords encrypted।

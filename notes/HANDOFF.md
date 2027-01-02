@@ -43,6 +43,11 @@ ambitionhost.com का अपना Laravel system: website, cart, checkout, cl
 - Mail में `'` या `&` वाले नाम / company अब ठीक छपते हैं।
 - Features की पूरी सूची: `notes/FEATURES.md` और `notes/AmbitionHost-Features.pdf`।
 
+## 2 जनवरी 2027
+
+- **Captcha** हर form पर owner के sample जैसा दिखता है; जाँच पीछे Google की असली ही है।
+- **Help docs > Windows RDP:** अपने PC की drive remote computer में न दिखे, उसके commands (चाहें तो), Copy button के साथ।
+
 ## 1 जनवरी 2027
 
 - **पूरी जाँच (browser में):** हर page, photo वाला ticket दोनों तरफ़ से, sign-up से paid invoice तक, staff का RDP order; दो गलतियाँ ठीक: staff के payment form का button एक click के बाद बंद नहीं होता था; staff को ऐसे link दिखते थे जो उनके role में खुलते नहीं।

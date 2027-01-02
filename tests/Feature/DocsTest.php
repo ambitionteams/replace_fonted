@@ -23,6 +23,10 @@ class DocsTest extends TestCase
                 ->assertSee(str_replace(':brand', config('ambition.brand'), $article['title']))
                 ->assertDontSee(':brand')->assertDontSee('GST'); // GST only at sign-up and checkout
         }
+        // Owner 2027-01-02: the drive commands for Remote Desktop, on and off, each with its own copy button.
+        $this->get(route('docs.show', 'windows-rdp'))->assertSee('Recommended, if you need it')
+            ->assertSee('data-copy="'.e('reg add "HKLM\SOFTWARE\Microsoft\Terminal Server Client" /v DisableDriveRedirection /t REG_DWORD /d 1 /f').'"', false)
+            ->assertSee('/d 0 /f');
         $this->get('/docs/not-a-guide')->assertNotFound();
     }
 }

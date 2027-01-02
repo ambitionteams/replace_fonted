@@ -57,6 +57,12 @@
                         @case('note')
                             <x-ui.alert variant="info" icon="info">{{ $t($content) }}</x-ui.alert>
                             @break
+                        @case('code')
+                            <div class="flex min-w-0 items-start justify-between gap-3 rounded-xl border border-line bg-ice p-4">
+                                <code class="min-w-0 pt-1 font-mono text-sm break-words text-ink select-all">{{ $content }}</code>
+                                <x-copy-button :value="$content" name="command" />
+                            </div>
+                            @break
                         @case('warn')
                             <x-ui.alert variant="warning" icon="triangle-alert">{{ $t($content) }}</x-ui.alert>
                             @break

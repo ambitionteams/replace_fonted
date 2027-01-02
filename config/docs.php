@@ -5,7 +5,7 @@
 | Client help docs (/docs), owner 2026-12-18
 |--------------------------------------------------------------------------
 | Page copy for the public help centre, written from what the client area really does. Each article is a list of
-| blocks: ['p', text], ['h', heading], ['ul', [items]], ['steps', [items]], ['note', text], ['warn', text].
+| blocks: ['p', text], ['h', heading], ['ul', [items]], ['steps', [items]], ['note', text], ['warn', text], ['code', command].
 | ":brand" is replaced with the brand name. No phone numbers (owner rule); WhatsApp is linked by label in the view.
 | Keep it true to the code: when a feature changes, change its article in the same commit.
 */
@@ -290,6 +290,18 @@ return [
                 ['steps', ['Open the Start menu and search for Remote Desktop Connection.', 'Type the computer address from your service page.', 'Click Connect.', 'Enter your username and password.']],
                 ['h', 'Windows: from a Mac'],
                 ['steps', ['Install the Windows App by Microsoft from the Mac App Store.', 'Open it, click + and choose Add PC.', 'Type the computer address from your service page and save.', 'Open the saved PC and enter your username and password.']],
+                ['h', 'Recommended, if you need it: keep your own drives out of the remote computer'],
+                ['p', 'Remote Desktop can show the drives of your own PC (C:, D:) inside the remote computer. Some .rdp files switch this on again even after you untick Drives. If you do not want it, two commands switch it off for good on your PC.'],
+                ['warn', 'Run these commands on your own Windows PC, not on the remote computer. They apply to every Remote Desktop connection you open from that PC, and you can undo them at any time.'],
+                ['steps', ['On your own PC, open the Start menu and type cmd.', 'Right-click Command Prompt and choose Run as administrator.', 'Copy the first command below, paste it and press Enter. Do the same with the second one. Each answers "The operation completed successfully."', 'Restart your PC, then connect again. Your drives no longer show in the remote computer.']],
+                ['code', 'reg add "HKLM\SOFTWARE\Microsoft\Terminal Server" /v DisableDriveRedirection /t REG_DWORD /d 1 /f'],
+                ['code', 'reg add "HKLM\SOFTWARE\Microsoft\Terminal Server Client" /v DisableDriveRedirection /t REG_DWORD /d 1 /f'],
+                ['p', 'To check it, run this command. The answer should end with 0x1.'],
+                ['code', 'reg query "HKLM\SOFTWARE\Microsoft\Terminal Server" /v DisableDriveRedirection'],
+                ['p', 'To switch your drives on again, run these two commands the same way and restart your PC.'],
+                ['code', 'reg add "HKLM\SOFTWARE\Microsoft\Terminal Server" /v DisableDriveRedirection /t REG_DWORD /d 0 /f'],
+                ['code', 'reg add "HKLM\SOFTWARE\Microsoft\Terminal Server Client" /v DisableDriveRedirection /t REG_DWORD /d 0 /f'],
+                ['note', 'This works for the Remote Desktop Connection app that comes with Windows. AnyDesk, RustDesk and other apps have their own file transfer setting: switch it off there.'],
                 ['h', 'Residential VPS with Linux'],
                 ['p', 'After you order, tell us in a support ticket which system you want. A Linux server is opened with SSH, using the IP, port, username and password on your service page.'],
                 ['warn', 'Change the password after your first login. Spam, phishing, hacking, fraud and fake traffic are not allowed on any server.'],
