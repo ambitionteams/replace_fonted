@@ -24,18 +24,18 @@ class GstSheetController extends Controller
     public function show(Request $request, GstSheet $gst, BrandService $brand): View
     {
         $month = GstSheet::month($request->query('month')) ?? GstSheet::lastMonth();
-        $withoutId = $request->boolean('no_id');
-        $sheet = $gst->build($month, $withoutId);
+        $onlyWithId = $request->boolean('only_id');
+        $sheet = $gst->build($month, $onlyWithId);
         $page = LengthAwarePaginator::resolveCurrentPage();
 
         return view('admin.reports.gst', [
             'month' => $month,
-            'withoutId' => $withoutId,
+            'onlyWithId' => $onlyWithId,
             'sheet' => $sheet,
             'checks' => $gst->checks($month, $sheet),
             'rows' => (new LengthAwarePaginator(array_slice($sheet['rows'], ($page - 1) * self::PER_PAGE, self::PER_PAGE), count($sheet['rows']), self::PER_PAGE, $page, ['path' => route('admin.reports.gst')]))
-                ->appends(array_filter(['month' => $month->format('Y-m'), 'no_id' => $withoutId ? 1 : null])),
-            'noId' => array_values(array_filter($sheet['out'], fn ($r) => $r['tax'] > 0)),
+                ->appends(array_filter(['month' => $month->format('Y-m'), 'only_id' => $onlyWithId ? 1 : null])),
+            'noId' => array_values(array_filter([...$sheet['rows'], ...$sheet['out']], fn ($r) => $r['tax'] > 0 && $r['payment_id'] === '')),
             'noGst' => array_count_values(array_column(array_filter($sheet['out'], fn ($r) => $r['tax'] <= 0), 'reason')),
             'clientCode' => (string) ($brand->saved()[self::CODE] ?? ''),
             'running' => $month->format('Y-m') === now('Asia/Kolkata')->format('Y-m'),
@@ -46,8 +46,8 @@ class GstSheetController extends Controller
     {
         $month = GstSheet::month($request->query('month'));
         abort_if($month === null, 404);
-        $sheet = $gst->build($month, $request->boolean('no_id'));
-        Audit::log('report.gst_exported', null, ['month' => $month->format('Y-m'), 'rows' => count($sheet['rows']), 'without_id' => $request->boolean('no_id')]);
+        $sheet = $gst->build($month, $request->boolean('only_id'));
+        Audit::log('report.gst_exported', null, ['month' => $month->format('Y-m'), 'rows' => count($sheet['rows']), 'only_with_id' => $request->boolean('only_id')]);
 
         $file = GstSheetFile::make($month, $sheet['rows'], (string) ($brand->saved()[self::CODE] ?? ''));
 

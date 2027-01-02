@@ -13,11 +13,12 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * The monthly GST computation for the accountant (owner 2027-01-02, his own sheet): every invoice paid in the month on which the
- * client paid 18% GST, one row each, by payment date. Read only.
+ * The monthly GST computation for the accountant (owner 2027-01-02, his own sheet): every invoice paid in the month with 18% GST
+ * on it, one row each, by payment date. Read only.
  *
- * In the sheet: sales invoices (never "pay all" or wallet top-ups) with GST on them and a payment that has a transaction ID.
- * Everything else paid in the month is listed in `out` with the reason, so nothing disappears silently.
+ * In the sheet: sales invoices (never "pay all" or wallet top-ups) with GST on them, also those whose payment was entered without a
+ * transaction ID (his own sheet has them; $onlyWithId leaves them out). Everything else paid in the month is listed in `out` with
+ * the reason, so nothing disappears silently.
  *
  * The day of a payment: WHMCS saves its own clock, so a WHMCS payment keeps the date WHMCS shows; ours is saved in UTC and read in IST.
  */
@@ -48,15 +49,15 @@ class GstSheet
     }
 
     /**
-     * @param  bool  $withoutId  also take the GST invoices that are paid but have no transaction ID
+     * @param  bool  $onlyWithId  leave out the GST invoices that are paid but have no transaction ID
      * @return array{rows: list<array<string, mixed>>, out: list<array<string, mixed>>, totals: array<string, array<string, float|int>>}
      */
-    public function build(Carbon $month, bool $withoutId = false): array
+    public function build(Carbon $month, bool $onlyWithId = false): array
     {
         $rows = $out = [];
         Invoice::billable()->whereIn('status', SalesReport::SOLD)->whereBetween('paid_at', self::around($month))
             ->with(['user', 'payments'])->orderBy('id')
-            ->chunkById(500, function ($invoices) use ($month, $withoutId, &$rows, &$out) {
+            ->chunkById(500, function ($invoices) use ($month, $onlyWithId, &$rows, &$out) {
                 foreach ($invoices as $invoice) {
                     $paid = self::paidOn($invoice);
                     if ($paid->format('Y-m') !== $month->format('Y-m')) {
@@ -65,7 +66,7 @@ class GstSheet
                     $row = $this->row($invoice, $paid);
                     $reason = match (true) {
                         $row['tax'] <= 0 => $row['abroad'] ? 'No GST: client abroad' : 'No GST on this invoice',
-                        $row['payment_id'] === '' && ! $withoutId => 'GST on the invoice, but no transaction ID',
+                        $row['payment_id'] === '' && $onlyWithId => 'GST on the invoice, but no transaction ID',
                         default => null,
                     };
                     $reason === null ? $rows[] = $row : $out[] = $row + ['reason' => $reason];
@@ -186,8 +187,13 @@ class GstSheet
                 $lines[] = "Invoice {$id}: WHMCS says paid on ".Carbon::parse($their->datepaid)->format('j M Y').', here '.Carbon::parse($our['date'])->format('j M Y').'.';
             }
         }
-        foreach (array_diff(array_keys($ours), $theirs->keys()->all()) as $id) {
-            $lines[] = "Invoice {$id}: paid here in this month, but not in WHMCS.";
+        $extra = array_values(array_diff(array_keys($ours), $theirs->keys()->all()));
+        $now = $extra === [] ? collect() : $this->whmcs->source()->table('tblinvoices')->whereIn('id', $extra)->get(['id', 'status', 'tax', 'tax2', 'datepaid'])->keyBy('id');
+        foreach ($extra as $id) {
+            $their = $now[$id] ?? null;
+            $lines[] = "Invoice {$id}: paid here on ".Carbon::parse($ours[$id]['date'])->format('j M Y').', but in WHMCS it is now '.($their
+                ? strtolower((string) $their->status).', GST '.number_format((float) $their->tax + (float) $their->tax2, 2).', payment date '.(substr((string) $their->datepaid, 0, 10) ?: 'none').'.'
+                : 'gone (deleted or merged).');
         }
 
         return ['ok' => $lines === [], 'title' => $title, 'lines' => $lines,
@@ -225,7 +231,6 @@ class GstSheet
             $gstin !== '' && $state !== '' && ! str_starts_with($gstin, $code) ? "the GSTIN belongs to another state than {$state}." : null,
             $invoice->currency !== 'INR' ? "paid in {$invoice->currency}, not INR." : null,
             $invoice->status !== 'paid' ? 'refunded later ('.str_replace('_', ' ', $invoice->status).').' : null,
-            $id === '' ? 'no transaction ID.' : null,
         ]));
 
         return [

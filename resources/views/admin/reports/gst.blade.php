@@ -2,13 +2,13 @@
 
 @php
     $label = $month->format('F Y');
-    $query = array_filter(['month' => $month->format('Y-m'), 'no_id' => $withoutId ? 1 : null]);
+    $query = array_filter(['month' => $month->format('Y-m'), 'only_id' => $onlyWithId ? 1 : null]);
     $money = fn (float $n) => number_format($n, 2, '.', '');
     $seller = config('billing.states')[config('billing.seller_state')] ?? null;
 @endphp
 
 @section('admin')
-<x-ui.page-header icon="table" tone="emerald-strong" title="GST computation for CA" description="Every invoice paid in one month on which the client paid 18% GST, by payment date. Choose the month, look at the three checks, then download the Excel sheet.">
+<x-ui.page-header icon="table" tone="emerald-strong" title="GST computation for CA" description="Every invoice paid in one month with 18% GST on it, by payment date. Choose the month, look at the three checks, then download the Excel sheet.">
     <x-slot:actions>
         <form method="GET" action="{{ route('admin.reports.gst.download') }}" data-no-busy>
             @foreach ($query as $name => $value)<input type="hidden" name="{{ $name }}" value="{{ $value }}">@endforeach
@@ -23,7 +23,7 @@
             <x-ui.label for="g-month">Month</x-ui.label>
             <x-ui.input id="g-month" name="month" type="month" :value="$month->format('Y-m')" max="{{ now('Asia/Kolkata')->format('Y-m') }}" required />
         </div>
-        @if ($noId || $withoutId)<div class="pb-2"><x-ui.checkbox id="g-no-id" name="no_id" value="1" label="Also take bills without a transaction ID" :checked="$withoutId" /></div>@endif
+        @if ($noId)<div class="pb-2"><x-ui.checkbox id="g-only-id" name="only_id" value="1" label="Leave out bills without a transaction ID" :checked="$onlyWithId" /></div>@endif
         <x-ui.button variant="outline" icon="list-filter">Show</x-ui.button>
     </form>
     <form method="POST" action="{{ route('admin.reports.gst.code') }}" class="flex flex-wrap items-end gap-3 sm:ml-auto">
@@ -68,8 +68,8 @@
 
 @if ($noId)
     <section aria-labelledby="h-no-id" class="mb-6">
-        <h2 id="h-no-id" class="mb-1 font-display text-lg font-semibold text-ink">Not in the sheet: GST on the invoice, but no transaction ID</h2>
-        <p class="mb-3 text-sm">Paid in {{ $label }} with WHMCS credit, or marked paid by hand. Ask your accountant; if they belong in, tick the box above and press Show.</p>
+        <h2 id="h-no-id" class="mb-1 font-display text-lg font-semibold text-ink">{{ count($noId) }} {{ $onlyWithId ? 'not in the sheet' : 'in the sheet' }}: GST paid, but no transaction ID</h2>
+        <p class="mb-3 text-sm">The payment was entered without an ID, or the bill was paid with WHMCS credit. They {{ $onlyWithId ? 'are left out now' : 'count like every other bill; tick the box above to leave them out' }}.</p>
         <x-ui.table label="Bills without a transaction ID" max-height="24rem">
             <x-slot:head><th scope="col">Date</th><th scope="col">Bill no</th><th scope="col">Name</th><th scope="col">State</th><th scope="col" class="num">GST</th><th scope="col" class="num">Total bill value</th></x-slot:head>
             @foreach ($noId as $r)

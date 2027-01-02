@@ -74,7 +74,8 @@ class GstSheetTest extends BillingTestCase
         $this->paid(700, '2026-12-08 10:00:00', null, 'pay_5', ['status' => 'unpaid', 'paid_at' => null]);
 
         $gst = app(GstSheet::class);
-        $sheet = $gst->build($this->december);
+        $this->assertSame(['200003', '133502', '133601', '133900'], array_column($gst->build($this->december)['rows'], 'bill')); // the owner's sheet has bills without an ID too
+        $sheet = $gst->build($this->december, true);
         $this->assertSame(['200003', '133502', '133900'], array_column($sheet['rows'], 'bill'));
         $this->assertSame([1, 2, 3], array_column($sheet['rows'], 'no'));
         $this->assertSame(['2026-12-01', '2026-12-01', '2026-12-31'], array_column($sheet['rows'], 'date'));
@@ -86,7 +87,6 @@ class GstSheetTest extends BillingTestCase
         $this->assertSame(['count' => 3, 'taxable' => 1008.0, 'igst' => 46.62, 'cgst' => 67.41, 'sgst' => 67.41, 'total' => 1189.44], $sheet['totals']['INR']);
 
         $this->assertSame(['133600' => 'No GST on this invoice', '133601' => 'GST on the invoice, but no transaction ID'], array_column($sheet['out'], 'reason', 'bill'));
-        $this->assertCount(4, $gst->build($this->december, true)['rows']);
 
         [$rows, $payments, $whmcs] = $gst->checks($this->december, $sheet);
         $this->assertTrue($rows['ok'], implode("\n", $rows['lines']));
@@ -103,6 +103,8 @@ class GstSheetTest extends BillingTestCase
         $this->paid(100, '2026-12-13 10:00:00', 133703, 'p', ['currency' => 'USD']);
         $this->paid(100, '2026-12-14 10:00:00', 133704);
         $w = DB::connection('whmcs')->table('tblinvoices');
+        $this->paid(100, '2026-12-21 10:00:00', 133706);
+        (clone $w)->where('id', 133706)->update(['status' => 'Cancelled']);
         (clone $w)->where('id', 133704)->update(['tax' => 20]);
         (clone $w)->insert(['id' => 133705, 'userid' => 1, 'status' => 'Paid', 'datepaid' => '2026-12-20 10:00:00', 'subtotal' => 10, 'tax' => 1.8, 'total' => 11.8]);
         User::query()->update(['state' => null]);
@@ -119,7 +121,8 @@ class GstSheetTest extends BillingTestCase
         $this->assertSame(118.0, $sheet['rows'][1]['total']); // the bill, not what was left to pay
         $this->assertSame(['USD', 'INR'], array_reverse(array_keys($sheet['totals'])));
         $this->assertFalse($whmcs['ok']);
-        $this->assertCount(2, $whmcs['lines']);
+        $this->assertCount(3, $whmcs['lines']);
+        $this->assertStringContainsString('133706: paid here on 21 Dec 2026, but in WHMCS it is now cancelled', $whmcs['lines'][2]);
         $this->assertStringContainsString('133704: WHMCS says value 100.00 + GST 20.00', $whmcs['lines'][0]);
         $this->assertStringContainsString('133705: paid in WHMCS on 20 Dec 2026, but not imported here', $whmcs['lines'][1]);
 

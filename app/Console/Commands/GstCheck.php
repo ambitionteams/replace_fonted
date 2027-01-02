@@ -24,17 +24,18 @@ class GstCheck extends Command
         $money = fn (float $n) => number_format($n, 2, '.', '');
         $this->info('GST computation '.$month->format('M Y').' (our state: '.(config('billing.states')[config('billing.seller_state')] ?? 'NOT SET').')');
         if ($this->option('list')) {
-            $this->table(['No', 'Date', 'Bill', 'State', 'Type', 'Value', 'GST', 'Total'], array_map(fn ($r) => [$r['no'], $r['date'], $r['bill'], $r['state'], $r['sale'], $money($r['taxable']), $money($r['tax']), $money($r['total']).' '.$r['currency']], $sheet['rows']));
+            $this->table(['No', 'Date', 'Bill', 'State', 'Type', 'Value', 'GST', 'Total', 'ID'], array_map(fn ($r) => [$r['no'], $r['date'], $r['bill'], $r['state'], $r['sale'], $money($r['taxable']), $money($r['tax']), $money($r['total']).' '.$r['currency'], $r['payment_id'] === '' ? 'none' : 'yes'], $sheet['rows']));
         }
         foreach ($sheet['totals'] as $code => $t) {
             $this->line("In the sheet: {$t['count']} bills, {$code}: value {$money($t['taxable'])}, IGST {$money($t['igst'])}, CGST {$money($t['cgst'])}, SGST {$money($t['sgst'])}, total {$money($t['total'])}");
         }
+        $this->line('Of these without a transaction ID: '.count(array_filter($sheet['rows'], fn ($r) => $r['payment_id'] === '')));
         $left = [];
         foreach ($sheet['out'] as $r) {
             $left[$r['reason']][] = $r['bill'];
         }
         foreach ($left as $reason => $bills) {
-            $this->line('Left out: '.count($bills)." ({$reason})".(str_starts_with($reason, 'GST') ? ': '.implode(', ', $bills) : ''));
+            $this->line('Left out: '.count($bills)." ({$reason})");
         }
         foreach ($gst->checks($month, $sheet) as $i => $check) {
             $this->line('');
